@@ -48,6 +48,12 @@ _LEADING = frozenset(c.ID + c.DATE + c.KIND + ('provider','vendor','label','name
 _FALLBACK = {'project','product','model','account','workspace'}
 
 
+_HOLD = re.compile(
+    r'\b(?:disput\w*|contest\w*|exclud\w*|charge[ -]?back|unapplied|unallocated|cancell?ed|'
+    r'written off|waived|non[ -]?billable|not (?:due|charged|included|billable)|'
+    r'no (?:charge|cost)|already paid|minor units?|cents?|micros?|in thousands?)\b', re.I)
+
+
 def _records(data, fields, role, profile):
     nonempty = [f for f in fields if f]
     require(len(nonempty) == len(set(nonempty)), 'Use distinct column headers. Two names have the same meaning.')
@@ -60,6 +66,10 @@ def _records(data, fields, role, profile):
                             'amountunits','costunits','moneyunits','currencyunits','note','notes',
                             'internalnote','comment','comments','nota','notas','memo'})
     status = [f for f in fields if f.endswith('status')]
+    annotations = [f for f in fields if f in ('item','description','linelabel','linedescription','label',
+                   'note','notes','internalnote','memo','comment','comments','review','exception','flag')
+                   or (f not in known and f not in c.INVOICE and f not in status)]
+    currency = next((f for f in c.CURRENCY if f in fields), None)
     inspect = [(i,f) for i,f in enumerate(fields) if f not in known and f]
     # Determine the label columns once. Retain the conditional fallback for
     # rows without any line identifier, date or type.
@@ -88,6 +98,16 @@ def _records(data, fields, role, profile):
             # Only an explicit line label or a leading ledger field can be a
             # footer. Notes, names of contacts and arbitrary text have no weight.
             if not profile:
+                for field in annotations:
+                    text = record.get(field, '')
+                    if not text:
+                        continue
+                    require(not _HOLD.search(text.replace('_',' ')),
+                            f'Row {row}. Check the dispute, inclusion and units with the issuer.')
+                    if currency and field in ('item','description','linedescription'):
+                        require(all(word not in c.SUPPORTED or word == record[currency].upper()
+                                    for word in re.findall('[A-Z]+', text.upper())),
+                                f'Row {row}. Check the currency of this item.')
                 for col,field in inspect:
                     text = record[field]
                     if not text or len(text)>70:

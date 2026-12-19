@@ -226,7 +226,7 @@ def _check_columns(headers, fields, amounts):
             continue
         if re.search('disput|contest|chargeback', field):
             raise tables.Invalid(f'Check dispute details in column {c.letter(i)} with the issuer before using the balance.')
-        if (re.search(r'payment|paid|applied|debt|arrears|outstanding|remittance|refund|balance|'
+        if (re.search(r'allocationinvoice|invoiceallocation|payment|paid|applied|debt|arrears|outstanding|remittance|refund|balance|'
                       r'writ(?:e|ten)off|receipt|creditappl|credit$|chargeback|excluded|billable|cancell?ed', field)
                 or _UNKNOWN_AMOUNT.search(_words(heading)) or re.search(
                 r'\b(?:fees?|tax|surcharge|adjustments?|discounts?|rebates?)\b', _words(heading))

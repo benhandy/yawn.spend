@@ -67,3 +67,14 @@ class TrustTests(unittest.TestCase):
         self.assertNotIn('due', v)
         self.assertEqual(v['printedDue'],'9')
         self.assertIn('unverified', v['bridge'][-1]['label'])
+
+    def test_dated_fallback_cannot_bypass_material_warnings(self):
+        for key, value in (('Notes','Disputed'),('Review','Excluded'),('Flag','Contested'),
+                           ('Allocation invoice','B11'),('Comment','Already paid')):
+            raw = (f'Service date,Invoice ID,Description,Currency,Amount,{key}\n'
+                   f'2026-02-01,B12,Compute,USD,20,{value}\n,B12,Total,USD,20,\n'
+                   ',B12,Payment received,USD,-5,\n,B12,Balance due,USD,15,').encode()
+            self.assertFalse(review([raw])[0]['trust']['checkedCharges'])
+        for text in (b'Compute eur', b'Compute no charge', b'Compute in cents'):
+            body = raw.replace(b'Allocation invoice',b'Notes').replace(b'Already paid',b'').replace(b'Compute',text)
+            self.assertFalse(review([body])[0]['trust']['checkedBalance'])
