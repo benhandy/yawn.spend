@@ -85,3 +85,4 @@ class TrustTests(unittest.TestCase):
                    '2026-02-01,B12,Compute,USD,20,\n,B12,Total,USD,20,\n'
                    f',B12,Payment received,USD,-5,{note}\n,B12,Balance due,USD,15,').encode()
             self.assertFalse(review([raw])[0]['trust']['checkedBalance'])
+            self.assertFalse(review([raw.replace(b'Notes',b'Tracking')])[0]['trust']['checkedBalance'])

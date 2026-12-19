@@ -71,6 +71,10 @@ def _records(data, fields, role, profile):
                    'note','notes','internalnote','memo','comment','comments','review','exception','flag')
                    or (f not in known and f not in c.INVOICE and f not in status)]
     currency = next((f for f in c.CURRENCY if f in fields), None)
+    payment_keys = (set(c.KIND) | c.ENTITY_KEYS | c.INVOICE_ACCOUNT |
+                    {'issuer','issuerid','label','linelabel','linedescription'})
+    payment_keys.update(fields[i] for i in c.amounts(fields))
+    payment_notes = [f for f in annotations if f not in payment_keys]
     inspect = [(i,f) for i,f in enumerate(fields) if f not in known and f]
     # Determine the label columns once. Retain the conditional fallback for
     # rows without any line identifier, date or type.
@@ -170,8 +174,7 @@ def _records(data, fields, role, profile):
                 if category in ('payment','prior payment','current payment'):
                     # Free-form payment qualifications cannot safely establish
                     # a target. Requiring a scoped control avoids guessing from prose.
-                    require(not any(record.get(f) for f in ('note','notes','internalnote','memo','comment',
-                                                      'comments','review','flag','exception','remarks')),
+                    require(not any(record.get(f) for f in payment_notes),
                             f'Row {row}. Ask for a payment record with an explicit invoice reference.')
                 if category in c.SUMMARY:
                     require(not any(record.get(k) for k in ('rowid','periodstart','periodendexclusive')),
