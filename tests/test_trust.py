@@ -58,3 +58,11 @@ class TrustTests(unittest.TestCase):
         v = review([raw])[0]
         self.assertIn('disput',v['items'][0]['error'].lower())
         self.assertFalse(v['ready'])
+
+    def test_no_balance_authority_without_current_total(self):
+        raw = b'Item,Currency,Amount\nCompute,USD,10\nPayment received,USD,-1\nAmount due,USD,9'
+        v = review([raw])[0]
+        self.assertEqual(v['trust']['state'],'partial')
+        self.assertNotIn('due', v)
+        self.assertEqual(v['printedDue'],'9')
+        self.assertIn('unverified', v['bridge'][-1]['label'])

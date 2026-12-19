@@ -106,7 +106,7 @@ function layoutTools(item, i, choice) {
 
 function heading(v) {
   if ("contested" in v) {
-    const state = v.contested ? "Dispute open" : "Arithmetic checked";
+    const state = v.trust.dispute === "disputed" ? "Dispute open" : "Arithmetic checked";
     return `<span class="amount wide">${esc(v.title)}</span>
       <span class="unit">${v.invoice_only ? "invoice amount due" : "statement balance"}</span><span class="filePeriod">${state} · No payment authorized</span>`;
   }

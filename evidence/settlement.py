@@ -392,7 +392,8 @@ def review(doc, choices, item, workspace):
         for k, values in readings.items():
             _check(doc, fields, values)
             options.append(dict(value=k, label='Point for decimals (1.50)' if k == 'dot' else 'Comma for decimals (1,50)',
-                                detail=f'{_show(values[0],code)} charged · {_show(values[3],code)} due'))
+                                detail=f'{_show(values[0],code)} charged · {_show(values[3],code)} due' +
+                                    (' if sheets belong together' if doc.unlinked else '')))
         if not style:
             raise Question('numbers','Which decimal mark does this invoice use?', options,
                            'Both readings add up. Check a known price before choosing.')

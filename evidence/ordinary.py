@@ -777,6 +777,12 @@ def _balance(result, group, code, ledger, gap, settled, checks):
             bridge=[dict(label='Charge lines', amount=fmt(group['total'], code)),
                     dict(label='Printed due · unverified', amount=fmt(due, code))])
         return
+    if not settled:
+        result.update(due_authority='printed only', detail=(
+            'The balance entries add up, but there is no separate charge total. Ask for the full invoice.'),
+            bridge=[dict(label='Charge lines', amount=fmt(group['total'], code)),
+                    dict(label='Printed due · unverified', amount=fmt(due, code))])
+        return
     result["due"] = display(due)
     if 'current payment' in account and 'previous balance' in account:
         detail = f'{fmt(due,code)} due. The payment applies to this period. The prior balance is {fmt(account["previous balance"][1],code)}.'
@@ -784,8 +790,6 @@ def _balance(result, group, code, ledger, gap, settled, checks):
         detail = f'The {fmt(due,code)} due includes {fmt(carry,code)} left from an earlier bill.'
     else:
         detail = f'{fmt(due,code)} due after the balance and payment entries shown.'
-    if not settled:
-        detail += ' No separate current-charge total to check.'
     result['detail'] = detail
     result['bridge'] = [{'label':label.capitalize(), 'amount':fmt(value,code)}
                         for label,(row,value) in account.items() if label != 'amount due']
@@ -900,6 +904,14 @@ def review(files, choices=None, memory=None, *, original=None, saved=None, cross
     view, follow = _review(files, choices, memory, original=original, saved=saved,
                            crosswalk=crosswalk, workspace_scope=workspace_scope)
     view['trust'] = classify(view)
+    if view['trust']['checkedBalance']:
+        explanation = {
+            'not_disclosed': 'No dispute information was supplied. Check with the issuer before paying.',
+            'unknown': 'Some dispute information is missing. Verify it before paying.',
+            'undisputed': 'All items were marked undisputed on this bill.',
+        }.get(view['trust']['dispute'])
+        if explanation:
+            view['facts'].append(explanation)
     return view, follow if view['trust']['checkedCharges'] else None
 
 
