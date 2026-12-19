@@ -238,14 +238,28 @@ def _records(text, *, depth=3):
 
 
 def _json(text):
-    columns, output, budget = {}, [], _Budget()
-    for number, record in _records(text):
+    return _json_rows(_records(text), _Budget())
+
+
+def _reserve_padding(count):
+    """Charge implied blank cells before materializing a rectangular table."""
+    limits = _limits.get()
+    if limits:
+        limits[1] -= count
+        _check(limits[1] >= 0, SIZE)
+
+
+def _json_rows(records, budget):
+    """One table of flat JSON records, sharing the document expansion budget."""
+    columns, output = {}, []
+    start = budget.cells
+    for number, record in records:
         _check(isinstance(record, dict) and record, FLAT)
         for key in record:
             _check(key.strip(), FLAT)
             columns.setdefault(key, len(columns))
         _check(len(columns) <= MAX_COLUMNS and
-               (len(output) + 2) * len(columns) <= MAX_CELLS, SIZE)
+               start + (len(output) + 2) * len(columns) <= MAX_CELLS, SIZE)
         cells = [''] * len(columns)
         for key, value in record.items():
             _check(value is None or isinstance(value, (str, bool)), FLAT)
@@ -255,10 +269,9 @@ def _json(text):
         budget.add(output, number, cells)
     # Late keys widen earlier records. Count their implied blank cells
     # against the shared request limit before materializing padding.
-    limits = _limits.get()
-    if limits:
-        limits[1] -= len(output) * len(columns) - budget.cells
-        _check(limits[1] >= 0, SIZE)
+    padding = len(output) * len(columns) - (budget.cells - start)
+    _reserve_padding(padding)
+    budget.cells += padding
     for n, (_, row) in enumerate(output):
         if not n % 2048:
             checkpoint()
@@ -586,6 +599,7 @@ def _sheet(archive, name, budget, shared, styles, mac, title):
     _check(found)
     # A closed role can veto an unkeyed join. Never export the title or
     # treat its contents as proof of an invoice identity.
+    rows.tab_title = title
     rows.tab_words = frozenset(re.findall('[A-Z]+', title.upper()))
     rows.tab_role = {
         'summary':'summary','invoice summary':'summary','invoice':'summary','statement':'summary',
