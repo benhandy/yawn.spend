@@ -107,6 +107,10 @@ def extract(raw):
         records = list(tables._records(text, depth=8))
     except (ValueError, RecursionError):
         return None  # the ordinary decoder applies stricter limits
+    from . import classified_records
+    classified = classified_records.extract(records)
+    if classified is not None:
+        return classified
     events = (statement_pages.normalize(records) or item_links.normalize(records)
               or bill_events.normalize(records))
     if not events and not any(isinstance(obj, dict) and any(
