@@ -112,6 +112,15 @@ _HOLD = re.compile(
 _PUNCTUATION = str.maketrans({char: ' ' for char in ',“”‘’"\'–—()&'})
 
 
+def service_text(text):
+    # Preserve accented product names without losing foreign currency
+    # symbols, unsupported scripts or instructions in the same cell.
+    text = text.lower().translate(_PUNCTUATION)
+    if not text.isascii():
+        text = ''.join(c for c in unicodedata.normalize('NFD', text) if not unicodedata.combining(c))
+    return ' '.join(text.split())
+
+
 def category(description: str, currency: str) -> str:
     """Return a candidate line role. Empty means the line needs review."""
     if currency not in charges.SUPPORTED or len(description) > 512:
@@ -123,12 +132,7 @@ def category(description: str, currency: str) -> str:
         return 'credit'
     if _DISCOUNT.fullmatch(text):
         return 'discount'
-    # Preserve accented product names without losing foreign currency
-    # symbols, unsupported scripts or instructions in the same cell.
-    text = text.translate(_PUNCTUATION)
-    if not text.isascii():
-        text = ''.join(c for c in unicodedata.normalize('NFD', text) if not unicodedata.combining(c))
-    text = ' '.join(text.split())
+    text = service_text(text)
     role = 'charge'
     if text.endswith(' reversal'):
         text, role = text.removesuffix(' reversal'), 'reversal'

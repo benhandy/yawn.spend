@@ -132,6 +132,11 @@ class Normalization(TestCase):
         for old,new in ((b'Inference',b'Output tokens'), (b'million',b'thousand'),
                         (b'400000',b'40000'), (b'Input tokens',b'Requests')):
             self.assertFalse(preview(raw.replace(old,new))['trust']['checkedBalance'])
+        for service in ('Output tokens — API', 'Output tokens (Bogotá)'):
+            self.assertFalse(preview(raw.replace(b'Inference',service.encode()))['ready'])
+        cached = raw.replace(b'Input tokens',b'Cached input tokens')
+        for service in (b'Uncached input tokens', b'Non-cached input tokens'):
+            self.assertFalse(preview(cached.replace(b'Inference',service))['ready'])
         self.assertFalse(preview(b'Invoice,Model,Input tokens,Output tokens,Date\nI,X,12,37,2026-02-01')['ready'])
 
     def test_payment_scope_and_missing_balance(self):

@@ -193,14 +193,17 @@ def _item(row, code, style, category):
         name = next(iter(qtys))
         rate, basis = UNIT[name]
         require(rate in row, 'Check the number of units covered by the price.')
+        meter = key(meanings.service_text(service.text))
         if basis != 1:
             incompatible = 'request|seat|licen[cs]e' if name == 'quantity_tokens' else 'token|seat|licen[cs]e'
-            require(not re.search(incompatible,service.text,re.I), 'The item and price use different units.')
+            require(not re.search(incompatible,meter), 'The item and price use different units.')
         q, p = row[name], row[rate]
-        meter = key(service.text)
         if q.heading in {'seats','seatcount','licensecount'}:
             require(not re.search('token|request|api|inference',meter), 'Match seats to a license price.')
         if name == 'quantity_tokens':
+            if 'uncached' in meter or 'noncached' in meter:
+                require('cached' not in q.heading, 'Check cached and uncached usage separately.')
+                meter = meter.replace('uncached','').replace('noncached','')
             for qualifier in ('input','output','cached','reasoning'):
                 if qualifier in meter:
                     require(qualifier in q.heading, 'Match the token type to the item and price.')
