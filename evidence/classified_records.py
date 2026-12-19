@@ -17,11 +17,11 @@ _EVENTS = (_HEAD | _DOC | {'issued', 'meta', 'account'},
            _TAIL | {'closed', 'total'})
 
 
-def _candidate(obj):
+def _candidate(obj, discriminator=None):
     # The decoder already bounds depth. Inspect unknown containers too so an
     # unsupported wrapper around classified items cannot fall through silently.
     if isinstance(obj, dict):
-        if classified.candidate(list(obj)):
+        if classified.candidate([k for k in obj if k != discriminator]):
             return True
         obj = obj.values()
     elif not isinstance(obj, list):
@@ -138,7 +138,13 @@ def _stream(records, fields):
 
 
 def extract(records):
-    if not any(_candidate(obj) for _, obj in records):
+    # A stream's discriminator (for example type=line) describes a
+    # record, not the financial category of the line inside it.
+    discriminator = None
+    if len(records) > 1 and isinstance(records[0][1], dict):
+        discriminator = next((k for k, v in records[0][1].items()
+                              if key(k) in _TAG and isinstance(v, str) and key(v) in _EVENTS[0]), None)
+    if not any(_candidate(obj, discriminator) for _, obj in records):
         return None
     fields, headers, rows = [], [], []
     optional = None

@@ -118,3 +118,26 @@ class CategorizedInvoiceTest(unittest.TestCase):
         self.assertIn('Counted once', str(valid['items']))
         self.held(load(identity,'R1'))
         self.held(load(['Invoice number','wrong'],'R2'))
+
+    def test_exclusions_and_unrecognized_rates(self):
+        for name in ('Compute (excluded)', 'NOT BILLABLE', 'No charge'):
+            self.held(check(dict(DOC, items=[dict(ITEM,Description=name),REBATE,TAX])))
+        for name in ('VAT 10％', 'GST 7 per cent', 'Tax 6 pct', 'Tax 6 percent'):
+            self.held(check(dict(DOC, items=[ITEM,REBATE,dict(TAX,Description=name)])))
+
+    def test_receipt_cannot_turn_a_statement_into_an_invoice(self):
+        invoice = [list(pair) for pair in HEADER.items()] + [list(ITEM), list(ITEM.values()),
+                  ['Invoice total','100'],['Payment received','30'],['Amount due','70']]
+        receipts = [['Invoice number','I1'],['Receipt ID','Posted','Payment amount'],
+                    ['R1','2026-01-10','30']]
+        for sheet in (invoice, receipts):
+            row = next(r for r in sheet if r[0] == 'Invoice number')
+            row[0] = 'Statement number'
+            self.held(review([workbook({'Bill':invoice, 'Receipts':receipts})])[0])
+            row[0] = 'Invoice number'
+
+    def test_stream_type_is_not_a_charge_category(self):
+        packet = [{'type':'header','invoiceNumber':'I2','currencyCode':'USD'},
+                  {'type':'line','itemDescription':'Compute','quantity':2,'unitCost':'3','lineAmount':'6'},
+                  {'type':'summary','subtotal':'6','balanceForward':'5','paymentsReceived':'1','amountDue':'10'}]
+        self.assertEqual(review(['\n'.join(map(json.dumps,packet)).encode()])[0]['due'],'10')

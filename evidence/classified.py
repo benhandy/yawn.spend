@@ -4,6 +4,7 @@ Adapters preserve source positions. Classification proposes roles, never amounts
 Only settlement.py can return a checked balance.
 """
 import re
+import unicodedata
 
 from . import folio, tables
 from .charges import SUPPORTED, require
@@ -86,8 +87,10 @@ def _controls(doc, fields):
         seen.add(role)
         keys.add(folio.key(label))
     require({'invoice', 'internal'} & seen and 'currency' in seen, _OWNER)
-    require('prior' in seen or keys & {'invoice', 'invoicenumber', 'invoiceno', 'invoiceid',
-                                      'taxinvoice', 'taxinvoiceno', 'internalinvoiceid'},
+    explicit = {'invoice', 'invoicenumber', 'invoiceno', 'invoiceid', 'taxinvoice',
+                'taxinvoiceno', 'internalinvoiceid'}
+    require('prior' in seen or all(folio.key(label) in explicit for label, _, _ in fields
+                                  if control(label) in ('invoice', 'internal')),
             'Identify the invoice or supply the account opening balance.')
     require('closingbalance' not in keys or 'prior' in seen,
             'An account closing balance needs opening history.')
@@ -134,7 +137,10 @@ def build(fields, headers, rows):
         kind = _KINDS.get(folio.key(value))
         require(kind, f'{loc}. Identify this row as a charge, tax or credit.')
         row['kind'] = kind, loc
-        text = row['description'][0]
+        text = unicodedata.normalize('NFKC', row['description'][0])
+        require(not re.search(r'exclud|not[ -]*(?:billable|charged|included)|non[ -]*billable|'
+                              r'no[ -]*charge|write[ -]*off|waived|pending|unbilled', text, re.I),
+                f'{loc}. Confirm which charges are included before checking this bill.')
         require(not (_INACTIVE.search(text) or _ACCOUNT.search(text)),
                 f'{loc}. Keep account activity separate from current items.')
         if 'asset' in row:
@@ -204,7 +210,7 @@ def extract(sheets):
     for sheet, data in sheets:
         if sheet != source and _receipts(receipts, sheet, data):
             owners.add(sheet)
-            fields.append(('Invoice number', *receipts.fields[-1][1:]))
+            fields.append((data[0][1][0], *receipts.fields[-1][1:]))
             continue
         active = False
         for number, cells in data:

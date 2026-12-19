@@ -197,7 +197,8 @@ def _item_tax(doc, rows, subtotal, code, notes):
     taxes = [(line['description'][0], values[2], line['amount'][1])
              for line, values in zip(doc.lines, rows) if line['kind'][0] == 'tax']
     for text, amount, loc in taxes:
-        if '%' not in text:
+        text = unicodedata.normalize('NFKC', text)
+        if re.fullmatch(r'(?:sales )?(?:tax|vat|gst|hst)', text, re.I):
             continue
         rate = re.fullmatch(r'(?:sales )?(?:tax|vat|gst|hst)\s+(\d{1,3})(?:\.(\d{1,5}))?\s*%', text, re.I)
         require(rate and len(taxes) == 1 and subtotal >= 0,
