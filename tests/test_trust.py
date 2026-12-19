@@ -41,3 +41,20 @@ class TrustTests(unittest.TestCase):
         for extra in [dict(ready=False),dict(reconciled=False),dict(conflict='product'),
                       dict(due_authority='printed only'),dict(items=[{'question':{'key':'numbers'}}])]:
             self.assertFalse(classify(dict(base,due='0',**extra))['checkedBalance'])
+
+    def test_unhandled_evidence_cannot_be_dropped(self):
+        for extra in ('Payment applied to invoice','Unapplied payment','Opening debt','Disputed',
+                      'Dispute','chargeBack','accountBalance'):
+            raw = (f'Invoice ID,Description,Currency,Amount,{extra}\n'
+                   'B12,Compute,USD,20,Yes\nB12,Total,USD,20,\n'
+                   'B12,Payment received,USD,-5,B11\nB12,Balance due,USD,15,').encode()
+            view, doc = review([raw])
+            self.assertFalse(view['trust']['checkedBalance'], extra)
+            self.assertNotIn('due',view)
+            self.assertIsNone(doc)
+
+    def test_dispute_without_inclusion_needs_evidence(self):
+        raw = b'Item,Currency,Amount,Status\nCompute,USD,10,Disputed\nTotal,USD,10,\nAmount due,USD,10,'
+        v = review([raw])[0]
+        self.assertIn('disput',v['items'][0]['error'].lower())
+        self.assertFalse(v['ready'])

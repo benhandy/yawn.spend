@@ -224,7 +224,10 @@ def _check_columns(headers, fields, amounts):
                 'feeincludedinamount','feesincludedinamount','taxincludedinamount',
                 'invoicetotal','totalinvoiced'}:
             continue
-        if (_UNKNOWN_AMOUNT.search(_words(heading)) or re.search(
+        if re.search('disput|contest|chargeback', field):
+            raise tables.Invalid(f'Check dispute details in column {c.letter(i)} with the issuer before using the balance.')
+        if (re.search('payment|unapplied|debt|arrears|outstanding|remittance|refund|prepaid|balance|writeoff', field)
+                or _UNKNOWN_AMOUNT.search(_words(heading)) or re.search(
                 r'\b(?:fees?|tax|surcharge|adjustments?|discounts?|rebates?)\b', _words(heading))
                 or field in {
                 'credit','creditsapplied','discount','tax','vat','fee','fees','rebate','adjustment',

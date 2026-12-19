@@ -23,9 +23,9 @@ def classify(view):
         state = 'verified'
     elif checked or 'partial' in view or 'total' in view or view.get('lines_checked'):
         state = 'partial'
-    elif errors & {tables.VALUES, tables.SIZE}:
+    elif errors & {tables.VALUES, tables.SIZE, tables.VISIBLE}:
         state = 'invalid'
-    elif errors & {tables.FLAT, tables.FORMAT}:
+    elif errors & {tables.FLAT, tables.FORMAT, tables.CELL, tables.MERGE}:
         state = 'unsupported'
     else:
         state = 'insufficient'
