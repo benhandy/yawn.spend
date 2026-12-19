@@ -1,0 +1,5 @@
+Invoice ID,Currency,Invoice total,Amount paid,Amount due,Line number,Description,Amount,Disputed
+L-82,USD,1650,470,1180,1,Text inference,1260,no
+L-82,USD,1650,470,1180,2,Vector search,400,yes
+L-82,USD,1650,470,1180,3,Volume discount,-160,no
+L-82,USD,1650,470,1180,4,VAT 10%,150,no
