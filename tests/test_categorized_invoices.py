@@ -82,3 +82,17 @@ class CategorizedInvoiceTest(unittest.TestCase):
     def test_stale_or_wrong_answers_do_not_repair_bad_arithmetic(self):
         self.held(check(dict(DOC,summary={**SUMMARY,'Amount due':'65'}),
                         choices={'0':{'numbers':'dot'}}))
+
+    def test_wrong_percentage_even_when_totals_balance(self):
+        for rate in ('Sales tax 4%', 'VAT 5% + 1%', 'Tax 0%'):
+            self.held(check(dict(DOC, items=[ITEM, REBATE, dict(TAX,Description=rate)])))
+
+    def test_ambiguous_scale_is_checked_under_each_reading(self):
+        item = dict(ITEM, Rate='50,000', **{'Line total':'100,000'})
+        summary = {'Invoice total':'100,000','Paid to date':'30,000','Amount due':'70,000'}
+        packet = dict(DOC, items=[item], summary=summary)
+        self.assertEqual(check(packet)['items'][0]['question']['key'], 'numbers')
+        for style, due in [('dot','70000'), ('comma','70')]:
+            self.assertEqual(check(packet, choices={'0':{'numbers':style}})['due'], due)
+        summary['Amount due'] = '71,000'
+        self.held(check(packet, choices={'0':{'numbers':'dot'}}))

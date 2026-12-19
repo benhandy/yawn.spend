@@ -188,6 +188,33 @@ def _read(doc, fields, style):
     return adjustments.get('billed',subtotal), prior, paid, due, rows, disputes, subtotal, adjustments, receipts, credit
 
 
+def _item_tax(doc, rows, subtotal, code, notes):
+    """Tax extensions stay separate from the pre-tax subtotal.
+
+    A single printed percentage must reproduce tax on that base to the
+    nearest currency unit. Different tax bases need explicit evidence.
+    """
+    taxes = [(line['description'][0], values[2], line['amount'][1])
+             for line, values in zip(doc.lines, rows) if line['kind'][0] == 'tax']
+    for text, amount, loc in taxes:
+        if '%' not in text:
+            continue
+        rate = re.fullmatch(r'(?:sales )?(?:tax|vat|gst|hst)\s+(\d{1,3})(?:\.(\d{1,5}))?\s*%', text, re.I)
+        require(rate and len(taxes) == 1 and subtotal >= 0,
+                f'{loc}. Ask the issuer which charges are taxable.')
+        digits = rate[2] or ''
+        numerator = int(rate[1] + digits)
+        denominator = 100 * 10 ** len(digits)
+        unit = SCALE // (1 if code in ZERO else 1000 if code in THREE else 100)
+        multiple, rem = divmod(subtotal * numerator, denominator * unit)
+        rounded = (multiple + int(2 * rem >= denominator * unit)) * unit
+        if amount != rounded:
+            raise Mismatch('billed', f'{loc}. The tax rate does not reproduce the printed tax. '
+                           'Confirm the taxable subtotal and rounding with the issuer.')
+        notes.append(f'{loc} · Rate checked on the pre-tax subtotal, rounded to the nearest minor unit (half up).')
+    return sum(amount for _, amount, _ in taxes)
+
+
 def _check(doc, fields, values):
     subtotal, prior, paid, due, rows, disputes, printed_lines, adjustments, receipts, credit = values
     code = fields['currency'][0]
@@ -270,7 +297,7 @@ def _check(doc, fields, values):
     # amounts enter the invoice once, after the pre-tax subtotal.
     item_tax = 0
     if doc.classified:
-        item_tax = sum(row[2] for line, row in zip(doc.lines, rows) if line['kind'][0] == 'tax')
+        item_tax = _item_tax(doc, rows, printed_lines, code, notes)
         if item_tax:
             notes.append(f'Tax in the items {show(item_tax)} · Added once after the subtotal.')
     if doc.classified:
@@ -414,6 +441,8 @@ def review(doc, choices, item, workspace):
                       + (f' Separate credit {_show(credit,code)}.' if credit is not None else '')
                       + ' Only this invoice was checked.')
             notes.append('The payment is shown in this invoice’s totals. Account history was not verified.')
+        if doc.blank_status and not disputes:
+            detail += ' Some item statuses are blank.'
     if any('Worksheet precision:' in note for note in notes):
         detail += ' Check the worksheet rounding in the evidence.'
     if disputes:
