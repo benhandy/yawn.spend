@@ -302,6 +302,8 @@ def _body(data, first, originals, fields, notes, named):
                 word = _words(label)
                 if len(words) < 128 and len(label) <= 64:
                     words[label] = word
+            if state and _words(state) in {'disputed', 'under dispute', 'contested'}:
+                raise tables.Invalid(f'Row {row} is disputed. Ask the issuer if the charge is included in the total.')
             c.require(word not in _BLOCKED and (not state or _words(state) not in _BLOCKED),
                       f'Row {row} may be provisional or canceled. Export final charges only.')
             if word in _LABEL:
@@ -349,6 +351,58 @@ def _repeated_total(fields, amounts, data, notes):
     return data + [(data[0][0], control)]
 
 
+def _signed_labels(sheet, headers):
+    """A product name can carry row roles only in a closed posting table.
+
+    The column is never evidence of invoice identity or payment ownership.
+    Require the settlement labels themselves, in order, beside signed money.
+    The ordinary reader still validates all numbers and both equations.
+    """
+    if len(headers) != 3 or len(sheet) < 4:
+        return headers
+    fields = [_words(v) for v in headers]
+    names = [i for i, k in enumerate(fields) if k in ('sku name', 'product name', 'service name')]
+    money = [i for i, k in enumerate(fields) if k in ('billed amount', 'line amount', 'line total', 'amount')]
+    if len(names) != 1 or len(money) != 1 or 'currency' not in fields:
+        return headers
+    index, currency = names[0], fields.index('currency')
+    if not any(index < len(row) and _words(row[index]) in ('amount due', 'balance due', 'total due')
+               for _, row in sheet[-3:]):
+        return headers
+    from .regions import posting_role
+    close = []
+    code = None
+    for row, cells in sheet[1:]:
+        tables.checkpoint()
+        c.require(len(cells) == 3 and all(v.strip() for v in cells), _UNSUPPORTED)
+        code = code or cells[currency].strip().upper()
+        c.require(cells[currency].strip().upper() == code, _UNSUPPORTED)
+        text = cells[index].strip()
+        label = _words(text)
+        if label in ('invoice total', 'total charges', 'total', 'new charges'):
+            close.append('total')
+        elif label in ('amount due', 'balance due', 'total due'):
+            close.append('due')
+        elif label == 'payment received':
+            close.append('payment')
+        else:
+            c.require(not close, _UNSUPPORTED)
+            role = posting_role(text, code, f'Row {row}')
+            amount = cells[money[0]].strip()
+            c.require(re.fullmatch(r'-?[0-9][0-9.,]*', amount) and
+                      (amount.startswith('-') == (role == 'credit') or re.fullmatch(r'0([.,]0+)?', amount)),
+                      f'Row {row}. Supply signed charges, taxes and credits.')
+            # The ordinary ledger must agree on the sign and financial role.
+            category = c.kind(text, False)
+            c.require(category in {'charge': ('service', 'fixed', 'setup'), 'tax': ('tax',),
+                                   'credit': ('credit', 'discount')}[role], _UNSUPPORTED)
+        c.require(len(close) <= 3, _UNSUPPORTED)
+    c.require(close in (['total', 'due'], ['total', 'payment', 'due']), _UNSUPPORTED)
+    renamed = headers.copy()
+    renamed[index] = 'description'
+    return renamed
+
+
 def prepare(sheet, *, multi=False):
     """Return a billing sheet and public notes, keeping the original coordinates."""
     for pos, (row, cells) in enumerate(sheet[:25]):
@@ -360,6 +414,8 @@ def prepare(sheet, *, multi=False):
         simple, order = date_order(cells)
         headers = cells if named else _rename(simple, multi)
         last = pos
+        if not named and not multi and not pos:
+            headers = _signed_labels(sheet, headers)
         if not named:
             for depth in (3, 2):
                 if pos + depth >= len(sheet) or sheet[pos+depth-1][0] != row + depth - 1:
