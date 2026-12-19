@@ -66,7 +66,7 @@ def bill(package, rule):
         return dict(missing, headline='Check the number format',
                     detail='The amounts depend on how the numbers are read.',
                     action='Open the original in Workspace and confirm the decimal mark against a known price.')
-    if not (view['ready'] or 'partial' in view) or 'total' not in line:
+    if not (view['trust']['reviewable'] or 'partial' in view) or 'total' not in line:
         return missing
     if line.get('from_date') and line.get('to_date'):
         check(package['period'] + '-01' <= line['from_date'] <= line['to_date'] <= package['through'])
@@ -75,7 +75,7 @@ def bill(package, rule):
         return missing
     unit, amount = line['currency'], line['total']
     gap = view.get('residual')
-    settled = bool(view.get('reconciled')) and gap is None and view['ready']
+    settled = view['trust']['checkedCharges']
     status = 'checked' if settled else 'disputed' if gap is not None else 'reported'
     metric = 'charges' if settled else 'lines'
     metrics = {metric:dict(value=amount,unit=unit,authority='checked' if settled else 'supplied lines')}
@@ -100,7 +100,7 @@ def bill(package, rule):
         status = 'partial'
     elif settled:
         detail = 'The charge lines agree with the printed statement.'
-        if 'due' in view:
+        if view['trust']['checkedBalance']:
             metrics['due'] = dict(value=view['due'],unit=unit,authority='checked payable')
             rows = [dict(label=r['label'], value=r['amount']) for r in view['bridge']]
             detail = view['detail']

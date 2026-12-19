@@ -458,6 +458,15 @@ def review(doc, choices, item, workspace):
                   facts=['The balance is a statement amount. Payment is not authorized.'])
     if credit is not None:
         result['bridge'].insert(-1, dict(label='Credits subtracted', amount=_show(-credit, code)))
+    result['_evidence'] = dict(
+        dispute='disputed' if disputes else 'unknown' if doc.blank_status else
+                'undisputed' if doc.status_column else 'not_disclosed',
+        invoice='reported', account='reported' if 'account' in fields else 'unknown',
+        period='reported' if 'period' in fields or {'start','end'} <= fields.keys() else 'unknown',
+        payments='checked' if paid is not None else 'unknown',
+        credits='checked' if credit is not None or any(r.get('kind', ('',))[0] == 'credit' for r in doc.lines) else 'unknown',
+        tax='checked' if 'tax' in fields or any(r.get('kind', ('',))[0] == 'tax' for r in doc.lines) else 'unknown',
+        allocation='reported' if any('allocation' in r for r in doc.lines) else 'unknown')
     if doc.register:
         notes.append('Posted credits and payments reduce the balance. Parentheses indicate negative amounts.')
     if prior is None:

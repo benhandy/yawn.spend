@@ -122,7 +122,7 @@ def _controls(doc, fields):
 def build(fields, headers, rows):
     schema = roles(headers)
     require(_REQUIRED <= set(schema) and all(schema) and len(schema) == len(set(schema)), _SCHEMA)
-    doc = folio.Document(classified=True)
+    doc = folio.Document(classified=True, status_column='status' in schema)
     for cells in rows:
         tables.checkpoint()
         require(len(cells) == len(schema), _SCHEMA)

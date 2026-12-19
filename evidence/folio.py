@@ -10,6 +10,7 @@ class Document:
     register: bool = False
     classified: bool = False
     blank_status: bool = False
+    status_column: bool = False
     receipts: list[tuple[str, str]] = factory(default_factory=list)
     dispute_ids: list[tuple[str, str, str]] = factory(default_factory=list)
     fields: list[tuple[str, str, str]] = factory(default_factory=list)

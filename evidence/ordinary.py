@@ -864,6 +864,14 @@ def _compare(result, bills):
 
 
 def review(files, choices=None, memory=None, *, original=None, saved=None, crosswalk=None, workspace_scope=None):
+    from .trust import classify
+    view, follow = _review(files, choices, memory, original=original, saved=saved,
+                           crosswalk=crosswalk, workspace_scope=workspace_scope)
+    view['trust'] = classify(view)
+    return view, follow if view['trust']['checkedCharges'] else None
+
+
+def _review(files, choices, memory, *, original, saved, crosswalk, workspace_scope):
     """Return only safe claims plus a private document for the existing comparison gate."""
     require(0 < len(files) <= 12 and sum(map(len,files)) <= tables.MAX_BYTES, 'Use up to 12 files, 16 MB combined.')
     choices, memory = choices or {}, memory or {}
@@ -893,6 +901,7 @@ def review(files, choices=None, memory=None, *, original=None, saved=None, cross
                 item.update(role='File', notes=[])
             item.setdefault('error', str(e))
             if 'checked_lines' in item:
+                result['lines_checked'] = True
                 result.update(title='Charges checked.', detail=item.pop('checked_lines'))
             from .settlement import Mismatch
             if isinstance(e, Mismatch):
@@ -948,7 +957,7 @@ def review(files, choices=None, memory=None, *, original=None, saved=None, cross
         raise Invalid('Add a bill or operational records.')
     if not attachments:
         return result, None
-    if (len(bills) == 1 and len(bills[0]['groups']) == 1
+    if (result.get('reconciled') is True and len(bills) == 1 and len(bills[0]['groups']) == 1
             and not bills[0].get('joined') and not any('account' in g for g in bills[0]['groups'].values())):
         attachments['invoice'] = bills[0]['rows']
     op, follow = operational.assess(attachments, original, saved, reconciled=result.get('reconciled'))
