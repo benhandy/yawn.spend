@@ -42,7 +42,8 @@ _FIELDS = {
                         'outputtokens', 'cachedinputtokens', 'reasoningtokens'),
     'quantity_requests': ('requests', 'requestcount', 'requestquantity', 'apirequests'),
     'total': ('invoicetotal', 'totalinvoiced', 'totalinvoiceamount', 'invoicetotalamount'),
-    'paid': ('amountpaid', 'paidamount', 'paid', 'invoicepaidamount', 'amountpaidonthisinvoice',
+    'paid': ('amountpaid', 'paidamount', 'paid'),
+    'invoice_paid': ('invoicepaidamount', 'amountpaidonthisinvoice',
              'paymentappliedtothisinvoice', 'paymentsappliedtothisinvoice', 'paidonthisinvoice'),
     'opening': ('openingbalance', 'beginningbalance', 'previousbalance', 'priorbalance',
                 'balanceforward', 'balancebroughtforward'),
@@ -101,7 +102,9 @@ _SEATS = re.compile(r'(?:ai )?workspace (?:(?:annual|monthly|subscription) )?(?:
 # Additional exclusions for untyped service labels. The posting reader
 # already checks currency codes, payment/control labels and unsafe units.
 _HOLD = re.compile(
-    r'\b(?:no|not|less|hold|duplicate|missing|ignore|omitted|included|includes|including|'
+    r'\b(?:no|not|less|hold|deleted|received|already|review|informational|memo|rejected|disallowed|'
+    r'tbd|unknown|true|false|nonpayable|deducted|subtracted|remitted|[x]?[0-9]+[a-z]{3}|'
+    r'appeal|comped|forgiven|amounts|unconfirmed|removed|contingent|complimentary|duplicate|missing|ignore|omitted|included|includes|including|'
     r'proposed|projection|tentative|deferred|quotation|unsettled|settled|settlement|payable|pay|'
     r'remittance|reimbursement|allocation|rollover|remaining|allowance|rounding|only|'
     r'dollars?|euros?|pounds?|yen|yuan|francs?|rmb|pence|paise|pennies|hundreds?|billions?|'
@@ -131,6 +134,9 @@ def category(description: str, currency: str) -> str:
         text, role = text.removesuffix(' reversal'), 'reversal'
     if text == 'tokens' or _SEATS.fullmatch(text):
         return role
+    if any(len(w) == 4 and w[0] in 'KMB' and w[1:] in charges.SUPPORTED
+           for w in re.findall(r'[A-Z]+', text.upper())):
+        return ''
     if text == currency.lower() or _HOLD.search(re.sub(r'[._-]', ' ', text)):
         return ''
     try:

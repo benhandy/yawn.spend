@@ -56,6 +56,21 @@ _limits = ContextVar('table_budget', default=None)
 
 
 @contextmanager
+def probe():
+    """Only debit a speculative reader's expansion if its table is retained."""
+    limits = _limits.get()
+    trial = limits.copy() if limits else None
+    token = _limits.set(trial)
+    def retain():
+        if limits:
+            limits[1:] = trial[1:]
+    try:
+        yield retain
+    finally:
+        _limits.reset(token)
+
+
+@contextmanager
 def limited(seconds=20):
     """Share a cooperative deadline and expanded cell budget across one request."""
     token = _limits.set([monotonic() + seconds, MAX_CELLS, 32_000_000])

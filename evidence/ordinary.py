@@ -355,9 +355,19 @@ def _confirm_schedule(raw, doc, choices, view, item):
 
 def _parse(raw, choices, memory, item, *, standalone=False, crosswalk=None, workspace_scope=None):
     from . import classified, posted_register, regions, settlement, structured_bill
-    doc = structured_bill.extract(raw)
+    structured = raw[:256].lstrip(b' \r\n\t\xef\xbb\xbf').startswith((b'{', b'['))
+    sheets = None if structured else tables.read(raw)
+    if standalone and crosswalk is None and workspace_scope is None:
+        from . import normalize
+        with tables.probe() as retain:
+            result = normalize.review(raw, sheets, choices, item)
+            if result:
+                retain()
+                return result
+    doc = structured_bill.extract(raw) if structured else None
     if doc is None:
-        sheets = tables.read(raw)
+        if sheets is None:
+            sheets = tables.read(raw)
         if standalone and crosswalk is None and workspace_scope is None and regions.interest(sheets):
             from .bundles import choose
             selected = choose(sheets, raw, choices, item)
@@ -1053,4 +1063,7 @@ def _review(files, choices, memory, *, original, saved, crosswalk, workspace_sco
     result['operation'] = op
     if not bills and not costs:
         result.update(title='Records only.', detail='No charges included.')
+        if set(attachments) == {'usage'}:
+            result.update(ready=False, title='Usage only.',
+                          detail='Add itemized charges or the agreed unit prices to check spending.')
     return result, follow
