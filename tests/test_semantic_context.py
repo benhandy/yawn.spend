@@ -69,7 +69,7 @@ class SemanticContextTest(unittest.TestCase):
     def test_inline_qualifiers_override_balanced_amounts(self):
         for qualifier in ('no charge', 'usd', 'in thousands', 'per 1000 requests', 'paid',
                           'written off', 'not due', 'invoice #A-13', 'free', 'per seat',
-                          'in cents', 'in micros', 'in cent', 'prior month', 'pending', 'in JpY', 'under review - excluded'):
+                          'no cost', 'non-chargeable', 'do not pay', 'in 1000s', 'in cents', 'in micros', 'in cent', 'prior month', 'pending', 'in JpY', 'under review - excluded'):
             with self.subTest(qualifier=qualifier):
                 label = 'Seat ' + qualifier
                 self.held(REGISTER.replace(b'Search', label.encode()))
@@ -107,6 +107,9 @@ class SemanticContextTest(unittest.TestCase):
             body = raw.replace(b'Product name', heading)
             view = read(body)
             self.assertEqual((view['total'], view['due']), ('7', '5'))
+            self.held(body.replace(b'Storage,8', b'Storage,4\nGBP,STORAGE,4'))
+            for other in (b'Unapplied cash', b'Chargeback', b'Carried debt', b'Cash applied'):
+                self.held(body.replace(b'Storage', other))
             self.held(body.replace(b'Storage', b'Storage written off'))
             self.held(body.replace(b'Storage', b'Storage eur'))
             self.held(body.replace(b'Service credit', b'Subscription'))
@@ -121,6 +124,11 @@ class SemanticContextTest(unittest.TestCase):
         self.assertEqual(read(raw)['due'], '1')
         self.assertEqual(read(raw.replace(b'Tokens,Price per million tokens', b'Requests,Cost per request')
                              .replace(b'250000,4', b'4,0.25'))['due'], '1')
+        for text in (b'Compute no charge', b'Compute EUR', b'Compute in cents',
+                     b'Compute (excluded)', b'Compute per request', b'Compute per thousand tokens'):
+            self.held(raw.replace(b'Search', text))
+        self.held(raw.replace(b'250000,4', b'0.5,2000000'))
+        self.held(raw.replace(b'250000,4', b'-250000,-4'))
         self.held(raw.replace(b'Tokens', b'Requests'))
         self.held(raw.replace(b'million', b'thousand'))
         self.held(raw.replace(b'250000,4', b'250000,4.000000000001'))

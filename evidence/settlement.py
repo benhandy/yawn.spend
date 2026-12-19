@@ -245,6 +245,10 @@ def _check(doc, fields, values):
             unkeyed.add(fingerprint)
         adjusted.extend(row[k] for k in ('rate', 'amount') if k in row and _worksheet_tail(row[k][0]))
         label = re.sub('[^a-z]', '', unicodedata.normalize('NFKD', row['description'][0]).casefold())
+        if 'meter' in row:
+            from .regions import posting_role
+            require(qty >= 0 and qty % SCALE == 0 and rate >= 0 and posting_role(row['description'][0], code, loc) == 'charge',
+                    f'{loc}. Check the metered quantity, price and description.')
         if doc.classified:
             require(qty > 0, f'{loc}. Use positive quantities and signed prices.')
         if doc.classified and 'metered_credits' in row:

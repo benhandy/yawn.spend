@@ -177,7 +177,7 @@ def _header(cells):
                     or (scale and not unit.endswith('s'))):
                 return None
             roles[labels.index(quantity)] = 'qty'
-            roles[i] = 'rate' if not scale else 'rate:' + ('1000' if scale == 'thousand' else '1000000')
+            roles[i] = 'rate:' + {None:'1', 'thousand':'1000', 'million':'1000000'}[scale]
     if labels.count('sku') == 1 and roles.count('description') == 2:
         roles[labels.index('sku')] = 'asset'
     for unit, rate in _METER.items():
@@ -200,6 +200,7 @@ def _line(doc, entries):
         if role.startswith('rate:'):
             role, divisor = role.split(':')
             record['basis'] = divisor, loc
+            record['meter'] = 'count', loc
         if role == 'service_date':
             try:
                 if date.fromisoformat(value).isoformat() != value:
@@ -453,7 +454,7 @@ def posting_role(text, code, loc):
     require(re.fullmatch(r'[a-zA-Z][a-zA-Z0-9 ._-]*', text) and not re.search(
         r'exclud|waiv|nonbillable|notbill|notcharg|nocharge|notinclud|writeoff|writtenoff|unbilled|'
         r'revers|prepaid|deposit|receipt|account|carryforward|prior|previous|invoice|statement|'
-        r'paid|notdue|outstanding|cancell?ed|provisional|rejected|estimate|void|'
+        r'nocost|nonchargeable|donotpay|in[0-9]+s|cash|carried|debt|applied|chargeback|arrears|paid|notdue|outstanding|cancell?ed|provisional|rejected|estimate|void|'
         r'disput|contest|draft|supersed|partial|pending|freeofcharge|nobill|notowed|'
         r'cents?|micros?|minorunit|thousand|million|microunit|perrequest|pertoken|per[0-9]', label)
         and not re.search(r'\b(?:per|free|sample|preview|inactive|unposted|rate|price|qty|quantity|due|'

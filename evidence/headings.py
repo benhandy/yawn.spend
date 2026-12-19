@@ -226,7 +226,8 @@ def _check_columns(headers, fields, amounts):
             continue
         if re.search('disput|contest|chargeback', field):
             raise tables.Invalid(f'Check dispute details in column {c.letter(i)} with the issuer before using the balance.')
-        if (re.search('payment|unapplied|debt|arrears|outstanding|remittance|refund|prepaid|balance|writeoff', field)
+        if (re.search(r'payment|paid|applied|debt|arrears|outstanding|remittance|refund|balance|'
+                      r'writ(?:e|ten)off|receipt|creditappl|credit$|chargeback|excluded|billable|cancell?ed', field)
                 or _UNKNOWN_AMOUNT.search(_words(heading)) or re.search(
                 r'\b(?:fees?|tax|surcharge|adjustments?|discounts?|rebates?)\b', _words(heading))
                 or field in {
@@ -374,6 +375,7 @@ def _signed_labels(sheet, headers):
         return headers
     from .regions import posting_role
     close = []
+    descriptions = set()
     code = None
     for row, cells in sheet[1:]:
         tables.checkpoint()
@@ -390,6 +392,8 @@ def _signed_labels(sheet, headers):
             close.append('payment')
         else:
             c.require(not close, _UNSUPPORTED)
+            c.require(label not in descriptions, 'Supply unique line identifiers for repeated descriptions.')
+            descriptions.add(label)
             role = posting_role(text, code, f'Row {row}')
             amount = cells[money[0]].strip()
             c.require(re.fullmatch(r'-?[0-9][0-9.,]*', amount) and

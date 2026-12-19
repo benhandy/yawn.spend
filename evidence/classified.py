@@ -139,7 +139,7 @@ def build(fields, headers, rows):
         row['kind'] = kind, loc
         text = unicodedata.normalize('NFKC', row['description'][0])
         require(not re.search(r'exclud|not[ -]*(?:billable|charged|included)|non[ -]*billable|'
-                              r'no[ -]*charge|writ(?:e|ten)[ -]*off|waived|pending|unbilled|not[ -]*due|'
+                              r'account|prepaid|not[ -]*owed|no[ -]*cost|non[ -]*chargeable|no[ -]*charge|writ(?:e|ten)[ -]*off|waived|pending|unbilled|not[ -]*due|'
                               r'\b(?:cents?|micros?|minor units?|thousands?|million[s]?|per\s*\d+)\b|¢', text, re.I),
                 f'{loc}. Confirm which charges are included before checking this bill.')
         require(not (_INACTIVE.search(text) or _ACCOUNT.search(text)),
@@ -254,6 +254,9 @@ def extract(sheets):
                 and not {'prior','account_credit'} & kinds,
                 'Include the same invoice number on every item and summary sheet.')
     doc = build(fields, headers, rows)
+    code = next(value for k, value, _ in doc.fields if k == 'currency')
+    require(all((getattr(data, 'tab_words', set()) & SUPPORTED) <= {code} for _, data in sheets),
+            'Check the currency on each sheet before combining these figures.')
     if missing:
         loc = next(loc for k, _, loc in doc.fields if k in ('invoice','internal'))
         doc.unlinked = source, control_sheet, loc

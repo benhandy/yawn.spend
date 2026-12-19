@@ -572,6 +572,7 @@ def _sheet(archive, name, budget, shared, styles, mac, title):
     _check(found)
     # A closed role can veto an unkeyed join. Never export the title or
     # treat its contents as proof of an invoice identity.
+    rows.tab_words = frozenset(re.findall('[A-Z]+', title.upper()))
     rows.tab_role = {
         'summary':'summary','invoice summary':'summary','invoice':'summary','statement':'summary',
         'items':'items','line items':'items','charges':'items','invoice lines':'items',
@@ -622,6 +623,7 @@ def _workbook(archive):
             name = _literal(node.get('name', '')).casefold()
             _check(not re.search(r'(?<![a-z])(?:(?:usd?[ _-]*)?cents?|micros?|minor[ _-]*units?|thousands?|millions?|'
                                  r'budget|forecast|projected|estimates?|list[ _-]*prices?|planned|draft|'
+                                 r'unbilled|excluded?|disputed?|non[ _-]*billable|unpaid|ignore|unapplied|written[ _-]*off|'
                                  r'provisional|unapproved|void(?:ed)?|cancell?ed|pro[ _-]*forma)(?![a-z])|[¢%]', name),
                    'A sheet title may change the scale or basis. Put explicit units and terms in the table.')
             key = node.get('{http://schemas.openxmlformats.org/officeDocument/2006/relationships}id')

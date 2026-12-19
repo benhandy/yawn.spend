@@ -43,5 +43,7 @@ class ScheduleTest(unittest.TestCase):
             self.assertFalse(v['ready'])
 
     def test_source_key_and_scoped_boundary(self):
+        for title in ('Items EUR','Unbilled','Excluded items'):
+            self.assertFalse(review([schedule(key='F1',tab=title)])[0]['ready'])
         self.assertTrue(review([schedule(key='F1')])[0]['trust']['checkedBalance'])
         self.assertFalse(review([schedule()],workspace_scope='abc')[0]['ready'])

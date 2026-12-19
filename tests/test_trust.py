@@ -44,7 +44,8 @@ class TrustTests(unittest.TestCase):
 
     def test_unhandled_evidence_cannot_be_dropped(self):
         for extra in ('Payment applied to invoice','Unapplied payment','Opening debt','Disputed',
-                      'Dispute','chargeBack','accountBalance'):
+                      'Dispute','chargeBack','accountBalance','Paid to date','Credit applied','Applied credit',
+                      'Written off','Billable','Unallocated receipt','Applied to invoice','Cancelled','Excluded'):
             raw = (f'Invoice ID,Description,Currency,Amount,{extra}\n'
                    'B12,Compute,USD,20,Yes\nB12,Total,USD,20,\n'
                    'B12,Payment received,USD,-5,B11\nB12,Balance due,USD,15,').encode()

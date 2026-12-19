@@ -82,6 +82,9 @@ def _contested(doc, note):
     if doc.disputes or doc.dispute_ids:
         require(not any('disputed' in r for r in doc.lines),
                 'Check the dispute annotations against the line flags.')
+    if any('disputed' in row for row in doc.lines):
+        doc.status_column = True
+        doc.blank_status |= any('disputed' not in row for row in doc.lines)
     if not note and not flagged:
         return
     issue = 'Ask for one flagged line and a note stating whether the full amount is included.'
