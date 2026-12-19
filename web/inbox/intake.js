@@ -22,6 +22,7 @@ function ask(item, name, primary) {
   const detail = text => text ? `<small>${text.split(" · ").map(esc).map(part =>
     `<span>${part}</span>`).join(" · ")}</small>` : "";
   const guidance = {
+    link: "If the original export does not identify the invoice for these items, ask the issuer. Matching amounts alone are not proof.",
     invoice: "Find the account on your original bill. Match its first sheet and row before choosing.",
     association: "Use a reference supplied by the issuer. Your answer only compares these figures for review.",
     sheet: "Check which sheet lists the individual charges or records for this period.",

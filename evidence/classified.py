@@ -206,6 +206,7 @@ def extract(sheets):
     fields, rows = [], []
     owners = set()
     control_sheet = None
+    field_sheets = set()
     receipts = folio.Document()
     for sheet, data in sheets:
         if sheet != source and _receipts(receipts, sheet, data):
@@ -235,8 +236,22 @@ def extract(sheets):
                 if control(label) not in IDENTITY:
                     require(control_sheet in (None, sheet), _OWNER)
                     control_sheet = sheet
+                field_sheets.add(sheet)
                 fields.append((label, value, loc))
-    require(len(owners) == len(sheets), 'Include the same invoice number on every item and summary sheet.')
+    # One fully identified invoice and one bare item schedule. All financial
+    # controls must be on the invoice. Never extend this exception to receipts.
+    missing = len(owners) != len(sheets)
+    if missing:
+        kinds = {control(k) for k, _, _ in fields}
+        require(len(sheets) == 2 and owners == field_sheets == {control_sheet}
+                and source != control_sheet and not receipts.receipts
+                and {'issuer','account','period','currency','billed','payable'} <= kinds
+                and len({'invoice','internal'} & kinds) == 1
+                and not {'prior','account_credit'} & kinds,
+                'Include the same invoice number on every item and summary sheet.')
     doc = build(fields, headers, rows)
+    if missing:
+        loc = next(loc for k, _, loc in doc.fields if k in ('invoice','internal'))
+        doc.unlinked = source, control_sheet, loc
     doc.receipts = receipts.receipts
     return doc

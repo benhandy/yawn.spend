@@ -293,6 +293,29 @@ def _workspace(sheet, scope):
         require(all(i < len(cells) for i in columns), 'Check the workspace on this bill.')
 
 
+def _confirm_schedule(raw, doc, choices, view, item):
+    source, summary, loc = doc.unlinked
+    # Scope an answer to these bytes and the chosen numerical interpretation.
+    # This is stale-answer detection, never a substitute for authentication.
+    digest = sha256(raw)
+    digest.update(b'\0schedule-v1\0' + choices.get('numbers', '').encode())
+    token = digest.hexdigest()
+    selection = choices.get('link')
+    require(selection != 'separate', 'Sheets kept separate. Ask the issuer for a matching invoice number on each sheet.')
+    if selection != token:
+        why = (f'Sheet {source} lists {len(doc.lines)} items without an invoice number. '
+               f'Check the invoice number at {loc} against the original export.')
+        raise Question('link', f'Do the items on sheet {source} belong to the invoice on sheet {summary}?',
+                       [dict(value=token, label='Yes, they belong together',
+                             detail=f"{view['title']} due if linked" +
+                             (' · Includes a disputed charge' if view.get('contested') else '')),
+                        dict(value='separate', label='No, keep them separate')], why)
+    note = f'You linked sheet {source} to sheet {summary}.'
+    item['notes'].insert(0, note + ' The item sheet has no invoice number.')
+    view['detail'] = note + ' ' + view['detail']
+    view['_evidence']['association'] = 'user_confirmed'
+
+
 def _parse(raw, choices, memory, item, *, standalone=False, crosswalk=None, workspace_scope=None):
     from . import classified, posted_register, regions, settlement, structured_bill
     doc = structured_bill.extract(raw)
@@ -307,7 +330,16 @@ def _parse(raw, choices, memory, item, *, standalone=False, crosswalk=None, work
     if doc is not None:
         require(standalone, 'Review each itemized statement separately. No balances were combined.')
         require(crosswalk is None, 'Review this statement without a separate invoice mapping.')
-        return 'statement', dict(count=len(doc.lines), view=settlement.review(doc, choices, item, workspace_scope))
+        if doc.unlinked:
+            require(workspace_scope is None and raw.startswith(b'PK'), 'Check the invoice number on each sheet.')
+            # Do not leak provisional notes or totals before an explicit attestation.
+            provisional = {}
+            view = settlement.review(doc, choices, provisional, workspace_scope)
+            _confirm_schedule(raw, doc, choices, view, provisional)
+            item.update(provisional)
+        else:
+            view = settlement.review(doc, choices, item, workspace_scope)
+        return 'statement', dict(count=len(doc.lines), view=view)
     tables.checkpoint()
     candidates = []
     prepared = {}

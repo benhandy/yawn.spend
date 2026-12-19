@@ -55,8 +55,10 @@ def preview(path, request, file=None):
     choices, memory = request.get('choices',{}), request.get('memory',{})
     check(type(choices) is dict and len(choices)<=12 and type(memory) is dict and len(memory)<=32)
     for group in choices.values():
-        check(type(group) is dict and group.keys() <= {'sheet','amount','dates','numbers','summaryNumbers','credit','scale','association','invoice'} and
-              all(isinstance(value,str) and len(value)<16 for value in group.values()))
+        check(type(group) is dict and group.keys() <= {'sheet','amount','dates','numbers','summaryNumbers','credit','scale','association','invoice','link'} and
+              all(isinstance(value,str) and
+                  ((value == 'separate' or re.fullmatch('[0-9a-f]{64}',value)) if key == 'link'
+                   else len(value)<16) for key,value in group.items()))
     check(all(re.fullmatch('[a-f0-9]{64}',k) and isinstance(v,str) and v in ordinary.LAYOUT
               for k,v in memory.items()))
     prior, original, choices = _original(files, file, choices)
