@@ -570,6 +570,13 @@ def _sheet(archive, name, budget, shared, styles, mac, title):
         budget.add(rows, number, cells)
         last = number
     _check(found)
+    # A closed role can veto an unkeyed join. Never export the title or
+    # treat its contents as proof of an invoice identity.
+    rows.tab_role = {
+        'summary':'summary','invoice summary':'summary','invoice':'summary','statement':'summary',
+        'items':'items','line items':'items','charges':'items','invoice lines':'items',
+        'usage':'items','details':'items','itemized charges':'items',
+    }.get(' '.join(title.casefold().split()))
     rows.title_echo = bool(rows and rows[0] == (1, [title]))
     return rows
 

@@ -113,7 +113,7 @@ def _controls(doc, fields):
     for line in doc.lines:
         tables.checkpoint()
         text, loc = line['description']
-        for token in re.findall(r'\b[A-Z]{3}\b', text):
+        for token in re.findall(r'[A-Z]+', unicodedata.normalize('NFKC', text).upper()):
             require(token not in SUPPORTED or token == code, f'{loc}. Check the item currency.')
     require(not ('tax' in seen and any(r['kind'][0] == 'tax' for r in doc.lines)),
             'Tax appears in both the items and the summary. Ask which amount is already included.')
@@ -139,7 +139,8 @@ def build(fields, headers, rows):
         row['kind'] = kind, loc
         text = unicodedata.normalize('NFKC', row['description'][0])
         require(not re.search(r'exclud|not[ -]*(?:billable|charged|included)|non[ -]*billable|'
-                              r'no[ -]*charge|write[ -]*off|waived|pending|unbilled', text, re.I),
+                              r'no[ -]*charge|writ(?:e|ten)[ -]*off|waived|pending|unbilled|not[ -]*due|'
+                              r'\b(?:cents?|micros?|minor units?|thousands?|million[s]?|per\s*\d+)\b|¢', text, re.I),
                 f'{loc}. Confirm which charges are included before checking this bill.')
         require(not (_INACTIVE.search(text) or _ACCOUNT.search(text)),
                 f'{loc}. Keep account activity separate from current items.')
@@ -242,6 +243,9 @@ def extract(sheets):
     # controls must be on the invoice. Never extend this exception to receipts.
     missing = len(owners) != len(sheets)
     if missing:
+        require(all(getattr(data, 'tab_role', None) == ('items' if sheet == source else 'summary')
+                    for sheet, data in sheets),
+                'Check the sheet titles. Include the invoice number on each sheet before combining them.')
         kinds = {control(k) for k, _, _ in fields}
         require(len(sheets) == 2 and owners == field_sheets == {control_sheet}
                 and source != control_sheet and not receipts.receipts
