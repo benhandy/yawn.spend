@@ -477,10 +477,18 @@ def _cell(cell, shared, styles, mac, default='0'):
            cell[0].tag == ('is' if kind == 'inlineStr' else 'v')), CELL)
     if not len(cell):
         return ''
+    mode = styles[_index(cell.get('s', default), len(styles))]
+    _check(mode, NUMBER_STYLE)
     if kind == 'inlineStr':
         return _string(cell[0])
     _check(not len(cell[0]), CELL)
     value = cell[0].text or ''
+    if kind == 'd':
+        _check(re.fullmatch(r'[0-9]{4}-[0-9]{2}-[0-9]{2}(?:T[0-9:.+Z-]+)?', value), CELL)
+        try:
+            datetime.fromisoformat(value)
+        except ValueError:
+            raise Invalid(CELL) from None
     if kind == 'str':
         # Some exporters write literals this way. _nodes rejects formulas
         # throughout the package. Preserve text for locale and sign checks.
@@ -491,8 +499,6 @@ def _cell(cell, shared, styles, mac, default='0'):
         _check(value in ('0', '1'))
         return 'true' if value == '1' else 'false'
     if kind == 'n' and value:
-        mode = styles[_index(cell.get('s', default), len(styles))]
-        _check(mode, NUMBER_STYLE)
         if mode == 'date':
             return _date(value, mac)
         _check(re.fullmatch(r'[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[Ee][+-]?[0-9]+)?', value))
@@ -535,6 +541,9 @@ def _sheet(archive, name, budget, shared, styles, mac, title):
     for parent, node in _nodes(archive, name, 'worksheet'):
         if node.tag in ('row', 'col'):
             _check(node.get('hidden', '0') in ('0', 'false'), VISIBLE)
+            size = node.get('ht' if node.tag == 'row' else 'width')
+            if size is not None:
+                _check(re.fullmatch(r'[0-9]{1,6}(?:\.[0-9]{1,20})?', size) and Decimal(size) > 0, VISIBLE)
         if node.tag == 'sheetFormatPr':
             _check(node.get('zeroHeight', '0') in ('0', 'false'), VISIBLE)
         if node.tag == 'mergeCell':

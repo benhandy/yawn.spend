@@ -102,3 +102,11 @@ class TextCells(TestCase):
                     links.replace('/worksheet"', '/theme"')):
             with self.assertRaises(tables.Invalid):
                 read(bad)
+
+    def test_literal_style_and_display_guards(self):
+        for raw in (worksheet(ROW.replace('<c ', '<c s="99" ')),
+                    worksheet(ROW.replace('<row>', '<row ht="0" customHeight="1">')),
+                    worksheet(ROW,prefix='<cols><col min="1" max="1" width="0"/></cols>'),
+                    worksheet('<row><c t="d"><v>55</v></c></row>')):
+            with self.assertRaises(tables.Invalid):
+                tables.read(raw)
