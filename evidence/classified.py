@@ -1,0 +1,181 @@
+"""One itemized invoice with explicit line categories and separately printed controls.
+
+Adapters preserve source positions. Classification proposes roles, never amounts.
+Only settlement.py can return a checked balance.
+"""
+import re
+
+from . import folio, tables
+from .charges import require
+
+IDENTITY = {'issuer', 'customer', 'invoice', 'internal', 'account', 'currency',
+            'period', 'issued', 'due_date'}
+_EXTRA = folio._aliases(
+    account='customernumber customerid clientnumber',
+    period='billingperiod billingcycle invoicemonth',
+    subtotal='subtotalbeforetax pretaxsubtotal netsubtotal subtotalexcludingtax',
+    billed='totalcharges currentcharges totalincludingtax grandtotal totalinvoiced totalcurrentcharges',
+    invoice_payment='paymentappliedtothisinvoice paymentsappliedtothisinvoice paidonthisinvoice',
+    applied='prepaymentapplied prepaidbalanceapplied',
+    invoice_credit='creditappliedtothisinvoice creditsappliedtothisinvoice',
+    account_credit='creditappliedtoaccount creditsappliedtoaccount')
+_ALLOWED = IDENTITY | {'subtotal', 'billed', 'prior', 'paid', 'payable', 'tax',
+                       'invoice_payment', 'account_credit', 'invoice_credit', 'expected'}
+_COLUMNS = folio._aliases(
+    description='description itemdescription usagedescription servicedescription service servicename '
+                'productname product details planoradjustment chargedescription offering workload linedescription',
+    qty='quantity units qty usagequantity count volume billableunits seatsorunits quantitybilled '
+        'consumed unitsconsumed quantityused usageunits',
+    rate='unitprice rate price unitcost priceperunit unitrate listprice effectiverate rateperunit '
+         'unitcharge unitratecharged',
+    amount='amount linetotal extendedprice cost netamount value total lineamount charge billedamount '
+           'extendedamount totalcost extension',
+    category='category type chargetype meter class group kind billingcategory servicetype family '
+             'linecategory itemtype linetype',
+    allocation='project department costcenter costcentre workspace owner team region allocation '
+               'tenant subscription businessunit',
+    line='lineid lineitemid linenumber transactionid chargeid',
+    asset='item sku resourceid code reference partnumber row id productcode',
+    status='status review notes comment disputestatus memo flag audit exception remarks '
+           'dispute billingstatus',
+    basis='ratebasis pricebasis')
+_REQUIRED = {'description', 'qty', 'rate', 'amount', 'category'}
+_KINDS = folio._aliases(charge='charge service subscription usage consumption fee license recurring',
+                        tax='tax salestax vat gst', credit='discount credit refund rebate')
+_INCLUDED = {'disputed in full (included in total)', 'disputed (included in total)',
+             'disputed, included in amount due', 'disputed and included in total'}
+_SCHEMA = 'Keep one set of named item columns. Include quantity, price, amount and charge type.'
+_OWNER = 'Keep one invoice and currency together with its own totals and payments.'
+
+
+def control(label):
+    role = _EXTRA.get(folio.key(label)) or folio.field(label)
+    return role if role in _ALLOWED or role == 'applied' else ''
+
+
+def roles(labels):
+    return [_COLUMNS.get(folio.key(v), '') for v in labels]
+
+
+def candidate(labels):
+    return 5 <= len(labels) <= tables.MAX_COLUMNS and _REQUIRED <= set(roles(labels))
+
+
+def _controls(doc, fields):
+    seen = set()
+    keys = set()
+    for label, value, loc in fields:
+        role = control(label)
+        unique = role not in seen or role in ('internal', 'invoice')
+        require(role and value.strip() and unique, f'{loc}. {_OWNER}')
+        seen.add(role)
+        keys.add(folio.key(label))
+    require({'invoice', 'internal'} & seen and 'currency' in seen, _OWNER)
+    # In an isolated invoice summary, compare the printed total, recorded
+    # payment and remaining due. This does not establish account history.
+    invoice_summary = ({'issuer', 'account', 'period', 'billed', 'payable'} <= seen
+                       and 'prior' not in seen and 'closingbalance' not in keys)
+    for label, value, loc in fields:
+        role = control(label)
+        if role == 'applied':
+            require(invoice_summary, 'Identify the invoice covered by this prepayment.')
+            role = 'invoice_payment'
+        elif role == 'paid' and invoice_summary and folio.key(label) in {
+                'paymentsreceived', 'paymentreceived', 'paidtodate'}:
+            role = 'invoice_payment'
+        if role == 'invoice_payment':
+            require('closingbalance' not in keys, _OWNER)
+        doc.fields.append((role, value.strip(), loc))
+    if doc.blank_status:
+        require('billed' in seen, 'Include the full invoice total or confirm each blank item status.')
+    require(not ('tax' in seen and any(r['kind'][0] == 'tax' for r in doc.lines)),
+            'Tax appears in both the items and the summary. Ask which amount is already included.')
+
+
+def build(fields, headers, rows):
+    schema = roles(headers)
+    require(_REQUIRED <= set(schema) and all(schema) and len(schema) == len(set(schema)), _SCHEMA)
+    doc = folio.Document(classified=True)
+    for cells in rows:
+        tables.checkpoint()
+        require(len(cells) == len(schema), _SCHEMA)
+        row = {k: (value.strip(), loc) for k, (value, loc) in zip(schema, cells)}
+        for k, (value, loc) in row.items():
+            require(value or k == 'status', f'{loc}. Supply this item field.')
+        value, loc = row.pop('category')
+        kind = _KINDS.get(folio.key(value))
+        require(kind, f'{loc}. Identify this row as a charge, tax or credit.')
+        row['kind'] = kind, loc
+        text = row['description'][0]
+        if kind == 'tax':
+            require(re.search(r'\b(tax|vat|gst|hst)\b', text, re.I),
+                    f'{loc}. Confirm the tax line description.')
+        else:
+            require(not re.match(r'^(?:sales )?(?:tax|vat|gst|hst)\b', text, re.I),
+                    f'{loc}. Check whether this row is tax.')
+        if 'status' in row:
+            status, loc = row.pop('status')
+            status = ' '.join(status.casefold().split())
+            if status in _INCLUDED:
+                if 'line' in row:
+                    doc.dispute_ids.append((row['line'][0], row['amount'][0], loc))
+                else:
+                    doc.disputes.append((text, row['amount'][0], loc))
+            else:
+                require(status in ('', 'undisputed', 'not disputed'),
+                        f'{loc}. Confirm whether the disputed item is included in the total.')
+                if not status:
+                    doc.blank_status = True
+        doc.lines.append(row)
+    require(doc.lines and any(row['kind'][0] == 'charge' for row in doc.lines), _SCHEMA)
+    _controls(doc, fields)
+    return doc
+
+
+def _pairs(sheet, number, cells):
+    from .regions import _location
+    nonempty = [(i, value.strip()) for i, value in enumerate(cells) if value.strip()]
+    issue = f'Sheet {sheet}, row {number}. Identify each invoice field and its value.'
+    require(nonempty and len(nonempty) % 2 == 0, issue)
+    for (i, label), (j, value) in zip(nonempty[::2], nonempty[1::2]):
+        require(control(label) and j == i + 1, issue)
+        yield label, value, _location(sheet, number, j)
+
+
+def extract(sheets):
+    """A single categorized table and paired controls, optionally on a keyed sheet."""
+    from .regions import _location
+    header = None
+    for sheet, data in sheets:
+        for number, cells in data[:24]:
+            if not candidate(cells):
+                continue
+            require(header is None, _OWNER)
+            header = sheet, number, cells
+    if header is None:
+        return None
+    source, start, headers = header
+    category = roles(headers).index("category")
+    fields, rows = [], []
+    owners = set()
+    for sheet, data in sheets:
+        active = False
+        for number, cells in data:
+            tables.checkpoint()
+            if sheet == source and number == start:
+                active = True
+                continue
+            if active and len(cells) <= len(headers):
+                padded = cells + [''] * (len(headers) - len(cells))
+                # A labeled closing control never substitutes for an item.
+                if not control(padded[0]) or folio.key(padded[category]) in _KINDS:
+                    rows.append([(v, _location(sheet, number, i)) for i, v in enumerate(padded)])
+                    continue
+            active = False
+            for label, value, loc in _pairs(sheet, number, cells):
+                if control(label) in ('invoice', 'internal'):
+                    require(sheet not in owners, _OWNER)
+                    owners.add(sheet)
+                fields.append((label, value, loc))
+    require(len(owners) == len(sheets), 'Include the same invoice number on every item and summary sheet.')
+    return build(fields, headers, rows)
