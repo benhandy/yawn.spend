@@ -147,3 +147,37 @@ A receipt schedule corroborates a payment and is never subtracted again.
 tax amount and printed total. The new controls reject mixed item and
 summary tax evidence. They do not infer tax rates or allocate account
 payments. These labels apply to itemized tables, not arbitrary JSON events.
+
+### Categorized items
+
+A single invoice can contain a priced table, a nested collection of items
+or a stream with a header, line records and summary. A category on each
+line distinguishes usage and subscriptions, negative credits and tax.
+Keep the description, quantity, price and amount together. Include the
+price basis if a price applies to more than one unit. A project or
+department on a line cannot establish ownership. Include the invoice key
+on each worksheet, even when a summary and its items appear to agree.
+A blank status is unknown. A full dispute explicitly included in the
+total stays in the amount and is flagged. Other disputes require review.
+
+The reader checks each extension and signed subtotal before comparing
+the final charge total to the invoice balance. Item tax is added once
+after the pre-tax subtotal. A single simple tax percentage must reproduce
+the tax on that subtotal rounded half up to the currency minor unit.
+Tax exemptions, mixed tax bases and duplicate tax evidence need review.
+
+On categorized bills with an explicit invoice identifier, issuer, account,
+monthly period, charge total and amount due, an isolated invoice summary
+can compare a payment received, paid-to-date amount or applied prepayment
+against that total. This only checks the printed invoice equation. It
+cannot prove payment allocation outside the invoice or an account balance.
+A closing account balance needs its own history. Use Workspace for these
+checks. The scoped agent path does not accept categorized uploads.
+
+Unknown financial fields, conflicting identities and incomplete documents
+can stop a review. No new layout memory is saved. Decimal choices apply
+only to the current file. Run the regression checks with
+
+```sh
+PYTHONPATH=tests python3 -B -m unittest test_categorized_invoices test_classified_records
+```

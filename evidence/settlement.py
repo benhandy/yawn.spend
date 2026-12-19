@@ -85,7 +85,14 @@ def _scope(doc, workspace):
     if 'expected' in fields and fields['expected'][0] != str(len(doc.lines)):
         raise Mismatch('count', 'The number of lines differs from the stated count. Export all pages.')
     invoice_sum = doc.register and 'payable' in fields and not {'prior','paid'} & fields.keys()
-    require('currency' in fields and ('subtotal' in fields or invoice_sum) and ('invoice' in fields or 'internal' in fields),
+    if doc.classified:
+        require(workspace is None, 'Review this invoice locally to confirm the workspace.')
+        if doc.blank_status:
+            require('billed' in fields, 'Include the full invoice total or confirm each blank item status.')
+        has_tax = any(line['kind'][0] == 'tax' for line in doc.lines)
+        require('billed' in fields or ('subtotal' in fields and not has_tax),
+                'Include the invoice total and the final amount due.')
+    require('currency' in fields and ('subtotal' in fields or invoice_sum or doc.classified) and ('invoice' in fields or 'internal' in fields),
             'Include the invoice number, currency and item subtotal.')
     require(fields['currency'][0] in SUPPORTED, 'Use one supported currency code.')
     require('internal' not in fields or 'invoice' not in fields,
@@ -114,7 +121,8 @@ def _scope(doc, workspace):
         # all numeric columns happen to balance after a duplicate pair.
         description, loc = row['description']
         label = re.sub('[^a-z]', '', unicodedata.normalize('NFKD',description).casefold())
-        require(not re.search('total|summar|disput|contest|payment|balanc|amountdue|payable', label) and
+        summary_label = label.replace('summaries', '') if doc.classified and row['kind'][0] == 'charge' else label
+        require(not re.search('total|summar|disput|contest|payment|balanc|amountdue|payable', summary_label) and
                 all(field(name) not in (*CONTROLS, 'dispute', 'billed', 'invoice', 'internal', 'workspace', 'account', 'currency', 'expected') for name in (description, label)),
                 f'{loc}. Separate settlement and dispute records from itemized charges.')
         require(not re.search(r'void|cancelled|canceled|superseded|paidin|amountpaid|waived|reversed|estimate|draft|proforma|provisional', label),
@@ -168,7 +176,8 @@ def _read(doc, fields, style):
         require(basis in ('1','1000','1000000'), 'Confirm the number of units covered by each price.')
         rows.append((qty, rate, amount, int(basis)))
     if subtotal is None:
-        subtotal = sum(row[2] for row in rows)
+        subtotal = sum(row[2] for line, row in zip(doc.lines, rows)
+                       if not doc.classified or line['kind'][0] != 'tax')
     disputes = {(name, _number(raw, style)) for name, raw, _ in doc.disputes}
     by_id = {r['line'][0]: i for i,r in enumerate(doc.lines) if 'line' in r}
     for line, raw, loc in doc.dispute_ids:
@@ -177,6 +186,34 @@ def _read(doc, fields, style):
     adjustments = {k:cash(fields[k][0]) for k in ADJUSTMENTS if k in fields}
     receipts = [_number(value, style) for value, _ in doc.receipts]
     return adjustments.get('billed',subtotal), prior, paid, due, rows, disputes, subtotal, adjustments, receipts, credit
+
+
+def _item_tax(doc, rows, subtotal, code, notes):
+    """Tax extensions stay separate from the pre-tax subtotal.
+
+    A single printed percentage must reproduce tax on that base to the
+    nearest currency unit. Different tax bases need explicit evidence.
+    """
+    taxes = [(line['description'][0], values[2], line['amount'][1])
+             for line, values in zip(doc.lines, rows) if line['kind'][0] == 'tax']
+    for text, amount, loc in taxes:
+        text = unicodedata.normalize('NFKC', text)
+        if re.fullmatch(r'(?:sales )?(?:tax|vat|gst|hst)', text, re.I):
+            continue
+        rate = re.fullmatch(r'(?:sales )?(?:tax|vat|gst|hst)\s+(\d{1,3})(?:\.(\d{1,5}))?\s*%', text, re.I)
+        require(rate and len(taxes) == 1 and subtotal >= 0,
+                f'{loc}. Ask the issuer which charges are taxable.')
+        digits = rate[2] or ''
+        numerator = int(rate[1] + digits)
+        denominator = 100 * 10 ** len(digits)
+        unit = SCALE // (1 if code in ZERO else 1000 if code in THREE else 100)
+        multiple, rem = divmod(subtotal * numerator, denominator * unit)
+        rounded = (multiple + int(2 * rem >= denominator * unit)) * unit
+        if amount != rounded:
+            raise Mismatch('billed', f'{loc}. The tax rate does not reproduce the printed tax. '
+                           'Confirm the taxable subtotal and rounding with the issuer.')
+        notes.append(f'{loc} · Rate checked on the pre-tax subtotal, rounded to the nearest minor unit (half up).')
+    return sum(amount for _, amount, _ in taxes)
 
 
 def _check(doc, fields, values):
@@ -208,7 +245,11 @@ def _check(doc, fields, values):
             unkeyed.add(fingerprint)
         adjusted.extend(row[k] for k in ('rate', 'amount') if k in row and _worksheet_tail(row[k][0]))
         label = re.sub('[^a-z]', '', unicodedata.normalize('NFKD', row['description'][0]).casefold())
-        if label == 'creditreversal':
+        if doc.classified:
+            require(qty > 0, f'{loc}. Use positive quantities and signed prices.')
+        if doc.classified and 'metered_credits' in row:
+            require(rate >= 0, f'{loc}. Check purchased credit units.')
+        elif label == 'creditreversal':
             require(amount >= 0, f'{loc}. Check the sign of the credit reversal.')
         elif re.search('refund|discount|rebate|credit|^return$', label):
             require(amount <= 0, f'{loc}. Ask the issuer for a signed credit or discount.')
@@ -253,12 +294,21 @@ def _check(doc, fields, values):
         notes.append(f'{subject} {show(paid)} paid. Counted once.')
         for (raw, loc), value in zip(doc.receipts[:100], receipts):
             notes.append(f'{loc} · Payment {show(value)}')
+    # Categorized tax rows are extensions like other lines, but their
+    # amounts enter the invoice once, after the pre-tax subtotal.
+    item_tax = 0
+    if doc.classified:
+        item_tax = _item_tax(doc, rows, printed_lines, code, notes)
+        if item_tax:
+            notes.append(f'Tax in the items {show(item_tax)} · Added once after the subtotal.')
+    if doc.classified:
+        require(adjustments.get('tax', 0) >= 0, 'Check whether the tax is a refund.')
     if adjustments:
         require('billed' in adjustments and adjustments.get('promotion',0) <= 0,
                 'Include the invoice total and show promotional credits as negative amounts.')
         require(adjustments.get('shipping', 0) >= 0 and adjustments.get('discount', 0) >= 0,
                 'Check the signs of shipping and discount amounts with the issuer.')
-        calculated = (printed_lines + adjustments.get('tax', 0) + adjustments.get('promotion', 0)
+        calculated = (printed_lines + item_tax + adjustments.get('tax', 0) + adjustments.get('promotion', 0)
                       + adjustments.get('shipping', 0) - adjustments.get('discount', 0))
         if calculated != subtotal:
             direction = 'higher' if subtotal > calculated else 'lower'
@@ -272,7 +322,7 @@ def _check(doc, fields, values):
     # the account's opening balance or payment history. Never impute zero.
     checks = []
     if 'subtotal' in fields:
-        checks.append(('subtotal', sum(r[2] for r in rows), printed_lines))
+        checks.append(('subtotal', sum(r[2] for r in rows) - item_tax, printed_lines))
     else:
         notes.append(f'Item sum {show(printed_lines)} · No separate subtotal supplied.')
     # The invoice equation contains no account opening term. A plain
@@ -384,6 +434,16 @@ def review(doc, choices, item, workspace):
         detail = ' '.join(parts) + limit
         if prior is None:
             detail += ' This balance covers only this invoice.'
+    if doc.classified:
+        if doc.blank_status:
+            notes.append('Blank status fields give no information about disputes.')
+        if prior is None and paid is not None:
+            detail = (f'{_show(subtotal,code)} in new charges less {_show(paid,code)} in recorded payments.'
+                      + (f' Separate credit {_show(credit,code)}.' if credit is not None else '')
+                      + ' Only this invoice was checked.')
+            notes.append('The payment is shown in this invoice’s totals. Account history was not verified.')
+        if doc.blank_status and not disputes:
+            detail += ' Some item statuses are blank.'
     if any('Worksheet precision:' in note for note in notes):
         detail += ' Check the worksheet rounding in the evidence.'
     if disputes:
