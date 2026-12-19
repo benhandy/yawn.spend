@@ -183,13 +183,15 @@ def _pairs(sheet, number, cells):
 
 def extract(sheets):
     """A single categorized table and paired controls, optionally on a keyed sheet."""
-    from .regions import _location
+    from .regions import _location, _receipts
     header = None
     for sheet, data in sheets:
         for number, cells in data[:24]:
             if not candidate(cells):
                 continue
-            require(header is None, _OWNER)
+            if header is not None:
+                require(sheet == header[0] and cells == header[2], _OWNER)
+                continue
             header = sheet, number, cells
     if header is None:
         return None
@@ -198,12 +200,20 @@ def extract(sheets):
     fields, rows = [], []
     owners = set()
     control_sheet = None
+    receipts = folio.Document()
     for sheet, data in sheets:
+        if sheet != source and _receipts(receipts, sheet, data):
+            owners.add(sheet)
+            fields.append(('Invoice number', *receipts.fields[-1][1:]))
+            continue
         active = False
         for number, cells in data:
             tables.checkpoint()
             if sheet == source and number == start:
                 active = True
+                continue
+            if active and cells == headers:
+                require(rows and 'line' in roles(headers), 'Include unique line IDs across repeated item headings.')
                 continue
             if active and len(cells) <= len(headers):
                 padded = cells + [''] * (len(headers) - len(cells))
@@ -221,4 +231,6 @@ def extract(sheets):
                     control_sheet = sheet
                 fields.append((label, value, loc))
     require(len(owners) == len(sheets), 'Include the same invoice number on every item and summary sheet.')
-    return build(fields, headers, rows)
+    doc = build(fields, headers, rows)
+    doc.receipts = receipts.receipts
+    return doc

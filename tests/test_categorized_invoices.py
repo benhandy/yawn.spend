@@ -96,3 +96,25 @@ class CategorizedInvoiceTest(unittest.TestCase):
             self.assertEqual(check(packet, choices={'0':{'numbers':style}})['due'], due)
         summary['Amount due'] = '71,000'
         self.held(check(packet, choices={'0':{'numbers':'dot'}}))
+
+    def test_optional_note_does_not_hide_currency_or_amount(self):
+        first = {k:v for k,v in ITEM.items() if k != 'Status'}
+        flagged = dict(REBATE, Status='Disputed (included in total)')
+        for items in ([first,flagged,TAX], [flagged,first,TAX]):
+            self.assertTrue(check(dict(DOC,items=items))['contested'])
+        first.pop('Rate')
+        self.held(check(dict(DOC,items=[flagged,first,TAX])))
+
+    def test_receipts_prove_one_payment(self):
+        identity = ['Invoice number','I1']
+        lines = [list(x) for x in HEADER.items()] + [list(ITEM),list(ITEM.values()),
+                 list(REBATE.values()),list(TAX.values())] + [list(x) for x in SUMMARY.items()]
+        def load(owner, second):
+            receipts = [owner,['Receipt ID','Posted','Payment amount'],
+                        ['R1','2026-02-03','15'],[second,'2026-02-04','15']]
+            return review([workbook({'Invoice':lines,'Payments':receipts})])[0]
+        valid = load(identity,'R2')
+        self.assertEqual(valid['due'],'64.5')
+        self.assertIn('Counted once', str(valid['items']))
+        self.held(load(identity,'R1'))
+        self.held(load(['Invoice number','wrong'],'R2'))

@@ -141,6 +141,7 @@ def extract(records):
     if not any(_candidate(obj) for _, obj in records):
         return None
     fields, headers, rows = [], [], []
+    optional = None
     items = (_stream(records, fields) if len(records) > 1 else
              _envelope(records[0][1], 'Record 1', fields, set()))
     for obj, path in items:
@@ -152,7 +153,21 @@ def extract(records):
             headers = list(row)
             require(classified.candidate(headers), _ISSUE)
         else:
-            require(row.keys() == set(headers), _ISSUE)
+            # A note may be absent rather than explicitly empty. Only
+            # this one non-monetary field may vary across line schemas.
+            added = row.keys() - set(headers)
+            if added:
+                require(not optional and len(added) == 1 and classified.roles(list(added)) == ['status'], _ISSUE)
+                optional = next(iter(added))
+                headers.append(optional)
+                for previous in rows:
+                    tables.checkpoint()
+                    previous.append(('', 'No item status supplied'))
+            missing = set(headers) - row.keys()
+            if missing:
+                require(len(missing) == 1 and classified.roles(list(missing)) == ['status'], _ISSUE)
+                optional = next(iter(missing))
+                row[optional] = '', path
         require((len(rows) + 1) * len(headers) <= tables.MAX_CELLS, tables.SIZE)
         rows.append([row[k] for k in headers])
     roles = [classified.control(label) for label, _, _ in fields]
