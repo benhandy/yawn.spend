@@ -87,6 +87,8 @@ def _scope(doc, workspace):
     invoice_sum = doc.register and 'payable' in fields and not {'prior','paid'} & fields.keys()
     if doc.classified:
         require(workspace is None, 'Review this invoice locally to confirm the workspace.')
+        if doc.blank_status:
+            require('billed' in fields, 'Include the full invoice total or confirm each blank item status.')
         has_tax = any(line['kind'][0] == 'tax' for line in doc.lines)
         require('billed' in fields or ('subtotal' in fields and not has_tax),
                 'Include the invoice total and the final amount due.')
@@ -215,9 +217,10 @@ def _check(doc, fields, values):
             unkeyed.add(fingerprint)
         adjusted.extend(row[k] for k in ('rate', 'amount') if k in row and _worksheet_tail(row[k][0]))
         label = re.sub('[^a-z]', '', unicodedata.normalize('NFKD', row['description'][0]).casefold())
-        if (doc.classified and kind == 'charge' and label.endswith('credits')
-                and not re.search('refund|discount|rebate|promotional|servicecredit|applied|^sla', label)):
-            require(qty > 0 and rate >= 0, f'{loc}. Check purchased credit units.')
+        if doc.classified:
+            require(qty > 0, f'{loc}. Use positive quantities and signed prices.')
+        if doc.classified and 'metered_credits' in row:
+            require(rate >= 0, f'{loc}. Check purchased credit units.')
         elif label == 'creditreversal':
             require(amount >= 0, f'{loc}. Check the sign of the credit reversal.')
         elif re.search('refund|discount|rebate|credit|^return$', label):
@@ -270,6 +273,8 @@ def _check(doc, fields, values):
         item_tax = sum(row[2] for line, row in zip(doc.lines, rows) if line['kind'][0] == 'tax')
         if item_tax:
             notes.append(f'Tax in the items {show(item_tax)} · Added once after the subtotal.')
+    if doc.classified:
+        require(adjustments.get('tax', 0) >= 0, 'Check whether the tax is a refund.')
     if adjustments:
         require('billed' in adjustments and adjustments.get('promotion',0) <= 0,
                 'Include the invoice total and show promotional credits as negative amounts.')

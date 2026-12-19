@@ -6,7 +6,7 @@ Only settlement.py can return a checked balance.
 import re
 
 from . import folio, tables
-from .charges import require
+from .charges import SUPPORTED, require
 
 IDENTITY = {'issuer', 'customer', 'invoice', 'internal', 'account', 'currency',
             'period', 'issued', 'due_date'}
@@ -58,7 +58,17 @@ def roles(labels):
 
 
 def candidate(labels):
-    return 5 <= len(labels) <= tables.MAX_COLUMNS and _REQUIRED <= set(roles(labels))
+    # Flat registers repeat ownership columns on each line. Their signed
+    # payment rows and completeness rules belong to the register reader.
+    return (5 <= len(labels) <= tables.MAX_COLUMNS and _REQUIRED <= set(roles(labels))
+            and not any(control(v) in {'invoice', 'internal', 'currency'} for v in labels))
+
+
+_INACTIVE = re.compile(r'\b(?:draft|void(?:ed)?|cancelled|canceled|reversed|superseded|'
+                       r'partial|missing|page|estimate|provisional|pro forma)\b', re.I)
+_ACCOUNT = re.compile(r'\b(?:receipt|prior|previous|overdue|past due|paid|carry forward|'
+                      r'opening|closing|reversal|deposit|payment|outstanding|invoice)\b', re.I)
+_TAX = re.compile(r'\b(?:tax|vat|gst|hst)\b', re.I)
 
 
 def _controls(doc, fields):
@@ -68,9 +78,19 @@ def _controls(doc, fields):
         role = control(label)
         unique = role not in seen or role in ('internal', 'invoice')
         require(role and value.strip() and unique, f'{loc}. {_OWNER}')
+        if role in IDENTITY:
+            require(not _INACTIVE.search(value), f'{loc}. Supply one complete, final invoice.')
+        if role == 'period':
+            require(re.fullmatch(r'[0-9]{4}-(?:0[1-9]|1[0-2])', value.strip()),
+                    f'{loc}. Use a monthly billing period such as 2026-01.')
         seen.add(role)
         keys.add(folio.key(label))
     require({'invoice', 'internal'} & seen and 'currency' in seen, _OWNER)
+    require('prior' in seen or keys & {'invoice', 'invoicenumber', 'invoiceno', 'invoiceid',
+                                      'taxinvoice', 'taxinvoiceno', 'internalinvoiceid'},
+            'Identify the invoice or supply the account opening balance.')
+    require('closingbalance' not in keys or 'prior' in seen,
+            'An account closing balance needs opening history.')
     # In an isolated invoice summary, compare the printed total, recorded
     # payment and remaining due. This does not establish account history.
     invoice_summary = ({'issuer', 'account', 'period', 'billed', 'payable'} <= seen
@@ -86,8 +106,12 @@ def _controls(doc, fields):
         if role == 'invoice_payment':
             require('closingbalance' not in keys, _OWNER)
         doc.fields.append((role, value.strip(), loc))
-    if doc.blank_status:
-        require('billed' in seen, 'Include the full invoice total or confirm each blank item status.')
+    code = next(v.strip() for k, v, _ in fields if control(k) == 'currency')
+    for line in doc.lines:
+        tables.checkpoint()
+        text, loc = line['description']
+        for token in re.findall(r'\b[A-Z]{3}\b', text):
+            require(token not in SUPPORTED or token == code, f'{loc}. Check the item currency.')
     require(not ('tax' in seen and any(r['kind'][0] == 'tax' for r in doc.lines)),
             'Tax appears in both the items and the summary. Ask which amount is already included.')
 
@@ -102,17 +126,32 @@ def build(fields, headers, rows):
         row = {k: (value.strip(), loc) for k, (value, loc) in zip(schema, cells)}
         for k, (value, loc) in row.items():
             require(value or k == 'status', f'{loc}. Supply this item field.')
+            if k in ('line', 'asset', 'allocation'):
+                require(not (_INACTIVE.search(value) or re.search(
+                    r'disput|contest|exclud|reversal|refund|payment|credited|unpaid', value, re.I)),
+                    f'{loc}. Put item status and adjustments in their own fields.')
         value, loc = row.pop('category')
         kind = _KINDS.get(folio.key(value))
         require(kind, f'{loc}. Identify this row as a charge, tax or credit.')
         row['kind'] = kind, loc
         text = row['description'][0]
+        require(not (_INACTIVE.search(text) or _ACCOUNT.search(text)),
+                f'{loc}. Keep account activity separate from current items.')
+        if 'asset' in row:
+            # A product or resource code does not prove two identical purchases.
+            row['reference'] = row.pop('asset')
         if kind == 'tax':
-            require(re.search(r'\b(tax|vat|gst|hst)\b', text, re.I),
+            require(_TAX.search(text) and not re.search(r'inclu|exempt|withheld', text, re.I),
                     f'{loc}. Confirm the tax line description.')
         else:
-            require(not re.match(r'^(?:sales )?(?:tax|vat|gst|hst)\b', text, re.I),
+            require(not _TAX.search(text),
                     f'{loc}. Check whether this row is tax.')
+        if kind == 'charge' and re.search('credit', text, re.I):
+            require(value.casefold() == 'usage' and re.fullmatch(r'[a-z][a-z -]+ credits', text, re.I)
+                    and not re.search(r'account|unused|return|applied|promot|refund|adjust|service|sla\b|'
+                                      r'granted|free|remaining|bonus|discount|rebate|redeem|prepaid', text, re.I),
+                    f'{loc}. Distinguish purchased units from a credit against the bill.')
+            row['metered_credits'] = value, loc
         if 'status' in row:
             status, loc = row.pop('status')
             status = ' '.join(status.casefold().split())
@@ -158,6 +197,7 @@ def extract(sheets):
     category = roles(headers).index("category")
     fields, rows = [], []
     owners = set()
+    control_sheet = None
     for sheet, data in sheets:
         active = False
         for number, cells in data:
@@ -176,6 +216,9 @@ def extract(sheets):
                 if control(label) in ('invoice', 'internal'):
                     require(sheet not in owners, _OWNER)
                     owners.add(sheet)
+                if control(label) not in IDENTITY:
+                    require(control_sheet in (None, sheet), _OWNER)
+                    control_sheet = sheet
                 fields.append((label, value, loc))
     require(len(owners) == len(sheets), 'Include the same invoice number on every item and summary sheet.')
     return build(fields, headers, rows)

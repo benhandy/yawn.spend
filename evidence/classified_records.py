@@ -60,6 +60,8 @@ def _envelope(obj, path, fields, sections):
                 group = 'summary' if name in _TAIL else 'header'
                 require(group not in sections, _ISSUE)
                 sections.add(group)
+                if group == 'summary':
+                    require('flat controls' not in sections, _ISSUE)
                 _controls(value, loc, fields, group == 'header')
             else:
                 require(branch is None and name in _DOC | {'billing', 'data', 'response',
@@ -69,6 +71,9 @@ def _envelope(obj, path, fields, sections):
                 branch = value, loc
         else:
             require(classified.control(label) and value.strip(), _ISSUE)
+            if classified.control(label) not in classified.IDENTITY:
+                require('summary' not in sections, _ISSUE)
+                sections.add('flat controls')
             fields.append((label, value, loc))
     require(branch, _ISSUE)
     value, loc = branch
