@@ -78,3 +78,10 @@ class TrustTests(unittest.TestCase):
         for text in (b'Compute eur', b'Compute no charge', b'Compute in cents'):
             body = raw.replace(b'Allocation invoice',b'Notes').replace(b'Already paid',b'').replace(b'Compute',text)
             self.assertFalse(review([body])[0]['trust']['checkedBalance'])
+
+    def test_payment_owner_cannot_be_overridden_in_notes(self):
+        for note in ('Payment applied to previous invoice B11','Unbilled','Do not pay','Paid against B11'):
+            raw = ('Service date,Invoice ID,Description,Currency,Amount,Notes\n'
+                   '2026-02-01,B12,Compute,USD,20,\n,B12,Total,USD,20,\n'
+                   f',B12,Payment received,USD,-5,{note}\n,B12,Balance due,USD,15,').encode()
+            self.assertFalse(review([raw])[0]['trust']['checkedBalance'])

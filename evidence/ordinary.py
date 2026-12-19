@@ -50,6 +50,7 @@ _FALLBACK = {'project','product','model','account','workspace'}
 
 _HOLD = re.compile(
     r'\b(?:disput\w*|contest\w*|exclud\w*|charge[ -]?back|unapplied|unallocated|cancell?ed|'
+    r'unbilled|do not pay|(?:prior|previous|other|different) (?:invoice|bill)|'
     r'written off|waived|non[ -]?billable|not (?:due|charged|included|billable)|'
     r'no (?:charge|cost)|already paid|minor units?|cents?|micros?|in thousands?)\b', re.I)
 
@@ -104,6 +105,10 @@ def _records(data, fields, role, profile):
                         continue
                     require(not _HOLD.search(text.replace('_',' ')),
                             f'Row {row}. Check the dispute, inclusion and units with the issuer.')
+                    if field in ('note','notes','internalnote','memo','comment','comments','review','flag','exception'):
+                        require(not re.search(r'\b(?:payments?|receipts?|invoice|paid|apply|applied|credits?|refunds?|arrears|debt)\b',
+                                              text.replace('_',' '), re.I),
+                                f'Row {row}. Confirm settlement instructions with the issuer.')
                     if currency and field in ('item','description','linedescription'):
                         require(all(word not in c.SUPPORTED or word == record[currency].upper()
                                     for word in re.findall('[A-Z]+', text.upper())),
