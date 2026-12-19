@@ -337,13 +337,16 @@ def _confirm_schedule(raw, doc, choices, view, item):
     selection = choices.get('link')
     require(selection != 'separate', 'Sheets kept separate. Ask the issuer for a matching invoice number on each sheet.')
     if selection != token:
-        why = (f'Sheet {source} lists {len(doc.lines)} items without an invoice number. '
-               f'Check the invoice number at {loc} against the original export.')
+        count = len(doc.lines)
+        items = 'This item has' if count == 1 else f'These {count} items have'
+        why = (f'{items} no invoice number. Check the issuer’s original records for a link '
+               f'to the invoice at {loc}. A matching total alone isn’t enough.')
         raise Question('link', f'Do the items on sheet {source} belong to the invoice on sheet {summary}?',
                        [dict(value=token, label='Yes, they belong together',
                              detail=f"{view['title']} due if linked" +
                              (' · Includes a disputed charge' if view.get('contested') else '')),
-                        dict(value='separate', label='No, keep them separate')], why)
+                        dict(value='separate', label='No, keep them separate',
+                             detail='No balance will be confirmed')], why)
     note = f'You linked sheet {source} to sheet {summary}.'
     item['notes'].insert(0, note + ' The item sheet has no invoice number.')
     view['detail'] = note + ' ' + view['detail']
