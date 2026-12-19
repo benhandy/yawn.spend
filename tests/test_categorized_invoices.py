@@ -141,3 +141,12 @@ class CategorizedInvoiceTest(unittest.TestCase):
                   {'type':'line','itemDescription':'Compute','quantity':2,'unitCost':'3','lineAmount':'6'},
                   {'type':'summary','subtotal':'6','balanceForward':'5','paymentsReceived':'1','amountDue':'10'}]
         self.assertEqual(review(['\n'.join(map(json.dumps,packet)).encode()])[0]['due'],'10')
+
+    def test_dispute_uses_original_description_not_normalized_text(self):
+        items = [dict(ITEM,Description='GPU ²',Status='Disputed (included in total)'),
+                 dict(ITEM,Description='GPU 2',Rate='100',Quantity='1',Status='Undisputed')]
+        view = check(dict(DOC,items=items,summary={'Invoice total':'200','Amount due':'200'}))
+        self.assertTrue(view['contested'])
+        notes = view['items'][0]['notes']
+        self.assertTrue(any('item 1,' in s and 'disputed.' in s for s in notes), notes)
+        self.assertFalse(any('item 2,' in s and 'disputed.' in s for s in notes))

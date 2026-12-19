@@ -165,7 +165,7 @@ def build(fields, headers, rows):
                 if 'line' in row:
                     doc.dispute_ids.append((row['line'][0], row['amount'][0], loc))
                 else:
-                    doc.disputes.append((text, row['amount'][0], loc))
+                    doc.disputes.append((row['description'][0], row['amount'][0], loc))
             else:
                 require(status in ('', 'undisputed', 'not disputed'),
                         f'{loc}. Confirm whether the disputed item is included in the total.')
