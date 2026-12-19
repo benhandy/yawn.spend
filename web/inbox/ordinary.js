@@ -88,7 +88,7 @@ export async function ordinary(files) {
   const head = await f.slice(0,16384).text();
   if (/\.json$/i.test(f.name))
     return (/^\s*\{/.test(head) && !/"(?:schema|terms|evidence)"\s*:/.test(head) &&
-      /"(?:invoice|statement|billing|bill|invoice[ _]?(?:number|no|id|header)|amount[ _]?due|balance[ _]?due|subtotal)"\s*:/i.test(head)) ||
+      /"(?:invoice|statement|billing|bill|invoice[ _]?(?:number|no|id|header|#)|amount[ _]?due|balance[ _]?due|subtotal)"\s*:/i.test(head)) ||
       /^\s*\[/.test(head) || /^\s*\{\s*"rows"\s*:/.test(head) ||
       (/^\s*\{[^{}[\]]*\}/.test(head) && !/"schema"\s*:/.test(head));
   if (!/\.csv$/i.test(f.name)) return true;
@@ -114,6 +114,12 @@ export async function ordinary(files) {
         const cells = row.split(",");
         return ["cost","amount"].every(f => /^[0-9.]+$/.test((cells[fields.indexOf(f)] || "").trim()));
       })) return false;
-  if (fields.length === 4 && !fields.some(ledgerField)) return false;
+  if (fields.length === 4 && !fields.some(ledgerField)) {
+    // A supplier and currency can precede a labeled invoice on a later row.
+    // Keep ordinary four-column daily mappings on their dedicated path.
+    return fields.some(k => ["currency","currencycode"].includes(k)) &&
+      fields.some(k => ["supplier","vendor","provider","issuer"].includes(k)) &&
+      /(?:^|[\n,])[ \t]*"?invoice(?:[ _-]?(?:number|no\.?|id|#))?"?[ \t]*,/im.test(head);
+  }
   return fields.length > 1 || head.includes("\n");
 }
