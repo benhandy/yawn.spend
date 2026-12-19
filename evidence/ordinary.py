@@ -167,6 +167,12 @@ def _records(data, fields, role, profile):
                     extra = c.kind(record['description'], None)
                     require(extra in ('service',category) or {extra,category} <= {'fixed','service'},
                             f'Check the line type and description on row {row}.')
+                if category in ('payment','prior payment','current payment'):
+                    # Free-form payment qualifications cannot safely establish
+                    # a target. Requiring a scoped control avoids guessing from prose.
+                    require(not any(record.get(f) for f in annotations
+                                    if f not in c.KIND and f not in ('label','linelabel','linedescription')),
+                            f'Row {row}. Ask for a payment record with an explicit invoice reference.')
                 if category in c.SUMMARY:
                     require(not any(record.get(k) for k in ('rowid','periodstart','periodendexclusive')),
                             f'Check the scope of summary row {row}. Export separate statements.')
