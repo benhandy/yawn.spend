@@ -77,6 +77,19 @@ const two = file("Line ID,List Cost,Billed Cost,Currency,Private\na,8300,7940,US
     await see(/45\.20/);
     await p.tap("#cancelBatch");
     await see(/7,880/);
+    await select(file(`Supplier,Example Ltd,Currency,USD
+Invoice #,I1,Account,C1,Billing period,2026-01
+Description,Quantity,Rate,Line total,Category
+Processing,2,50,100,Usage
+Invoice total,100
+Amount due,100`));
+    await see(/USD 100\.00/);
+    await select(file(JSON.stringify({
+      header: {Supplier:"Example Ltd", "Invoice #":"I1", Currency:"USD", Account:"C1", "Billing period":"2026-01"},
+      items: [{Description:"Processing", Quantity:"3", Rate:"50", "Line total":"150", Category:"Usage"}],
+      summary: {"Total charges":"150", "Total due":"150"}
+    }),"json"));
+    await see(/USD 150\.00/);
     assert.deepEqual([...new Set(calls)],["onboard"]);
     assert.deepEqual(errors,[]);
     console.log("PASS · mixed ordinary intake, deduplication, undo, mapping drift, source privacy and recovery");
