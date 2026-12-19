@@ -2,7 +2,7 @@
 from datetime import date
 import re
 
-from .charges import Invalid
+from .charges import Invalid, SUPPORTED, kind, require
 from .folio import Document, column, field, key
 from .tables import checkpoint
 
@@ -165,6 +165,19 @@ def _header(cells):
             roles[i] = 'description'
         elif label == 'hours' and 'rate' in labels:
             roles[i] = 'qty'
+    # Bind a price to a quantity of the same physical unit only. The
+    # heading supplies the divisor; settlement independently checks the
+    # scaled extension in integer trillionths. A second basis is ambiguous.
+    for i, label in enumerate(labels):
+        price = re.fullmatch(r'(?:price|cost|rate) per (?:(million|thousand) )?(tokens?|requests?)', label)
+        if price:
+            scale, unit = price.groups()
+            quantity = unit.rstrip('s') + 's'
+            if (labels.count(quantity) != 1 or 'basis' in roles
+                    or (scale and not unit.endswith('s'))):
+                return None
+            roles[labels.index(quantity)] = 'qty'
+            roles[i] = 'rate:' + {None:'1', 'thousand':'1000', 'million':'1000000'}[scale]
     if labels.count('sku') == 1 and roles.count('description') == 2:
         roles[labels.index('sku')] = 'asset'
     for unit, rate in _METER.items():
@@ -174,7 +187,8 @@ def _header(cells):
     if 'rate' in roles and 'qty' in roles and 'subtotal' in roles:
         roles[roles.index('subtotal')] = 'amount'
     _contextualize(cells, roles)
-    if (set(roles) <= _DETAIL | _SCOPE | {'status', 'category', 'allocation', 'department', 'gl_account', 'service_date'} and len(roles) == len(set(roles))
+    normalized = [r.partition(':')[0] for r in roles]
+    if (set(normalized) <= _DETAIL | _SCOPE | {'status', 'category', 'allocation', 'department', 'gl_account', 'service_date'} and len(roles) == len(set(normalized))
             and 'amount' in roles and {'description', 'line'} & set(roles)):
         return roles
     return None
@@ -183,6 +197,10 @@ def _header(cells):
 def _line(doc, entries):
     record = {}
     for role, value, loc in entries:
+        if role.startswith('rate:'):
+            role, divisor = role.split(':')
+            record['basis'] = divisor, loc
+            record['meter'] = 'count', loc
         if role == 'service_date':
             try:
                 if date.fromisoformat(value).isoformat() != value:
@@ -197,6 +215,7 @@ def _line(doc, entries):
         if value.casefold() not in {'service', 'usage', 'subscription', 'charge'}:
             raise Invalid(f'{loc}. Confirm the item type before including it in charges.')
     if 'status' in record:
+        doc.status_column = True
         value, loc = record['status']
         status = ' '.join(value.casefold().split())
         if status in {'disputed, included in amount due', 'disputed in full (included in total)',
@@ -396,8 +415,127 @@ def _receipts(doc, sheet, rows):
     return True
 
 
+# A signed posting register can place settlement labels in the same column
+# as item descriptions. A single-invoice object places them beside an array.
+# Both must name the invoice, its currency, the current total and final due.
+_POSTING = {
+    **dict.fromkeys(('description', 'item', 'service', 'product', 'linedescription',
+                     'servicename', 'skuname', 'itemdescription', 'chargedescription'), 'description'),
+    **dict.fromkeys(('amount', 'cost', 'charge', 'lineamount', 'linetotal', 'billedamount',
+                     'extendedamount', 'chargeamount'), 'amount'),
+    'status': 'status', 'disputestatus': 'status',
+}
+_OWNER = {'invoice': 'invoice', 'invoiceid': 'internal', 'invoicenumber': 'invoice',
+          'invoiceno': 'invoice', 'currency': 'currency', 'currencycode': 'currency'}
+_CLOSE = {
+    **dict.fromkeys(('total', 'invoicetotal', 'totalcharges', 'newcharges', 'currentcharges'), 'subtotal'),
+    'paymentreceived': 'invoice_payment', 'paymentsreceived': 'invoice_payment',
+    'amountdue': 'payable', 'balancedue': 'payable', 'totaldue': 'payable',
+}
+_POSTING_ISSUE = 'Keep the signed charges, current total and amount due for one invoice together.'
+
+
+def _posting(doc, row):
+    text, loc = row['description']
+    # A status is optional, but inclusion is never inferred from a matching sum.
+    if 'status' in row and not row['status'][0]:
+        doc.blank_status = True
+        row.pop('status')
+    code = next(v for k, v, _ in doc.fields if k == 'currency')
+    role = posting_role(text, code, loc)
+    _line(doc, ((k, v, source) for k, (v, source) in row.items()))
+    doc.lines[-1]['kind'] = role, loc
+
+
+def posting_role(text, code, loc):
+    """Reject inline qualifiers that would change a signed line's meaning."""
+    category = kind(text, False)
+    label = key(text)
+    require(re.fullmatch(r'[a-zA-Z][a-zA-Z0-9 ._-]*', text) and not re.search(
+        r'exclud|waiv|nonbillable|notbill|notcharg|nocharge|notinclud|writeoff|writtenoff|unbilled|'
+        r'revers|prepaid|deposit|receipt|account|carryforward|prior|previous|invoice|statement|'
+        r'nocost|nonchargeable|donotpay|in[0-9]+s|cash|carried|debt|applied|chargeback|arrears|paid|notdue|outstanding|cancell?ed|provisional|rejected|estimate|void|'
+        r'disput|contest|draft|supersed|partial|pending|freeofcharge|nobill|notowed|'
+        r'cents?|micros?|minorunit|thousand|million|microunit|perrequest|pertoken|per[0-9]', label)
+        and not re.search(r'\b(?:per|free|sample|preview|inactive|unposted|rate|price|qty|quantity|due|'
+                          r'owner|customer|workspace|tenant|remit|trial|quote|scale|micro|minor|other)\b',
+                          text.replace('_', ' '), re.I),
+        f'{loc}. Confirm which charges belong to the invoice and their currency units.')
+    require(all(c == code or c not in SUPPORTED for c in re.findall(r'[A-Z]+', text.upper())),
+            f'{loc}. Check the currency of each charge.')
+    if label in ('tax', 'salestax', 'gst', 'vat', 'hst'):
+        role = 'tax'
+    elif label in ('credit', 'servicecredit', 'refund', 'discount', 'rebate', 'subscriptionrefund'):
+        role = 'credit'
+    else:
+        require(category in ('service', 'fixed', 'setup') and not field(text) and not re.search(
+            'tax|vat|gst|hst|credit|refund|discount|rebate|adjustment', label),
+            f'{loc}. Separate charges from account activity, tax and adjustments.')
+        role = 'charge'
+    return role
+
+
+def _close_postings(doc, controls):
+    require(doc.lines and any(r['kind'][0] == 'charge' for r in doc.lines)
+            and {'subtotal', 'payable'} <= controls.keys(), _POSTING_ISSUE)
+    if doc.status_column and any('status' not in r for r in doc.lines):
+        doc.blank_status = True
+    for role, (value, loc) in controls.items():
+        if role == 'invoice_payment':
+            # Signed entry in this invoice's closing sequence, never an
+            # unallocated paid-to-date field. Keep machine decimal typing.
+            require(value.startswith('-') or re.fullmatch(r'0([.,]0+)?', value),
+                    f'{loc}. Supply the signed payment received on this invoice.')
+            value = type(value)(value.removeprefix('-'))
+        doc.fields.append((role, value, loc))
+    return doc
+
+
+def _posted_invoice(sheet, rows):
+    if len(rows) < 4:
+        return None
+    roles = [_POSTING.get(key(k)) or _OWNER.get(key(k)) for k in rows[0][1]]
+    schema = set(roles)
+    if (None in schema or len(schema) != len(roles) or
+            not {'currency', 'description', 'amount'} <= schema or
+            len(schema & {'invoice', 'internal'}) != 1):
+        return None
+    index = roles.index('description')
+    if not any(index < len(cells) and _CLOSE.get(key(cells[index])) == 'payable'
+               for _, cells in rows[-3:]):
+        return None
+    doc = Document(register=True)
+    controls = {}
+    for number, cells in rows[1:]:
+        checkpoint()
+        require(len(cells) <= len(roles), _POSTING_ISSUE)
+        row = {k: (v.strip(), _location(sheet, number, i))
+               for i, (k, v) in enumerate(zip(roles, cells)) if v.strip()}
+        require(schema - {'status'} <= row.keys(), _POSTING_ISSUE)
+        for role in ('invoice', 'internal', 'currency'):
+            if role in row:
+                value, loc = row.pop(role)
+                require(not _UNSAFE.search(value), _POSTING_ISSUE)
+                doc.fields.append((role, value, loc))
+        role = _CLOSE.get(key(row['description'][0]))
+        if role:
+            require('status' not in row and role not in controls and 'payable' not in controls and
+                    (role == 'subtotal' or 'subtotal' in controls), _POSTING_ISSUE)
+            controls[role] = row['amount']
+        else:
+            require(not controls, _POSTING_ISSUE)
+            if 'status' in schema and 'status' not in row:
+                doc.blank_status = True
+            _posting(doc, row)
+    return _close_postings(doc, controls)
+
+
 def extract(sheets):
     """Each component may occupy its own sheet, but cannot have two owners."""
+    if len(sheets) == 1:
+        invoice = _posted_invoice(*sheets[0])
+        if invoice:
+            return invoice
     if not interest(sheets):
         return None
     doc = Document()

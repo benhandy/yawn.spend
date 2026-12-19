@@ -245,6 +245,10 @@ def _check(doc, fields, values):
             unkeyed.add(fingerprint)
         adjusted.extend(row[k] for k in ('rate', 'amount') if k in row and _worksheet_tail(row[k][0]))
         label = re.sub('[^a-z]', '', unicodedata.normalize('NFKD', row['description'][0]).casefold())
+        if 'meter' in row:
+            from .regions import posting_role
+            require(qty >= 0 and qty % SCALE == 0 and rate >= 0 and posting_role(row['description'][0], code, loc) == 'charge',
+                    f'{loc}. Check the metered quantity, price and description.')
         if doc.classified:
             require(qty > 0, f'{loc}. Use positive quantities and signed prices.')
         if doc.classified and 'metered_credits' in row:
@@ -392,7 +396,8 @@ def review(doc, choices, item, workspace):
         for k, values in readings.items():
             _check(doc, fields, values)
             options.append(dict(value=k, label='Point for decimals (1.50)' if k == 'dot' else 'Comma for decimals (1,50)',
-                                detail=f'{_show(values[0],code)} charged · {_show(values[3],code)} due'))
+                                detail=f'{_show(values[0],code)} charged · {_show(values[3],code)} due' +
+                                    (' if sheets belong together' if doc.unlinked else '')))
         if not style:
             raise Question('numbers','Which decimal mark does this invoice use?', options,
                            'Both readings add up. Check a known price before choosing.')
@@ -458,6 +463,15 @@ def review(doc, choices, item, workspace):
                   facts=['The balance is a statement amount. Payment is not authorized.'])
     if credit is not None:
         result['bridge'].insert(-1, dict(label='Credits subtracted', amount=_show(-credit, code)))
+    result['_evidence'] = dict(
+        dispute='disputed' if disputes else 'unknown' if doc.blank_status else
+                'undisputed' if doc.status_column else 'not_disclosed',
+        invoice='reported', account='reported' if 'account' in fields else 'unknown',
+        period='reported' if 'period' in fields or {'start','end'} <= fields.keys() else 'unknown',
+        payments='checked' if paid is not None else 'unknown',
+        credits='checked' if credit is not None or any(r.get('kind', ('',))[0] == 'credit' for r in doc.lines) else 'unknown',
+        tax='checked' if 'tax' in fields or any(r.get('kind', ('',))[0] == 'tax' for r in doc.lines) else 'unknown',
+        allocation='reported' if any('allocation' in r for r in doc.lines) else 'unknown')
     if doc.register:
         notes.append('Posted credits and payments reduce the balance. Parentheses indicate negative amounts.')
     if prior is None:

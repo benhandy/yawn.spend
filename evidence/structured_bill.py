@@ -82,6 +82,9 @@ def _contested(doc, note):
     if doc.disputes or doc.dispute_ids:
         require(not any('disputed' in r for r in doc.lines),
                 'Check the dispute annotations against the line flags.')
+    if any('disputed' in row for row in doc.lines):
+        doc.status_column = True
+        doc.blank_status |= any('disputed' not in row for row in doc.lines)
     if not note and not flagged:
         return
     issue = 'Ask for one flagged line and a note stating whether the full amount is included.'
@@ -99,6 +102,68 @@ def _contested(doc, note):
     doc.dispute_ids.append((identifier, linked[0]['amount'][0], note[1]))
 
 
+def _posted_object(obj):
+    """One invoice with a flat signed-item array and sibling closing controls."""
+    from . import regions
+    if not isinstance(obj, dict):
+        return None
+    path = 'Record 1'
+    if len(obj) == 1 and folio.key(next(iter(obj))) == 'invoice':
+        tables._validate(next(iter(obj)))
+        obj = next(iter(obj.values()))
+        path += ', invoice'
+    if not isinstance(obj, dict):
+        return None
+    collections = [k for k, v in obj.items() if isinstance(v, list) and folio.key(k) in _LISTS]
+    if len(collections) != 1:
+        return None
+    items = obj[collections[0]]
+    if not items or not isinstance(items[0], dict) or any(
+            folio.key(k) not in regions._POSTING for k in items[0]):
+        return None
+    doc = folio.Document(register=True)
+    controls = {}
+    seen = set()
+    for i, (label, value) in enumerate(obj.items(), 1):
+        name = folio.key(label)
+        loc = f'{path}, field {i}'
+        tables._validate(label)
+        require(len(label) <= 64, UNKNOWN)
+        if label == collections[0]:
+            origin = loc
+            continue
+        role = regions._OWNER.get(name) or regions._CLOSE.get(name)
+        if not role:
+            return None  # the general reader supports other invoice structures
+        require(isinstance(value, str) and value.strip() and role not in seen, UNKNOWN)
+        tables._validate(value)
+        seen.add(role)
+        if name in regions._OWNER:
+            require(not regions._UNSAFE.search(value), UNKNOWN)
+            doc.fields.append((role, value.strip(), loc))
+        else:
+            controls[role] = value.strip(), loc
+    if not ('currency' in seen and len(seen & {'invoice', 'internal'}) == 1 and
+            {'subtotal', 'payable'} <= seen):
+        return None
+    for i, item in enumerate(items, 1):
+        tables.checkpoint()
+        require(isinstance(item, dict), UNKNOWN)
+        row = {}
+        for j, (label, value) in enumerate(item.items(), 1):
+            tables._validate(label)
+            role = regions._POSTING.get(folio.key(label))
+            require(len(label) <= 64 and role and role not in row, UNKNOWN)
+            if role == 'status' and value is None:
+                value = ''
+            require(isinstance(value, str) and (role == 'status' or value.strip()), UNKNOWN)
+            tables._validate(value)
+            row[role] = value.strip(), f'{origin}, item {i}, field {j}'
+        require({'description', 'amount'} <= row.keys(), UNKNOWN)
+        regions._posting(doc, row)
+    return regions._close_postings(doc, controls)
+
+
 def extract(raw):
     if not raw[:256].lstrip(b' \r\n\t\xef\xbb\xbf').startswith((b'{', b'[')):
         return None
@@ -107,6 +172,10 @@ def extract(raw):
         records = list(tables._records(text, depth=8))
     except (ValueError, RecursionError):
         return None  # the ordinary decoder applies stricter limits
+    if len(records) == 1:
+        invoice = _posted_object(records[0][1])
+        if invoice:
+            return invoice
     from . import classified_records
     classified = classified_records.extract(records)
     if classified is not None:

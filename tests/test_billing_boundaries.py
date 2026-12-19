@@ -24,7 +24,10 @@ class BillingBoundaries(TestCase):
             rows = (dimension + ',Description,Amount,Currency\nX,Service,10,USD\nX,Previous balance,6,USD\n'
                     'Y,Payment on previous balance,-4,USD\nX,Amount due,12,USD')
             self.assertFalse(review([rows.encode()])[0]['ready'])
-            self.assertEqual(review([rows.replace('Y,','X,').encode()])[0]['due'],'12')
+            same = review([rows.replace('Y,','X,').encode()])[0]
+            self.assertEqual(same['printedDue'],'12')
+            self.assertFalse(same['trust']['checkedBalance'])
+            self.assertNotIn('due',same)
 
     def test_no_cross_account_shortcut_or_sign_drift(self):
         data = b'Amount,Cost,Currency\n24,20,USD'

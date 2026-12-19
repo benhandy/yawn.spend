@@ -48,6 +48,13 @@ _LEADING = frozenset(c.ID + c.DATE + c.KIND + ('provider','vendor','label','name
 _FALLBACK = {'project','product','model','account','workspace'}
 
 
+_HOLD = re.compile(
+    r'\b(?:disput\w*|contest\w*|exclud\w*|charge[ -]?back|unapplied|unallocated|cancell?ed|'
+    r'unbilled|do not pay|(?:prior|previous|other|different) (?:invoice|bill)|'
+    r'written off|waived|non[ -]?billable|not (?:due|charged|included|billable)|'
+    r'no (?:charge|cost)|already paid|minor units?|cents?|micros?|in thousands?)\b', re.I)
+
+
 def _records(data, fields, role, profile):
     nonempty = [f for f in fields if f]
     require(len(nonempty) == len(set(nonempty)), 'Use distinct column headers. Two names have the same meaning.')
@@ -60,6 +67,14 @@ def _records(data, fields, role, profile):
                             'amountunits','costunits','moneyunits','currencyunits','note','notes',
                             'internalnote','comment','comments','nota','notas','memo'})
     status = [f for f in fields if f.endswith('status')]
+    annotations = [f for f in fields if f in ('item','description','linelabel','linedescription','label',
+                   'note','notes','internalnote','memo','comment','comments','review','exception','flag')
+                   or (f not in known and f not in c.INVOICE and f not in status)]
+    currency = next((f for f in c.CURRENCY if f in fields), None)
+    payment_keys = (set(c.KIND) | c.ENTITY_KEYS | c.INVOICE_ACCOUNT |
+                    {'issuer','issuerid','label','linelabel','linedescription'})
+    payment_keys.update(fields[i] for i in c.amounts(fields))
+    payment_notes = [f for f in annotations if f not in payment_keys]
     inspect = [(i,f) for i,f in enumerate(fields) if f not in known and f]
     # Determine the label columns once. Retain the conditional fallback for
     # rows without any line identifier, date or type.
@@ -88,6 +103,20 @@ def _records(data, fields, role, profile):
             # Only an explicit line label or a leading ledger field can be a
             # footer. Notes, names of contacts and arbitrary text have no weight.
             if not profile:
+                for field in annotations:
+                    text = record.get(field, '')
+                    if not text:
+                        continue
+                    require(not _HOLD.search(text.replace('_',' ')),
+                            f'Row {row}. Check the dispute, inclusion and units with the issuer.')
+                    if field in ('note','notes','internalnote','memo','comment','comments','review','flag','exception'):
+                        require(not re.search(r'\b(?:payments?|receipts?|invoice|paid|apply|applied|credits?|refunds?|arrears|debt)\b',
+                                              text.replace('_',' '), re.I),
+                                f'Row {row}. Confirm settlement instructions with the issuer.')
+                    if currency and field in ('item','description','linedescription'):
+                        require(all(word not in c.SUPPORTED or word == record[currency].upper()
+                                    for word in re.findall('[A-Z]+', text.upper())),
+                                f'Row {row}. Check the currency of this item.')
                 for col,field in inspect:
                     text = record[field]
                     if not text or len(text)>70:
@@ -142,6 +171,11 @@ def _records(data, fields, role, profile):
                     extra = c.kind(record['description'], None)
                     require(extra in ('service',category) or {extra,category} <= {'fixed','service'},
                             f'Check the line type and description on row {row}.')
+                if category in ('payment','prior payment','current payment'):
+                    # Free-form payment qualifications cannot safely establish
+                    # a target. Requiring a scoped control avoids guessing from prose.
+                    require(not any(record.get(f) for f in payment_notes),
+                            f'Row {row}. Ask for a payment record with an explicit invoice reference.')
                 if category in c.SUMMARY:
                     require(not any(record.get(k) for k in ('rowid','periodstart','periodendexclusive')),
                             f'Check the scope of summary row {row}. Export separate statements.')
@@ -293,6 +327,29 @@ def _workspace(sheet, scope):
         require(all(i < len(cells) for i in columns), 'Check the workspace on this bill.')
 
 
+def _confirm_schedule(raw, doc, choices, view, item):
+    source, summary, loc = doc.unlinked
+    # Scope an answer to these bytes and the chosen numerical interpretation.
+    # This is stale-answer detection, never a substitute for authentication.
+    digest = sha256(raw)
+    digest.update(b'\0schedule-v1\0' + choices.get('numbers', '').encode())
+    token = digest.hexdigest()
+    selection = choices.get('link')
+    require(selection != 'separate', 'Sheets kept separate. Ask the issuer for a matching invoice number on each sheet.')
+    if selection != token:
+        why = (f'Sheet {source} lists {len(doc.lines)} items without an invoice number. '
+               f'Check the invoice number at {loc} against the original export.')
+        raise Question('link', f'Do the items on sheet {source} belong to the invoice on sheet {summary}?',
+                       [dict(value=token, label='Yes, they belong together',
+                             detail=f"{view['title']} due if linked" +
+                             (' · Includes a disputed charge' if view.get('contested') else '')),
+                        dict(value='separate', label='No, keep them separate')], why)
+    note = f'You linked sheet {source} to sheet {summary}.'
+    item['notes'].insert(0, note + ' The item sheet has no invoice number.')
+    view['detail'] = note + ' ' + view['detail']
+    view['_evidence']['association'] = 'user_confirmed'
+
+
 def _parse(raw, choices, memory, item, *, standalone=False, crosswalk=None, workspace_scope=None):
     from . import classified, posted_register, regions, settlement, structured_bill
     doc = structured_bill.extract(raw)
@@ -307,7 +364,16 @@ def _parse(raw, choices, memory, item, *, standalone=False, crosswalk=None, work
     if doc is not None:
         require(standalone, 'Review each itemized statement separately. No balances were combined.')
         require(crosswalk is None, 'Review this statement without a separate invoice mapping.')
-        return 'statement', dict(count=len(doc.lines), view=settlement.review(doc, choices, item, workspace_scope))
+        if doc.unlinked:
+            require(workspace_scope is None and raw.startswith(b'PK'), 'Check the invoice number on each sheet.')
+            # Do not leak provisional notes or totals before an explicit attestation.
+            provisional = {}
+            view = settlement.review(doc, choices, provisional, workspace_scope)
+            _confirm_schedule(raw, doc, choices, view, provisional)
+            item.update(provisional)
+        else:
+            view = settlement.review(doc, choices, item, workspace_scope)
+        return 'statement', dict(count=len(doc.lines), view=view)
     tables.checkpoint()
     candidates = []
     prepared = {}
@@ -745,6 +811,12 @@ def _balance(result, group, code, ledger, gap, settled, checks):
             bridge=[dict(label='Charge lines', amount=fmt(group['total'], code)),
                     dict(label='Printed due · unverified', amount=fmt(due, code))])
         return
+    if not settled:
+        result.update(due_authority='printed only', detail=(
+            'The balance entries add up, but there is no separate charge total. Ask for the full invoice.'),
+            bridge=[dict(label='Charge lines', amount=fmt(group['total'], code)),
+                    dict(label='Printed due · unverified', amount=fmt(due, code))])
+        return
     result["due"] = display(due)
     if 'current payment' in account and 'previous balance' in account:
         detail = f'{fmt(due,code)} due. The payment applies to this period. The prior balance is {fmt(account["previous balance"][1],code)}.'
@@ -752,8 +824,6 @@ def _balance(result, group, code, ledger, gap, settled, checks):
         detail = f'The {fmt(due,code)} due includes {fmt(carry,code)} left from an earlier bill.'
     else:
         detail = f'{fmt(due,code)} due after the balance and payment entries shown.'
-    if not settled:
-        detail += ' No separate current-charge total to check.'
     result['detail'] = detail
     result['bridge'] = [{'label':label.capitalize(), 'amount':fmt(value,code)}
                         for label,(row,value) in account.items() if label != 'amount due']
@@ -864,6 +934,22 @@ def _compare(result, bills):
 
 
 def review(files, choices=None, memory=None, *, original=None, saved=None, crosswalk=None, workspace_scope=None):
+    from .trust import classify
+    view, follow = _review(files, choices, memory, original=original, saved=saved,
+                           crosswalk=crosswalk, workspace_scope=workspace_scope)
+    view['trust'] = classify(view)
+    if view['trust']['checkedBalance']:
+        explanation = {
+            'not_disclosed': 'No dispute information was supplied. Check with the issuer before paying.',
+            'unknown': 'Some dispute information is missing. Verify it before paying.',
+            'undisputed': 'All items were marked undisputed on this bill.',
+        }.get(view['trust']['dispute'])
+        if explanation:
+            view['facts'].append(explanation)
+    return view, follow if view['trust']['checkedCharges'] else None
+
+
+def _review(files, choices, memory, *, original, saved, crosswalk, workspace_scope):
     """Return only safe claims plus a private document for the existing comparison gate."""
     require(0 < len(files) <= 12 and sum(map(len,files)) <= tables.MAX_BYTES, 'Use up to 12 files, 16 MB combined.')
     choices, memory = choices or {}, memory or {}
@@ -893,6 +979,7 @@ def review(files, choices=None, memory=None, *, original=None, saved=None, cross
                 item.update(role='File', notes=[])
             item.setdefault('error', str(e))
             if 'checked_lines' in item:
+                result['lines_checked'] = True
                 result.update(title='Charges checked.', detail=item.pop('checked_lines'))
             from .settlement import Mismatch
             if isinstance(e, Mismatch):
@@ -948,7 +1035,7 @@ def review(files, choices=None, memory=None, *, original=None, saved=None, cross
         raise Invalid('Add a bill or operational records.')
     if not attachments:
         return result, None
-    if (len(bills) == 1 and len(bills[0]['groups']) == 1
+    if (result.get('reconciled') is True and len(bills) == 1 and len(bills[0]['groups']) == 1
             and not bills[0].get('joined') and not any('account' in g for g in bills[0]['groups'].values())):
         attachments['invoice'] = bills[0]['rows']
     op, follow = operational.assess(attachments, original, saved, reconciled=result.get('reconciled'))

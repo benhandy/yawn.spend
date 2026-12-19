@@ -90,6 +90,24 @@ Amount due,100`));
       summary: {"Total charges":"150", "Total due":"150"}
     }),"json"));
     await see(/USD 150\.00/);
+    const schedule = ref => file(require("node:child_process").execFileSync("python3",
+      ["-B","-c","from test_schedule_link import schedule; import sys; sys.stdout.buffer.write(schedule(sys.argv[1]))",ref],
+      {env:{...process.env,PYTHONPATH:"tests"}}),"xlsx");
+    await select(schedule("F1"));
+    await p.tap("#answer1");
+    await see(/Sheets kept separate/);
+    await p.tap("#undo0");
+    await p.locator("#answer0").press("Enter");
+    await see(/You linked sheet/);
+    await p.waitForSelector("#openBatch");
+    await p.tap("#undo0");
+    await p.tap("#answer0");
+    await p.waitForSelector("#openBatch");
+    const replace = p.waitForEvent("filechooser");
+    await p.tap("#replace0");
+    await (await replace).setFiles(schedule("F2"));
+    await p.waitForSelector("#answer0");
+    assert.equal(await p.locator("#openBatch").count(),0);
     assert.deepEqual([...new Set(calls)],["onboard"]);
     assert.deepEqual(errors,[]);
     console.log("PASS · mixed ordinary intake, deduplication, undo, mapping drift, source privacy and recovery");
