@@ -455,7 +455,7 @@ def posting_role(text, code, loc):
         r'revers|prepaid|deposit|receipt|account|carryforward|prior|previous|invoice|statement|'
         r'paid|notdue|outstanding|cancell?ed|provisional|rejected|estimate|void|'
         r'disput|contest|draft|supersed|partial|pending|freeofcharge|nobill|notowed|'
-        r'cents|minorunit|thousand|million|microunit|perrequest|pertoken|per[0-9]', label)
+        r'cents?|micros?|minorunit|thousand|million|microunit|perrequest|pertoken|per[0-9]', label)
         and not re.search(r'\b(?:per|free|sample|preview|inactive|unposted|rate|price|qty|quantity|due|'
                           r'owner|customer|workspace|tenant|remit|trial|quote|scale|micro|minor|other)\b',
                           text.replace('_', ' '), re.I),

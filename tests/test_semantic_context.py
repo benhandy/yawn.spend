@@ -69,7 +69,7 @@ class SemanticContextTest(unittest.TestCase):
     def test_inline_qualifiers_override_balanced_amounts(self):
         for qualifier in ('no charge', 'usd', 'in thousands', 'per 1000 requests', 'paid',
                           'written off', 'not due', 'invoice #A-13', 'free', 'per seat',
-                          'in cents', 'prior month', 'pending', 'in JpY', 'under review - excluded'):
+                          'in cents', 'in micros', 'in cent', 'prior month', 'pending', 'in JpY', 'under review - excluded'):
             with self.subTest(qualifier=qualifier):
                 label = 'Seat ' + qualifier
                 self.held(REGISTER.replace(b'Search', label.encode()))
