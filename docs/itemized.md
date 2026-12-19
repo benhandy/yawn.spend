@@ -128,7 +128,7 @@ both quantity and rate when supplied, and consistent line identifiers if
 using a line ID column. Signed payments reduce the balance. When no account
 movements are shown the item sum can check a printed invoice total, but
 cannot establish an outstanding account balance. On ordinary charge lists
-without a separate subtotal or account evidence, a printed balance stays
+without a separate charge total, a printed balance stays
 unverified even when it matches the lines. Consumers must keep printedDue
 separate from due and inspect the scope and reconciliation status.
 
@@ -137,8 +137,7 @@ separate from due and inspect the scope and reconciliation status.
 In itemized tables, **Payment applied to this invoice** and **Credit applied
 to this invoice** are positive deductions from current charges. A printed
 amount due must confirm the result. This checks only the invoice, without
-inferring an opening balance. Generic **Paid** or **Payment received** still
-needs account history. Do not mix the two scopes. **Credit applied to
+inferring an opening balance. Generic payments need account history unless scoped by the invoice rules below. Do not mix the two scopes. **Credit applied to
 account** requires both opening balance and payments. A separate credit
 alongside a negative item, discount or promotional credit needs review.
 A receipt schedule corroborates a payment and is never subtracted again.
@@ -156,7 +155,7 @@ line distinguishes usage and subscriptions, negative credits and tax.
 Keep the description, quantity, price and amount together. Include the
 price basis if a price applies to more than one unit. A project or
 department on a line cannot establish ownership. Include the invoice key
-on each worksheet, even when a summary and its items appear to agree.
+on each worksheet for automatic reconciliation.
 A blank status is unknown. A full dispute explicitly included in the
 total stays in the amount and is flagged. Other disputes require review.
 
@@ -181,3 +180,45 @@ only to the current file. Run the regression checks with
 ```sh
 PYTHONPATH=tests python3 -B -m unittest test_categorized_invoices test_classified_records
 ```
+
+### When an item sheet has no invoice number
+
+Workspace can ask about exactly two worksheets, an identified invoice summary
+and a bare schedule of priced items. Both tabs must have compatible roles.
+The summary must include issuer, account, billing month, currency, invoice
+identity, charges and due. Separate receipt schedules, prior account activity,
+conflicting keys or failed checks cannot be approved this way.
+
+Check the invoice number at the indicated cell against the original export.
+Choose **Yes** only if you can establish that the items belong to that
+invoice. If unsure, leave it open or choose **No**. Matching amounts do
+not establish a link. Use **Undo** to correct the answer. The server reruns
+the checks on every request. The choice is bound to the workbook bytes
+and decimal choice. This binding prevents stale answers, it cannot prove
+the user's authority. The scoped agent reader cannot perform this join.
+
+Signed posting tables can show a payment received after the charge total
+and before the final due for one identified invoice. The payment must be
+a deduction or zero. This interpretation does not prove bank settlement.
+A count of tokens or requests must be a whole number and match the unit in
+the price heading. A disputed line requires explicit inclusion evidence.
+
+### Reading the local preview contract
+
+The first result of `ordinary.review` includes `trust.version = 1`.
+Use `trust.reviewable` to open a preview. A discrepancy can open with
+`ready = false`. Neither field permits use of an amount. Read
+`trust.checkedCharges` and `trust.checkedBalance` separately. The former
+checks current charges against a control. The latter also checks the due.
+A printed balance without that proof stays in `printedDue`. Older consumers
+must handle a missing `due`. Unknown versions should be withheld.
+
+The state is verified, partial, clarification, discrepancy, insufficient,
+invalid or unsupported. Verified means arithmetic within the displayed
+scope. Inspect `trust.facts` for reported versus checked evidence and
+`association = user_confirmed` for a manual join. Missing facts are unknown.
+`trust.dispute` distinguishes disputed, undisputed, not_disclosed and unknown.
+A legacy false or missing contested flag alone cannot clear a dispute.
+Payment is never authorized. Forecasting and budget changes do not run from
+a preview. Savings comparison also requires a matching saved plan and
+service evidence. See tests/test_trust.py and tests/test_schedule_link.py.

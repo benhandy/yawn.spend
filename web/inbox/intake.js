@@ -22,6 +22,7 @@ function ask(item, name, primary) {
   const detail = text => text ? `<small>${text.split(" · ").map(esc).map(part =>
     `<span>${part}</span>`).join(" · ")}</small>` : "";
   const guidance = {
+    link: "If the original export does not identify the invoice for these items, ask the issuer. Matching amounts alone are not proof.",
     invoice: "Find the account on your original bill. Match its first sheet and row before choosing.",
     association: "Use a reference supplied by the issuer. Your answer only compares these figures for review.",
     sheet: "Check which sheet lists the individual charges or records for this period.",
@@ -105,7 +106,7 @@ function layoutTools(item, i, choice) {
 
 function heading(v) {
   if ("contested" in v) {
-    const state = v.contested ? "Dispute open" : "Arithmetic checked";
+    const state = v.trust.dispute === "disputed" ? "Dispute open" : "Arithmetic checked";
     return `<span class="amount wide">${esc(v.title)}</span>
       <span class="unit">${v.invoice_only ? "invoice amount due" : "statement balance"}</span><span class="filePeriod">${state} · No payment authorized</span>`;
   }
@@ -226,7 +227,7 @@ export function intake(files, {page, exit, change, commit, valid, clear, replaci
     const {v, sources, log} = state;
     const opened = active === state;
     const stage = opened ? "Analysis" : active ? "Preview changes" : "Preview";
-    const previous = !v.ready && (active || prior?.state);
+    const previous = !v.trust.reviewable && (active || prior?.state);
     const status = previous ? "Changes on hold" : stage;
     const index = v.items.findIndex(item => item.question);
     const primary = index >= 0 && !previous;
@@ -240,7 +241,7 @@ export function intake(files, {page, exit, change, commit, valid, clear, replaci
       <input type="file" accept="${formats}" hidden id="replaceFile">
       <div class="fileAdd">${quiet("addMore", "+ " + esc(add))}<small>or drop here</small></div>
     </div>`;
-    const ready = !opened && v.ready && !question && !v.items.some(i => i.error);
+    const ready = !opened && v.trust.reviewable && !question && !v.items.some(i => i.error);
     const accept = ready ? button("openBatch", actionLabel(v, active), "primary") : "";
     const controls = opened ? quiet("change", "Change source") + quiet("clear", "Clear session")
       : accept + quiet("cancelBatch", active ? "Cancel changes" : "Cancel");
@@ -460,11 +461,11 @@ export function intake(files, {page, exit, change, commit, valid, clear, replaci
     }
     if (!current()) return done();
     done();
-    if (action !== "undo" && !active && draft?.v.ready && !v.ready) prior = {state:draft, position:before};
-    if (v.ready) prior = null;
+    if (action !== "undo" && !active && draft?.v.trust.reviewable && !v.trust.reviewable) prior = {state:draft, position:before};
+    if (v.trust.reviewable) prior = null;
     const state = { ...candidate, v };
     if (action === "accept") {
-      if (!v.ready || JSON.stringify(v) !== JSON.stringify(candidate.v)) {
+      if (!v.trust.reviewable || JSON.stringify(v) !== JSON.stringify(candidate.v)) {
         draw(state);
         $("fileAlert").textContent = "The result changed. Review it before opening.";
         $("fileAlert").focus();
@@ -497,7 +498,7 @@ export function intake(files, {page, exit, change, commit, valid, clear, replaci
       const heading = document.querySelector(".outcomeVerdict h2");
       heading?.focus();
       heading?.scrollIntoView({block:"nearest"});
-    } else if (action !== "replace" && v.ready && before.open.includes("readFiles")) $("readFiles").open = true;
+    } else if (action !== "replace" && v.trust.reviewable && before.open.includes("readFiles")) $("readFiles").open = true;
   }
 
   history.pushState(null, "");

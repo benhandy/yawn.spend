@@ -113,7 +113,7 @@ def _controls(doc, fields):
     for line in doc.lines:
         tables.checkpoint()
         text, loc = line['description']
-        for token in re.findall(r'\b[A-Z]{3}\b', text):
+        for token in re.findall(r'[A-Z]+', unicodedata.normalize('NFKC', text).upper()):
             require(token not in SUPPORTED or token == code, f'{loc}. Check the item currency.')
     require(not ('tax' in seen and any(r['kind'][0] == 'tax' for r in doc.lines)),
             'Tax appears in both the items and the summary. Ask which amount is already included.')
@@ -122,7 +122,7 @@ def _controls(doc, fields):
 def build(fields, headers, rows):
     schema = roles(headers)
     require(_REQUIRED <= set(schema) and all(schema) and len(schema) == len(set(schema)), _SCHEMA)
-    doc = folio.Document(classified=True)
+    doc = folio.Document(classified=True, status_column='status' in schema)
     for cells in rows:
         tables.checkpoint()
         require(len(cells) == len(schema), _SCHEMA)
@@ -139,7 +139,8 @@ def build(fields, headers, rows):
         row['kind'] = kind, loc
         text = unicodedata.normalize('NFKC', row['description'][0])
         require(not re.search(r'exclud|not[ -]*(?:billable|charged|included)|non[ -]*billable|'
-                              r'no[ -]*charge|write[ -]*off|waived|pending|unbilled', text, re.I),
+                              r'account|prepaid|not[ -]*owed|no[ -]*cost|non[ -]*chargeable|no[ -]*charge|writ(?:e|ten)[ -]*off|waived|pending|unbilled|not[ -]*due|'
+                              r'\b(?:cents?|micros?|minor units?|thousands?|million[s]?|per\s*\d+)\b|¢', text, re.I),
                 f'{loc}. Confirm which charges are included before checking this bill.')
         require(not (_INACTIVE.search(text) or _ACCOUNT.search(text)),
                 f'{loc}. Keep account activity separate from current items.')
@@ -206,6 +207,7 @@ def extract(sheets):
     fields, rows = [], []
     owners = set()
     control_sheet = None
+    field_sheets = set()
     receipts = folio.Document()
     for sheet, data in sheets:
         if sheet != source and _receipts(receipts, sheet, data):
@@ -235,8 +237,28 @@ def extract(sheets):
                 if control(label) not in IDENTITY:
                     require(control_sheet in (None, sheet), _OWNER)
                     control_sheet = sheet
+                field_sheets.add(sheet)
                 fields.append((label, value, loc))
-    require(len(owners) == len(sheets), 'Include the same invoice number on every item and summary sheet.')
+    # One fully identified invoice and one bare item schedule. All financial
+    # controls must be on the invoice. Never extend this exception to receipts.
+    missing = len(owners) != len(sheets)
+    if missing:
+        require(all(getattr(data, 'tab_role', None) == ('items' if sheet == source else 'summary')
+                    for sheet, data in sheets),
+                'Check the sheet titles. Include the invoice number on each sheet before combining them.')
+        kinds = {control(k) for k, _, _ in fields}
+        require(len(sheets) == 2 and owners == field_sheets == {control_sheet}
+                and source != control_sheet and not receipts.receipts
+                and {'issuer','account','period','currency','billed','payable'} <= kinds
+                and len({'invoice','internal'} & kinds) == 1
+                and not {'prior','account_credit'} & kinds,
+                'Include the same invoice number on every item and summary sheet.')
     doc = build(fields, headers, rows)
+    code = next(value for k, value, _ in doc.fields if k == 'currency')
+    require(all((getattr(data, 'tab_words', set()) & SUPPORTED) <= {code} for _, data in sheets),
+            'Check the currency on each sheet before combining these figures.')
+    if missing:
+        loc = next(loc for k, _, loc in doc.fields if k in ('invoice','internal'))
+        doc.unlinked = source, control_sheet, loc
     doc.receipts = receipts.receipts
     return doc

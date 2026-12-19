@@ -55,7 +55,9 @@ class StatementTests(TestCase):
     def test_payment_is_not_a_negative_service(self):
         r = read('Type,Amount,Currency\nService,10,USD\nPayment,-7,USD\nAmount due,3,USD')
         self.assertEqual(r['total'],'10')
-        self.assertEqual(r['due'],'3')
+        self.assertEqual(r['printedDue'],'3')
+        self.assertFalse(r['trust']['checkedBalance'])
+        self.assertNotIn('due',r)
         self.assertFalse(r['reconciled'])
 
     def test_statement_links_require_consistent_keys_in_either_order(self):
