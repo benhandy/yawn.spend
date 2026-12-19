@@ -110,3 +110,11 @@ class TextCells(TestCase):
                     worksheet('<row><c t="d"><v>55</v></c></row>')):
             with self.assertRaises(tables.Invalid):
                 tables.read(raw)
+
+    def test_unused_number_format_never_hides_or_scales_values(self):
+        from test_numeric_styles import sheet
+        for code in (';;;', '0%'):
+            for cell in ('<c t="str" s="1"><v>50</v></c>',
+                         '<c t="inlineStr" s="1"><is><t>50</t></is></c>'):
+                with self.assertRaises(tables.Invalid):
+                    tables.read(sheet(code, row=f'<row>{cell}</row>'))

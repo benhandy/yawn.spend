@@ -369,6 +369,9 @@ def _format(code):
     # denomination and basis. Accept only plain numeric sections or dates.
     if code.lower() in ('general', '@'):
         return 'number'
+    if re.fullmatch(r'0(?:\.0+)?%', code):
+        # This format does not alter plain labels. Never read numbers with it.
+        return 'percent'
     parts = code.split(';')
     if parts[-1] == '@':
         parts.pop()
@@ -478,6 +481,8 @@ def _cell(cell, shared, styles, mac, default='0'):
     if not len(cell):
         return ''
     mode = styles[_index(cell.get('s', default), len(styles))]
+    if mode == 'percent':
+        _check(kind == 'inlineStr' and _string(cell[0]).isalpha(), NUMBER_STYLE)
     _check(mode, NUMBER_STYLE)
     if kind == 'inlineStr':
         return _string(cell[0])
