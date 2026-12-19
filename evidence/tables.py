@@ -1,4 +1,5 @@
 """Bounded, in-memory table decoding. Cells are untrusted, never display text."""
+from bisect import bisect_left
 from collections import Counter
 from contextlib import contextmanager
 from contextvars import ContextVar
@@ -23,6 +24,9 @@ MAX_LENGTH = 4096
 SIZE = 'Split the export into smaller tables with fewer rows and columns.'
 FORMAT = 'Export the table as UTF-8 CSV, TSV, values-only XLSX or flat JSON.'
 VALUES = 'Remove formulas and external links. Export a values-only XLSX or CSV.'
+CELL = 'Export each cell as a single plain value. Remove errors and unsupported cell formatting.'
+VISIBLE = 'Unhide sheets, rows and columns and export all billing records together.'
+MERGE = 'Unmerge cells and keep each heading and value in its own column.'
 FLAT = 'Use flat JSON records with unique keys, one per line or in a rows array.'
 CONTROL = re.compile(r'[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f\u061c\u200b-\u200f'
                      r'\u202a-\u202e\u2060-\u206f\ud800-\udfff\ufeff]')
@@ -314,12 +318,13 @@ def _nodes(archive, name, root_tag=None):
             tag = node.tag.rsplit('}', 1)[-1]
             if not stack and root_tag:
                 _check(tag == root_tag)
-            _check(tag not in ('f', 'formula', 'externalReference', 'externalLink',
+            _check(tag not in ('f', 'formula', 'calcChain', 'calculatedColumnFormula',
+                               'totalsRowFormula', 'externalReference', 'externalLink',
                                'oleObject', 'ddeLink', 'connection'), VALUES)
             _check(node.get('TargetMode', 'Internal') == 'Internal', VALUES)
             if tag in ('Default', 'Override', 'Relationship'):
                 kind = (node.get('ContentType', '') + node.get('Type', '')).lower()
-                _check(not re.search('macro|vba|external|oleobject|activex', kind), VALUES)
+                _check(not re.search('macro|vba|external|oleobject|activex|calcchain', kind), VALUES)
                 _check(not re.search(r'[:\\]|^//', node.get('Target', '')), VALUES)
             count += 1
             if count % 4096 == 1:
@@ -435,20 +440,51 @@ def _date(value, mac):
     return instant.date().isoformat() if serial == int(serial) else instant.isoformat()
 
 
+def _container(node):
+    # Never silently drop mixed content around a value or rich-text run.
+    _check(not (node.text or '').strip() and
+           not any((part.tail or '').strip() for part in node), CELL)
+
+
+def _literal(value):
+    # Excel escapes can disguise controls, signs or units in the displayed text.
+    _check(not re.search(r'_[xX][0-9a-fA-F]{4}_', value), CELL)
+    return value
+
+
 def _string(node):
-    return ''.join(part.text or '' for part in node.findall('t') + node.findall('r/t'))
+    _container(node)
+    if len(node) == 1 and node[0].tag == 't':
+        _check(not len(node[0]), CELL)
+        return _literal(node[0].text or '')
+    parts = []
+    for run in node:
+        _check(run.tag == 'r' and [p.tag for p in run] in (['t'], ['rPr', 't']), CELL)
+        _container(run)
+        _check(not len(run[-1]), CELL)
+        if len(run) == 2:
+            _check(not any((p.text or '').strip() or (p.tail or '').strip()
+                           for p in run[0].iter()), CELL)
+        parts.append(run[-1].text or '')
+    return _literal(''.join(parts))
 
 
 def _cell(cell, shared, styles, mac, default='0'):
     kind = cell.get('t', 'n')
-    _check(kind in ('n', 'b', 's', 'inlineStr', 'd'), VALUES)
+    _check(kind in ('n', 'b', 's', 'str', 'inlineStr', 'd'), CELL)
+    _container(cell)
     _check(len(cell) <= 1 and (not len(cell) or
-           cell[0].tag == ('is' if kind == 'inlineStr' else 'v')), VALUES)
+           cell[0].tag == ('is' if kind == 'inlineStr' else 'v')), CELL)
     if not len(cell):
         return ''
     if kind == 'inlineStr':
         return _string(cell[0])
+    _check(not len(cell[0]), CELL)
     value = cell[0].text or ''
+    if kind == 'str':
+        # Some exporters write literals this way. _nodes rejects formulas
+        # throughout the package. Preserve text for locale and sign checks.
+        return _literal(value)
     if kind == 's':
         return shared[_index(value, len(shared))]
     if kind == 'b':
@@ -469,10 +505,41 @@ class _Worksheet(list):
     title_echo = False
 
 
+def _column(letters):
+    column = 0
+    for letter in letters:
+        column = column * 26 + ord(letter) - 64
+    _check(0 < column <= MAX_COLUMNS, SIZE)
+    return column
+
+
+def _merge(rows, merged, ref):
+    # A horizontal label can stay in its anchor. Never propagate it, or
+    # accept a second stored value that Excel would conceal beneath it.
+    match = re.fullmatch(r'([A-Z]{1,3})([1-9][0-9]{0,6}):([A-Z]{1,3})\2', ref)
+    _check(match, MERGE)
+    start, end = _column(match[1]), _column(match[3])
+    number = int(match[2])
+    index = bisect_left(rows, (number,))
+    _check(start < end and index < len(rows) and rows[index][0] == number, MERGE)
+    values = rows[index][1]
+    _check(not any(values[start:end]), MERGE)
+    mask = (1 << end) - (1 << (start - 1))
+    _check((merged.get(number, 0) & mask) == 0, MERGE)
+    merged[number] = merged.get(number, 0) | mask
+
+
 def _sheet(archive, name, budget, shared, styles, mac, title):
     rows, last, found = _Worksheet(), 0, False
-    columns = {}
+    columns, merged = {}, {}
     for parent, node in _nodes(archive, name, 'worksheet'):
+        if node.tag in ('row', 'col'):
+            _check(node.get('hidden', '0') in ('0', 'false'), VISIBLE)
+        if node.tag == 'sheetFormatPr':
+            _check(node.get('zeroHeight', '0') in ('0', 'false'), VISIBLE)
+        if node.tag == 'mergeCell':
+            _check(found and parent == 'mergeCells', MERGE)
+            _merge(rows, merged, node.get('ref', ''))
         if node.tag == 'col' and 'style' in node.attrib:
             start = _index(node.get('min'), 16385)
             end = _index(node.get('max'), 16385)
@@ -484,20 +551,19 @@ def _sheet(archive, name, budget, shared, styles, mac, title):
             _check(parent == 'worksheet' and not found)
             found = True
         if node.tag != 'row':
-            _check(parent != 'sheetData')
+            _check(parent != 'sheetData' and node.tag != 'c')
             continue
         number = _index(node.get('r', str(last + 1)), 1_048_577)
         _check(parent == 'sheetData' and last < number)
+        _container(node)
         cells = []
         for cell in node:
             _check(cell.tag == 'c')
             if 'r' in cell.attrib:
                 match = re.fullmatch('([A-Z]{1,3})([0-9]{1,7})', cell.get('r'))
                 _check(match and int(match[2]) == number)
-                column = 0
-                for letter in match[1]:
-                    column = column * 26 + ord(letter) - 64
-                _check(len(cells) < column <= MAX_COLUMNS, SIZE)
+                column = _column(match[1])
+                _check(len(cells) < column, SIZE)
                 cells.extend([''] * (column - len(cells) - 1))
             default = node.get('s', columns.get(len(cells), '0'))
             cells.append(_cell(cell, shared, styles, mac, default))
@@ -530,9 +596,13 @@ def _workbook(archive):
         if node.tag == 'Relationship':
             key = node.get('Id')
             _check(key and key not in links)
-            links[key] = node.get('Target', '')
-            if node.get('Type', '').endswith('/styles'):
-                _check(links[key] in ('styles.xml', '/xl/styles.xml') and
+            target, kind = node.get('Target', ''), node.get('Type', '')
+            links[key] = target, kind
+            if kind.endswith('/sharedStrings'):
+                _check(target in ('sharedStrings.xml', '/xl/sharedStrings.xml') and
+                       'xl/sharedStrings.xml' in archive.namelist(), CELL)
+            if kind.endswith('/styles'):
+                _check(target in ('styles.xml', '/xl/styles.xml') and
                        'xl/styles.xml' in archive.namelist(), NUMBER_STYLE)
     for parent, node in _nodes(archive, workbook, 'workbook'):
         if node.tag == 'workbookPr':
@@ -541,13 +611,15 @@ def _workbook(archive):
             mac = flag in ('true', '1')
         if node.tag == 'sheet':
             _check(parent == 'sheets')
-            name = node.get('name','').casefold()
+            _check(node.get('state', 'visible') == 'visible', VISIBLE)
+            name = _literal(node.get('name', '')).casefold()
             _check(not re.search(r'(?<![a-z])(?:(?:usd?[ _-]*)?cents?|micros?|minor[ _-]*units?|thousands?|millions?|'
                                  r'budget|forecast|projected|estimates?|list[ _-]*prices?|planned|draft|'
                                  r'provisional|unapproved|void(?:ed)?|cancell?ed|pro[ _-]*forma)(?![a-z])|[¢%]', name),
                    'A sheet title may change the scale or basis. Put explicit units and terms in the table.')
             key = node.get('{http://schemas.openxmlformats.org/officeDocument/2006/relationships}id')
-            target = links[key]
+            target, kind = links[key]
+            _check(not kind or kind.endswith('/worksheet'))
             path = target[1:] if target.startswith('/') else 'xl/' + target
             _check(re.fullmatch(r'xl/worksheets/[^/]+\.xml', path) and path not in sheets)
             sheets.append(path)
@@ -555,8 +627,9 @@ def _workbook(archive):
     _check(0 < len(sheets) <= 16, 'Export up to 16 worksheet tabs per file.')
     strings = 'xl/sharedStrings.xml'
     if strings in archive.namelist():
-        for _, node in _nodes(archive, strings, 'sst'):
+        for parent, node in _nodes(archive, strings, 'sst'):
             if node.tag == 'si':
+                _check(parent == 'sst', CELL)
                 value = _string(node)
                 _check(len(shared) < 500_000 and len(value) <= MAX_LENGTH, SIZE)
                 shared.append(value)
@@ -565,8 +638,9 @@ def _workbook(archive):
     used = {workbook, relationships, strings, 'xl/styles.xml', *sheets}
     for name in archive.namelist():
         if name not in used and name.endswith(('.xml', '.rels')):
-            for _ in _nodes(archive, name):
-                pass
+            for _, node in _nodes(archive, name):
+                _check(node.tag != 'worksheet',
+                       'Export all worksheets together with their original workbook links.')
     budget = _Budget()
     result = [(i, _sheet(archive, name, budget, shared, styles, mac, titles[i-1]))
               for i, name in enumerate(sheets, 1)]
