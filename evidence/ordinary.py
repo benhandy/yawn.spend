@@ -1000,6 +1000,9 @@ def _review(files, choices, memory, *, original, saved, crosswalk, workspace_sco
                 result.update(conflict=e.kind, title='Check the ' + {
                     'product':'line price','payable':'balance','invoice':'invoice number',
                     'account':'account number'}.get(e.kind, 'statement') + '.')
+            if item.pop('reported_dispute', False):
+                result.update(_evidence=dict(dispute='disputed'),
+                              detail='A dispute is also open. Check the affected items with the issuer.')
             if isinstance(e, statements.ConflictingTotals):
                 result['conflict'] = 'printed_totals'
             if isinstance(e, invoice_identity.Conflict):

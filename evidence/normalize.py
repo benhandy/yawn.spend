@@ -352,7 +352,11 @@ def _present(ledger, choices, item, raw):
         selected = None
         fingerprint = sha256(raw).hexdigest()[:12]
         for style, reading in readings.items():
-            *_, gap = _verify(ledger,style,*reading)
+            try:
+                *_, gap = _verify(ledger,style,*reading)
+            except Mismatch as exc:
+                raise Mismatch(exc.kind, 'Check the number format and the invoice arithmetic. '
+                               'No difference was confirmed.') from None
             require(not gap, 'Check the payment history and number format before comparing amounts.')
             total = reading[2][0]
             token = style[0] + fingerprint
@@ -501,9 +505,16 @@ def review(raw, sheets, choices, item):
     provisional = {}
     try:
         result = _present(ledger, choices, provisional, raw)
-    except Mismatch:
+    except Mismatch as exc:
         if ledger.link:
             raise Invalid('The records do not agree. Ask for a numbered, itemized invoice.') from None
+        # A monetary discrepancy cannot erase an independent annotation.
+        # Never resolve contradictory dispute evidence or assign a disputed
+        # amount to an unconfirmed invoice.
+        if exc.kind != 'dispute' and {'status','disputed'} & set(names):
+            flags = [_dispute(row) for row in ledger.lines]
+            if any(flags):
+                item['reported_dispute'] = True
         raise
     if ledger.link:
         source, summary, loc = ledger.link

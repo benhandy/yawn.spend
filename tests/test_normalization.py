@@ -206,3 +206,15 @@ class Normalization(TestCase):
             self.assertNotIn('due',v)
             self.assertNotIn('total',v)
             self.assertNotIn('PrivateCanary',str(v))
+
+    def test_gap_does_not_clear_dispute_or_assert_an_ambiguous_amount(self):
+        wrong = text([r|{'Invoice total':'103'} for r in ROWS])
+        v = preview(wrong)
+        self.assertEqual(v['trust']['dispute'],'disputed')
+        self.assertIn('dispute',v['detail'])
+        self.assertFalse(v['ready'])
+        self.assertNotIn('due',v)
+        uncertain = b'Invoice,Currency,Service,Amount,Invoice total,Due\nB,EUR,Storage,1.250,1.100,1.100'
+        v = preview(uncertain)
+        self.assertFalse(v['ready'])
+        self.assertNotIn('EUR',str(v))
