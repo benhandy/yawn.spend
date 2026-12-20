@@ -440,6 +440,21 @@ def review(raw, sheets, choices, item):
     if not blocks:
         return None
     tableset = [(b,meanings.roles(b.header)) for b in blocks if structured or not _lookup(b)]
+    # A dispute notice can support a warning without establishing either
+    # the amount in dispute or a relationship to any other document.
+    if len(tableset) == 1:
+        notice, roles = tableset[0]
+        flags = [i for i,r in enumerate(roles) if r in ('status','disputed')]
+        if (len(flags)==1 and 'invoice' in roles and
+                not ({'service','amount'} | UNIT.keys() | CONTROLS.keys()) & set(roles)):
+            for number, cells in notice.rows:
+                if cells[flags[0]].strip().lower() in ('yes','true','disputed'):
+                    loc = f'Record {number-1}' if structured else f'Sheet {notice.sheet} · row {number}'
+                    item.update(role='Dispute notice', notes=[f'{loc} · Dispute reported. No charges added.'])
+                    view = dict(ready=False, reconciled=False, title='Dispute reported.',
+                                detail='Ask for an itemized bill showing whether the disputed charge is included.',
+                                _evidence=dict(dispute='disputed'))
+                    return 'statement',dict(count=len(notice.rows),view=view)
     details = [(b,n) for b,n in tableset if 'service' in n and not b.parent]
     if len(details) != 1 or not any('invoice' in n for b,n in tableset):
         return None

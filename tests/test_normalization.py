@@ -196,3 +196,13 @@ class Normalization(TestCase):
         for flag in ('no','unknown',''):
             v = preview(text([r|{'Included in invoice':flag} for r in ROWS]))
             self.assertFalse(v['trust']['checkedBalance'])
+
+    def test_notice_is_a_warning_only(self):
+        for record in (dict(invoice='91',disputed=True,reason='PrivateCanary'),
+                       dict(invoiceId='92',disputeStatus='Disputed',disputedAmount=42)):
+            v = preview(json.dumps(record).encode())
+            self.assertEqual(v['trust']['dispute'],'disputed')
+            self.assertFalse(v['ready'])
+            self.assertNotIn('due',v)
+            self.assertNotIn('total',v)
+            self.assertNotIn('PrivateCanary',str(v))
