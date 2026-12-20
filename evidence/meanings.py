@@ -51,6 +51,7 @@ _FIELDS = {
             'outstandingbalance', 'closingbalance', 'remainingbalance', 'invoicedueamount'),
     'disputed': ('disputed', 'isdisputed', 'disputedflag', 'disputeflag'),
     'status': ('disputestatus',),
+    'included': ('includedininvoice','includedininvoicetotal','includedinbill','includedintotal'),
     'tax': ('invoicetax', 'invoicetaxamount', 'invoicetaxtotal', 'totalinvoicetax'),
     'credit': ('invoicecredit', 'invoicecreditamount', 'invoicecredittotal', 'totalinvoicecredit'),
     'discount': ('invoicediscount', 'invoicediscountamount', 'invoicediscounttotal', 'totalinvoicediscount'),

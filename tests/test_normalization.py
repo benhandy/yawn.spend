@@ -173,3 +173,26 @@ class Normalization(TestCase):
         with patch.object(tables,'MAX_CELLS',8), tables.limited():
             value = preview(b'{"invoice":"I","currency":"USD","description":"Hosting","amount":42}')
             self.assertEqual(value['total'],'42')
+
+    def test_unkeyed_continuations(self):
+        rows = [ROWS[0]] + [dict.fromkeys(COVER,'') | {'Currency':'CAD'} | i for i in ITEMS[1:]]
+        raw = text(rows)
+        first = preview(raw)
+        self.assertNotIn('total',first)
+        token = first['items'][0]['question']['options'][0]['value']
+        self.exact(raw,link=token)
+        self.assertFalse(preview(raw,link='separate')['ready'])
+        self.assertFalse(preview(raw.replace(b'Q-118',b'Q-119'),link=token)['ready'])
+        for change in ({'Invoice':'Q-2'}, {'Currency':'NZD'}, {'Line ID':'1'},
+                       {'Due':'100'}, {'Amount paid':'5'}, {'Line amount':'60'}):
+            bad = text([rows[0], rows[1]|change, *rows[2:]])
+            v = preview(bad,link=token)
+            self.assertFalse(v['ready'])
+            self.assertNotIn('question',v['items'][0])
+            self.assertNotIn('CAD ',str(v))
+
+    def test_inclusion_is_not_clearance(self):
+        self.exact(text([r|{'Included in invoice':'yes'} for r in ROWS]))
+        for flag in ('no','unknown',''):
+            v = preview(text([r|{'Included in invoice':flag} for r in ROWS]))
+            self.assertFalse(v['trust']['checkedBalance'])

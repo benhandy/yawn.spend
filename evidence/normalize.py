@@ -78,7 +78,7 @@ class Ledger:
             self.controls[CONTROLS[name]].append(row[name])
 
 
-def _rows(block, names, structured):
+def _rows(block, names, structured, continuation=False):
     require(len(set(names)) == len(names) and all(names),
             'Check the extra or repeated columns. Export one clearly labeled value for each field.')
     headers = [(name, key(label), letter(j)) for j, (name,label) in enumerate(zip(names,block.header))]
@@ -87,11 +87,15 @@ def _rows(block, names, structured):
             tables.checkpoint()
         prefix = (('Record 1 · item ' if block.sheet == 2 else 'Record ') + str(number-1)
                   if structured else f'Sheet {block.sheet} · row {number}')
-        require(len(names) == len(cells) and all(c.strip() for c in cells),
+        # A continuation has *no* identity or controls. Do not copy the
+        # anchor into its cells. Only an explicit answer can link these rows.
+        skipped = ({'invoice'} | CONTROLS.keys()) if continuation and i else set()
+        require(len(names) == len(cells) and
+                all(bool(c.strip()) == (k not in skipped) for k,c in zip(names,cells)),
                 f'{prefix}. Fill in missing details or ask for a complete export.')
         yield {name:Cell(c.strip(), f'{prefix} · {name.replace("_", " ")}' if structured
                          else f'{prefix} · column {column}',heading)
-               for (name,heading,column),c in zip(headers,cells)}
+               for (name,heading,column),c in zip(headers,cells) if name not in skipped}
 
 
 def _period(row):
@@ -114,7 +118,7 @@ def _period(row):
     return ' to '.join(dates)
 
 
-def _collect(detail, summary, structured):
+def _collect(detail, summary, structured, continuation=False):
     block, names = detail
     ledger = Ledger()
     dimension = lru_cache(maxsize=128)(_dimension)
@@ -135,7 +139,7 @@ def _collect(detail, summary, structured):
                     'Include matching account and currency details on both sheets.')
     ids = set()
     stopped = False
-    for row in _rows(block, names, structured):
+    for row in _rows(block, names, structured, continuation):
         ledger.record(row, dimension)
         if 'kind' in row:
             kind = key(row['kind'].text)
@@ -160,10 +164,15 @@ def _collect(detail, summary, structured):
     require('invoice' in ledger.scope and 'currency' in ledger.scope and ledger.lines,
             'Include an invoice number, currency and itemized charges.')
     require(ledger.scope['currency'].text in SUPPORTED, 'Use one supported currency code.')
+    if continuation:
+        ledger.link = block.sheet, block.sheet, ledger.scope['invoice'].source
     return ledger
 
 
 def _dispute(row):
+    if 'included' in row:
+        require(row['included'].text.lower() in ('yes','true'),
+                'Check excluded or disputed lines with the issuer before adding the charges.')
     readings = set()
     for role in ('disputed','status'):
         if role in row:
@@ -295,7 +304,9 @@ def _verify(ledger, style, doc, fields, values):
     if paid is not None and prior is None:
         notes.append('Payment shown on this invoice only. Account history was not checked.')
     if ledger.link:
-        notes.insert(0,'You confirmed that the summary and items belong together.')
+        notes.insert(0,'You confirmed the unnumbered items belong to this invoice.'
+                     if ledger.link[0] == ledger.link[1] else
+                     'You confirmed that the summary and items belong together.')
     checked = due is not None and not gap
     facts = dict(invoice='confirmed' if ledger.link else 'reported',
                  dispute='disputed' if disputes else 'undisputed' if doc.status_column else 'not_disclosed',
@@ -348,7 +359,7 @@ def _present(ledger, choices, item, raw):
             if choices.get('numbers') == token:
                 selected = style
             options.append(dict(value=token, convention=style, label='Point for decimals (1.50)' if style == 'dot'
-                                else 'Comma for decimals (1,50)',detail=f'{_show(total,code)} in charges'))
+                                else 'Comma for decimals (1,50)',detail=f'{_show(total,code)} in charges' + (' if linked' if ledger.link else '')))
         if not selected:
             raise Question('numbers','Which decimal mark does this invoice use?',options,
                            'Both readings fit. Check a known price on the original invoice.')
@@ -377,7 +388,8 @@ def _present(ledger, choices, item, raw):
         if 'billed' in fields and len(ledger.controls['billed']) > 1:
             detail = 'We counted the repeated invoice total once.'
         if ledger.link:
-            detail = 'You linked the summary to these items. ' + detail
+            detail = ('You linked the unnumbered items. ' if ledger.link[0] == ledger.link[1]
+                      else 'You linked the summary to these items. ') + detail
         result['detail'] = detail + warning
     else:
         require(not ledger.link, 'Ask for an invoice number and a complete balance on the summary.')
@@ -457,28 +469,44 @@ def review(raw, sheets, choices, item):
         for b,_ in tableset:
             require(not b.title or key(b.title) in TABS or re.fullmatch(r'Sheet ?[0-9]+',b.title,re.I),
                     'Check the scope of each sheet. Use an item table and a matching invoice summary.')
+    continuation = False
     if not others and strong and 'invoice' in names:
         groups = defaultdict(list)
         for number, cells in block.rows:
             groups[cells[names.index('invoice')]].append((number,cells))
             require(len(groups) <= 12, 'Split this file into smaller groups of invoices.')
-        if len(groups) > 1:
+        if any(not ref.strip() for ref in groups):
+            require(len(groups) == 2 and len(block.rows)>1 and
+                    {'line_id','currency','total','due'} <= set(names) and 'kind' not in names,
+                    'Ask for an invoice number on each item before comparing totals.')
+            continuation = True
+        elif len(groups) > 1:
             return _choose(raw,block,names,groups,structured,choices,item)
-    ledger = _collect(detail, others[0] if others else None, structured)
+    ledger = _collect(detail, others[0] if others else None, structured, continuation)
     provisional = {}
-    result = _present(ledger, choices, provisional, raw)
+    try:
+        result = _present(ledger, choices, provisional, raw)
+    except Mismatch:
+        if ledger.link:
+            raise Invalid('The records do not agree. Ask for a numbered, itemized invoice.') from None
+        raise
     if ledger.link:
         source, summary, loc = ledger.link
         token = sha256(raw + b'\0summary-v1\0' + choices.get('numbers','').encode()).hexdigest()
-        require(choices.get('link') != 'separate','Sheets kept separate. Ask for a numbered summary.')
+        require(choices.get('link') != 'separate','Items kept separate. Ask for invoice numbers on each row.'
+                if continuation else 'Sheets kept separate. Ask for a numbered summary.')
         if choices.get('link') != token:
-            raise Question('link',f'Does the summary on sheet {summary} belong to the items on sheet {source}?',
+            question = ('Do all the unnumbered items belong to the first invoice?' if continuation else
+                        f'Does the summary on sheet {summary} belong to the items on sheet {source}?')
+            reason = ('Only the first item has an invoice number.' if continuation else
+                      'The summary has no invoice number.')
+            raise Question('link', question,
                            [dict(value=token, label='Yes, they belong together',
                                  detail=result['title']+' due if linked' +
                                  (' · Disputed item included' if result['contested'] else '')),
                             dict(value='separate', label='No, keep them separate',
                                  detail='No balance will be confirmed')],
-                           f'{loc}. The summary has no invoice number. Check the issuer’s records. '
+                           f'{loc}. {reason} Check the issuer’s records. '
                            'Matching amounts alone aren’t enough.')
     item.update(provisional)
     return 'statement',dict(count=len(ledger.lines),view=result)
