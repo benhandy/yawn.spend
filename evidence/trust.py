@@ -31,7 +31,7 @@ def classify(view):
         state = 'insufficient'
     for key in ('payments', 'tax', 'credits', 'allocation', 'account', 'period', 'invoice'):
         facts.setdefault(key, 'unknown')
-    facts.update(charges='verified' if checked else 'conflict' if problem else
+    facts.update(charges='verified' if checked or 'checkedItemSum' in view else 'conflict' if problem else
                  'reported' if 'total' in view else 'unknown',
                  balance='verified' if due else 'printed' if 'printedDue' in view else 'unknown',
                  currency='reported' if view.get('currency') else 'unknown')

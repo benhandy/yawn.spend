@@ -337,13 +337,16 @@ def _confirm_schedule(raw, doc, choices, view, item):
     selection = choices.get('link')
     require(selection != 'separate', 'Sheets kept separate. Ask the issuer for a matching invoice number on each sheet.')
     if selection != token:
-        why = (f'Sheet {source} lists {len(doc.lines)} items without an invoice number. '
-               f'Check the invoice number at {loc} against the original export.')
+        count = len(doc.lines)
+        items = 'This item has' if count == 1 else f'These {count} items have'
+        why = (f'{items} no invoice number. Check the issuer’s original records for a link '
+               f'to the invoice at {loc}. A matching total alone isn’t enough.')
         raise Question('link', f'Do the items on sheet {source} belong to the invoice on sheet {summary}?',
                        [dict(value=token, label='Yes, they belong together',
                              detail=f"{view['title']} due if linked" +
                              (' · Includes a disputed charge' if view.get('contested') else '')),
-                        dict(value='separate', label='No, keep them separate')], why)
+                        dict(value='separate', label='No, keep them separate',
+                             detail='No balance will be confirmed')], why)
     note = f'You linked sheet {source} to sheet {summary}.'
     item['notes'].insert(0, note + ' The item sheet has no invoice number.')
     view['detail'] = note + ' ' + view['detail']
@@ -352,9 +355,19 @@ def _confirm_schedule(raw, doc, choices, view, item):
 
 def _parse(raw, choices, memory, item, *, standalone=False, crosswalk=None, workspace_scope=None):
     from . import classified, posted_register, regions, settlement, structured_bill
-    doc = structured_bill.extract(raw)
+    structured = raw[:256].lstrip(b' \r\n\t\xef\xbb\xbf').startswith((b'{', b'['))
+    sheets = None if structured else tables.read(raw)
+    if standalone and crosswalk is None and workspace_scope is None:
+        from . import normalize
+        with tables.probe() as retain:
+            result = normalize.review(raw, sheets, choices, item)
+            if result:
+                retain()
+                return result
+    doc = structured_bill.extract(raw) if structured else None
     if doc is None:
-        sheets = tables.read(raw)
+        if sheets is None:
+            sheets = tables.read(raw)
         if standalone and crosswalk is None and workspace_scope is None and regions.interest(sheets):
             from .bundles import choose
             selected = choose(sheets, raw, choices, item)
@@ -987,6 +1000,9 @@ def _review(files, choices, memory, *, original, saved, crosswalk, workspace_sco
                 result.update(conflict=e.kind, title='Check the ' + {
                     'product':'line price','payable':'balance','invoice':'invoice number',
                     'account':'account number'}.get(e.kind, 'statement') + '.')
+            if item.pop('reported_dispute', False):
+                result.update(_evidence=dict(dispute='disputed'),
+                              detail='A dispute is also open. Check the affected items with the issuer.')
             if isinstance(e, statements.ConflictingTotals):
                 result['conflict'] = 'printed_totals'
             if isinstance(e, invoice_identity.Conflict):
@@ -1050,4 +1066,7 @@ def _review(files, choices, memory, *, original, saved, crosswalk, workspace_sco
     result['operation'] = op
     if not bills and not costs:
         result.update(title='Records only.', detail='No charges included.')
+        if set(attachments) == {'usage'}:
+            result.update(ready=False, title='Usage only.',
+                          detail='Add itemized charges or the agreed unit prices to check spending.')
     return result, follow
