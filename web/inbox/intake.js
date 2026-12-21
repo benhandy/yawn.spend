@@ -296,8 +296,10 @@ export function intake(files, {page, exit, change, commit, valid, clear, replaci
         detail: active ? "Your earlier analysis is unchanged. Cancel changes to return to it." :
           "The previous preview is unchanged. Undo changes to return to it.",
       } : v;
-      page(heading(lead), body, status, false, {
-        lead: `${lead.detail ? `<p>${esc(lead.detail)}</p>` : ""}${previous && question ? "" : inspect}${read}`,
+      const unreadable = !previous && ["unsupported","invalid"].includes(v.trust.state);
+      const headingText = unreadable ? {...lead,title:"We need a clearer copy."} : lead;
+      page(heading(headingText), body, status, false, {
+        lead: `${lead.detail ? `<p>${esc(lead.detail)}</p>` : ""}${previous && question ? "" : inspect}${unreadable ? '<small>Some charges or disputes may be missing. <a href="/charges.csv" download>Get a CSV template ↓</a></small>' : ""}${read}`,
         foot,
       });
     }

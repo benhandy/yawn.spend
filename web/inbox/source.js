@@ -48,7 +48,8 @@ export function lens(v, sources, index) {
   if ((sources.length > 1 && !q) || (!textFile(f) && !(workbook && !q && targets.length))) return messages + refs;
   const controls = targets.map((t,k)=>`<button type="button" id="locate${k}" data-index="${k}"
     aria-pressed="false">${esc(titles[t.role] || t.role)}</button>`).join("");
-  const caption = workbook ? "Check workbook cells" : "View original text";
+  const caption = workbook ? "Check workbook cells" : targets[0]?.role.toLowerCase()==="dispute"
+    ? "Show dispute in original" : "View original text";
   return `${messages}${refs}<details id="sourceLens"><summary>${caption}</summary>
     <div class="traceControls">${controls}</div>
     <div class="paperTrace" role="region" tabindex="0" aria-label="Source excerpt"></div>
@@ -119,6 +120,7 @@ export function bindLens(v, sources, index) {
     const k = targets.findIndex(t=>t.role===roles[dt.textContent]);
     if (k<0) continue;
     const button = document.createElement("button");
+    button.id = "trace"+k;
     button.textContent = dt.textContent;
     button.setAttribute("aria-label",dt.textContent+" · Show source");
     button.setAttribute("aria-controls",el.id);
