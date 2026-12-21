@@ -142,7 +142,9 @@ def _show(n, code):
     whole, _, fraction = display(abs(n)).partition('.')
     places = 0 if code in ZERO else 3 if code in THREE else 2
     fraction = fraction.ljust(places, '0')
-    return f"{code} {'−' if n < 0 else ''}{int(whole):,}" + ('.' + fraction if fraction else '')
+    from .claims import render
+    text = f"{code} {'−' if n < 0 else ''}{int(whole):,}" + ('.' + fraction if fraction else '')
+    return render(n, code, text)
 
 
 def _denominated(value, code, style):
@@ -394,7 +396,11 @@ def review(doc, choices, item, workspace):
     if ambiguous:
         options = []
         for k, values in readings.items():
-            _check(doc, fields, values)
+            try:
+                _check(doc, fields, values)
+            except Mismatch as exc:
+                raise Mismatch(exc.kind, 'Check the number format and statement arithmetic. '
+                               'No difference was confirmed.') from None
             options.append(dict(value=k, label='Point for decimals (1.50)' if k == 'dot' else 'Comma for decimals (1,50)',
                                 detail=f'{_show(values[0],code)} charged · {_show(values[3],code)} due' +
                                     (' if sheets belong together' if doc.unlinked else '')))
@@ -404,7 +410,12 @@ def review(doc, choices, item, workspace):
     style = style or next(iter(readings))
     require(style in readings, FORMAT)
     values = readings[style]
-    notes = _check(doc, fields, values)
+    try:
+        notes = _check(doc, fields, values)
+    except Mismatch as exc:
+        if doc.unlinked:
+            raise Mismatch(exc.kind, 'Ask for a numbered statement before comparing these sheets.') from None
+        raise
     subtotal, prior, paid, due, rows, disputes, printed_lines, adjustments, receipts, credit = values
     item.update(role='Invoice', notes=notes)
     if ambiguous:

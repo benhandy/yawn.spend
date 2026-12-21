@@ -948,8 +948,10 @@ def _compare(result, bills):
 
 def review(files, choices=None, memory=None, *, original=None, saved=None, crosswalk=None, workspace_scope=None):
     from .trust import classify
-    view, follow = _review(files, choices, memory, original=original, saved=saved,
-                           crosswalk=crosswalk, workspace_scope=workspace_scope)
+    from . import claims
+    with claims.capture() as amounts:
+        view, follow = _review(files, choices, memory, original=original, saved=saved,
+                               crosswalk=crosswalk, workspace_scope=workspace_scope)
     if not view.get('ready') and not view.get('_evidence', {}).get('dispute') == 'disputed':
         from .warnings import notice
         for raw, item in zip(files, view['items']):
@@ -970,6 +972,7 @@ def review(files, choices=None, memory=None, *, original=None, saved=None, cross
         }.get(view['trust']['dispute'])
         if explanation:
             view['facts'].append(explanation)
+    claims.bind(view, amounts)
     return view, follow if view['trust']['checkedCharges'] else None
 
 

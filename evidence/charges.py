@@ -86,7 +86,9 @@ def fmt(n, code):
     whole, _, rest = display(abs(n)).partition('.')
     if rest:
         rest = '.' + rest.ljust(3 if code in THREE else 2, '0')
-    return ('−' if n < 0 else '') + ('$' if code == 'USD' else code + ' ') + f'{int(whole):,}' + rest
+    from .claims import render
+    text = ('−' if n < 0 else '') + ('$' if code == 'USD' else code + ' ') + f'{int(whole):,}' + rest
+    return render(n, code, text)
 
 
 def kind(s, cloud):

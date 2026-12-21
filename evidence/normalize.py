@@ -486,6 +486,8 @@ def _present(ledger, choices, item, raw):
         result['driver'] = dict(amount=show(amount),
                                 reason=f'{location}. This is the largest individual charge before adjustments.',
                                 next='Check its usage and rate against the contract.')
+    from .claims import invoice
+    result['evidence'] = invoice(ledger, doc, fields, values, gap, ambiguous)
     item.update(role='Invoice',notes=notes)
     return result
 
