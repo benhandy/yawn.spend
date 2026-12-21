@@ -6,7 +6,7 @@ payments. Only the shared settlement reader interprets the amounts.
 from functools import lru_cache
 import re
 
-from . import classified, classified_records, meanings, tables
+from . import classified, classified_records, meanings, remittance, tables
 from .charges import Invalid, SUPPORTED, letter, require
 from .normalize import Cell, Ledger, RATES, SCOPE, TABS, UNIT, _dimension
 from .settlement import Mismatch
@@ -141,12 +141,28 @@ def _items(book, labels, rows, location, *, child=False):
 def _matrix(rows, location):
     book = _Book()
     header = None
+    needs_receipt = False
     i = 0
     while i < len(rows):
         number, cells = rows[i]
         positions = [j for j, c in enumerate(cells) if c.strip()]
         labels = [cells[j] for j in positions]
         names = _names(labels)
+        if (len(labels) == 2 and meanings._name(labels[0]) == 'paymentappliedtothisinvoice'
+                and re.fullmatch(r'yes\s*[-–—,]\s*(?:receipt details?|payment register|receipts?) '
+                                 r'required(?: for (?:the )?amount)?', labels[1].strip(), re.I)):
+            require(not needs_receipt and 'invoice' in book.summary and header is None, _LAYOUT)
+            needs_receipt = True
+            i += 1
+            continue
+        if remittance.starts_batch(cells):
+            require(header is None, _LAYOUT)
+            i = remittance.batch(book.ledger, rows, i, location)
+            require(i < len(rows) and _services(_names(rows[i][1])), _LAYOUT)
+            continue
+        if remittance.starts_register(cells):
+            remittance.receipts(book.ledger, rows, i, location, book.dimension)
+            break
         i += 1
         if len(labels) == 1 and meanings._name(labels[0]) in {'servicedetail', 'servicedetails'}:
             require(header is None and i < len(rows)
@@ -155,6 +171,8 @@ def _matrix(rows, location):
         if _services(set(names)):
             require(header is None, _LAYOUT)
             header = cells[:positions[-1]+1]
+            if book.ledger.register and book.ledger.register.batch:
+                require(not set(names) & (SCOPE | _CONTROLS), 'Check the detached service schedule.')
             start = i
             # A vertical subtotal or a complete horizontal summary opens
             # the footer. Never treat a lone tax or credit line as a footer.
@@ -162,7 +180,8 @@ def _matrix(rows, location):
                 if not i % 128:
                     tables.checkpoint()
                 fields = rows[i][1]
-                if any('sub' in v.lower() and meanings._name(v) in _SUBTOTAL for v in fields):
+                if (remittance.starts_register(fields) or
+                        any('sub' in v.lower() and meanings._name(v) in _SUBTOTAL for v in fields)):
                     break
                 i += 1
             require(i > start, _LAYOUT)
@@ -183,6 +202,8 @@ def _matrix(rows, location):
             values = cells
         book.record({name: Cell(values[j].strip(), location(number, j), heading)
                      for (name, heading), j in zip(columns, positions)})
+    if needs_receipt:
+        require(book.ledger.receipts, 'This bill requires a receipt that names the invoice.')
     return book.finish()
 
 

@@ -6,7 +6,7 @@ from functools import lru_cache
 from hashlib import sha256
 import re
 
-from . import meanings, settlement, shapes, tables
+from . import meanings, remittance, settlement, shapes, tables
 from .charges import Invalid, Question, SUPPORTED, letter, require
 from .folio import Document, key
 from .ingest import SCALE, display
@@ -60,6 +60,7 @@ class Ledger:
     receipts: list[Cell] = field(default_factory=list)
     invoice_status: Cell | None = None
     unlinked_payment: Cell | None = None
+    register: remittance.Register | None = None
     link: tuple[int, int, str] | None = None
 
     def record(self, row, dimension, *, item_month=False):
@@ -291,6 +292,11 @@ def _materialize(ledger, style):
         require(credit >= 0 and 'promotion' not in fields,
                 'Confirm whether the credit is a deduction or a reversal.')
         fields['promotion'] = tables.Numeric(display(-credit)), f'{source} · Credit applied as a deduction'
+    if ledger.register:
+        for i, cell in enumerate(ledger.register.excluded):
+            if i % 128 == 0:
+                tables.checkpoint()
+            require(settlement._denominated(cell.text, code, style) >= 0, 'Check the receipt amounts.')
     if ledger.receipts:
         require('prior' not in fields and not ledger.unlinked_payment,
                 'Separate invoice payments from account history.')
@@ -334,13 +340,13 @@ def _services(ledger, doc, fields, values):
     """Service subtotal before tax and credits. No adjusted invoice total is printed."""
     total, prior, paid, due, rows, disputes, printed, adjustments, receipts, credit = values
     code = fields['currency'][0]
-    require(prior is None and not receipts and credit is None and not disputes
+    require(prior is None and credit is None and not disputes
             and adjustments.keys() <= {'tax','promotion'} and
             all(line['kind'][0] == 'charge' for line in doc.lines),
             'Separate service charges from other activity before checking the subtotal.')
     # Reuse the extension, duplicate, precision and printed-subtotal checks.
     # No derived invoice total is inserted as a printed control.
-    lines = (total,None,None,None,rows,disputes,printed,{},[],None)
+    lines = (total,None,paid,None,rows,disputes,printed,{},receipts,None)
     notes = settlement._check(doc, {k:v for k,v in fields.items()
                              if k not in {'payable','invoice_payment','tax','promotion'}}, lines)
     if 'provider' in ledger.lines[0]:
@@ -462,6 +468,8 @@ def _present(ledger, choices, item, raw, *, pending_scope=False):
         for cells in ledger.controls.values():
             yield from cells
         yield from ledger.receipts
+        if ledger.register:
+            yield from ledger.register.excluded
         for _, cell in ledger.checkpoints:
             yield cell
 
@@ -596,7 +604,7 @@ def review(raw, sheets, choices, item):
         summary = recap.read(raw, sheets)
         if summary:
             retain()
-            return _finish(summary,raw,choices,item)
+            return _finish(summary,raw,choices,item,scope=summary.register)
     with tables.probe() as retain:
         packet = streams.read(raw) if structured else sections.read(sheets)
         if packet:

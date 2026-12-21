@@ -53,3 +53,57 @@ class Schedules(TestCase):
         self.held(COVER + workloads.replace('Provider','Issuer') + TERMS + PAID)
         self.held(COVER.replace('Supplier,PrivateWork\n','') + workloads + TERMS + PAID)
         self.held(COVER + workloads.replace('PrivateA','Disputed payment') + TERMS + PAID)
+
+    def register(self, detached=False, unallocated=False):
+        items = 'Unassigned service batch\n' if detached else 'Service batch\nInvoice number,A5\n'
+        register = 'Unallocated remittances\n' if unallocated else 'Remittances\n'
+        header = 'Invoice number,Receipt ID,Payment amount,Payment date\n'
+        receipts = (',PrivateR1,6,2025-10-21\n' if unallocated else
+                    'A5,PrivateR1,3,2025-10-21\nA5,PrivateR2,3,2025-10-22\n')
+        return COVER + TERMS + items + ITEMS + register + header + receipts
+
+    def test_matching_and_multiple_receipts(self):
+        text = self.register()
+        for raw in formats(text):
+            v = self.exact(raw)
+            self.assertIn('2 receipts',str(v))
+        self.exact((text + 'B5,PrivateR3,20,2026-10-12').encode())
+        for old,new in [('A5,PrivateR1','B5,PrivateR1'), ('PrivateR2','privater1'),
+                        ('2025-10-21','2025-02-30'), ('A5,PrivateR2',',PrivateR2'),
+                        ('A5,Private','B5,Private'), ('Invoice number,A5\nService','Invoice number,B5\nService'),
+                        ('A5,PrivateR2','a5,PrivateR2'), ('PrivateR1,3','PrivateR1,-3')]:
+            self.held(text.replace(old,new))
+        self.held(text + 'B5,PrivateR3,Invalid,2026-10-12')
+        self.held(text.replace(TERMS,TERMS+PAID))
+        self.held(text + 'Adjustment due,3')
+
+    def test_independent_links_never_publish_a_partial_answer(self):
+        for detached,unallocated in ((True,True),(False,True),(True,False)):
+            text = self.register(detached,unallocated)
+            for raw in formats(text):
+                answers = {}
+                for required in (['link'] if detached else []) + (['payment'] if unallocated else []):
+                    v = review([raw], {'0':answers})[0]
+                    self.assertNotIn('total',v)
+                    self.assertNotIn('due',v)
+                    self.assertEqual(v['trust']['dispute'],'disputed')
+                    q = v['items'][0]['question']
+                    self.assertEqual(q['key'], required)
+                    declined = review([raw], {'0':answers | {required:'separate'}})[0]
+                    self.assertNotIn('due', declined)
+                    self.assertNotIn('question', declined['items'][0])
+                    answers[required] = q['options'][0]['value']
+                self.exact(raw, **answers)
+                changed = text.replace('PrivateR1','PrivateR9').encode()
+                self.assertFalse(review([changed], {'0':answers})[0]['ready'])
+            self.held(text.replace('due,16','due,15'))
+        self.held(self.register(False,True).replace(',PrivateR1','X2,PrivateR1'))
+
+    def test_required_receipt_must_name_the_invoice(self):
+        condition = 'Payment applied to this invoice,Yes — receipt required\n'
+        register = self.register().replace(TERMS,condition + TERMS)
+        self.exact((register + 'B5,PrivateR3,5,2026-01-01').encode())
+        self.held(register.replace('A5,Private','B5,Private'))
+        self.held(register.replace('Yes —','No —'))
+        self.held(COVER + condition + ITEMS + TERMS + PAID)
+        self.held(self.register(True,True).replace(TERMS,condition + TERMS))
