@@ -6,6 +6,8 @@ Start with `python3 dashboard.py --demo`. The printed address opens [Home](http:
 
 [Drop Excel, CSV, TSV or flat JSON exports](ordinary.md) to check itemized bills, inspect column choices and add supporting evidence. The newer intake has its own limits and optional browser-local layout memory. To compare against a saved approval, try [separate operational records](operational.md). The daily CSV and manual paths below retain their original rules.
 
+**An unfamiliar bill?** [Trace a disputed statement to the original lines](intelligent-review.md). Try a fictional receipt, decline the link or change an answer before using the result.
+
 ## Check the sample bill
 
 1. Save the [synthetic CSV](../web/inbox/charges.csv) and select **Choose files**. The preview shows $247.75 across September 1–3, 2025. Provider A contributes $152.75 and Provider B contributes $95.

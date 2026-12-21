@@ -1,0 +1,3 @@
+Invoice,Currency,Service,Amount,Invoice total,Amount due
+A22,EUR,Compute,1.200,3.400,3.400
+A22,EUR,Storage,2.200,3.400,3.400
