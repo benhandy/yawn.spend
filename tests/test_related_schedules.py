@@ -107,3 +107,10 @@ class Schedules(TestCase):
         self.held(register.replace('Yes —','No —'))
         self.held(COVER + condition + ITEMS + TERMS + PAID)
         self.held(self.register(True,True).replace(TERMS,condition + TERMS))
+
+    def test_service_labels_do_not_hide_units_or_controls(self):
+        for label in ('Enterprise workspace','Provider K hosting'):
+            self.exact((COVER + ITEMS.replace('Compute',label) + TERMS + PAID).encode())
+        for label in ('Private workspace','Enterprise workspace credit','Provider K waived',
+                      'Provider M','Provider M tokens','Provider K 1000 tokens','Provider M USD','Provider M rejected'):
+            self.held(COVER + ITEMS.replace('Compute',label) + TERMS + PAID)

@@ -98,7 +98,7 @@ class _Book:
         for i, row in enumerate(ledger.lines):
             if not i % 128:
                 tables.checkpoint()
-            require(category(row['service'].text, ledger.scope['currency'].text) == 'charge',
+            require(category(row['service'].text, ledger.scope['currency'].text, service_schedule=True) == 'charge',
                     'Keep adjustments and payment information separate from service charges.')
         return ledger
 

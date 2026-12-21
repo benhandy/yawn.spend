@@ -2,7 +2,7 @@
 from collections import defaultdict
 from dataclasses import dataclass, field, replace
 from datetime import date
-from functools import lru_cache
+from functools import lru_cache, partial
 from hashlib import sha256
 import re
 
@@ -310,7 +310,8 @@ def _materialize(ledger, style):
         fields['invoice_payment'] = fields.pop('paid')
     doc = Document(fields=[(k,*v) for k,v in sorted(fields.items())], unlinked=ledger.link)
     doc.receipts = [(c.text,c.source) for c in ledger.receipts]
-    category = lru_cache(maxsize=128)(meanings.category)
+    category = lru_cache(maxsize=128)(partial(meanings.category,
+                                             service_schedule='charges_subtotal' in ledger.controls))
     discounts = 0
     for i, row in enumerate(ledger.lines):
         if i % 128 == 0:
