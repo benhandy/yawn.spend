@@ -25,7 +25,10 @@ const spans = {items:"item", invoice:"billed", payments:"paid", balance:"payable
 function landmarks(v, q) {
   const warnings = (v.warnings || []).filter((w,k,all) =>
     all.findIndex(x=>x.kind===w.kind)===k);
+  const dispute = v.trust.dispute === "disputed" && !warnings.length &&
+    v.items[0]?.notes.find(n=>n.includes(" · dispute annotation only"));
   return [
+    ...(dispute ? [{role:"Dispute",source:dispute.split(" · dispute annotation only")[0]}] : []),
     ...warnings.map(w=>({role:w.kind.replaceAll("_"," "),source:"Line "+w.line,span:w})),
     ...(q?.references || []).map(r=>({...r,role:r.label})),
     ...(v.evidence?.facts || []).map(f=>({

@@ -524,6 +524,9 @@ def _present(ledger, choices, item, raw, *, pending_scope=False):
             if example:
                 question.data['references'] = [dict(label='Printed number', source=example.source,
                                                      display=example.text.strip())]
+                for option in options:
+                    amount = settlement._denominated(example.text, code, option['convention'])
+                    option['example'] = f'{example.text.strip()} means {_show(amount, code)}'
             raise question
     require(selected in readings, settlement.FORMAT)
     doc, fields, values = readings[selected]
@@ -746,6 +749,11 @@ def _finish(ledger, raw, choices, item, *, scope=None):
                 dict(label='Receipt', source=payment.source, display=receipt),
                 dict(label='Invoice number', source=reference, display='On invoice only'),
             ]
+            if ledger.controls.get('billed'):
+                question.data['references'].insert(0, dict(label='Printed total',
+                    source=ledger.controls['billed'][0].source, display=result['bridge'][0]['amount']))
+            question.data['checks'] = [s for s in provisional['notes'] if
+                                       ' · Printed line ' in s or ' · Invoice tax ' in s][:8]
             raise question
         provisional['notes'].insert(0, f'{payment.source} · You linked the receipt to this invoice.')
         result['_evidence']['paymentLink'] = 'confirmed'

@@ -19,7 +19,7 @@ function sourceLabel(row, index) {
 }
 
 function choiceLabel(q, option) {
-  return q.key === "payment" && option.value !== "separate" ? "Yes, link for review" : option.label;
+  return q.key === "payment" && q.references && option.value !== "separate" ? "Yes, link for review" : option.label;
 }
 
 function ask(item, name, primary) {
@@ -27,8 +27,8 @@ function ask(item, name, primary) {
   const detail = text => text ? `<small>${text.split(" · ").map(esc).map(part =>
     `<span>${part}</span>`).join(" · ")}</small>` : "";
   const guidance = {
-    payment: "Look for this invoice number on the payment receipt. If you cannot confirm it, keep the payment separate.",
-    link: "Ask the issuer for a statement with an invoice number on each item and summary. Reloading or waiting an hour clears this session.",
+    payment: "Request a remittance record from the issuer that names this invoice. Leave the receipt unlinked until you have it.",
+    link: "Ask the issuer for the full itemized statement with matching invoice numbers, service dates and payment allocations.",
     invoice: "Find the account on your original bill. Match its first sheet and row before choosing.",
     association: "Use a reference supplied by the issuer. Your answer only compares these figures for review.",
     sheet: "Check which sheet lists the individual charges or records for this period.",
@@ -45,7 +45,7 @@ function ask(item, name, primary) {
     <p id="questionReason">${esc(q.why)}</p>`}
     ${q.key === "payment" ? '<small class="previewOnly">Preview only · No payment will be made</small>' : ""}
     ${q.options.map((option, index) =>
-      `<button id="answer${index}" class="pick"><span>${esc(choiceLabel(q,option))}
+      `<button id="answer${index}" class="pick"><span>${esc(option.example || choiceLabel(q,option))}
         ${detail(option.detail)}</span>
         <span aria-hidden="true">→</span></button>`).join("")}
     <details id="questionHelp"><summary>I’m not sure</summary>
@@ -81,6 +81,10 @@ function proof(v, sources, log) {
     ${scope}
     ${recipient ? `<p>${esc(recipient)} · Customer named on the bill. Account ownership was not verified.</p>` : ""}
     ${v.items.map((item, i) => `<h2>${sourceLabel(sources[i], i)} · ${esc(item.role)}</h2>
+      ${item.question ? `<p>${esc(item.question.why)}</p><small>Possible outcomes · No choice made</small>
+        <ul>${lines(item.question.options.map(o => [o.example || choiceLabel(item.question,o),o.detail].filter(Boolean).join(" · ")))}</ul>
+        ${item.question.checks?.length ? `<small>From the invoice</small><ul>${lines(item.question.checks)}</ul>` : ""}`
+        : item.error && !item.notes.length ? `<p>${esc(item.error)}</p>` : ""}
       <ul>${evidenceLines(item)}</ul>`).join("")}
     ${current.length ? `<h2>Corrections</h2><ol>${lines(current)}</ol>` : ""}
     ${past.length ? `<details><summary>Earlier files · excluded</summary><ol>${lines(past)}</ol></details>` : ""}
@@ -286,7 +290,7 @@ export function intake(files, {page, exit, change, commit, valid, clear, replaci
     } else {
       // Never place an accepted number or its proof beside a rejected replacement.
       const lead = previous ? {
-        title: index < 0 ? "Check the new file." : "One detail to check.",
+        title: index < 0 ? (sources.some(s=>s.answers.at(-1)?.value==="separate") ? "Kept separate." : "Check the new file.") : "One detail to check.",
         detail: active ? "Your earlier analysis is unchanged. Cancel changes to return to it." :
           "The previous preview is unchanged. Undo changes to return to it.",
       } : v;
@@ -338,7 +342,7 @@ export function intake(files, {page, exit, change, commit, valid, clear, replaci
       const q = v.items[index].question, row = sources[index];
       q.options.forEach((option, i) => {
         $("answer" + i).onclick = () => {
-          const answer = {...option, key:q.key, label:choiceLabel(q,option)};
+          const answer = {...option, key:q.key, label:option.example || choiceLabel(q,option)};
           modify(index, [{...row, answers:[...row.answers, answer]}], q.text + " " + answer.label, "answer");
         };
       });
