@@ -49,3 +49,11 @@ To add a reader, claim only a positively identified shape. Return no candidate f
 ```sh
 PYTHONPATH=tests python3 -B -m unittest test_sections test_streams test_financial_columns test_document_notices test_monetary_provenance
 ```
+
+## When charges and adjustments are separate
+
+A statement may label a **service subtotal** without printing a tax-inclusive invoice total. The `recap` reader requires one item schedule under a single invoice and currency. It independently checks the subtotal against all service lines. The balance then has to match charges plus stated tax, less applied credits and receipts. Missing deductions remain absent. A lower balance alone is never proof of payment. A service subtotal can be verified even when a balance is unavailable.
+
+For these statements, `total` is the service subtotal before adjustments. Inspect the fact role and signed entries in `bridge` before comparing documents. The checked service subtotal alone cannot enable a downstream comparison. An invoice-level dispute gives no line-level evidence. The local reader also accepts explicitly paired service and amount arrays of equal length. Unequal lengths, additional arrays and unknown qualifiers require a clearer export.
+
+Run `PYTHONPATH=tests python3 -B -m unittest test_recap` for positive and contradictory examples.
