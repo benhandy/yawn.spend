@@ -175,7 +175,8 @@ function driver(v) {
   const d = v.driver;
   if (!d || v.operation || v.outcome) return "";
   return `<section class="fileContext"><h2>Largest service line · ${esc(d.amount)}</h2>
-    <p>${esc(d.reason)} ${esc(d.next)}</p></section>`;
+    <p>${esc(d.reason)} ${esc(d.next)}</p>
+    ${v.trust.dispute === "disputed" ? "<p>Check the dispute separately. The largest charge may be unrelated.</p>" : ""}</section>`;
 }
 
 function context(v, opened = false) {

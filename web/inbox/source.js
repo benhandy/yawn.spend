@@ -26,7 +26,7 @@ function landmarks(v, q) {
   const warnings = (v.warnings || []).filter((w,k,all) =>
     all.findIndex(x=>x.kind===w.kind)===k);
   const dispute = v.trust.dispute === "disputed" && !warnings.length &&
-    v.items[0]?.notes.find(n=>n.includes(" · dispute annotation only"));
+    v.items[0]?.notes?.find(n=>n.includes(" · dispute annotation only"));
   return [
     ...(dispute ? [{role:"Dispute",source:dispute.split(" · dispute annotation only")[0]}] : []),
     ...warnings.map(w=>({role:w.kind.replaceAll("_"," "),source:"Line "+w.line,span:w})),
@@ -48,9 +48,10 @@ export function lens(v, sources, index) {
   if ((sources.length > 1 && !q) || (!textFile(f) && !(workbook && !q && targets.length))) return messages + refs;
   const controls = targets.map((t,k)=>`<button type="button" id="locate${k}" data-index="${k}"
     aria-pressed="false">${esc(titles[t.role] || t.role)}</button>`).join("");
-  const caption = workbook ? "Check workbook cells" : targets[0]?.role.toLowerCase()==="dispute"
+  const dispute = !workbook && targets[0]?.role.toLowerCase()==="dispute";
+  const caption = workbook ? "Check workbook cells" : dispute
     ? "Show dispute in original" : "View original text";
-  return `${messages}${refs}<details id="sourceLens"><summary>${caption}</summary>
+  return `${messages}${refs}<details id="sourceLens" data-dispute="${dispute}"><summary>${caption}</summary>
     <div class="traceControls">${controls}</div>
     <div class="paperTrace" role="region" tabindex="0" aria-label="Source excerpt"></div>
     <div id="tracePosition" role="status"></div>
