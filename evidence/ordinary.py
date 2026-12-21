@@ -952,14 +952,15 @@ def review(files, choices=None, memory=None, *, original=None, saved=None, cross
     with claims.capture() as amounts:
         view, follow = _review(files, choices, memory, original=original, saved=saved,
                                crosswalk=crosswalk, workspace_scope=workspace_scope)
-    if not view.get('ready') and not view.get('_evidence', {}).get('dispute') == 'disputed':
+    if not view.get('ready') and view.get('_evidence', {}).get('dispute') != 'disputed':
         from .warnings import notice
         for raw, item in zip(files, view['items']):
-            if item.get('error') or item.get('question'):
+            if item.get('error') or item.get('question') or item['role'] == 'Usage':
                 status = notice(raw)
                 if status == 'reported':
                     view.setdefault('_evidence', {})['dispute'] = 'disputed'
-                    view['detail'] = 'A dispute is reported in this file. Check which items it covers.'
+                    view['detail'] = ('A dispute is reported in this file. Check which items it covers. '
+                                      + view.get('detail','')).strip()
                     break
                 if status == 'conflicting':
                     view['detail'] = 'Dispute flags disagree. Confirm the current status with the issuer.'
@@ -970,10 +971,12 @@ def review(files, choices=None, memory=None, *, original=None, saved=None, cross
             'unknown': 'Some dispute information is missing. Verify it before paying.',
             'undisputed': 'All items were marked undisputed on this bill.',
         }.get(view['trust']['dispute'])
+        if view['trust']['facts'].get('disputeScope') == 'invoice' and view['trust']['dispute'] == 'undisputed':
+            explanation = 'The bill is marked undisputed. Individual items were not classified.'
         if explanation:
             view['facts'].append(explanation)
     claims.bind(view, amounts)
-    return view, follow if view['trust']['checkedCharges'] else None
+    return view, follow if view['trust']['checkedCharges'] and view.get('reconciled') else None
 
 
 def _review(files, choices, memory, *, original, saved, crosswalk, workspace_scope):

@@ -31,3 +31,11 @@ class DocumentNotices(TestCase):
                     b'A,USD,Compute,invalid,15,15,Disputed'])[0]
         self.assertEqual(v['trust']['dispute'],'disputed')
         self.assertFalse(v['ready'])
+
+    def test_document_status_survives_vertical_layout_and_usage_only(self):
+        for raw in [b'Invoice,I9\nDispute status,Disputed\nModel,Requests,Latency (ms)\nStorage,12,30',
+                    b'[{"column1":"Dispute status","column2":"Disputed"},'
+                    b'{"column1":"Unrecognized","column2":"value"}]']:
+            view = review([raw])[0]
+            self.assertEqual(view['trust']['dispute'],'disputed',view)
+            self.assertFalse(view['trust']['checkedBalance'])

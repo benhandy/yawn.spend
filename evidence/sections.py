@@ -80,7 +80,7 @@ def _candidate(sheets):
                     found.add('items')
                 # The existing statement reader supports subtotal-based
                 # accounting, including tax bases, dated receipts and schedules.
-                if meanings._name(labels[0]) in {'subtotal', 'invoicesubtotal'}:
+                if meanings._name(labels[0]) in {'subtotal', 'invoicesubtotal', 'netamount'}:
                     return False
     if rectangular and 'payments' not in found:
         return False

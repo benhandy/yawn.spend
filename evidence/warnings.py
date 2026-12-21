@@ -32,6 +32,13 @@ def _rows(sheets):
         for i, (_, row) in enumerate(rows):
             if i % 128 == 0:
                 tables.checkpoint()
+            # A vertical pair can have a status word which is itself a
+            # recognized heading. Read the pair before testing for headers.
+            if (len(row) >= 2 and not any(row[2:]) and
+                    meanings._name(row[0]) in {'disputestatus','invoicedisputestatus','disputed','isdisputed'}
+                    and row[1].strip().lower() in YES | NO):
+                yield _status([row[1]])
+                continue
             if positions and max(positions) < len(row):
                 values = [row[j] for j in positions]
                 if any(v.strip().lower() in YES | NO for v in values):
@@ -40,20 +47,32 @@ def _rows(sheets):
             if any('disput' in c.lower() for c in row):
                 roles = meanings.roles(tuple(row))
                 if FLAGS.intersection(roles):
-                    if len(row) == 2 and roles[0] in FLAGS and not roles[1]:
-                        yield _status([row[1]])
-                        continue
                     positions = [j for j,r in enumerate(roles) if r in FLAGS]
                     continue
 
+
+
+def _structured(raw):
+    def matrix():
+        for index,record in tables._records(tables._decode(raw), depth=8):
+            if index % 128 == 0:
+                tables.checkpoint()
+            if isinstance(record,dict) and record and all(
+                    k == f'column{j}' and isinstance(v,str)
+                    for j,(k,v) in enumerate(record.items(),1)):
+                yield index, list(record.values())
+            else:
+                states.update(_nested(record))
+    states = set()
+    states.update(_rows([(1,matrix())]))
+    return states
 
 
 def notice(raw):
     """Only retry decoding after a refusal. Respect the shared parser limits."""
     try:
         if raw[:256].lstrip(b' \t\r\n\xef\xbb\xbf').startswith((b'{', b'[')):
-            states = set(s for _,record in tables._records(tables._decode(raw), depth=8)
-                         for s in _nested(record))
+            states = _structured(raw)
         else:
             states = set(_rows(tables.read(raw)))
     except (Invalid, ValueError, RecursionError):
