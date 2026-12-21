@@ -35,7 +35,10 @@ def classify(view):
                  'reported' if 'total' in view else 'unknown',
                  balance='verified' if due else 'printed' if 'printedDue' in view else 'unknown',
                  currency='reported' if view.get('currency') else 'unknown')
+    # A subtotal can check service charges without proving a final balance.
+    checked_items = bool(reviewable and not problem and 'checkedItemSum' in view
+                         and view['checkedItemSum'] == view.get('total') and view.get('currency'))
     if problem:
         view['ready'] = False
     return dict(version=1, state=state, dispute=dispute, facts=facts, reviewable=reviewable,
-                checkedCharges=checked, checkedBalance=due, paymentAuthorized=False)
+                checkedCharges=checked or checked_items, checkedBalance=due, paymentAuthorized=False)

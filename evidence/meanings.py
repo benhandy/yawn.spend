@@ -14,6 +14,7 @@ from . import charges, regions
 _FIELDS = {
     'invoice': (*charges.INVOICE, 'invoiceno', 'invoicenbr', 'invoiceidentifier',
                 'invoiceref', 'invoicereference'),
+    'bill_to': ('customer','customername','billto','billedto'),
     'account': ('account', 'accountid', 'accountnumber', 'accountno', 'billingaccount',
                 'billingaccountid', 'billingaccountnumber'),
     'issuer': ('issuer', 'invoiceissuer', 'issuedby', 'billedby', 'supplier', 'vendor', 'provider'),
@@ -25,7 +26,7 @@ _FIELDS = {
     'period': ('period', 'serviceperiod', 'billingperiod', 'servicemonth', 'billingmonth'),
     'service': ('service', 'servicename', 'product', 'productname', 'item', 'description',
                 'servicedescription', 'itemdescription', 'linedescription', 'chargedescription',
-                'usagedescription', 'lineitemdescription', 'model', 'modelname', 'offering'),
+                'usagedescription', 'lineitemdescription', 'model', 'modelname', 'offering', 'plan'),
     'line_id': (*charges.ID, 'linekey', 'linereference', 'lineidentifier', 'itemid'),
     'kind': ('type', 'kind', 'linetype', 'linekind', 'itemtype', 'chargetype', 'chargekind',
              'transactiontype', 'recordtype', 'linecategory', 'lineitemtype'),
@@ -109,6 +110,7 @@ _HOLD = re.compile(
     r'proposed|projection|tentative|deferred|quotation|unsettled|settled|settlement|payable|pay|'
     r'remittance|reimbursement|allocation|rollover|remaining|allowance|rounding|only|'
     r'dollars?|euros?|pounds?|yen|yuan|francs?|rmb|pence|paise|pennies|hundreds?|billions?|'
+    r'non ?posting|omit|preliminary|[kmb]|[0-9]+[xs]|'
     r'x?[0-9]+[kmb]?|unit cost|units|amount|currency|unverified|correction|summary|variance)\b')
 _PUNCTUATION = str.maketrans({char: ' ' for char in ',“”‘’"\'–—()&'})
 
@@ -133,6 +135,11 @@ def category(description: str, currency: str) -> str:
         return 'credit'
     if _DISCOUNT.fullmatch(text):
         return 'discount'
+    # Validate both named components independently. Joining across quotes
+    # can turn a company suffix and the next word into a currency unit.
+    pair = re.fullmatch(r'([^",]+),\s*"([^",]+)"', text)
+    if pair and all(category(part,currency) == 'charge' for part in pair.groups()):
+        return 'charge'
     text = service_text(text)
     role = 'charge'
     if text.endswith(' reversal'):

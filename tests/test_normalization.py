@@ -218,3 +218,13 @@ class Normalization(TestCase):
         v = preview(uncertain)
         self.assertFalse(v['ready'])
         self.assertNotIn('EUR',str(v))
+
+    def test_document_precision_precedes_repeated_control_comparison(self):
+        for first, second in [('0.25','0.75'),('0,25','0,75')]:
+            mark = first[1]
+            rows = [dict(Invoice='I',Currency='USD',Service=name,Amount=value,
+                         InvoiceTotal=total,Due='1') for name,value,total in
+                    [('Compute',first,'1'+mark+'000'),('Storage',second,'1')]]
+            self.assertEqual(preview(text(rows))['due'],'1')
+            rows[1]['InvoiceTotal'] = '1000'
+            self.assertFalse(preview(text(rows))['ready'])
