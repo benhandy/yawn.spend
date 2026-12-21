@@ -492,8 +492,18 @@ def _present(ledger, choices, item, raw):
             options.append(dict(value=token, convention=style, label='Point for decimals (1.50)' if style == 'dot'
                                 else 'Comma for decimals (1,50)',detail=f'{_show(total,code)} in charges' + (' if linked' if ledger.link or ledger.unlinked_payment else '')))
         if not selected:
-            raise Question('numbers','Which decimal mark does this invoice use?',options,
-                           'Both readings fit. Check a known price on the original invoice.')
+            # Display an actual ambiguous numeric token, never a description,
+            # identifier or a value derived from the candidate total.
+            question = Question('numbers','Which decimal mark does this invoice use?',options,
+                                'Both readings fit. Check a known price on the original invoice.')
+            example = next((c for c in amounts() if type(c.text) is str and
+                            re.fullmatch(r'-?[0-9]{1,3}(?:[.,][0-9]{3})+', c.text.strip())
+                            and settlement._denominated(c.text, code, 'dot') !=
+                            settlement._denominated(c.text, code, 'comma')), None)
+            if example:
+                question.data['references'] = [dict(label='Printed number', source=example.source,
+                                                     display=example.text.strip())]
+            raise question
     require(selected in readings, settlement.FORMAT)
     doc, fields, values = readings[selected]
     notes, facts, normalized, gap = _verify(ledger, selected, doc, fields, values)
@@ -695,13 +705,18 @@ def _finish(ledger, raw, choices, item):
             receipt = _show(settlement._number(tables.Numeric(result['normalized']['payment']), 'dot'),
                             result['currency'])
             reference = ledger.scope['invoice'].source
-            raise Question('payment', 'Does this payment apply to this invoice?',
+            question = Question('payment', 'Does this payment apply to this invoice?',
                            [dict(value=token, label='Yes, apply this receipt',
                                  detail=result['title'] + ' would remain due'),
                             dict(value='separate', label='No, keep it separate',
                                  detail='No balance will be confirmed')],
                            f'The {receipt} receipt at {payment.source} has no invoice number. '
                            f'Check your records against the reference at {reference}.')
+            question.data['references'] = [
+                dict(label='Receipt', source=payment.source, display=receipt),
+                dict(label='Invoice number', source=reference, display='On invoice only'),
+            ]
+            raise question
         provisional['notes'].insert(0, f'{payment.source} · You linked the receipt to this invoice.')
         result['_evidence']['paymentLink'] = 'confirmed'
         result['detail'] = 'You linked the receipt. ' + result['detail']

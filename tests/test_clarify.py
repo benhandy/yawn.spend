@@ -34,3 +34,14 @@ class ClarifyTests(unittest.TestCase):
             clarify.validate(files, {'0':{'credit':'x'}}, {'0':{'credit':stamp}})
         with self.assertRaises(ValueError):
             clarify.validate(files, {'0':{'credit':'x'}}, {})
+
+    def test_decimal_example_is_an_original_ambiguous_cell(self):
+        from evidence.ordinary import review
+        raw = (b'Invoice,Currency,Service,Amount,Invoice total,Amount due\n'
+               b'A22,EUR,Compute,1.200,3.400,3.400\nA22,EUR,Storage,2.200,3.400,3.400')
+        v, _ = review([raw])
+        question = v['items'][0]['question']
+        self.assertEqual(question['references'], [
+            dict(source='Sheet 1 · row 2 · column D', label='Printed number', display='1.200')])
+        self.assertNotIn('A22', str(v))
+        self.assertFalse(v['trust']['checkedBalance'])
