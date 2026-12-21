@@ -259,7 +259,10 @@ export function intake(files, {page, exit, change, commit, valid, clear, replaci
     const confirmed = sources.length === 1 && sources[0].answers.length && v.trust.checkedBalance
       ? `<div class="assumption">Based on your answer · ${esc(sources[0].answers.at(-1).label)}
           <button type="button" class="quiet" id="reviseAnswer">Change</button></div>` : "";
-    const inspect = confirmed + lens(v, sources, index);
+    // Preserve the first Tab stop for the first answer. Keep noninteractive
+    // references beside the question and put source controls after its options.
+    const trace = lens(v, sources, index);
+    const inspect = confirmed + trace.context + (question ? "" : trace.disclosure);
     const list = `<div class="fileSources">
       <ol>${v.items.map((item, i) => attachment(item, i, sources)).join("")}</ol>
       <input type="file" accept="${formats}" hidden id="addFiles" multiple>
@@ -275,7 +278,7 @@ export function intake(files, {page, exit, change, commit, valid, clear, replaci
       ${opened ? `<div class="tools">${controls}</div>` : ""}`;
     const rollback = prior && !active ? quiet("restoreBatch", "Undo changes") : "";
     const toolbar = opened ? "" : `${active && ready ? "<small>Opening replaces the analysis in this tab.</small>" : ""}<div class="tools fileConfirm">${rollback}${controls}</div>`;
-    const body = `<div id="fileDeck">${previous && question ? inspect : ""}${question}${primary ? read : ""}${statement(v)}${opened ? driver(v) : ""}${v.outcome ? "" : context(v,opened)}
+    const body = `<div id="fileDeck">${previous && question ? inspect : ""}${question}${question ? trace.disclosure : ""}${primary ? read : ""}${statement(v)}${opened ? driver(v) : ""}${v.outcome ? "" : context(v,opened)}
       ${previous ? `<small>${esc(v.detail)}</small>` : ""}
       <div id="fileAlert" role="alert" tabindex="-1"></div>
       ${v.outcome || !ready ? "" : toolbar}${list}${v.outcome || ready ? "" : toolbar}

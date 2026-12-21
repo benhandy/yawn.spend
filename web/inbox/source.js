@@ -45,18 +45,18 @@ export function lens(v, sources, index) {
   const messages = extra.map(w=>`<div class="warningLine">${esc(w.message)} · Line ${w.line}</div>`).join("");
   const refs = references(q || v.items[i]);
   const workbook = /\.xlsx$/i.test(f.name);
-  if ((sources.length > 1 && !q) || (!textFile(f) && !(workbook && !q && targets.length))) return messages + refs;
+  if ((sources.length > 1 && !q) || (!textFile(f) && !(workbook && !q && targets.length))) return {context:messages + refs, disclosure:""};
   const controls = targets.map((t,k)=>`<button type="button" id="locate${k}" data-index="${k}"
     aria-pressed="false">${esc(titles[t.role] || t.role)}</button>`).join("");
   const dispute = !workbook && targets[0]?.role.toLowerCase()==="dispute";
   const caption = workbook ? "Check workbook cells" : dispute
     ? "Show dispute in original" : "View original text";
-  return `${messages}${refs}<details id="sourceLens" data-dispute="${dispute}"><summary>${caption}</summary>
+  return {context:messages + refs, disclosure:`<details id="sourceLens" data-dispute="${dispute}"><summary>${caption}</summary>
     <div class="traceControls">${controls}</div>
     <div class="paperTrace" role="region" tabindex="0" aria-label="Source excerpt"></div>
     <div id="tracePosition" role="status"></div>
     <small>${workbook ? "Compare these locations in your workbook. Identifiers stay private."
-      : "Original file · May show private details. Close to hide."}</small></details>`;
+      : "Original file · May show private details. Close to hide."}</small></details>`};
 }
 
 // Preserve native browser focus, even if the customer closes or replaces
