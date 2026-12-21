@@ -567,6 +567,9 @@ def _present(ledger, choices, item, raw, *, pending_scope=False):
         if 'payable' in fields:
             result['printedDue'] = display(settlement._number(fields['payable'][0], selected))
         detail = ('One item agrees' if len(rows)==1 else f'{len(rows):,} items agree') + ' with the printed balance.'
+        if prior is not None or paid is not None:
+            detail = 'The charges and account activity reconcile to the printed balance.' if prior is not None else (
+                'The charges less the recorded payment match the printed amount due.')
         if services:
             result['contested'] = facts['dispute'] == 'disputed'
             result['bridge'][0]['label'] = 'Service charges'
@@ -742,7 +745,6 @@ def _finish(ledger, raw, choices, item, *, scope=None):
     if ledger.unlinked_payment:
         payment = ledger.unlinked_payment
         require(result['reconciled'] and not ledger.link, 'Request a numbered receipt and complete invoice.')
-        require(choices.get('payment') != 'separate', 'Payment kept separate. Request a linked receipt.')
         token = sha256(raw + b'\0receipt-v1\0' + choices.get('numbers','').encode()).hexdigest()
         if choices.get('payment') != token:
             receipt = _show(settlement._number(tables.Numeric(result['normalized']['payment']), 'dot'),
@@ -764,6 +766,10 @@ def _finish(ledger, raw, choices, item, *, scope=None):
                     source=ledger.controls['billed'][0].source, display=result['bridge'][0]['amount']))
             question.data['checks'] = [s for s in provisional['notes'] if
                                        ' · Printed line ' in s or ' · Invoice tax ' in s][:8]
+            if choices.get('payment') == 'separate':
+                # Only independent source observations survive a refused link.
+                item['references'] = question.data['references']
+                raise Invalid('Receipt kept separate. Request a remittance record naming the invoice.')
             raise question
         provisional['notes'].insert(0, f'{payment.source} · You linked the receipt to this invoice.')
         result['_evidence']['paymentLink'] = 'confirmed'

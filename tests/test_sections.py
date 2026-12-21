@@ -111,7 +111,11 @@ class Sections(unittest.TestCase):
             self.assertEqual(question['key'], 'payment')
             token = question['options'][0]['value']
             self.verified(raw, payment=token)
-            self.assertFalse(read(raw, payment='separate')['ready'])
+            declined = read(raw, payment='separate')
+            self.assertFalse(declined['ready'])
+            self.assertNotIn('due', declined)
+            self.assertNotIn('total', declined)
+            self.assertIn('Receipt', {r['label'] for r in declined['items'][0]['references']})
             replacement = packet(payments=[PAID[0][1:], ['P9', 'USD', 6]])
             self.assertNotIn('due', read(replacement, payment=token))
         self.held(packet(payments=[PAID[0][1:], ['P8', 'EUR', 6]]))

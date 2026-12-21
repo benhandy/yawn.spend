@@ -255,7 +255,10 @@ export function intake(files, {page, exit, change, commit, valid, clear, replaci
     const question = index < 0 ? "" : ask(v.items[index], name, primary);
     const add = v.operation?.next?.startsWith("Add ") && !v.outcome ? v.operation.next : "Add files";
     const read = proof(v, sources, log);
-    const inspect = lens(v, sources, index);
+    const confirmed = sources.length === 1 && sources[0].answers.length && v.trust.checkedBalance
+      ? `<div class="assumption">Based on your answer · ${esc(sources[0].answers.at(-1).label)}
+          <button type="button" class="quiet" id="reviseAnswer">Change</button></div>` : "";
+    const inspect = confirmed + lens(v, sources, index);
     const list = `<div class="fileSources">
       <ol>${v.items.map((item, i) => attachment(item, i, sources)).join("")}</ol>
       <input type="file" accept="${formats}" hidden id="addFiles" multiple>
@@ -297,7 +300,8 @@ export function intake(files, {page, exit, change, commit, valid, clear, replaci
           "The previous preview is unchanged. Undo changes to return to it.",
       } : v;
       const unreadable = !previous && ["unsupported","invalid"].includes(v.trust.state);
-      const headingText = unreadable ? {...lead,title:"We need a clearer copy."} : lead;
+      const separate = v.items.some(t=>t.references) && !previous;
+      const headingText = separate ? {...lead,title:"No confirmed balance."} : unreadable ? {...lead,title:"We need a clearer copy."} : lead;
       page(heading(headingText), body, status, false, {
         lead: `${lead.detail ? `<p>${esc(lead.detail)}</p>` : ""}${previous && question ? "" : inspect}${unreadable ? '<small>Some charges or disputes may be missing. <a href="/charges.csv" download>Get a CSV template ↓</a></small>' : ""}${read}`,
         foot,
@@ -306,6 +310,7 @@ export function intake(files, {page, exit, change, commit, valid, clear, replaci
     bindDeck();
     bindSources(state, index);
     bindLens(v, sources, index);
+    if ($("reviseAnswer")) $("reviseAnswer").onclick = () => $("undo0").click();
     if ($("openBatch")) $("openBatch").onclick = () => check(state, "accept");
     if ($("restoreBatch")) $("restoreBatch").onclick = () => {
       const {state, position} = prior;

@@ -43,7 +43,7 @@ export function lens(v, sources, index) {
   const warnings = targets.filter(t=>t.span?.message).map(t=>t.span);
   const extra = warnings.filter(w=>w.kind!=="dispute" || !/disput/i.test(v.detail));
   const messages = extra.map(w=>`<div class="warningLine">${esc(w.message)} · Line ${w.line}</div>`).join("");
-  const refs = references(q);
+  const refs = references(q || v.items[i]);
   const workbook = /\.xlsx$/i.test(f.name);
   if ((sources.length > 1 && !q) || (!textFile(f) && !(workbook && !q && targets.length))) return messages + refs;
   const controls = targets.map((t,k)=>`<button type="button" id="locate${k}" data-index="${k}"
@@ -133,6 +133,11 @@ export function bindLens(v, sources, index) {
     };
     dt.replaceChildren(button);
   }
-  el.ontoggle = render;
+  const summary = el.querySelector("summary"), caption = summary.textContent;
+  el.ontoggle = () => {
+    summary.textContent = el.open ? (workbook ? "Hide workbook cells" : "Hide original text") : caption;
+    if (!el.open) indexToRead = 0;
+    render();
+  };
   buttons.forEach((button,k)=>button.onclick=()=>{indexToRead=k;render();});
 }

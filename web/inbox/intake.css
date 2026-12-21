@@ -184,3 +184,5 @@
   .desk:has(.askFile) .witness + #sourceLens { margin-top:-14px }
   .desk:has(.askFile) .witness small { display:inline; margin-left:8px }
 }
+.assumption { border-left:2px solid var(--ink); padding-left:12px; font-size:15px; overflow-wrap:anywhere }
+.desk .assumption button { margin-left:6px; min-height:36px; text-decoration:underline; text-underline-offset:3px }
