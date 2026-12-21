@@ -45,6 +45,8 @@ def invoice(ledger, doc, fields, values, gap, confirmed_scale):
 
     location = doc.lines[0]['amount'][1]
     add('items', sum(row[2] for row in rows), location, 'calculated', 'sum of signed line amounts')
+    if 'charges_subtotal' in ledger.controls:
+        add('service subtotal', total, fields['subtotal'][1], 'reconciled', 'sum of service lines')
     if 'billed' in fields:
         add('invoice', total, fields['billed'][1], 'reconciled', 'items and stated adjustments')
     for role, amount in adjustments.items():

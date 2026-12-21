@@ -13,7 +13,7 @@ from .ingest import SCALE, display
 from .settlement import Mismatch, _show
 
 SCOPE = {'bill_to', 'invoice', 'account', 'currency', 'issuer', 'revision'}
-CONTROLS = {'credit_amount':'deduction', 'subtotal':'subtotal', 'total':'billed', 'opening':'prior', 'paid':'paid', 'invoice_paid':'invoice_payment', 'due':'payable',
+CONTROLS = {'charges_subtotal':'charges_subtotal', 'credit_amount':'deduction', 'subtotal':'subtotal', 'total':'billed', 'opening':'prior', 'paid':'paid', 'invoice_paid':'invoice_payment', 'due':'payable',
             'tax':'tax', 'discount':'discount', 'credit':'promotion'}
 UNIT = {'quantity':('rate', 1), 'quantity_tokens':('rate_million_tokens', 1000000),
         'quantity_requests':('rate_thousand_requests', 1000)}
@@ -21,7 +21,7 @@ RATES = {r for r, _ in UNIT.values()}
 TABS = {'invoice','bill','billing','statement','charges','services','summary','items',
         'details','detail','lines','invoiceitems','invoicedetails','invoicelines',
         'invoicesummary','lineitems','usage','transactions','schedule','totals','paymentsummary'}
-LABEL = {'deduction':'Invoice credit', 'subtotal':'Subtotal', 'invoice_payment':'Invoice payment', 'billed':'Invoice total', 'prior':'Opening balance', 'paid':'Amount paid',
+LABEL = {'charges_subtotal':'Service subtotal', 'deduction':'Invoice credit', 'subtotal':'Subtotal', 'invoice_payment':'Invoice payment', 'billed':'Invoice total', 'prior':'Opening balance', 'paid':'Amount paid',
          'payable':'Printed due', 'tax':'Invoice tax', 'discount':'Invoice discount',
          'promotion':'Invoice credit'}
 
@@ -58,6 +58,7 @@ class Ledger:
     repeats: dict[str, int] = field(default_factory=lambda: defaultdict(int))
     checkpoints: list[tuple[int, Cell]] = field(default_factory=list)
     receipts: list[Cell] = field(default_factory=list)
+    invoice_status: Cell | None = None
     unlinked_payment: Cell | None = None
     link: tuple[int, int, str] | None = None
 
@@ -313,10 +314,63 @@ def _materialize(ledger, style):
         fields['discount'] = tables.Numeric(display(discounts)), f'Sum of line discounts starting at {source}'
     doc.status_column = all({'disputed','status'} & r.keys() for r in ledger.lines)
     require(len(doc.disputes) <= 10, 'Review the disputed items with the issuer.')
+    if 'charges_subtotal' in fields:
+        require(not {'billed','subtotal','prior','discount'} & fields.keys(),
+                'Separate the service subtotal from the invoice total.')
+        fields['subtotal'] = fields.pop('charges_subtotal')
     return doc, fields, settlement._read(doc, fields, style)
 
 
+def _services(ledger, doc, fields, values):
+    """Service subtotal before tax and credits. No adjusted invoice total is printed."""
+    total, prior, paid, due, rows, disputes, printed, adjustments, receipts, credit = values
+    code = fields['currency'][0]
+    require(prior is None and not receipts and credit is None and not disputes
+            and adjustments.keys() <= {'tax','promotion'} and
+            all(line['kind'][0] == 'charge' for line in doc.lines),
+            'Separate service charges from other activity before checking the subtotal.')
+    # Reuse the extension, duplicate, precision and printed-subtotal checks.
+    # No derived invoice total is inserted as a printed control.
+    lines = (total,None,None,None,rows,disputes,printed,{},[],None)
+    notes = settlement._check(doc, {k:v for k,v in fields.items()
+                             if k not in {'payable','invoice_payment','tax','promotion'}}, lines)
+    tax, deduction = adjustments.get('tax',0), adjustments.get('promotion',0)
+    require(tax >= 0 and deduction <= 0 and (paid is None or paid >= 0),
+            'Check whether a payment, credit or tax was reversed.')
+    changes = [('tax',tax), ('promotion',deduction)]
+    if paid is not None:
+        changes.append(('invoice_payment',-paid))
+    expected = total + sum(value for _,value in changes)
+    if due is not None and expected != due:
+        raise Mismatch('payable','The service charges and adjustments do not reproduce the amount due. '
+                       'Check for missing credits or payments.')
+    for name,value in changes:
+        if name in fields:
+            notes.append(f'{fields[name][1]} · {LABEL[name]} · {_show(value,code)}')
+    status = 'not_disclosed'
+    if ledger.invoice_status:
+        cell = ledger.invoice_status
+        status = cell.text.lower().replace(' ', '_')
+        require(status in {'undisputed','disputed','not_disclosed'}, 'Check the invoice dispute status.')
+        notes.append(f'{cell.source} · Invoice dispute status. Individual lines were not classified.')
+    if due is not None:
+        notes.append(f"{fields['payable'][1]} · Printed due · {_show(due,code)}")
+    facts = dict(invoice='reported', dispute=status, disputeScope='invoice',
+                 payments='checked' if paid is not None and due is not None else 'unknown',
+                 account='reported' if 'account' in fields else 'unknown')
+    normalized = dict(charges=len(rows), controls=1)
+    if paid is not None and due is not None:
+        normalized['payment'] = display(paid)
+    for name,role,amount in [('tax','tax',tax), ('promotion','credit',-deduction)]:
+        if name in fields:
+            normalized[role] = display(amount)
+            facts['credits' if role=='credit' else role] = 'checked' if due is not None else 'reported'
+    return notes, facts, normalized, False
+
+
 def _verify(ledger, style, doc, fields, values):
+    if 'charges_subtotal' in ledger.controls:
+        return _services(ledger,doc,fields,values)
     total, prior, paid, due, rows, disputes, line_sum, adjustments, _, _ = values
     code = fields['currency'][0]
     require(not ('prior' in fields and 'paid' not in fields),
@@ -452,6 +506,9 @@ def _present(ledger, choices, item, raw):
         warning = f' Review the disputed {show(next(iter(disputes))[1])} included here with the issuer.'
     elif disputes:
         warning = f' Review the {len(disputes)} disputed items included here with the issuer.'
+    services = 'charges_subtotal' in ledger.controls
+    if services and facts['dispute'] == 'disputed':
+        warning = ' A dispute is reported. Ask the issuer which items it covers.'
     verified = due is not None and not gap
     result = dict(currency=code, total=display(total), normalized=normalized, _evidence=facts,
                   facts=['No payment authorized. No external records checked.'], reconciled=verified)
@@ -462,6 +519,13 @@ def _present(ledger, choices, item, raw):
                           settlement.LABELS, (total,prior,-paid if paid is not None else None,due))
                           if n is not None])
         detail = ('One item agrees' if len(rows)==1 else f'{len(rows):,} items agree') + ' with the printed balance.'
+        if services:
+            result['contested'] = facts['dispute'] == 'disputed'
+            result['bridge'][0]['label'] = 'Service charges'
+            for name, label in (('promotion','Applied credits'),('tax','Tax')):
+                if name in values[7]:
+                    result['bridge'].insert(1,dict(label=label,amount=show(values[7][name])))
+            detail = 'Service charges match the subtotal. We checked the balance separately.'
         if 'billed' in fields and ledger.witnesses('billed') > 1:
             detail = 'We counted the repeated invoice total once.'
         if ledger.link:
@@ -473,7 +537,7 @@ def _present(ledger, choices, item, raw):
         result.update(title=show(total), caption=('in checked charges' if 'billed' in fields else
                       'in itemized charges') + ' · Balance unverified',
                       detail='Add the statement with the final amount due.' + warning)
-        if 'billed' in fields:
+        if 'billed' in fields or services:
             result['checkedItemSum'] = display(total)
         if gap:
             result.update(ready=False,conflict='payable',printedDue=display(due),
@@ -490,7 +554,10 @@ def _present(ledger, choices, item, raw):
                                 next='Check its usage and rate against the contract.')
     from .claims import invoice
     result['evidence'] = invoice(ledger, doc, fields, values, gap, ambiguous)
-    if 'billed' not in fields and not verified and not gap:
+    if services and not verified:
+        result.update(caption='in checked services · Balance unverified',
+                      detail='The service subtotal agrees. Add a statement showing the balance.' + warning)
+    if not services and 'billed' not in fields and not verified and not gap:
         result['detail'] = 'These items add up. Add the invoice total and amount due to check the bill.' + warning
     item.update(role='Invoice',notes=notes)
     return result
@@ -512,7 +579,12 @@ def review(raw, sheets, choices, item):
     if not structured and not any('invoice' in key(c) or key(c)=='fiscaldocumentreference' for _,rows in sheets
                                   for _,cells in rows[:8] for c in cells):
         return None
-    from . import sections, streams
+    from . import recap, sections, streams
+    with tables.probe() as retain:
+        summary = recap.read(raw, sheets)
+        if summary:
+            retain()
+            return _finish(summary,raw,choices,item)
     with tables.probe() as retain:
         packet = streams.read(raw) if structured else sections.read(sheets)
         if packet:
