@@ -54,6 +54,9 @@ def _trim(cells):
 def _candidate(sheets):
     """Bound speculative work and leave standalone registers to their readers."""
     # Keep ordinary pairs of rectangular sheets in the existing reader.
+    if any(getattr(rows, 'tab_title', '').lower() in {'lookup','lookups','regions','codes'}
+           for _,rows in sheets):
+        return False  # The rectangular reader validates each lookup column and value.
     headers = [meanings.roles(rows[0][1]) for _, rows in sheets if rows]
     rectangular = (len(sheets) == 2 and {_table(h) for h in headers} == {'summary', 'items'}
                    and all(all(h) and 'currency' in h for h in headers))

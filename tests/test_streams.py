@@ -129,6 +129,37 @@ class Streams(TestCase):
         self.held(dict(invoices=[a,b],payments=[dict(amount=5)]))
         self.held([a,dict(b,amount_due=8)])
 
+    def test_repeated_controls_and_header_item_stream(self):
+        records = [dict(OWNER,record_type='header'),
+                   dict(OWNER,record_type='line',description='Hosting',amount=13),
+                   dict(COVER,record_type='summary',payment_amount=5)]
+        repeated = dict(COVER,record_type='summary',payment_amount='5.00',invoice_total='13.00')
+        result = self.checked(records + [repeated])
+        self.assertEqual(result['normalized']['controls'], 1)
+        for change in (dict(payment_amount=4), dict(invoice_total='13.01'), dict(amount_due=9)):
+            self.held(records + [repeated | change])
+
+    def test_nested_location_accounts_for_preceding_arrays(self):
+        raw = encode(dict(items=[ITEM], invoice_total=13, metadata=OWNER, tax_amount=1,
+                          amount_due=8, payment_amount=5))
+        ledger = streams.read(raw)
+        self.assertEqual(ledger.controls['billed'][0].source, 'Record 1 · field 2')
+        self.assertEqual(ledger.lines[0]['amount'].source, 'Record 1 · field 1 · entry 1 · field 3')
+        self.assertEqual(ledger.scope['invoice'].source, 'Record 1 · field 3 · field 1')
+
+    def test_wrong_record_role_missing_key_and_competing_periods(self):
+        bill = dict(COVER, items=[ITEM], tax_amount=1, payment_amount=5, billing_period='2026-03')
+        self.checked(dict(bill,items=[dict(ITEM,service_period='2026-02')]))
+        self.held(dict(bill,items=[dict(ITEM,billing_period='2026-02')]))
+        self.held(dict(bill,items=[dict(ITEM,billing_period_start='2026-03-01',service_end='2026-03-31')]))
+        self.held(dict(bill,items=[dict(ITEM,type='header')]))
+        self.held(dict(COVER, summary=dict(items=[ITEM]), tax_amount=1, payment_amount=5))
+        self.held(register().replace(b'Receipt,R1', b'Receipt,'))
+        a = dict(COVER, items=[ITEM], tax_amount=1,
+                 payments=[dict(receipt_id='R9', payment_amount=5)])
+        self.checked(a)
+        self.held([a,dict(a,invoice_id='Private-9')])
+
     def test_bounds_and_legacy_dispatch(self):
         flat = [dict(COVER, **ITEM)]
         self.assertIsNone(streams.read(encode(flat)))
