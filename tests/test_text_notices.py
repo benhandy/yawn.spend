@@ -37,6 +37,19 @@ class TextNoticesTests(unittest.TestCase):
                        'For help with disputed charges, contact billing.'):
             self.assertEqual(notices(phrase.encode())['warnings'], [], phrase)
 
+    def test_headings_never_establish_a_current_status(self):
+        for delimiter in (',','\t',';','|','   '):
+            for column in ('Disputed','"Disputed"','Is disputed','Disputed amount','Undisputed'):
+                head = delimiter.join(('Invoice ID','Currency','Line ID','Line amount',column))
+                for flag in ('','No','unknown','false'):
+                    text = head + '\n' + delimiter.join(('F3','USD','1','99.90',flag))
+                    self.assertEqual(notices(text.encode())['dispute'], 'unknown', text)
+        for text in ('Disputed\nno', 'Disputed charges', 'Disputed amount: USD 0.00',
+                     'Disputed charges are subject to review.', 'For disputed items, call billing.'):
+            self.assertEqual(notices(text.encode())['warnings'], [], text)
+        for text in ('Dispute status,disputed','Disputed\tyes','Disputed amount: USD 45'):
+            self.assertEqual(notices(text.encode())['dispute'], 'disputed', text)
+
     def test_warnings_have_no_financial_effect(self):
         rows = ('Pending credit', 'Payment not applied', 'Refund awaiting approval',
                 'Outstanding adjustment', 'Payment reversed', 'Duplicate invoice reference',
@@ -50,4 +63,4 @@ class TextNoticesTests(unittest.TestCase):
     def test_bounded_and_explicitly_incomplete(self):
         for raw in (b'\0Disputed', b'\xff', b'', b'a'*512_001, b'%PDF-1\nDisputed'):
             self.assertEqual(notices(raw), dict(dispute='unknown', coverage='unreadable', warnings=[]))
-        self.assertEqual(len(notices(b'Disputed\n'*500)['warnings']), 40)
+        self.assertEqual(len(notices(b'Status: disputed\n'*500)['warnings']), 40)
