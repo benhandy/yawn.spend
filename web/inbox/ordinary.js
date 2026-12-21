@@ -46,7 +46,7 @@ function encode(file, signal) {
   });
 }
 
-export async function review(files, choices, next, signal, omitLayouts = []) {
+export async function review(files, choices, next, signal, omitLayouts = [], bindings) {
   if (files.length > 12 || files.reduce((sum,file) => sum + file.size,0) > 16000000)
     throw Error("Choose up to 12 files, 16 MB combined.");
   try {
@@ -55,7 +55,7 @@ export async function review(files, choices, next, signal, omitLayouts = []) {
     for (const file of files) encoded.push(await encode(file, signal));
     const response = await fetch("/opportunities", {
       method:"POST", headers:{"Content-Type":"application/json"}, signal,
-      body:JSON.stringify({op:"onboard", files:encoded, choices, memory, next}),
+      body:JSON.stringify({op:"onboard", files:encoded, choices, memory, next, bindings}),
     });
     if (response.ok) return await response.json();
   } catch { /* File errors may include document paths. */ }

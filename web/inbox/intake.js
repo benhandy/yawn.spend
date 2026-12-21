@@ -237,7 +237,7 @@ export function intake(files, {page, exit, change, commit, valid, clear, replaci
     const stage = opened ? "Analysis" : active ? "Preview changes" : "Preview";
     const previous = !v.trust.reviewable && (active || prior?.state);
     const status = previous ? "Changes on hold" : stage;
-    const index = v.items.findIndex(item => item.question);
+    const index = v.nextQuestion ?? v.items.findIndex(item => item.question);
     const primary = index >= 0 && !previous;
     const name = index < 0 ? "" : sourceLabel(sources[index], index);
     const question = index < 0 ? "" : ask(v.items[index], name, primary);
@@ -441,12 +441,13 @@ export function intake(files, {page, exit, change, commit, valid, clear, replaci
     };
     let v;
     try {
-      const choices = {};
+      const choices = {}, bindings = {};
       sources.forEach(({answers}, i) => {
+        if (answers.length) bindings[i] = Object.fromEntries(answers.map(a => [a.key, a.binding]));
         if (answers.length) choices[i] = Object.fromEntries(answers.map(a => [a.key, a.value]));
       });
       const omitted = sources.map(s => s.omit).filter(Boolean);
-      v = await review(sources.map(s => s.file), choices, candidate.next, request.signal, omitted);
+      v = await review(sources.map(s => s.file), choices, candidate.next, request.signal, omitted, bindings);
       if (goal) {
         const unchanged = result => JSON.stringify({...result, outcome:undefined});
         if (!v.outcome || unchanged(v) !== unchanged(candidate.v))
