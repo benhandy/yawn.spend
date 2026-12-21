@@ -150,7 +150,7 @@ _EVENTS = {kind: (re.compile(r'\b(?:'+pattern+r')\b'), note) for kind,(pattern,n
 # A column name describes the records that follow. It cannot establish the
 # value of the field. Structured readers retain ownership of row-level flags.
 _COLUMN = re.compile(
-    r'^(?:is )?(?:disputed|contested|undisputed|disputed amount|disputed charges?|'
+    r'^(?:(?:line|item|charge|invoice|account) )?(?:is )?(?:disputed|contested|undisputed|disputed amount|disputed charges?|'
     r'dispute(?: status| flag)?|pending credit|unapplied payment|duplicate invoice)$')
 _PAIR = re.compile(
     r'^(?:invoice )?(?:dispute(?: status)?|is disputed|disputed|status|flag|disputed amount)$')

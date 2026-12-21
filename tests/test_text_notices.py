@@ -50,6 +50,11 @@ class TextNoticesTests(unittest.TestCase):
         for text in ('Dispute status,disputed','Disputed\tyes','Disputed amount: USD 45'):
             self.assertEqual(notices(text.encode())['dispute'], 'disputed', text)
 
+    def test_qualified_column_names_are_not_reports(self):
+        for field in ('Line disputed','Item disputed','Charge disputed','Invoice disputed'):
+            raw = f'Invoice number,Service,Line amount,{field}\nI2,Storage,2.80,no'.encode()
+            self.assertFalse(notices(raw)['warnings'])
+
     def test_warnings_have_no_financial_effect(self):
         rows = ('Pending credit', 'Payment not applied', 'Refund awaiting approval',
                 'Outstanding adjustment', 'Payment reversed', 'Duplicate invoice reference',
