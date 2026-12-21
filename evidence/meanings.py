@@ -14,6 +14,7 @@ from . import charges, regions
 _FIELDS = {
     'invoice': (*charges.INVOICE, 'invoiceno', 'invoicenbr', 'invoiceidentifier',
                 'invoiceref', 'invoicereference'),
+    'bill_to': ('customer','customername','billto','billedto'),
     'account': ('account', 'accountid', 'accountnumber', 'accountno', 'billingaccount',
                 'billingaccountid', 'billingaccountnumber'),
     'issuer': ('issuer', 'invoiceissuer', 'issuedby', 'billedby', 'supplier', 'vendor', 'provider'),

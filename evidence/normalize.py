@@ -12,8 +12,8 @@ from .folio import Document, key
 from .ingest import SCALE, display
 from .settlement import Mismatch, _show
 
-SCOPE = {'invoice', 'account', 'currency', 'issuer', 'revision'}
-CONTROLS = {'total':'billed', 'opening':'prior', 'paid':'paid', 'invoice_paid':'invoice_payment', 'due':'payable',
+SCOPE = {'bill_to', 'invoice', 'account', 'currency', 'issuer', 'revision'}
+CONTROLS = {'credit_amount':'deduction', 'subtotal':'subtotal', 'total':'billed', 'opening':'prior', 'paid':'paid', 'invoice_paid':'invoice_payment', 'due':'payable',
             'tax':'tax', 'discount':'discount', 'credit':'promotion'}
 UNIT = {'quantity':('rate', 1), 'quantity_tokens':('rate_million_tokens', 1000000),
         'quantity_requests':('rate_thousand_requests', 1000)}
@@ -21,7 +21,7 @@ RATES = {r for r, _ in UNIT.values()}
 TABS = {'invoice','bill','billing','statement','charges','services','summary','items',
         'details','detail','lines','invoiceitems','invoicedetails','invoicelines',
         'invoicesummary','lineitems','usage','transactions','schedule','totals','paymentsummary'}
-LABEL = {'invoice_payment':'Invoice payment', 'billed':'Invoice total', 'prior':'Opening balance', 'paid':'Amount paid',
+LABEL = {'deduction':'Invoice credit', 'subtotal':'Subtotal', 'invoice_payment':'Invoice payment', 'billed':'Invoice total', 'prior':'Opening balance', 'paid':'Amount paid',
          'payable':'Printed due', 'tax':'Invoice tax', 'discount':'Invoice discount',
          'promotion':'Invoice credit'}
 
@@ -55,6 +55,8 @@ class Ledger:
     lines: list[dict[str, Cell]] = field(default_factory=list)
     repeats: dict[str, int] = field(default_factory=lambda: defaultdict(int))
     checkpoints: list[tuple[int, Cell]] = field(default_factory=list)
+    receipts: list[Cell] = field(default_factory=list)
+    unlinked_payment: Cell | None = None
     link: tuple[int, int, str] | None = None
 
     def record(self, row, dimension):
@@ -257,11 +259,24 @@ def _materialize(ledger, style):
                 raise Mismatch(role, f'{LABEL[role]} differs at {first.source} and {cell.source}. '
                                'Ask for one consistent invoice.')
         fields[role] = first.text, first.source
+    if 'deduction' in fields:
+        raw_credit, source = fields.pop('deduction')
+        credit = settlement._number(raw_credit, style)
+        require(credit >= 0 and 'promotion' not in fields,
+                'Confirm whether the credit is a deduction or a reversal.')
+        fields['promotion'] = tables.Numeric(display(-credit)), source
+    if ledger.receipts:
+        require('prior' not in fields and not ledger.unlinked_payment,
+                'Separate invoice payments from account history.')
+        if not {'paid','invoice_payment'} & fields.keys():
+            received = sum(settlement._number(c.text, style) for c in ledger.receipts)
+            fields['invoice_payment'] = tables.Numeric(display(received)), ledger.receipts[0].source
     require(not ('invoice_payment' in fields and {'paid','prior'} & fields.keys()),
             'Keep payments for this invoice separate from account activity.')
     if 'paid' in fields and 'prior' not in fields:
         fields['invoice_payment'] = fields.pop('paid')
     doc = Document(fields=[(k,*v) for k,v in sorted(fields.items())], unlinked=ledger.link)
+    doc.receipts = [(c.text,c.source) for c in ledger.receipts]
     category = lru_cache(maxsize=128)(meanings.category)
     for i, row in enumerate(ledger.lines):
         if i % 128 == 0:
@@ -270,7 +285,7 @@ def _materialize(ledger, style):
         doc.lines.append(line)
         if _dispute(row):
             doc.disputes.append((i,line['amount'][0],(row.get('disputed') or row['status']).source))
-    doc.status_column = bool({'disputed','status'} & ledger.lines[0].keys())
+    doc.status_column = all({'disputed','status'} & r.keys() for r in ledger.lines)
     require(len(doc.disputes) <= 10, 'Review the disputed items with the issuer.')
     return doc, fields, settlement._read(doc, fields, style)
 
@@ -311,6 +326,8 @@ def _verify(ledger, style, doc, fields, values):
         cells = ledger.controls[role]
         if ledger.witnesses(role) > 1:
             notes.insert(0, f'{cells[0].source} · {LABEL[role]} · {ledger.witnesses(role)} matching entries, counted once.')
+    if ledger.receipts:
+        notes.append(f'{len(ledger.receipts)} identified receipts checked against this invoice.')
     if ledger.checkpoints:
         notes.append(f'{len(ledger.checkpoints)} running subtotals checked and excluded from charges.')
     if paid is not None and prior is None:
@@ -349,6 +366,7 @@ def _present(ledger, choices, item, raw):
                     yield cell
         for cells in ledger.controls.values():
             yield from cells
+        yield from ledger.receipts
         for _, cell in ledger.checkpoints:
             yield cell
 
@@ -392,7 +410,7 @@ def _present(ledger, choices, item, raw):
             if choices.get('numbers') == token:
                 selected = style
             options.append(dict(value=token, convention=style, label='Point for decimals (1.50)' if style == 'dot'
-                                else 'Comma for decimals (1,50)',detail=f'{_show(total,code)} in charges' + (' if linked' if ledger.link else '')))
+                                else 'Comma for decimals (1,50)',detail=f'{_show(total,code)} in charges' + (' if linked' if ledger.link or ledger.unlinked_payment else '')))
         if not selected:
             raise Question('numbers','Which decimal mark does this invoice use?',options,
                            'Both readings fit. Check a known price on the original invoice.')
@@ -531,22 +549,35 @@ def review(raw, sheets, choices, item):
         elif len(groups) > 1:
             return _choose(raw,block,names,groups,structured,choices,item)
     ledger = _collect(detail, others[0] if others else None, structured, continuation)
+    return _finish(ledger, raw, choices, item)
+
+
+def _finish(ledger, raw, choices, item):
     provisional = {}
     try:
         result = _present(ledger, choices, provisional, raw)
-    except Mismatch as exc:
-        if ledger.link:
+    except Mismatch:
+        if ledger.link or ledger.unlinked_payment:
             raise Invalid('The records do not agree. Ask for a numbered, itemized invoice.') from None
-        # A monetary discrepancy cannot erase an independent annotation.
-        # Never resolve contradictory dispute evidence or assign a disputed
-        # amount to an unconfirmed invoice.
-        if exc.kind != 'dispute' and {'status','disputed'} & set(names):
-            flags = [_dispute(row) for row in ledger.lines]
-            if any(flags):
-                item['reported_dispute'] = True
         raise
+    if ledger.unlinked_payment:
+        payment = ledger.unlinked_payment
+        require(result['reconciled'] and not ledger.link, 'Request a numbered receipt and complete invoice.')
+        require(choices.get('payment') != 'separate', 'Payment kept separate. Request a linked receipt.')
+        token = sha256(raw + b'\0receipt-v1\0' + choices.get('numbers','').encode()).hexdigest()
+        if choices.get('payment') != token:
+            raise Question('payment', 'Does this payment apply to this invoice?',
+                           [dict(value=token, label='Yes, apply this receipt',
+                                 detail=result['title'] + ' due if linked'),
+                            dict(value='separate', label='No, keep it separate',
+                                 detail='No balance will be confirmed')],
+                           f'{payment.source}. The receipt has no invoice number. Check your payment records.')
+        provisional['notes'].insert(0, f'{payment.source} · You linked the receipt to this invoice.')
+        result['_evidence']['paymentLink'] = 'confirmed'
+        result['detail'] = 'You linked the receipt. ' + result['detail']
     if ledger.link:
         source, summary, loc = ledger.link
+        continuation = source == summary
         token = sha256(raw + b'\0summary-v1\0' + choices.get('numbers','').encode()).hexdigest()
         require(choices.get('link') != 'separate','Items kept separate. Ask for invoice numbers on each row.'
                 if continuation else 'Sheets kept separate. Ask for a numbered summary.')
@@ -573,10 +604,18 @@ def _choose(raw, block, names, groups, structured, choices, item):
     require('total' in names and 'due' in names and
             len({v.strip().casefold() for v in groups}) == len(groups),
             'Export a separate invoice with its own total and amount due.')
-    options, results = [], {}
+    ledgers = (_collect((replace(block,rows=rows),names), None, structured) for rows in groups.values())
+    return _selection(ledgers, raw, choices, item)
+
+
+def _selection(ledgers, raw, choices, item):
+    options, results, identities = [], {}, set()
     digest = sha256(raw)
-    for rows in groups.values():
-        ledger = _collect((replace(block,rows=rows),names), None, structured)
+    for ledger in ledgers:
+        identity = ledger.scope['invoice'].text.casefold()
+        require(identity not in identities and not ledger.link and not ledger.unlinked_payment,
+                'Review invoices and corrections separately.')
+        identities.add(identity)
         provisional = {}
         try:
             result = _present(ledger, {}, provisional, raw)
@@ -588,7 +627,7 @@ def _choose(raw, block, names, groups, structured, choices, item):
         scoped.update(loc.encode())
         token = scoped.hexdigest()[:15]
         require(token not in results, 'Separate the invoices for review.')
-        results[token] = (result,provisional,len(rows))
+        results[token] = (result,provisional,len(ledger.lines))
         label = result['title'] + ' due' + (' · Disputed item included' if result['contested'] else '')
         options.append(dict(value=token,label=label,detail=loc))
     if choices.get('invoice') not in results:
