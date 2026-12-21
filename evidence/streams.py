@@ -122,9 +122,12 @@ class _Invoice:
         if receipt:
             require(role == 'invoice_paid', _ISSUE)
             self.unique('receipt', receipt)
-            reference = receipt.text.casefold()
-            require(reference not in self.receipt_ids, _DUPLICATE)
-            self.receipt_ids.add(reference)
+        if role == 'invoice_paid':
+            # A transaction may have a receipt and a separate event ID.
+            # Neither can identify a second payment on a sibling invoice.
+            references = {cell.text.casefold() for cell in (receipt,event) if cell}
+            require(not references & self.receipt_ids, _DUPLICATE)
+            self.receipt_ids.update(references)
 
         if role == 'header':
             self.header(row)
@@ -299,6 +302,10 @@ def read(raw: bytes) -> Ledger | list[Ledger] | None:
         require(len(ids) == len(ledgers), _OWNER)
         return ledgers if len(ledgers)>1 else ledgers[0]
     first = records[0][1]
+    tag = next((k for k,v in first.items() if meanings._name(k) in classified_records._TAG
+                and isinstance(v,str) and meanings._name(v) in classified_records._EVENTS[0]), None)
+    if tag and any(classified_records._candidate(obj,tag) for _,obj in records):
+        return None  # Existing classified streams own their signed quantity extensions.
     if 'kind' not in _roles(tuple(first)) and all(obj.keys() == first.keys() for _,obj in records):
         return None  # Rectangular JSON shares column semantics with CSV and workbooks.
     previous = None

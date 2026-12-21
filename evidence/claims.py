@@ -49,14 +49,21 @@ def invoice(ledger, doc, fields, values, gap, confirmed_scale):
         add('invoice', total, fields['billed'][1], 'reconciled', 'items and stated adjustments')
     for role, amount in adjustments.items():
         if role != 'billed':
-            add('credit' if role=='promotion' else role, amount, fields[role][1],
-                'reported', 'included in invoice arithmetic')
+            basis = 'included in invoice arithmetic'
+            status = 'reported'
+            if role == 'discount' and 'line_discount' in ledger.lines[0]:
+                status, basis = 'calculated', 'sum of line discounts'
+            if role == 'promotion' and 'deduction' in ledger.controls:
+                status, basis = 'calculated', 'positive credit applied as a negative adjustment'
+            add('credit' if role=='promotion' else role, amount, fields[role][1], status, basis)
     if prior is not None:
         add('opening', prior, fields['prior'][1], 'reported', 'account balance brought forward')
     if paid is not None:
+        derived = ledger.receipts and not {'invoice_payment','paid'} & ledger.controls.keys()
+        status = 'calculated' if derived else 'reported'
         add('payments', paid, (fields.get('paid') or fields['invoice_payment'])[1],
-            'reconciled' if due is not None else 'reported',
-            'sum of identified receipts' if ledger.receipts else 'payment applied once')
+            'reconciled' if due is not None else status,
+            'sum of identified receipts' if derived else 'payment applied once')
     if due is not None:
         add('balance', due, fields['payable'][1], 'reported' if gap else 'reconciled',
             'printed only' if gap else 'checked against this statement')

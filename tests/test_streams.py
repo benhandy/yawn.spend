@@ -172,3 +172,21 @@ class Streams(TestCase):
                     raw.replace(b'12"', b'12", "line_amount":"12"'), b'['*10 + raw + b']'*10):
             with self.assertRaises(tables.Invalid):
                 streams.read(bad)
+
+    def test_no_global_reuse_of_an_event_as_a_payment(self):
+        for field in ('event_id','transaction_id','receipt_id'):
+            bills = [dict(invoice_id=i,currency='USD',invoice_total=100,
+                          items=[dict(service='Compute',amount=100)],due=80,
+                          payments=[{field:'A', 'amount':20}]) for i in ('I','B')]
+            self.held(bills)
+            if field != 'receipt_id':
+                for bill in bills:
+                    bill['payments'][0]['receipt_id'] = bill['invoice_id']
+                self.held(bills)
+
+    def test_derived_discount_does_not_claim_to_be_printed(self):
+        v = preview(b'Invoice,Currency,Invoice total,Due,Line ID,Charge amount,Discount amount\n'
+                    b'A,USD,87,87,AA,70,12\nA,USD,87,87,AB,35,6')
+        discount = next(f for f in v['evidence']['facts'] if f['role']=='discount')
+        self.assertEqual((discount['status'], discount['amount']), ('calculated','18'))
+        self.assertIn('sum',discount['basis'])

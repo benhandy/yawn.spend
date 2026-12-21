@@ -121,6 +121,8 @@ def _period(row):
         dates = re.split(r' to | – | - |/', row['period'].text)
     else:
         require('start' in row and 'end' in row, 'Include both service dates.')
+        require(row['start'].heading.startswith('billing') == row['end'].heading.startswith('billing'),
+                'Keep billing dates separate from service dates.')
         dates = [row['start'].text, row['end'].text]
     try:
         if len(dates) == 1 and re.fullmatch(r'[0-9]{4}-[0-9]{2}', dates[0]):
@@ -278,13 +280,14 @@ def _materialize(ledger, style):
         credit = settlement._number(raw_credit, style)
         require(credit >= 0 and 'promotion' not in fields,
                 'Confirm whether the credit is a deduction or a reversal.')
-        fields['promotion'] = tables.Numeric(display(-credit)), source
+        fields['promotion'] = tables.Numeric(display(-credit)), f'{source} · Credit applied as a deduction'
     if ledger.receipts:
         require('prior' not in fields and not ledger.unlinked_payment,
                 'Separate invoice payments from account history.')
         if not {'paid','invoice_payment'} & fields.keys():
             received = sum(settlement._number(c.text, style) for c in ledger.receipts)
-            fields['invoice_payment'] = tables.Numeric(display(received)), ledger.receipts[0].source
+            fields['invoice_payment'] = (tables.Numeric(display(received)),
+                                         f'Sum of receipts starting at {ledger.receipts[0].source}')
     require(not ('invoice_payment' in fields and {'paid','prior'} & fields.keys()),
             'Keep payments for this invoice separate from account activity.')
     if 'paid' in fields and 'prior' not in fields:
@@ -306,7 +309,8 @@ def _materialize(ledger, style):
         if _dispute(row):
             doc.disputes.append((i,line['amount'][0],(row.get('disputed') or row['status']).source))
     if 'line_discount' in ledger.lines[0]:
-        fields['discount'] = tables.Numeric(display(discounts)), ledger.lines[0]['line_discount'].source
+        source = ledger.lines[0]['line_discount'].source
+        fields['discount'] = tables.Numeric(display(discounts)), f'Sum of line discounts starting at {source}'
     doc.status_column = all({'disputed','status'} & r.keys() for r in ledger.lines)
     require(len(doc.disputes) <= 10, 'Review the disputed items with the issuer.')
     return doc, fields, settlement._read(doc, fields, style)
@@ -525,6 +529,7 @@ def review(raw, sheets, choices, item):
     if not blocks:
         return None
     if not structured and len(blocks) == 1:
+        require(key(blocks[0].title) != 'paymentsummary', 'Keep item charges off the payment summary.')
         register = streams.register(blocks[0])
         if register:
             return _finish(register, raw, choices, item)

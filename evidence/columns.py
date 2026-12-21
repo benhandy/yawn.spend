@@ -29,11 +29,13 @@ _CHECK = 'Check the adjustment columns and include the original itemized invoice
 
 def read(block, structured):
     labels = tuple(map(meanings._name, block.header))
-    if not any(k in _ROLES or k in _MONTHS for k in labels):
+    if not any((k in _ROLES and k != 'billedamount') or k in _MONTHS for k in labels):
         return None
     names = [_ROLES.get(k, k if k in _MONTHS else r)
              for k,r in zip(labels, meanings.roles(block.header))]
     roles = set(names)
+    if 'kind' in roles:
+        return None  # Typed item registers have their own classification checks.
     if not {'invoice','currency','total','due'} <= roles:
         return None
     months = roles & _MONTHS

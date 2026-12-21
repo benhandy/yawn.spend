@@ -52,7 +52,7 @@ def notice(raw):
     """Only retry decoding after a refusal. Respect the shared parser limits."""
     try:
         if raw[:256].lstrip(b' \t\r\n\xef\xbb\xbf').startswith((b'{', b'[')):
-            states = set(s for _,record in tables._records(tables._decode(raw), depth=5)
+            states = set(s for _,record in tables._records(tables._decode(raw), depth=8)
                          for s in _nested(record))
         else:
             states = set(_rows(tables.read(raw)))
