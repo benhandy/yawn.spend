@@ -28,6 +28,14 @@ LABEL = {'charges_subtotal':'Service subtotal', 'deduction':'Invoice credit', 's
 
 def _dimension(name, text):
     # Metadata must never carry a second financial instruction.
+    if name == 'provider' and re.search(r'issuer|issuedby|invoice|billedby|supplier|payee|'
+                                        r'unapproved|underinvestigation|suspended|amended', key(text)):
+        return False
+    if name in {'invoice','line_id','account','revision'} and (
+            key(text) in {'redacted','notprovided','notavailable','tbc','invalid','overdue','withheld',
+                          'masked','notknown','notgiven','placeholder','unidentified','notset','empty'} or
+            re.fullmatch(r'0+', text) or re.search(r'(?:^|[_.-])held$', text, re.I)):
+        return False
     return (not re.search(r'\b(tax|vat|gst|not)\b', text, re.I) and
             key(text) not in {'na','tba','tbd','null','none','unknown','true','false','missing',
                               'notapplicable','unspecified','unassigned','pending','unavailable'} and

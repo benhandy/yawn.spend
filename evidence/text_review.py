@@ -11,7 +11,7 @@ from . import folio, meanings, normalize, tables
 from .charges import Invalid, Question, SUPPORTED, require
 from .normalize import Cell, Ledger
 from .settlement import Mismatch
-from .text_notices import decode, fragments, notices, signals
+from .text_notices import decode, fragments, notices, status_line
 
 
 _NUMBER = r'[−-]?[0-9][0-9.,]{0,41}'
@@ -99,9 +99,12 @@ def _control(label):
 def _identity(role, text):
     if not normalize._dimension(role, text):
         return False
+    if role == 'invoice':
+        return bool(re.search('[0-9]', text)) and not re.fullmatch('0+', text)
     if role in ('issuer','bill_to'):
         return (not re.search(r'\b(?:invoice|statement|bill|due|total|hold|billing period|example|provisional|'
-                              r'pro forma|estimate\w*|correct\w*|amend\w*|sample|history|terms|rates|units|'
+                              r'pro[ -]?forma|quot\w*|preliminar\w*|draft|nonbinding|unapproved|unauthori\w*|unconfirmed|'
+                              r'preview|illustrat\w*|only|investigation|unverified|nonbillable|tentative|estimate\w*|correct\w*|amend\w*|sample|history|terms|rates|units|'
                               r'revis\w*|amounts?|pricing|test|invalid|scale|expired|example|superseded|copy)\b', text, re.I)
                 and not re.search(r'\b\d+[.,]\d+\b', text))
     return True
@@ -154,6 +157,8 @@ class _Statement:
                     'Separate the numbered invoices before checking the balance.')
             require(ref[1].lower() not in ('total','summary','number','charges','date','no','id'),
                     'Include the invoice number.')
+            require(not re.match(r'(?:subject[:=]\s*)?(?:your\s+)?statement\b', line, re.I),
+                    'Request the invoice number separately from the statement number.')
             self.record('invoice', ref[1], fragment)
             if ref[2]:
                 self.currency(ref[2], fragment)
@@ -184,9 +189,16 @@ class _Statement:
             return True
         return False
 
+    def title(self, line, fragment):
+        # A single unlabelled word could be a document state such as Draft.
+        parts = line.split()
+        require(len(parts) >= 2 and all(p[0].isupper() or p in ('of','and','the','&')
+                                        for p in parts), tables.FORMAT)
+        self.record('issuer', line, fragment)
+
     def item(self, label, value, fragment, extras=None):
         require(label and label[0].isalpha() and not re.search(r'\b(?:provisional|unapplied|'
-                r'cancelled|duplicate|withheld|estimated|unallocated|unpaid|overpaid|'
+                r'per|conditional|optional|tentative|forecast|possible|cancelled|duplicate|withheld|estimated|unallocated|unpaid|overpaid|'
                 r'underpaid|unsettled|credited|refunded|overdue|expired|due|blocked|held|display|'
                 r'invalid\w*|unassigned|minus|past|example|disabled|payout|listed|old|notes?|returned)\b', label, re.I),
                 'Check the status of each charge.')
@@ -221,16 +233,13 @@ class _Statement:
             for part in parts:
                 if not self.heading(part, fragment):
                     require(not self.ledger.lines and not re.search(r'\d', part), tables.FORMAT)
-                    self.record('issuer', part, fragment)
+                    self.title(part, fragment)
             return
 
         if re.search(r'\b(?:disput\w*|undisputed|contest\w*|uncontested)\b', plain):
-            reports = set(kind for kind,_ in signals(plain))
-            require(len(reports)==1 and reports <= {'dispute','undisputed'} and
-                    not re.search(r'\d|[$€£¥]|\b(?:exclude\w*|deduct\w*|pay\w*|total|credit|due|'
-                                  r'previous|prior|paid|hold|refund|cancel\w*|reverse\w*|void)\b', plain),
-                    'Check which charges the dispute covers.')
-            self.status.update(reports)
+            status = status_line(plain)
+            require(status, 'Check which charges the dispute covers.')
+            self.status.add(status)
             self.mark('dispute', fragment)
             return
 
@@ -261,6 +270,8 @@ class _Statement:
             label = re.sub(r'\s+(?:is|are|comes to|of)$', '', label, flags=re.I)
             label = re.sub(r'^(?:your|the) ', '', label, flags=re.I)
             if role := _control(label):
+                if meanings._name(label) in ('closingbalance','accountbalance','endingbalance'):
+                    self.history = True
                 if role == 'paid' and meanings._name(label) not in ('amountpaid','paid','paymentsapplied','paymentapplied'):
                     self.history = True
                 require(role not in self.ledger.controls or role in ('billed','subtotal','payable'),
@@ -275,7 +286,7 @@ class _Statement:
         if (not self.ledger.lines and not self.ledger.controls
                 and not {'issuer','currency'} & self.ledger.scope.keys()
                 and not self.columns and not re.search(r'\d', line) and not self.summary):
-            self.record('issuer', line, fragment)
+            self.title(line, fragment)
             return
         raise Invalid(f'{fragment.source}. Ask for an itemized copy with all charges and adjustments labelled.')
 
@@ -295,6 +306,13 @@ class _Statement:
         require(len(self.status) <= 1, 'The dispute statements conflict.')
         require(all(ledger.scope['currency'].text in _SYMBOLS[s] for s in self.symbols),
                 'Check the currency used for amounts on this statement.')
+        if {'issued','due_date'} <= ledger.scope.keys():
+            from .ingest import day
+            require(day(ledger.scope['issued'].text) <= day(ledger.scope['due_date'].text),
+                    'Check the issue and due dates.')
+        if self.history:
+            require('prior' in ledger.controls and 'invoice_payment' not in ledger.controls,
+                    'Request a complete account statement with an opening balance.')
         if 'paid' in ledger.controls and 'prior' not in ledger.controls:
             require('account' not in ledger.scope and not self.history,
                     'Ask for the opening balance or an invoice-specific payment reference.')

@@ -70,6 +70,9 @@ def fragments(text):
                 start = last + len(chunk) - len(chunk.lstrip())
                 first = line + chunk[:start-last].count('\n')
             pieces.append(unescape(chunk))
+        elif pieces and chunk:
+            # A visual gap between inline fragments cannot join two amounts.
+            pieces.append(' ')
         line += text.count('\n', last, tag.end())
         last = tag.end()
         marker = tag[0][1:-1].strip().lower()
@@ -106,13 +109,34 @@ def fragments(text):
 _DISPUTED = re.compile(
     r'\b(?:disputed|contested|in dispute|under dispute|being disputed|'
     r'(?:active|open|pending|ongoing|unresolved|current) disputes?|'
-    r'dispute(?: status)?(?: is| remains)? (?:open|active|unresolved|pending|filed|raised|yes|true)|'
+    r'dispute(?: status)?(?: is| remains| has been)? (?:still )?(?:open|active|unresolved|pending|filed|raised|yes|true)|'
     r'(?:customer|client|buyer|recipient|subscriber|we|i) (?:disputes?|contests?|'
     r'(?:has |have )?(?:raised|filed|opened) (?:a )?dispute|(?:is|are|am) disputing))\b')
+# A fragment about one line or a past event cannot clear a whole invoice.
+_SUBJECT = r'(?:(?:the )?(?:customer|client|buyer|recipient|subscriber)|we|i)'
+_OBJECT = r'(?:this|the) (?:invoice|bill|statement)'
 _CLEAR = re.compile(
-    r'\b(?:undisputed|uncontested|not (?:currently )?(?:disputed|contested|in dispute)|'
-    r'(?:does|do) not (?:dispute|contest)|no (?:open |active |outstanding )?disputes?|'
-    r'(?:disputed|dispute(?: status)?) (?:none|no|false))\b')
+    rf'(?:dispute status (?:is )?(?:undisputed|none|no)|no (?:open |active |outstanding )?disputes?|'
+    rf'{_OBJECT} is (?:undisputed|not disputed|not in dispute)|'
+    rf'{_SUBJECT} (?:does|do) not dispute {_OBJECT})')
+_OPEN = re.compile(
+    rf'(?:(?:invoice )?(?:dispute status|status) (?:is )?(?:open|disputed|pending|active)|'
+    rf'{_SUBJECT} disputes? {_OBJECT}|{_OBJECT} is (?:disputed|in dispute|contested)|'
+    rf'(?:invoice|bill|statement) in dispute|(?:an? )?(?:open|active|pending) dispute)')
+
+
+def status_line(text):
+    """Only complete, affirmative statements may accompany a checked balance."""
+    if not re.fullmatch(r'[A-Za-z :,.\t-]+', text):
+        return None
+    words = ' '.join(re.sub(r'[:,.\t-]', ' ', text.lower()).split())
+    if _CLEAR.fullmatch(words):
+        return 'undisputed'
+    if _OPEN.fullmatch(words):
+        return 'dispute'
+    return None
+
+
 _NONCURRENT = re.compile(
     r"\b(?:if|when|should|could|may|might|would|can|example|sample|hypothetical|"
     r"policy|terms|instructions?|how to|for help|any disputed|all disputed|please|must|right to|never|no longer|not|"
@@ -178,14 +202,20 @@ def signals(text):
         if not part.strip() or '?' in part:
             continue
         words = ' '.join(re.sub(r'[^\w\']+', ' ', part).split())
-        if _CLEAR.search(words) and not re.search(
-                r'\b(?:if|should|would|historical|previous|was|were|example|may|policy|must|only|portion|amount|part|pay)\b', words):
+        if _CLEAR.fullmatch(words):
             yield 'undisputed', ''
             continue
         # "not applied" is itself the warning. Do not treat its "not"
         # as negation of the warning, or infer any payment amount.
         context = words.replace('not applied', 'unapplied').replace('not resolved', 'unresolved')
-        if _NONCURRENT.search(context):
+        # Preserve a concrete open report with a separate follow-up instruction.
+        # Recognition of the warning alone never admits the line to settlement.
+        present = re.split(r'\b(?:please|and will|and no|and not|but|ignore)\b', context)[0].strip()
+        if _NONCURRENT.search(context) and (_NONCURRENT.search(present) or not _DISPUTED.search(present)):
+            if re.fullmatch(r'(?:all )?disputed (?:items|charges) are under investigation', words):
+                yield 'dispute', 'A dispute is reported. Confirm what it covers with the issuer.'
+            continue
+        if not present:
             continue
         if (re.fullmatch(r'disputed (?:charges?|amounts?|items?|invoices?)', words)
                 or re.fullmatch(r'disputed (?:amount|charges?) (?:[a-z]{3} )?0(?: 0+)?', words)):

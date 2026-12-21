@@ -107,6 +107,7 @@ _HOLD = re.compile(
     r'\b(?:no|not|less|hold|deleted|received|already|review|informational|memo|rejected|disallowed|'
     r'tbd|unknown|true|false|nonpayable|deducted|subtracted|remitted|[x]?[0-9]+[a-z]{3}|'
     r'appeal|comped|forgiven|amounts|unconfirmed|removed|contingent|complimentary|duplicate|missing|ignore|omitted|included|includes|including|'
+    r'unit (?:fee|rate|price|charge|value)|each|indicative|suggested|potential|quoted|pro ?forma|'
     r'proposed|projection|tentative|deferred|quotation|unsettled|settled|settlement|payable|pay|'
     r'remittance|reimbursement|allocation|rollover|remaining|allowance|rounding|only|'
     r'dollars?|euros?|pounds?|yen|yuan|francs?|rmb|pence|paise|pennies|hundreds?|billions?|'

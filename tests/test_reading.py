@@ -44,3 +44,52 @@ class Reading(TestCase):
             v, _ = review([raw])
             self.assertFalse(v['trust']['checkedBalance'])
             self.assertNotIn('due', v)
+
+    def test_unclear_scope_never_clears_bill(self):
+        for note in ('Not undisputed', 'No dispute has been resolved.', 'Some items are undisputed.',
+                     'The previous bill is undisputed.', 'No dispute resolution yet.'):
+            v, _ = review([TEXT + note.encode()])
+            self.assertNotEqual(v['trust']['dispute'], 'undisputed', note)
+            self.assertFalse(v['trust']['checkedBalance'], note)
+
+    def test_positive_report_with_instructions_is_warning_only(self):
+        for note in ('We dispute these charges and will not pay.', 'The item is disputed, please investigate.',
+                     'This bill is disputed, ignore the amounts above.', 'Disputed charges are under investigation.'):
+            v, _ = review([TEXT + note.encode()])
+            self.assertEqual(v['trust']['dispute'], 'disputed', note)
+            self.assertFalse(v['trust']['checkedBalance'], note)
+
+    def test_bill_status_is_not_an_identifier_or_seller(self):
+        for heading in ('Proforma', 'Preliminary','Unapproved', 'Quotation', 'For illustration only',
+                        'Invoice USD', 'Invoice estimate', 'Invoice sample', 'Invoice provisional'):
+            raw = (heading.encode()+b'\n'+TEXT if 'Invoice' not in heading else
+                   TEXT.replace(b'Invoice #EX-703', heading.encode()))
+            self.assertFalse(review([raw])[0]['trust']['checkedBalance'], heading)
+
+    def test_service_and_account_qualifiers(self):
+        base = b'Invoice X42\nCurrency: USD\nStorage: 29\nTotal: 29\nDue: 29'
+        for change in [base.replace(b'Storage',s) for s in (b'Unit fee',b'Unit value',b'Suggested fee',b'Potential fee')] + [
+                base.replace(b'Due: 29',b'Payment applied to this invoice: 8\nClosing balance: 21'),
+                base.replace(b'Storage:',b'Issued: 2027-12-31\nDue date: 2026-01-01\nStorage:')]:
+            self.assertFalse(review([change])[0]['trust']['checkedBalance'], change)
+
+    def test_statement_id_does_not_link_account_payments(self):
+        raw = b'Statement #Q-4\nCurrency: EUR\nHosting: 120\nTotal: 120\nAmount paid: 20\nDue: 100'
+        self.assertFalse(review([raw])[0]['trust']['checkedBalance'])
+
+    def test_html_whitespace_does_not_join_numbers(self):
+        raw = (b'<html><body><p>Invoice #Q-4</p><p>Currency: EUR</p><p>Hosting: <span>1</span> '
+               b'<span>20</span></p><p>Invoice total: 120</p><p>Due: 120</p></body></html>')
+        self.assertFalse(review([raw])[0]['trust']['checkedBalance'])
+
+    def test_anonymous_receipts_and_issuer_instructions_do_not_match(self):
+        raw = (b'Supplier,Willow\nBill to,Cloud Works\nInvoice number,I22\nCurrency,USD\n'
+               b'Charges subtotal,59\nTax,4\nCredits applied,2\nAmount due,41\nService schedule\n'
+               b'Invoice number,I22\nService,Amount\nSupport,30\nStorage,29\nReceipts\n'
+               b'Invoice number,Receipt ID,Payment amount,Payment date\nI22,R11,20,2026-03-01\n')
+        self.assertTrue(review([raw])[0]['trust']['checkedBalance'])
+        for ref in (b'TBC',b'REDACTED',b'NOT_PROVIDED',b'INVALID',b'000'):
+            self.assertFalse(review([raw.replace(b'I22',ref)])[0]['trust']['checkedBalance'])
+        other = raw.replace(b'Service,Amount\nSupport,30\nStorage,29',
+                            b'Provider,Service,Amount\nBilled by ThirdCo,Support,30\nSpring,Storage,29')
+        self.assertFalse(review([other])[0]['trust']['checkedBalance'])

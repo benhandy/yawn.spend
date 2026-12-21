@@ -11,7 +11,8 @@ def _flags(labels):
     # A summary-level annotation can support a document warning, but
     # must never be broadcast as a status on every line.
     return [i for i,(label,role) in enumerate(zip(labels,meanings.roles(tuple(labels))))
-            if role in FLAGS or meanings._name(label) == 'invoicedisputestatus']
+            if role in FLAGS or meanings._name(label) in
+            {'invoicedisputestatus','linedisputed','itemdisputed','chargedisputed'}]
 
 
 def _status(values):
