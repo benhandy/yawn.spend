@@ -124,7 +124,7 @@ def service_text(text):
     return ' '.join(text.split())
 
 
-def category(description: str, currency: str) -> str:
+def category(description: str, currency: str, *, service_schedule=False) -> str:
     """Return a candidate line role. Empty means the line needs review."""
     if currency not in charges.SUPPORTED or len(description) > 512:
         return ''
@@ -144,6 +144,13 @@ def category(description: str, currency: str) -> str:
     role = 'charge'
     if text.endswith(' reversal'):
         text, role = text.removesuffix(' reversal'), 'reversal'
+    if service_schedule:
+        # An isolated letter can denote a scale. Treat it as a name only
+        # between a provider label and a service, retaining all other guards.
+        text = re.sub(r'^(supplier|provider|vendor) [a-z] (?=(?:hosting|compute|generation|storage|'
+                      r'inference|support|search)\b)', r'\1 ', text)
+        if re.fullmatch(r'(?:standard|premium|advanced|professional|business|enterprise) workspace', text):
+            return role
     if text == 'tokens' or _SEATS.fullmatch(text):
         return role
     if any(len(w) == 4 and w[0] in 'KMB' and w[1:] in charges.SUPPORTED
