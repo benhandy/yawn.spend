@@ -484,10 +484,10 @@ def _verify(ledger, style, doc, fields, values):
 def _present(ledger, choices, item, raw, *, pending_scope=False):
     readings = {}
     numeric = set(CONTROLS) | UNIT.keys() | RATES | {'amount','list_price','line_discount'}
-    def amounts():
+    def amounts(*, money_only=False):
         for row in ledger.lines:
             for name, cell in row.items():
-                if name in numeric:
+                if name in numeric and not (money_only and name in UNIT):
                     yield cell
         for cells in ledger.controls.values():
             yield from cells
@@ -536,11 +536,11 @@ def _present(ledger, choices, item, raw, *, pending_scope=False):
             options.append(dict(value=token, convention=style, label='Point for decimals (1.50)' if style == 'dot'
                                 else 'Comma for decimals (1,50)',detail=f'{_show(total,code)} in charges' + (' if linked' if pending_scope or ledger.link or ledger.unlinked_payment else '')))
         if not selected:
-            # Display an actual ambiguous numeric token, never a description,
+            # Display an printed monetary token, never a description,
             # identifier or a value derived from the candidate total.
             question = Question('numbers','Which decimal mark does this invoice use?',options,
                                 'Both readings fit. Check a known price on the original invoice.')
-            example = next((c for c in amounts() if type(c.text) is str and
+            example = next((c for c in amounts(money_only=True) if type(c.text) is str and
                             re.fullmatch(r'-?[0-9]{1,3}(?:[.,][0-9]{3})+', c.text.strip())
                             and settlement._denominated(c.text, code, 'dot') !=
                             settlement._denominated(c.text, code, 'comma')), None)

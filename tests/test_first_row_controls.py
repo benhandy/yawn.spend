@@ -72,3 +72,10 @@ class FirstRowControls(TestCase):
         for account in ('', 'Other'):
             self.held([r + [account if i == 1 else 'West'] for i, r in enumerate(ROWS)],
                       HEADER + ['Account'])
+
+    def test_decimal_example_uses_money_not_quantity(self):
+        header = HEADER[:4] + ['Quantity', 'Unit Price'] + HEADER[4:]
+        row = ROWS[0][:4] + ['1.200', '4', '4.800', '4.800', '4.800']
+        question = preview([row], header)['items'][0]['question']
+        self.assertEqual(question['references'][0]['source'], 'Sheet 1 · row 2 · column G')
+        self.assertEqual(question['options'][0]['example'], '4.800 means USD 4.80')
