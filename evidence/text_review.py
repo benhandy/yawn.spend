@@ -70,14 +70,20 @@ def _pieces(text):
 
 def _pair(line):
     value = _SUFFIX.search(line)
-    if value and value.start():
-        prefix = line[:value.start()]
-        if prefix[-1] in ' \t:=|;,':
-            label = prefix.rstrip(' \t:=|;,')
-            if label.endswith('..'):
-                label = label.rstrip('.').rstrip()
-            return label, value['value']
-    return None
+    if not value:
+        return None
+    prefix = line[:value.start()].rstrip(' ')
+    # A blank field or a second separator can conceal a formula or an
+    # omitted price. Do not strip arbitrary punctuation next to a number.
+    if prefix.endswith((':','=','|',';',',','\t')):
+        if prefix.endswith(',') and ',' in value['value']:
+            return None
+        prefix = prefix[:-1].rstrip(' ')
+        if prefix.endswith((':','=','|',';',',','\t')):
+            return None
+    elif prefix.endswith('..'):
+        prefix = prefix.rstrip('.').rstrip()
+    return prefix, value['value']
 
 
 def _control(label):
@@ -109,6 +115,7 @@ class _Statement:
         self.spans = []
         self.columns = ()
         self.summary = False
+        self.history = False
 
     def mark(self, role, fragment):
         if len(self.spans) < 300:
@@ -153,6 +160,7 @@ class _Statement:
             return True
         if match := _DENOMINATION.fullmatch(line):
             self.summary = 'summary' in line.lower()
+            self.history |= self.summary
             self.currency(match[1], fragment)
             return True
         head, sep, rest = re.split(r'([:=,|;\t])', line, maxsplit=1) if re.search(r'[:=,|;\t]', line) else ('','','')
@@ -203,11 +211,12 @@ class _Statement:
         if meanings._name(plain.removesuffix(':')) in _SECTIONS:
             self.columns = ()
             self.summary = 'summary' in plain or plain == 'totals'
+            self.history |= plain in ('account summary','statement summary','payment history')
             return
 
         # A title may sit beside the numbered heading. No free-form footer
         # or arbitrary unpriced line is eligible for this treatment.
-        parts = re.split(r'\s+[—–|]\s+', line, maxsplit=1)
+        parts = re.split(r' [—–|] ', ' '.join(line.split()), maxsplit=1)
         if len(parts) == 2 and any(_REF.fullmatch(p) for p in parts):
             for part in parts:
                 if not self.heading(part, fragment):
@@ -252,6 +261,8 @@ class _Statement:
             label = re.sub(r'\s+(?:is|are|comes to|of)$', '', label, flags=re.I)
             label = re.sub(r'^(?:your|the) ', '', label, flags=re.I)
             if role := _control(label):
+                if role == 'paid' and meanings._name(label) not in ('amountpaid','paid','paymentsapplied','paymentapplied'):
+                    self.history = True
                 require(role not in self.ledger.controls or role in ('billed','subtotal','payable'),
                         'Check for repeated payments, adjustments or opening balances.')
                 self.ledger.controls[role].append(self.amount(value, fragment))
@@ -261,16 +272,22 @@ class _Statement:
                 self.item(label, value, fragment)
             return
 
-        if (not self.ledger.lines and not self.ledger.controls and 'issuer' not in self.ledger.scope
+        if (not self.ledger.lines and not self.ledger.controls
+                and not {'issuer','currency'} & self.ledger.scope.keys()
                 and not self.columns and not re.search(r'\d', line) and not self.summary):
             self.record('issuer', line, fragment)
             return
         raise Invalid(f'{fragment.source}. Ask for an itemized copy with all charges and adjustments labelled.')
 
     def read(self, text):
+        count = 0
         for index, fragment in enumerate(fragments(text)):
             require(index < 8192 and len(fragment.text) <= tables.MAX_LENGTH, tables.SIZE)
             for line in _pieces(fragment.text):
+                count += 1
+                require(count <= 8192 and not tables.CONTROL.search(line), tables.SIZE)
+                if count % 128 == 0:
+                    tables.checkpoint()
                 self.line(line, fragment)
         ledger = self.ledger
         require({'invoice','currency'} <= ledger.scope.keys() and ledger.lines and
@@ -279,7 +296,7 @@ class _Statement:
         require(all(ledger.scope['currency'].text in _SYMBOLS[s] for s in self.symbols),
                 'Check the currency used for amounts on this statement.')
         if 'paid' in ledger.controls and 'prior' not in ledger.controls:
-            require('account' not in ledger.scope and not self.summary,
+            require('account' not in ledger.scope and not self.history,
                     'Ask for the opening balance or an invoice-specific payment reference.')
         return ledger
 
@@ -320,5 +337,5 @@ def review(raw, choices):
         if report['dispute'] == 'disputed':
             if view.get('reconciled'):
                 view['contested'] = True
-            view['detail'] += ' A dispute is reported. Confirm what it covers with the issuer.'
+            view['detail'] = (view['detail'] + ' A dispute is reported. Confirm what it covers with the issuer.').strip()
     return view

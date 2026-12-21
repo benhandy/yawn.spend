@@ -94,6 +94,17 @@ class TextReviewTests(unittest.TestCase):
         self.assertFalse(partial['trust']['checkedBalance'])
         self.assertEqual(partial['trust']['state'],'partial')
 
+    def test_no_cross_account_inference_or_concealed_price(self):
+        # An unqualified payment with no opening balance could belong to
+        # an account, even when exactly one invoice happens to be present.
+        text = SOURCE.replace('Opening balance: 3,50\n','').replace('20,50','17,00')
+        self.assertNotIn('due', preview(text))
+        scoped = text.replace('Payments:', 'Payment applied to this invoice:')
+        self.assertEqual(preview(scoped)['due'], '17')
+        for alteration in ('Tool rental:=6,09', 'Tool rental: =6,09', 'Tool rental,,6,09',
+                           'Tool rental,,6.09', 'Tool rental,6,09', 'Tool rental: +6,09'):
+            self.assertNotIn('due', preview(SOURCE.replace('Tool rental: 6,09', alteration)))
+
     def test_numeric_answers_expire(self):
         text = 'Invoice #Q-4\nCurrency: EUR\nHosting: 1.230\nInvoice total: 1.230\nDue: 1.230'
         view = preview(text)
