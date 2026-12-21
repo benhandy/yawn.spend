@@ -86,7 +86,7 @@ function proof(v, sources, log) {
       ${item.question ? `<p>${esc(item.question.why)}</p><small>Possible outcomes · No choice made</small>
         <ul>${lines(item.question.options.map(o => [o.example || choiceLabel(item.question,o),o.detail].filter(Boolean).join(" · ")))}</ul>
         ${item.question.checks?.length ? `<small>From the invoice</small><ul>${lines(item.question.checks)}</ul>` : ""}`
-        : item.error && !item.notes.length ? `<p>${esc(item.error)}</p>` : ""}
+        : ""}
       <ul>${evidenceLines(item)}</ul>`).join("")}
     ${current.length ? `<h2>Corrections</h2><ol>${lines(current)}</ol>` : ""}
     ${past.length ? `<details><summary>Earlier files · excluded</summary><ol>${lines(past)}</ol></details>` : ""}
@@ -301,8 +301,11 @@ export function intake(files, {page, exit, change, commit, valid, clear, replaci
           "The previous preview is unchanged. Undo changes to return to it.",
       } : v;
       const unreadable = !previous && ["unsupported","invalid"].includes(v.trust.state);
-      const separate = v.items.some(t=>t.references) && !previous;
-      const headingText = separate ? {...lead,title:"No confirmed balance."} : unreadable ? {...lead,title:"We need a clearer copy."} : lead;
+      const separate = !previous && !v.trust.reviewable && sources.some(s=>s.answers.at(-1)?.value==="separate");
+      const totalsDiffer = !previous && v.items.some(t=>t.error?.startsWith("Invoice total differs at "));
+      const headingText = separate ? {...lead,title:"No confirmed balance."}
+        : totalsDiffer ? {...lead,title:"Invoice totals disagree."}
+        : unreadable ? {...lead,title:"We need a clearer copy."} : lead;
       page(heading(headingText), body, status, false, {
         lead: `${lead.detail ? `<p>${esc(lead.detail)}</p>` : ""}${previous && question ? "" : inspect}${unreadable ? '<small>Some charges or disputes may be missing. <a href="/charges.csv" download>Get a CSV template ↓</a></small>' : ""}${read}`,
         foot,
