@@ -26,7 +26,7 @@ _FIELDS = {
     'period': ('period', 'serviceperiod', 'billingperiod', 'servicemonth', 'billingmonth'),
     'service': ('service', 'servicename', 'product', 'productname', 'item', 'description',
                 'servicedescription', 'itemdescription', 'linedescription', 'chargedescription',
-                'usagedescription', 'lineitemdescription', 'model', 'modelname', 'offering'),
+                'usagedescription', 'lineitemdescription', 'model', 'modelname', 'offering', 'plan'),
     'line_id': (*charges.ID, 'linekey', 'linereference', 'lineidentifier', 'itemid'),
     'kind': ('type', 'kind', 'linetype', 'linekind', 'itemtype', 'chargetype', 'chargekind',
              'transactiontype', 'recordtype', 'linecategory', 'lineitemtype'),
@@ -134,6 +134,11 @@ def category(description: str, currency: str) -> str:
         return 'credit'
     if _DISCOUNT.fullmatch(text):
         return 'discount'
+    # Validate both named components independently. Joining across quotes
+    # can turn a company suffix and the next word into a currency unit.
+    pair = re.fullmatch(r'([^",]+),\s*"([^",]+)"', text)
+    if pair and all(category(part,currency) == 'charge' for part in pair.groups()):
+        return 'charge'
     text = service_text(text)
     role = 'charge'
     if text.endswith(' reversal'):

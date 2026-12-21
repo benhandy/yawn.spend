@@ -202,6 +202,17 @@ def _dispute(row):
 def _item(row, code, style, category):
     service = row['service']
     kind = category(service.text, code)
+    if (service.heading == 'plan' and 'quantity' in row and
+            row['quantity'].heading in {'seats','seatcount','licensecount'} and
+            re.fullmatch(r'plan [0-9]{1,8}',service.text,re.I)):
+        kind = 'charge'
+    if 'list_price' in row:
+        require(kind == 'charge' and settlement._number(row['list_price'].text,style) >= 0,
+                'Check the published list price and the billed amount.')
+        for name in ('quantity_tokens','quantity_requests'):
+            count = settlement._number(row[name].text,style)
+            require(count >= 0 and not count % SCALE, 'Check the recorded usage counts.')
+
     require(kind and ('kind' not in row or key(row['kind'].text) == kind),
             f'{service.source}. Check the type, units and inclusion of this item with the issuer.')
     line = dict(description=(service.text,service.source),
@@ -210,7 +221,8 @@ def _item(row, code, style, category):
         line['line'] = (row['line_id'].text,row['line_id'].source)
     if period := _period(row):
         line['period'] = (period,(row.get('period') or row['start']).source)
-    qtys, rates = UNIT.keys() & row.keys(), RATES & row.keys()
+    qtys = set() if 'list_price' in row else UNIT.keys() & row.keys()
+    rates = RATES & row.keys()
     require(len(qtys) == len(rates) <= 1, 'Match each quantity to one unit price.')
     if qtys:
         name = next(iter(qtys))
@@ -278,13 +290,21 @@ def _materialize(ledger, style):
     doc = Document(fields=[(k,*v) for k,v in sorted(fields.items())], unlinked=ledger.link)
     doc.receipts = [(c.text,c.source) for c in ledger.receipts]
     category = lru_cache(maxsize=128)(meanings.category)
+    discounts = 0
     for i, row in enumerate(ledger.lines):
         if i % 128 == 0:
             tables.checkpoint()
         line = _item(row, code, style, category)
+        if 'line_discount' in row:
+            amount = settlement._number(row['line_discount'].text,style)
+            require(0 <= amount <= settlement._number(line['amount'][0],style),
+                    'Check each line discount against its charge.')
+            discounts += amount
         doc.lines.append(line)
         if _dispute(row):
             doc.disputes.append((i,line['amount'][0],(row.get('disputed') or row['status']).source))
+    if 'line_discount' in ledger.lines[0]:
+        fields['discount'] = tables.Numeric(display(discounts)), ledger.lines[0]['line_discount'].source
     doc.status_column = all({'disputed','status'} & r.keys() for r in ledger.lines)
     require(len(doc.disputes) <= 10, 'Review the disputed items with the issuer.')
     return doc, fields, settlement._read(doc, fields, style)
@@ -312,6 +332,10 @@ def _verify(ledger, style, doc, fields, values):
         if settlement._number(cell.text,style) != sums[count]:
             raise Mismatch('subtotal', f'{cell.source}. The running subtotal differs from the items.')
     notes = []
+    if 'list_price' in ledger.lines[0]:
+        notes.append('Used billed amounts. Usage counts and list prices do not establish a contract rate.')
+    if 'line_discount' in ledger.lines[0]:
+        notes.append('Summed each line discount once before checking the invoice total.')
     settlement._item_tax(doc,rows,line_sum-sum(taxes),code,notes)
     # A missing settlement component is not a zero payment. Keep independently
     # checked charges separate from any unexplained printed balance.
@@ -342,7 +366,7 @@ def _verify(ledger, style, doc, fields, values):
                  payments='checked' if paid is not None and checked else 'unknown',
                  period='reported' if 'period' in doc.lines[0] else 'unknown',
                  account='reported' if 'account' in fields else 'unknown',
-                 allocation='reported' if {'department','project','team'} & ledger.lines[0].keys() else 'unknown')
+                 allocation='reported' if {'department','project','team','cost_center'} & ledger.lines[0].keys() else 'unknown')
     normalized = dict(charges=len(rows),controls=int('billed' in fields))
     if paid is not None and checked:
         normalized['payment'] = display(paid)
@@ -358,7 +382,7 @@ def _verify(ledger, style, doc, fields, values):
 def _present(ledger, choices, item, raw):
     readings = {}
     error = Invalid(settlement.FORMAT)
-    numeric = set(CONTROLS) | UNIT.keys() | RATES | {'amount'}
+    numeric = set(CONTROLS) | UNIT.keys() | RATES | {'amount','list_price','line_discount'}
     def amounts():
         for row in ledger.lines:
             for name, cell in row.items():
@@ -479,7 +503,7 @@ def review(raw, sheets, choices, item):
     if structured and len(raw) > 65536 and not re.search(
             rb'"invoice(?:[ _-]?(?:id|no|number|reference|ref|identifier))?"\s*:',raw[:16384],re.I):
         return None
-    if not structured and not any('invoice' in key(c) for _,rows in sheets
+    if not structured and not any('invoice' in key(c) or key(c)=='fiscaldocumentreference' for _,rows in sheets
                                   for _,cells in rows[:8] for c in cells):
         return None
     from . import sections, streams
@@ -502,6 +526,11 @@ def review(raw, sheets, choices, item):
         register = streams.register(blocks[0])
         if register:
             return _finish(register, raw, choices, item)
+    if len(blocks) == 1:
+        from . import columns
+        ledger = columns.read(blocks[0], structured)
+        if ledger:
+            return _finish(ledger, raw, choices, item)
     tableset = [(b,meanings.roles(b.header)) for b in blocks if structured or not _lookup(b)]
     # A dispute notice can support a warning without establishing either
     # the amount in dispute or a relationship to any other document.

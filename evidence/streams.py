@@ -298,6 +298,9 @@ def read(raw: bytes) -> Ledger | list[Ledger] | None:
         ids = {ledger.scope['invoice'].text.casefold() for ledger in ledgers}
         require(len(ids) == len(ledgers), _OWNER)
         return ledgers if len(ledgers)>1 else ledgers[0]
+    first = records[0][1]
+    if 'kind' not in _roles(tuple(first)) and all(obj.keys() == first.keys() for _,obj in records):
+        return None  # Rectangular JSON shares column semantics with CSV and workbooks.
     previous = None
     for i, (_, obj) in enumerate(records):
         if not i % 256:
