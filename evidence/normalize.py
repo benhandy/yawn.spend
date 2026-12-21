@@ -107,7 +107,7 @@ class Ledger:
         return len(self.controls[role]) + self.repeats.get(role, 0)
 
 
-def _rows(block, names, structured, continuation=False, *, sparse_paid=False):
+def _rows(block, names, structured, *, first_only=(), sparse_paid=False):
     require(len(set(names)) == len(names) and all(names),
             'Check the extra or repeated columns. Export one clearly labeled value for each field.')
     headers = [(name, key(label), letter(j)) for j, (name,label) in enumerate(zip(names,block.header))]
@@ -116,9 +116,9 @@ def _rows(block, names, structured, continuation=False, *, sparse_paid=False):
             tables.checkpoint()
         prefix = (('Record 1 · item ' if block.sheet == 2 else 'Record ') + str(number-1)
                   if structured else f'Sheet {block.sheet} · row {number}')
-        # A continuation has *no* identity or controls. Do not copy the
-        # anchor into its cells. Only an explicit answer can link these rows.
-        skipped = ({'invoice'} | CONTROLS.keys()) if continuation and i else set()
+        # Require the whole group on row one and blank cells thereafter.
+        # Never copy a value into a later row or count an absent witness.
+        skipped = set(first_only) if i else set()
         if sparse_paid and not cells[names.index('paid')].strip():
             skipped.add('paid')
         require(len(names) == len(cells) and
@@ -151,7 +151,7 @@ def _period(row):
     return ' to '.join(dates)
 
 
-def _collect(detail, summary, structured, continuation=False, *, ambiguity=None):
+def _collect(detail, summary, structured, continuation=False, *, ambiguity=None, standalone=False):
     block, names = detail
     ledger = Ledger()
     dimension = lru_cache(maxsize=128)(_dimension)
@@ -175,7 +175,20 @@ def _collect(detail, summary, structured, continuation=False, *, ambiguity=None)
     if ambiguity == 'provider':
         names = tuple('provider' if name == 'issuer' else name for name in names)
     sparse = ambiguity == 'provider' and 'paid' in names
-    for row in _rows(block, names, structured, continuation, sparse_paid=sparse):
+    first_only = set()
+    if continuation:
+        # Unnumbered items still require an explicit link in _finish.
+        first_only = {'invoice'} | CONTROLS.keys()
+    elif standalone and not ambiguity and len(block.rows) > 1:
+        # A single numbered table may print its statement once. The second
+        # total selects the layout. All rows must follow it, even if a later
+        # amount would agree. Never apply this to a selected invoice group.
+        controls = CONTROLS.keys() & set(names)
+        if ({'invoice','currency','line_id','amount'} <= set(names)
+                and controls in ({'total','due'}, {'total','due','opening','paid'})
+                and not block.rows[1][1][names.index('total')].strip()):
+            first_only = controls
+    for row in _rows(block, names, structured, first_only=first_only, sparse_paid=sparse):
         ledger.record(row, dimension, item_month=ambiguity == 'period')
         if 'kind' in row:
             kind = key(row['kind'].text)
@@ -727,7 +740,8 @@ def review(raw, sheets, choices, item):
             continuation = True
         elif len(groups) > 1:
             return _choose(raw,block,names,groups,structured,choices,item)
-    ledger = _collect(detail, others[0] if others else None, structured, continuation, ambiguity=ambiguity)
+    ledger = _collect(detail, others[0] if others else None, structured, continuation,
+                      ambiguity=ambiguity, standalone=len(blocks) == 1)
     scope = item_scope.describe(ambiguity, ledger) if ambiguity else None
     return _finish(ledger, raw, choices, item, scope=scope)
 
