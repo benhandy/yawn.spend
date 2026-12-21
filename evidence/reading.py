@@ -8,7 +8,7 @@ def recover(view, raw, choices):
     # Only a failure to identify the layout is eligible. A recognized financial
     # document rejected for any other reason keeps the original decision.
     error = item.get('error', '')
-    layout = error == tables.FORMAT or error.endswith((headings._UNSUPPORTED, regions.ALIGN_FIELDS))
+    layout = error in (tables.FORMAT, tables.UNRECOGNIZED) or error.endswith((headings._UNSUPPORTED, regions.ALIGN_FIELDS))
     if (not layout or item.get('question') or view.get('ready')
             or view.get('conflict') or view.get('discrepancies')
             or any(k in view for k in ('total', 'partial', 'lines_checked', 'due'))

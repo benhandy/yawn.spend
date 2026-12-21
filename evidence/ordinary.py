@@ -428,8 +428,7 @@ def _parse(raw, choices, memory, item, *, standalone=False, crosswalk=None, work
             covers.append((idx,cover))
         elif len(sheets)>1 and _may_hold_money(sheet):
             raise Invalid(f'Sheet {idx} may contain additional money. Check its headers or separate it.')
-    require(candidates, 'We could not read this layout. For a bill, export itemized rows with amount and currency. '
-                        'Keep statement totals in the same workbook.')
+    require(candidates, tables.UNRECOGNIZED)
     require(len(identities) <= 1, 'The sheets identify different documents. Check the invoice and statement IDs.')
     # An unkeyed workbook metric can refer to one uniquely identified
     # statement. Keep that local namespace isolated from keyed joins.

@@ -19,6 +19,12 @@ class Reading(TestCase):
         self.assertTrue(any(f['source']=='Line 7' and f['role']=='balance'
                             for f in view['evidence']['facts']))
 
+    def test_decimal_comma_is_not_a_table_delimiter_in_an_email(self):
+        raw = TEXT.replace(b'.', b',').replace(b'Invoice #', b'From: Workshop\nSubject: Invoice #')
+        v, _ = review([raw])
+        self.assertEqual(v['printedDue'], '38')
+        self.assertTrue(v['trust']['checkedBalance'])
+
     def test_refusal_preserves_prose_warning(self):
         view, _ = review([TEXT + b'Unexplained deduction: 6.00\nThis invoice is in dispute.'])
         self.assertEqual(view['trust']['dispute'], 'disputed')
