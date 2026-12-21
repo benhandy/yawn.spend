@@ -128,3 +128,9 @@ class Sections(unittest.TestCase):
     def test_single_register_not_claimed(self):
         simple = b'Invoice ID,Currency,Invoice total,Due,Service,Amount\nX,USD,8,8,Hosting,8'
         self.assertIsNone(sections.read(tables.read(simple)))
+
+    def test_account_caption_cannot_disagree_with_the_recipient(self):
+        raw = (b'Account statement,East Company\nInvoice,I9\nBill to,West Company\nCurrency,USD\n'
+               b'Service,Line Amount\nCompute,24\nInvoice total,24\nAmount due,24')
+        self.held(raw)
+        self.assertEqual(read(raw.replace(b'West',b'East'))['due'],'24')

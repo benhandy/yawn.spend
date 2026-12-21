@@ -208,6 +208,8 @@ def _sheet(book, sheet, rows):
         if i == 0 and len(cells) == 2 and meanings._name(cells[0]) == 'accountstatement':
             require(_dimension('customer', cells[1]) and not re.search(r'\d', cells[1]),
                     'Check the account statement heading.')
+            book.ledger.record({'bill_to':Cell(cells[1].strip(), f'Sheet {sheet} · row {number} · column B',
+                                               'accountstatement')}, _dimension)
             continue
         if i < 8 and not has_data and (shapes._GENERATED.fullmatch(' '.join(cells).strip()) or
                                      len(cells) == 1 and shapes._CAPTION.fullmatch(cells[0].strip())):
