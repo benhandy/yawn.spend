@@ -76,6 +76,10 @@ class Ledger:
     def record(self, row, dimension, *, item_month=False):
         for name in sorted((SCOPE | {'line_id','team','department','project','provider'}) & row.keys()):
             text = row[name].text
+            # A local row ordinal may start at zero. Never apply this shortcut
+            # to invoice or receipt references. _collect still checks uniqueness.
+            if name == 'line_id' and re.fullmatch(r'0|[1-9][0-9]{0,95}', text):
+                continue
             require(dimension(name, text),
                     f'{row[name].source}. Check the identifier or allocation for payment or status details.')
         for name in sorted(SCOPE & row.keys()):

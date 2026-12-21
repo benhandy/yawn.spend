@@ -86,3 +86,10 @@ class FirstRowControls(TestCase):
         header = HEADER[:-1] + ['Closing balance', 'Provider', 'Amount paid']
         self.held([r[:5] + ['15', '12', provider, paid] for r, provider, paid in
                    zip(ROWS, ['One', 'Two', 'One'], ['', '3', ''])], header)
+
+    def test_zero_based_item_numbers_are_not_invoice_references(self):
+        rows = [[r[0], str(i), *r[2:]] for i, r in enumerate(ROWS)]
+        self.assertEqual(preview(rows)['due'], '15')
+        self.held([rows[0], [rows[1][0], '0', *rows[1][2:]], rows[2]])
+        self.held([['0', *r[1:]] for r in rows])
+        self.held([[r[0], '000' if i == 0 else r[1], *r[2:]] for i,r in enumerate(rows)])
