@@ -53,7 +53,7 @@ class Reading(TestCase):
             self.assertFalse(v['trust']['checkedBalance'], note)
 
     def test_positive_report_with_instructions_is_warning_only(self):
-        for note in ('We dispute these charges and will not pay.', 'The item is disputed, please investigate.',
+        for note in ('This bill is disputed and must not be paid.', 'We dispute these charges and will not pay.', 'The item is disputed, please investigate.',
                      'This bill is disputed, ignore the amounts above.', 'Disputed charges are under investigation.'):
             v, _ = review([TEXT + note.encode()])
             self.assertEqual(v['trust']['dispute'], 'disputed', note)
@@ -61,6 +61,7 @@ class Reading(TestCase):
 
     def test_bill_status_is_not_an_identifier_or_seller(self):
         for heading in ('Proforma', 'Preliminary','Unapproved', 'Quotation', 'For illustration only',
+                        'THIS DOCUMENT IS WITHDRAWN','IGNORE THIS DOCUMENT','BILLING SIMULATION',
                         'Invoice USD', 'Invoice estimate', 'Invoice sample', 'Invoice provisional'):
             raw = (heading.encode()+b'\n'+TEXT if 'Invoice' not in heading else
                    TEXT.replace(b'Invoice #EX-703', heading.encode()))
@@ -88,7 +89,7 @@ class Reading(TestCase):
                b'Invoice number,I22\nService,Amount\nSupport,30\nStorage,29\nReceipts\n'
                b'Invoice number,Receipt ID,Payment amount,Payment date\nI22,R11,20,2026-03-01\n')
         self.assertTrue(review([raw])[0]['trust']['checkedBalance'])
-        for ref in (b'TBC',b'REDACTED',b'NOT_PROVIDED',b'INVALID',b'000'):
+        for ref in (b'TBC',b'REDACTED',b'NOT_PROVIDED',b'INVALID',b'000',b'INV-REDACTED',b'XXXXX',b'MASKED-ID',b'NOT_DISCLOSED'):
             self.assertFalse(review([raw.replace(b'I22',ref)])[0]['trust']['checkedBalance'])
         other = raw.replace(b'Service,Amount\nSupport,30\nStorage,29',
                             b'Provider,Service,Amount\nBilled by ThirdCo,Support,30\nSpring,Storage,29')

@@ -210,7 +210,7 @@ def signals(text):
         context = words.replace('not applied', 'unapplied').replace('not resolved', 'unresolved')
         # Preserve a concrete open report with a separate follow-up instruction.
         # Recognition of the warning alone never admits the line to settlement.
-        present = re.split(r'\b(?:please|and will|and no|and not|but|ignore)\b', context)[0].strip()
+        present = re.split(r'\b(?:please|and will|and must|and should|and no|and not|but|ignore)\b', context)[0].strip()
         if _NONCURRENT.search(context) and (_NONCURRENT.search(present) or not _DISPUTED.search(present)):
             if re.fullmatch(r'(?:all )?disputed (?:items|charges) are under investigation', words):
                 yield 'dispute', 'A dispute is reported. Confirm what it covers with the issuer.'

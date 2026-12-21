@@ -103,6 +103,8 @@ def _identity(role, text):
         return bool(re.search('[0-9]', text)) and not re.fullmatch('0+', text)
     if role in ('issuer','bill_to'):
         return (not re.search(r'\b(?:invoice|statement|bill|due|total|hold|billing period|example|provisional|'
+                              r'this|document|ignore|simulation|simulated|withdrawn|remit|notice|demo|caution|fictional|'
+                              r'training|is|do|please|illustrative|internal|reference|issued|approved|final|nonbinding|'
                               r'pro[ -]?forma|quot\w*|preliminar\w*|draft|nonbinding|unapproved|unauthori\w*|unconfirmed|'
                               r'preview|illustrat\w*|only|investigation|unverified|nonbillable|tentative|estimate\w*|correct\w*|amend\w*|sample|history|terms|rates|units|'
                               r'revis\w*|amounts?|pricing|test|invalid|scale|expired|example|superseded|copy)\b', text, re.I)
