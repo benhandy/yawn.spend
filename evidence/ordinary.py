@@ -967,9 +967,9 @@ def review(files, choices=None, memory=None, *, original=None, saved=None, cross
                     break
                 if status == 'conflicting':
                     view['detail'] = 'Dispute flags disagree. Confirm the current status with the issuer.'
-    if local and not view.get('ready'):
+    if not view.get('ready') and crosswalk is None and workspace_scope is None:
         from .reading import annotate
-        annotate(view, files[0])
+        annotate(view, files)
     view['trust'] = classify(view)
     if view['trust']['checkedBalance']:
         explanation = {

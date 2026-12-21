@@ -93,3 +93,17 @@ class Reading(TestCase):
         other = raw.replace(b'Service,Amount\nSupport,30\nStorage,29',
                             b'Provider,Service,Amount\nBilled by ThirdCo,Support,30\nSpring,Storage,29')
         self.assertFalse(review([other])[0]['trust']['checkedBalance'])
+
+    def test_non_monetary_numerals(self):
+        for label in ('PO number','Seat count','Net days','Billing days','Usage cap','List fee','Minimum'):
+            raw = f'Invoice #C-9\nCurrency: EUR\n{label}: 120\nInvoice total: 120\nDue: 120'.encode()
+            self.assertFalse(review([raw])[0]['trust']['checkedBalance'], label)
+
+    def test_multiple_files_keep_dispute_local(self):
+        raw = TEXT + b'The customer disputes this invoice.'
+        for files in [[raw,raw],[TEXT,raw],[raw,TEXT]]:
+            v, _ = review(files)
+            self.assertFalse(v['trust']['checkedBalance'])
+            self.assertEqual(v['trust']['dispute'],'disputed')
+            self.assertNotIn('warnings',v)
+            self.assertIn('Line 8',str(v['items'][files.index(raw)]['notes']))

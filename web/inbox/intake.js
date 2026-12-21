@@ -79,6 +79,7 @@ function proof(v, sources, log) {
   const recipient = evidence?.locations?.bill_to;
   return `<details id="readFiles"><summary>How we read this</summary>
     ${scope}
+    ${v.warningCoverage ? "<p>We checked for explicit warnings in the text. Other issues may still need review.</p>" : ""}
     ${recipient ? `<p>${esc(recipient)} · Customer named on the bill. Account ownership was not verified.</p>` : ""}
     ${v.items.map((item, i) => `<h2>${sourceLabel(sources[i], i)} · ${esc(item.role)}</h2>
       ${item.question ? `<p>${esc(item.question.why)}</p><small>Possible outcomes · No choice made</small>
@@ -281,7 +282,7 @@ export function intake(files, {page, exit, change, commit, valid, clear, replaci
     } else if (primary) {
       const q = v.items[index].question;
       page(esc(q.text), body, `Review · ${name}`, false, {
-        lead: `<p id="questionReason">${esc(why(q))}${v.trust.dispute === "disputed" ? " A dispute is also reported in this file." : ""}</p>${inspect}`, foot,
+        lead: `<p id="questionReason">${esc(why(q))}${v.trust.dispute === "disputed" ? " A dispute is also reported in this upload." : ""}</p>${inspect}`, foot,
       });
       const title = document.querySelector(".desk h1");
       title.id = "fileQuestion";

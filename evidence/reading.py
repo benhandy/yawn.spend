@@ -20,13 +20,24 @@ def recover(view, raw, choices):
     return view
 
 
-def annotate(view, raw):
+def annotate(view, files):
     """Warnings are independent of successful arithmetic. Silence proves nothing."""
     if 'warningCoverage' in view:
         return
-    report = text_review.notices(raw)
-    if report['warnings']:
-        view.update(warnings=report['warnings'], warningCoverage=report['coverage'])
+    for item, raw in zip(view['items'], files):
+        if not item.get('error') and not item.get('question'):
+            continue
+        report = text_review.notices(raw)
+        if not report['warnings']:
+            continue
+        view['warningCoverage'] = report['coverage']
+        if len(files) == 1:
+            view['warnings'] = report['warnings']
+        else:
+            # Do not attach another document's words or coordinates to the
+            # current question. Per-file notes also survive original insertion.
+            for warning in report['warnings']:
+                item['notes'].append(f"Line {warning['line']} · {warning['message']}")
         if report['dispute'] == 'disputed' and view.setdefault('_evidence', {}).get('dispute') != 'disputed':
             view['_evidence']['dispute'] = 'disputed'
             view['detail'] = ('A dispute is reported. Confirm what it covers with the issuer. '

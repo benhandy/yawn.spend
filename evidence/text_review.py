@@ -53,7 +53,7 @@ _SYMBOLS = {'€':{'EUR'}, '£':{'GBP'}, '$':{'USD','CAD','AUD','NZD','HKD','SGD
             '¥':{'JPY','CNY'}}
 _SEPARATOR = re.compile(r'[:=|;\t]|\.{2,}| {2,}')
 _HEADER = re.compile(r'(?:description|service|item|product|details|charge|particulars)'
-                     r'\s+(?:amount|cost|charge|price|total|line total)', re.I)
+                     r'\s+(?:amount|cost|charge|total|line total)', re.I)
 
 
 def _pieces(text):
@@ -198,7 +198,8 @@ class _Statement:
 
     def item(self, label, value, fragment, extras=None):
         require(label and label[0].isalpha() and not re.search(r'\b(?:provisional|unapplied|'
-                r'per|conditional|optional|tentative|forecast|possible|cancelled|duplicate|withheld|estimated|unallocated|unpaid|overpaid|'
+                r'po|id|number|reference|purchase order|days?|counts?|seats? count|hours?|minutes?|cap|limit|'
+                r'usage|quantity|volume|units|minimum|maximum|list|price|per|conditional|optional|tentative|forecast|possible|cancelled|duplicate|withheld|estimated|unallocated|unpaid|overpaid|'
                 r'underpaid|unsettled|credited|refunded|overdue|expired|due|blocked|held|display|'
                 r'invalid\w*|unassigned|minus|past|example|disabled|payout|listed|old|notes?|returned)\b', label, re.I),
                 'Check the status of each charge.')
