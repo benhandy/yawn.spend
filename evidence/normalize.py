@@ -486,6 +486,8 @@ def _present(ledger, choices, item, raw):
                                 next='Check its usage and rate against the contract.')
     from .claims import invoice
     result['evidence'] = invoice(ledger, doc, fields, values, gap, ambiguous)
+    if 'billed' not in fields and not verified and not gap:
+        result['detail'] = 'These items add up. Add the invoice total and amount due to check the bill.' + warning
     item.update(role='Invoice',notes=notes)
     return result
 
@@ -576,6 +578,11 @@ def review(raw, sheets, choices, item):
         for b,_ in tableset:
             require(not b.title or key(b.title) in TABS or re.fullmatch(r'Sheet ?[0-9]+',b.title,re.I),
                     'Check the scope of each sheet. Use an item table and a matching invoice summary.')
+    if 'issuer' in names and 'provider' in {meanings._name(h) for h in block.header}:
+        index = names.index('issuer')
+        if any(row[index] != block.rows[0][1][index] for _,row in block.rows):
+            raise Mismatch('issuer','Several providers appear on this bill. Ask for a shared invoice issuer '
+                           'or separate statements before combining their charges.')
     continuation = False
     if not others and strong and 'invoice' in names:
         groups = defaultdict(list)
@@ -607,12 +614,16 @@ def _finish(ledger, raw, choices, item):
         require(choices.get('payment') != 'separate', 'Payment kept separate. Request a linked receipt.')
         token = sha256(raw + b'\0receipt-v1\0' + choices.get('numbers','').encode()).hexdigest()
         if choices.get('payment') != token:
+            receipt = _show(settlement._number(tables.Numeric(result['normalized']['payment']), 'dot'),
+                            result['currency'])
+            reference = ledger.scope['invoice'].source
             raise Question('payment', 'Does this payment apply to this invoice?',
                            [dict(value=token, label='Yes, apply this receipt',
-                                 detail=result['title'] + ' due if linked'),
+                                 detail=result['title'] + ' would remain due'),
                             dict(value='separate', label='No, keep it separate',
                                  detail='No balance will be confirmed')],
-                           f'{payment.source}. The receipt has no invoice number. Check your payment records.')
+                           f'The {receipt} receipt at {payment.source} has no invoice number. '
+                           f'Check your records against the reference at {reference}.')
         provisional['notes'].insert(0, f'{payment.source} · You linked the receipt to this invoice.')
         result['_evidence']['paymentLink'] = 'confirmed'
         result['detail'] = 'You linked the receipt. ' + result['detail']

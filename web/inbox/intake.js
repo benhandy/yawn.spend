@@ -22,6 +22,7 @@ function ask(item, name, primary) {
   const detail = text => text ? `<small>${text.split(" · ").map(esc).map(part =>
     `<span>${part}</span>`).join(" · ")}</small>` : "";
   const guidance = {
+    payment: "Look for this invoice number on the payment receipt. If you cannot confirm it, keep the payment separate.",
     link: "Ask the issuer for a statement with an invoice number on each item and summary. Reloading or waiting an hour clears this session.",
     invoice: "Find the account on your original bill. Match its first sheet and row before choosing.",
     association: "Use a reference supplied by the issuer. Your answer only compares these figures for review.",
@@ -66,7 +67,13 @@ function proof(v, sources, log) {
     if (i < 0) past.push(name + " · " + entry);
     else current.push(sourceLabel(sources[i], i) + " · " + entry);
   }
+  const evidence = v.evidence;
+  const scope = evidence?.confirmations?.length
+    ? `<p>You confirmed the ${esc(evidence.confirmations.join(" and "))} for this file only.</p>` : "";
+  const recipient = evidence?.locations?.bill_to;
   return `<details id="readFiles"><summary>How we read this</summary>
+    ${scope}
+    ${recipient ? `<p>${esc(recipient)} · Customer named on the bill. Account ownership was not verified.</p>` : ""}
     ${v.items.map((item, i) => `<h2>${sourceLabel(sources[i], i)} · ${esc(item.role)}</h2>
       <ul>${evidenceLines(item)}</ul>`).join("")}
     ${current.length ? `<h2>Corrections</h2><ol>${lines(current)}</ol>` : ""}
@@ -145,6 +152,7 @@ function statement(v) {
 }
 
 function actionLabel(v, active) {
+  if (v.evidence && v.driver) return "See the largest charge →";
   if (v.residual || v.due_authority) return "Open for review →";
   if (active) return "Update analysis →";
   if (v.bridge) return "Open analysis →";
@@ -262,7 +270,7 @@ export function intake(files, {page, exit, change, commit, valid, clear, replaci
     } else if (primary) {
       const q = v.items[index].question;
       page(esc(q.text), body, `${stage} · ${name}`, false, {
-        lead: `<p id="questionReason">${esc(q.why)}</p>`, foot,
+        lead: `<p id="questionReason">${esc(q.why)}${v.trust.dispute === "disputed" ? " A dispute is also reported in this file." : ""}</p>`, foot,
       });
       const title = document.querySelector(".desk h1");
       title.id = "fileQuestion";
