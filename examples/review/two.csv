@@ -1,0 +1,16 @@
+Supplier,Meridian Systems
+Bill to,North Lake
+Invoice number,MO-712
+Currency,GBP
+Dispute status,Disputed
+Charges subtotal,2500
+Tax,250
+Credits applied,100
+Amount due,2050
+Unassigned service batch
+Service,Amount
+Compute,1750
+Storage,750
+Unallocated remittances
+Invoice number,Receipt ID,Payment amount,Payment date
+,PR-248,600,2026-10-22

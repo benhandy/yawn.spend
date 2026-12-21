@@ -1,5 +1,5 @@
 """Independent, document-level notices. No identity or amount is inferred."""
-from . import meanings, tables
+from . import meanings, tables, text_notices
 from .charges import Invalid
 
 FLAGS = {'status', 'disputed'}
@@ -11,7 +11,8 @@ def _flags(labels):
     # A summary-level annotation can support a document warning, but
     # must never be broadcast as a status on every line.
     return [i for i,(label,role) in enumerate(zip(labels,meanings.roles(tuple(labels))))
-            if role in FLAGS or meanings._name(label) == 'invoicedisputestatus']
+            if role in FLAGS or meanings._name(label) in
+            {'invoicedisputestatus','linedisputed','itemdisputed','chargedisputed'}]
 
 
 def _status(values):
@@ -25,9 +26,15 @@ def _nested(value):
     if isinstance(value, dict):
         values = tuple(value.values())
         yield _status(values[i] for i in _flags(value))
-        for child in value.values():
+        for key, child in value.items():
             if isinstance(child, (dict,list)):
                 yield from _nested(child)
+            elif (key.strip().lower() in ('note', 'notes') and isinstance(child, str)
+                  and len(child) <= tables.MAX_LENGTH and not tables.CONTROL.search(child)):
+                # A note can report a dispute, never clear the entire document
+                # or establish the disputed amount or its inclusion in a total.
+                if any(kind == 'dispute' for kind, _ in text_notices.signals(child)):
+                    yield 'reported'
     elif isinstance(value, list):
         for child in value:
             yield from _nested(child)

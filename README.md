@@ -16,6 +16,8 @@ python3 dashboard.py --demo
 
 Open [Home](http://127.0.0.1:8765/home) and choose **Start an analysis**. [Workspace](http://127.0.0.1:8765/workspace) opens empty. Enter one total or try the [sample charge CSV](web/inbox/charges.csv). Choose **Compare with a budget** and enter `250`. You should see **$2.25 under budget**. Select the number to [check the arithmetic](docs/workspace.md#check-the-sample-bill). The local Python server checks your input. Use de-identified data. [Formats, limits, retention and recovery](docs/workspace.md).
 
+**An unfamiliar bill?** [Trace a disputed statement to the original lines](docs/intelligent-review.md). Try a fictional receipt, decline the link or change an answer before using the result.
+
 **Finance** · In Workspace, choose **Use an agent → Run local example**. Two fictional teams share one allowance. See what changed, compare the pace needed to avoid overage and check the arithmetic under **How we read this**. Switch to the linked bill or the conflicting invoice. You can still choose files or enter a total directly.
 
 **Agent developers** · Run `python3 -m connected demo` on macOS or Linux. A separate local client discovers and calls three read-only tools over stdio. [Register a source or send an export](docs/connected-review.md) · [Protocol and client setup](docs/agent-protocol.md). The example requires no credentials, inference or network. Live hosts and provider accounts are unverified.

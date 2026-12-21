@@ -23,6 +23,8 @@ MAX_CELLS = 2_000_000
 MAX_LENGTH = 4096
 SIZE = 'Split the export into smaller tables with fewer rows and columns.'
 FORMAT = 'Export the table as UTF-8 CSV, TSV, values-only XLSX or flat JSON.'
+UNRECOGNIZED = ('We could not read this layout. For a bill, export itemized rows with amount and currency. '
+                'Keep statement totals in the same workbook.')
 VALUES = 'Remove formulas and external links. Export a values-only XLSX or CSV.'
 CELL = 'Export each cell as a single plain value. Remove errors and unsupported cell formatting.'
 VISIBLE = 'Unhide sheets, rows and columns and export all billing records together.'

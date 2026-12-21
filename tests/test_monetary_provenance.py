@@ -48,7 +48,10 @@ class Provenance(TestCase):
     def test_question_does_not_leak_provisional_facts(self):
         raw = b'Invoice,Currency,Service,Amount,Invoice total,Due\nA,EUR,Storage,1.250,1.250,1.250'
         view = self.inspect(raw)
-        self.assertEqual([a['mode'] for a in view['assertions']],['conditional']*2)
+        # A printed example and total for each of two interpretations.
+        self.assertEqual([a['mode'] for a in view['assertions']], ['conditional'] * 4)
+        self.assertCountEqual([a['amount'] for a in view['assertions']], ['1.25', '1250'] * 2)
+        self.assertEqual({a['path'].split('/')[-1] for a in view['assertions']}, {'example','detail'})
         self.assertNotIn('evidence',view)
         self.assertNotIn('assertions',self.inspect(raw.replace(b'1.250,1.250',b'1.100,1.250')))
 

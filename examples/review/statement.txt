@@ -1,0 +1,10 @@
+From: Foundry
+Subject: Invoice #Q-782
+Currency: EUR
+Machine time: 72,50
+Repairs: 15,00
+Invoice total: 87,50
+Opening balance: 12,00
+Payments: 20,00
+Amount due: 79,50
+The customer disputes this invoice.

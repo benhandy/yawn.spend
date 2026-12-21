@@ -1,14 +1,15 @@
 // A draft contains local File references and explicit answers. The server owns
 // recognition, all quoted amounts, reconciliations and any decision evidence.
 import { $, button, esc } from "/decisions/ui.js";
+import { lens, bindLens, why } from "./source.js";
 import { review, remember, remembered, forget, forgetAll, renderOutcome, wireOutcome } from "./ordinary.js";
 
-const formats = ".csv,.tsv,.xlsx,.json,.jsonl,.ndjson";
+const formats = ".csv,.tsv,.xlsx,.json,.jsonl,.ndjson,.txt,.html,.htm,.eml";
 const quiet = (id, text) => button(id, text, "quiet");
 const lines = list => (list || []).map(line => `<li>${esc(line)}</li>`).join("");
 const source = file => ({ file, answers: [], id: Symbol(), replacements: 0 });
 function label(file, index) {
-  const format = file.name.match(/\.(csv|tsv|xlsx|json|jsonl|ndjson|pdf|xls|xlsm|png|jpg|jpeg)$/i)?.[1];
+  const format = file.name.match(/\.(csv|tsv|xlsx|json|jsonl|ndjson|txt|html?|eml|pdf|xls|xlsm|png|jpg|jpeg)$/i)?.[1];
   return `File ${index + 1}${format ? " · " + format.toUpperCase() : ""}`;
 }
 
@@ -17,13 +18,18 @@ function sourceLabel(row, index) {
   return row.replacements ? name + " · Replacement " + row.replacements : name;
 }
 
+function choiceLabel(q, option) {
+  return q.key === "payment" && q.references && option.value !== "separate" ? "Yes, link for review" : option.label;
+}
+
 function ask(item, name, primary) {
   const q = item.question;
   const detail = text => text ? `<small>${text.split(" · ").map(esc).map(part =>
     `<span>${part}</span>`).join(" · ")}</small>` : "";
   const guidance = {
-    payment: "Look for this invoice number on the payment receipt. If you cannot confirm it, keep the payment separate.",
-    link: "Ask the issuer for a statement with an invoice number on each item and summary. Reloading or waiting an hour clears this session.",
+    heading: "Compare the highlighted line with the issuer on the original bill. Request a labelled final copy if it might be an estimate or draft.",
+    payment: "Request a remittance record from the issuer that names this invoice. Leave the receipt unlinked until you have it.",
+    link: "Ask the issuer for the full itemized statement with matching invoice numbers, service dates and payment allocations.",
     invoice: "Find the account on your original bill. Match its first sheet and row before choosing.",
     association: "Use a reference supplied by the issuer. Your answer only compares these figures for review.",
     sheet: "Check which sheet lists the individual charges or records for this period.",
@@ -38,8 +44,9 @@ function ask(item, name, primary) {
     ${primary ? "" : `<small id="questionSource">${name}</small>
     <h2 id="fileQuestion" tabindex="-1" aria-describedby="questionSource questionReason">${esc(q.text)}</h2>
     <p id="questionReason">${esc(q.why)}</p>`}
+    ${q.key === "payment" ? '<small class="previewOnly">Preview only · No payment will be made</small>' : ""}
     ${q.options.map((option, index) =>
-      `<button id="answer${index}" class="pick"><span>${esc(option.label)}
+      `<button id="answer${index}" class="pick"><span>${esc(option.example || choiceLabel(q,option))}
         ${detail(option.detail)}</span>
         <span aria-hidden="true">→</span></button>`).join("")}
     <details id="questionHelp"><summary>I’m not sure</summary>
@@ -73,8 +80,13 @@ function proof(v, sources, log) {
   const recipient = evidence?.locations?.bill_to;
   return `<details id="readFiles"><summary>How we read this</summary>
     ${scope}
+    ${v.warningCoverage ? "<p>We checked for explicit warnings in the text. Other issues may still need review.</p>" : ""}
     ${recipient ? `<p>${esc(recipient)} · Customer named on the bill. Account ownership was not verified.</p>` : ""}
     ${v.items.map((item, i) => `<h2>${sourceLabel(sources[i], i)} · ${esc(item.role)}</h2>
+      ${item.question ? `<p>${esc(item.question.why)}</p><small>Possible outcomes · No choice made</small>
+        <ul>${lines(item.question.options.map(o => [o.example || choiceLabel(item.question,o),o.detail].filter(Boolean).join(" · ")))}</ul>
+        ${item.question.checks?.length ? `<small>From the invoice</small><ul>${lines(item.question.checks)}</ul>` : ""}`
+        : ""}
       <ul>${evidenceLines(item)}</ul>`).join("")}
     ${current.length ? `<h2>Corrections</h2><ol>${lines(current)}</ol>` : ""}
     ${past.length ? `<details><summary>Earlier files · excluded</summary><ol>${lines(past)}</ol></details>` : ""}
@@ -163,7 +175,8 @@ function driver(v) {
   const d = v.driver;
   if (!d || v.operation || v.outcome) return "";
   return `<section class="fileContext"><h2>Largest service line · ${esc(d.amount)}</h2>
-    <p>${esc(d.reason)} ${esc(d.next)}</p></section>`;
+    <p>${esc(d.reason)} ${esc(d.next)}</p>
+    ${v.trust.dispute === "disputed" ? "<p>Check the dispute separately. The largest charge may be unrelated.</p>" : ""}</section>`;
 }
 
 function context(v, opened = false) {
@@ -237,12 +250,19 @@ export function intake(files, {page, exit, change, commit, valid, clear, replaci
     const stage = opened ? "Analysis" : active ? "Preview changes" : "Preview";
     const previous = !v.trust.reviewable && (active || prior?.state);
     const status = previous ? "Changes on hold" : stage;
-    const index = v.items.findIndex(item => item.question);
+    const index = v.nextQuestion ?? v.items.findIndex(item => item.question);
     const primary = index >= 0 && !previous;
     const name = index < 0 ? "" : sourceLabel(sources[index], index);
     const question = index < 0 ? "" : ask(v.items[index], name, primary);
     const add = v.operation?.next?.startsWith("Add ") && !v.outcome ? v.operation.next : "Add files";
     const read = proof(v, sources, log);
+    const confirmed = sources.length === 1 && sources[0].answers.length && v.trust.checkedBalance
+      ? `<div class="assumption">Based on your answer · ${esc(sources[0].answers.at(-1).label)}
+          <button type="button" class="quiet" id="reviseAnswer">Change</button></div>` : "";
+    // Preserve the first Tab stop for the first answer. Keep noninteractive
+    // references beside the question and put source controls after its options.
+    const trace = lens(v, sources, index);
+    const inspect = confirmed + trace.context + (question ? "" : trace.disclosure);
     const list = `<div class="fileSources">
       <ol>${v.items.map((item, i) => attachment(item, i, sources)).join("")}</ol>
       <input type="file" accept="${formats}" hidden id="addFiles" multiple>
@@ -258,7 +278,7 @@ export function intake(files, {page, exit, change, commit, valid, clear, replaci
       ${opened ? `<div class="tools">${controls}</div>` : ""}`;
     const rollback = prior && !active ? quiet("restoreBatch", "Undo changes") : "";
     const toolbar = opened ? "" : `${active && ready ? "<small>Opening replaces the analysis in this tab.</small>" : ""}<div class="tools fileConfirm">${rollback}${controls}</div>`;
-    const body = `<div id="fileDeck">${question}${primary ? read : ""}${statement(v)}${opened ? driver(v) : ""}${v.outcome ? "" : context(v,opened)}
+    const body = `<div id="fileDeck">${previous && question ? inspect : ""}${question}${question ? trace.disclosure : ""}${primary ? read : ""}${statement(v)}${opened ? driver(v) : ""}${v.outcome ? "" : context(v,opened)}
       ${previous ? `<small>${esc(v.detail)}</small>` : ""}
       <div id="fileAlert" role="alert" tabindex="-1"></div>
       ${v.outcome || !ready ? "" : toolbar}${list}${v.outcome || ready ? "" : toolbar}
@@ -269,8 +289,8 @@ export function intake(files, {page, exit, change, commit, valid, clear, replaci
         <div class="fileEvidence"><div>${read}</div>${body}</div><div class="shelf">${foot}</div>`, "", false);
     } else if (primary) {
       const q = v.items[index].question;
-      page(esc(q.text), body, `${stage} · ${name}`, false, {
-        lead: `<p id="questionReason">${esc(q.why)}${v.trust.dispute === "disputed" ? " A dispute is also reported in this file." : ""}</p>`, foot,
+      page(esc(q.text), body, `Review · ${name}`, false, {
+        lead: `<p id="questionReason">${esc(why(q))}${v.trust.dispute === "disputed" ? " A dispute is also reported in this upload." : ""}</p>${inspect}`, foot,
       });
       const title = document.querySelector(".desk h1");
       title.id = "fileQuestion";
@@ -279,17 +299,25 @@ export function intake(files, {page, exit, change, commit, valid, clear, replaci
     } else {
       // Never place an accepted number or its proof beside a rejected replacement.
       const lead = previous ? {
-        title: index < 0 ? "Check the new file." : "One detail to check.",
+        title: index < 0 ? (sources.some(s=>s.answers.at(-1)?.value==="separate") ? "Kept separate." : "Check the new file.") : "One detail to check.",
         detail: active ? "Your earlier analysis is unchanged. Cancel changes to return to it." :
           "The previous preview is unchanged. Undo changes to return to it.",
       } : v;
-      page(heading(lead), body, status, false, {
-        lead: `${lead.detail ? `<p>${esc(lead.detail)}</p>` : ""}${read}`,
+      const unreadable = !previous && ["unsupported","invalid"].includes(v.trust.state);
+      const separate = !previous && !v.trust.reviewable && sources.some(s=>s.answers.at(-1)?.value==="separate");
+      const totalsDiffer = !previous && v.items.some(t=>t.error?.startsWith("Invoice total differs at "));
+      const headingText = separate ? {...lead,title:"No confirmed balance."}
+        : totalsDiffer ? {...lead,title:"Invoice totals disagree."}
+        : unreadable ? {...lead,title:"We need a clearer copy."} : lead;
+      page(heading(headingText), body, status, false, {
+        lead: `${lead.detail ? `<p>${esc(lead.detail)}</p>` : ""}${previous && question ? "" : inspect}${unreadable ? '<small>Some charges or disputes may be missing. <a href="/charges.csv" download>Get a CSV template ↓</a></small>' : ""}${read}`,
         foot,
       });
     }
     bindDeck();
     bindSources(state, index);
+    bindLens(v, sources, index);
+    if ($("reviseAnswer")) $("reviseAnswer").onclick = () => $("undo0").click();
     if ($("openBatch")) $("openBatch").onclick = () => check(state, "accept");
     if ($("restoreBatch")) $("restoreBatch").onclick = () => {
       const {state, position} = prior;
@@ -330,8 +358,8 @@ export function intake(files, {page, exit, change, commit, valid, clear, replaci
       const q = v.items[index].question, row = sources[index];
       q.options.forEach((option, i) => {
         $("answer" + i).onclick = () => {
-          const answer = {...option, key:q.key};
-          modify(index, [{...row, answers:[...row.answers, answer]}], q.text + " " + option.label, "answer");
+          const answer = {...option, key:q.key, label:option.example || choiceLabel(q,option)};
+          modify(index, [{...row, answers:[...row.answers, answer]}], q.text + " " + answer.label, "answer");
         };
       });
     }
@@ -441,12 +469,13 @@ export function intake(files, {page, exit, change, commit, valid, clear, replaci
     };
     let v;
     try {
-      const choices = {};
+      const choices = {}, bindings = {};
       sources.forEach(({answers}, i) => {
+        if (answers.length) bindings[i] = Object.fromEntries(answers.map(a => [a.key, a.binding]));
         if (answers.length) choices[i] = Object.fromEntries(answers.map(a => [a.key, a.value]));
       });
       const omitted = sources.map(s => s.omit).filter(Boolean);
-      v = await review(sources.map(s => s.file), choices, candidate.next, request.signal, omitted);
+      v = await review(sources.map(s => s.file), choices, candidate.next, request.signal, omitted, bindings);
       if (goal) {
         const unchanged = result => JSON.stringify({...result, outcome:undefined});
         if (!v.outcome || unchanged(v) !== unchanged(candidate.v))

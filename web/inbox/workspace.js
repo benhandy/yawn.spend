@@ -321,15 +321,16 @@ export function createDesk({ init, hasBill, restore, release }) {
     draft = null;
     if (!expiry) startTimer();
     page(active() ? "Change your source" : "Bring your AI bill.",
-      `<input id="file" type="file" multiple hidden accept=".csv,.tsv,.xlsx,.json,.jsonl,.ndjson,text/csv,application/json">
+      `<input id="file" type="file" multiple hidden accept=".csv,.tsv,.xlsx,.json,.jsonl,.ndjson,.txt,.htm,.html,.eml,text/csv,application/json">
        <div id="progress" role="status"></div>${hint}
-       <button id="choose" class="pick" tabindex="0"><span><span id="pickLabel">Choose files</span><small>Drop here · Excel, CSV, TSV, JSON or JSON Lines</small></span><span aria-hidden="true">↑</span></button>
+       <button id="choose" class="pick" tabindex="0"><span><span id="pickLabel">Choose files</span><small>Drop here · Excel, CSV, TSV, JSON or text</small></span><span aria-hidden="true">↑</span></button>
        <button id="manual" class="pick" tabindex="0"><span>Enter a total<small>Check a budget or split costs by provider</small></span><span aria-hidden="true">→</span></button>
        <button id="useAgent" class="pick"><span>Use an agent<small>Check approved sources without uploading again</small></span><span aria-hidden="true">→</span></button>
        <div class="formats"><a href="/charges.csv" download>CSV template ↓</a>
        <details><summary>Supported files</summary>
         <p>Up to 12 files, 16 MB combined. Try a bill on its own or add supporting files together.</p>
         <p><strong>Excel, CSV or TSV</strong> · Use values only. Include a header with amount and currency for bills. Include dates to compare statements.</p>
+        <p><strong>Text statements</strong> · One itemized UTF-8 invoice at a time, up to 512 KB. Simple email text and static HTML tables up to 128 KB may also work. For scans or PDFs, ask for an itemized export.</p>
         <p><strong>Operational records</strong> · One row per deployment, usage record, traffic count or paired check. Flat JSON and JSON Lines also work.</p>
         <p><strong>Charges CSV</strong> · date, provider, amount, currency. One currency. Use YYYY-MM-DD and decimal amounts without symbols.</p>
         <p><strong>Credits CSV</strong> · date, credits. One total per day.</p>

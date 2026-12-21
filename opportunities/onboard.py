@@ -6,7 +6,7 @@ import re
 from evidence import ordinary, tables
 from evidence.ingest import check, loads
 from shadow.archived import load
-from . import service
+from . import clarify, service
 
 
 def _original(files, file, choices):
@@ -47,7 +47,7 @@ def _outcome(view, saved, original, doc, proposed):
 
 
 def preview(path, request, file=None):
-    check(request.keys() <= {'op','files','choices','memory','next'})
+    check(request.keys() <= {'op','files','choices','memory','next','bindings'})
     encoded = request['files']
     check(type(encoded) is list and 1 <= len(encoded) <= 12 and all(isinstance(x,str) for x in encoded))
     files = [b64decode(x,validate=True) for x in encoded]
@@ -55,12 +55,16 @@ def preview(path, request, file=None):
     choices, memory = request.get('choices',{}), request.get('memory',{})
     check(type(choices) is dict and len(choices)<=12 and type(memory) is dict and len(memory)<=32)
     for group in choices.values():
-        check(type(group) is dict and group.keys() <= {'sheet','amount','dates','numbers','summaryNumbers','credit','scale','association','invoice','link','payment'} and
+        check(type(group) is dict and group.keys() <= {'sheet','amount','dates','numbers','summaryNumbers','credit','scale','association','invoice','link','payment','heading'} and
               all(isinstance(value,str) and
-                  ((value == 'separate' or re.fullmatch('[0-9a-f]{64}',value)) if key in ('link','payment')
+                  ((value == 'separate' or re.fullmatch('[0-9a-f]{64}',value)) if key in ('link','payment','heading')
                    else len(value)<16) for key,value in group.items()))
     check(all(re.fullmatch('[a-f0-9]{64}',k) and isinstance(v,str) and v in ordinary.LAYOUT
               for k,v in memory.items()))
+    # Older offline callers provide fresh choices directly. The Workspace
+    # sends bindings for every user decision, including dependent choices.
+    if 'bindings' in request:
+        clarify.validate(files, choices, request['bindings'])
     prior, original, choices = _original(files, file, choices)
     saved = None
     if original:
@@ -72,7 +76,11 @@ def preview(path, request, file=None):
             saved = None
     with tables.limited():
         result, doc = ordinary.review(files,choices,memory,original=original,saved=saved)
+    if 'bindings' in request:
+        clarify.prepare(result, files, choices)
     if prior is not None:
+        if result.get('nextQuestion', -1) >= prior:
+            result['nextQuestion'] += 1
         result['items'].insert(prior,dict(role='Original terms',notes=[
             'Matched a saved local plan.' if saved else 'No matching local approval. No action authorized.']))
     if doc:
