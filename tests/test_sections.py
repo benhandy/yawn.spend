@@ -134,3 +134,7 @@ class Sections(unittest.TestCase):
                b'Service,Line Amount\nCompute,24\nInvoice total,24\nAmount due,24')
         self.held(raw)
         self.assertEqual(read(raw.replace(b'West',b'East'))['due'],'24')
+
+    def test_sheet_title_cannot_reclassify_payments_as_charges(self):
+        for name in ['Receipts','Payments','Payment Register']:
+            self.held(workbook({'Cover': COVER[:-1] + [['Balance due',30]],name: ITEMS}))

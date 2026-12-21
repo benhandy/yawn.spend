@@ -86,3 +86,9 @@ class Columns(TestCase):
                        items=[dict(service='Compute',amount=100)],
                        payments=[dict(receipt_id=status,amount=20)])
             self.assertFalse(review([json.dumps(raw).encode()])[0]['ready'])
+
+    def test_hidden_scale_or_nonposting_qualifiers(self):
+        for marker in ['in K USD','USD 000s','in USD M','100x','non-posting','preliminary','omit']:
+            raw = dict(invoice_id='A',currency='USD',invoice_total=100,due=100,
+                       items=[dict(service='Compute '+marker,amount=100)])
+            self.assertFalse(review([json.dumps(raw).encode()])[0]['ready'],marker)

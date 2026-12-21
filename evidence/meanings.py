@@ -110,6 +110,7 @@ _HOLD = re.compile(
     r'proposed|projection|tentative|deferred|quotation|unsettled|settled|settlement|payable|pay|'
     r'remittance|reimbursement|allocation|rollover|remaining|allowance|rounding|only|'
     r'dollars?|euros?|pounds?|yen|yuan|francs?|rmb|pence|paise|pennies|hundreds?|billions?|'
+    r'non ?posting|omit|preliminary|[kmb]|[0-9]+[xs]|'
     r'x?[0-9]+[kmb]?|unit cost|units|amount|currency|unverified|correction|summary|variance)\b')
 _PUNCTUATION = str.maketrans({char: ' ' for char in ',“”‘’"\'–—()&'})
 
