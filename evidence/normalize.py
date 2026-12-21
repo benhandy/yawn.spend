@@ -53,6 +53,7 @@ class Ledger:
     scope: dict[str, Cell] = field(default_factory=dict)
     controls: dict[str, list[Cell]] = field(default_factory=lambda: defaultdict(list))
     lines: list[dict[str, Cell]] = field(default_factory=list)
+    repeats: dict[str, int] = field(default_factory=lambda: defaultdict(int))
     checkpoints: list[tuple[int, Cell]] = field(default_factory=list)
     link: tuple[int, int, str] | None = None
 
@@ -75,7 +76,17 @@ class Ledger:
                 if self.scope.setdefault('billing_' + name, cell).text != cell.text:
                     raise Mismatch('period','The billing periods differ. Check the original invoice.')
         for name in sorted(CONTROLS.keys() & row.keys()):
-            self.controls[CONTROLS[name]].append(row[name])
+            role = CONTROLS[name]
+            cell = row[name]
+            entries = self.controls[role]
+            if (entries and type(entries[0].text) is type(cell.text)
+                    and entries[0].text == cell.text and entries[0].heading == cell.heading):
+                self.repeats[role] += 1
+            else:
+                entries.append(cell)
+
+    def witnesses(self, role):
+        return len(self.controls[role]) + self.repeats.get(role, 0)
 
 
 def _rows(block, names, structured, continuation=False):
@@ -160,7 +171,8 @@ def _collect(detail, summary, structured, continuation=False):
             identity = row['line_id'].text.casefold()
             require(identity not in ids, 'A line number repeats. Request distinct identifiers for separate charges.')
             ids.add(identity)
-        ledger.lines.append(row)
+        # Scope and controls have already been checked and retained once.
+        ledger.lines.append({k:v for k,v in row.items() if k not in SCOPE and k not in CONTROLS})
     require('invoice' in ledger.scope and 'currency' in ledger.scope and ledger.lines,
             'Include an invoice number, currency and itemized charges.')
     require(ledger.scope['currency'].text in SUPPORTED, 'Use one supported currency code.')
@@ -297,8 +309,8 @@ def _verify(ledger, style, doc, fields, values):
                  for note in settlement._check(doc,fields,values))
     for role in sorted(ledger.controls):
         cells = ledger.controls[role]
-        if len(cells) > 1:
-            notes.insert(0, f'{cells[0].source} · {LABEL[role]} · {len(cells)} matching entries, counted once.')
+        if ledger.witnesses(role) > 1:
+            notes.insert(0, f'{cells[0].source} · {LABEL[role]} · {ledger.witnesses(role)} matching entries, counted once.')
     if ledger.checkpoints:
         notes.append(f'{len(ledger.checkpoints)} running subtotals checked and excluded from charges.')
     if paid is not None and prior is None:
@@ -330,14 +342,31 @@ def _present(ledger, choices, item, raw):
     readings = {}
     error = Invalid(settlement.FORMAT)
     numeric = set(CONTROLS) | UNIT.keys() | RATES | {'amount'}
+    def amounts():
+        for row in ledger.lines:
+            for name, cell in row.items():
+                if name in numeric:
+                    yield cell
+        for cells in ledger.controls.values():
+            yield from cells
+        for _, cell in ledger.checkpoints:
+            yield cell
+
     localized = any(not isinstance(c.text,tables.Numeric) and (',' in c.text or '.' in c.text)
-                    for row in ledger.lines for k,c in row.items() if k in numeric)
-    localized |= any(',' in c.text or '.' in c.text for cells in ledger.controls.values() for c in cells)
-    localized |= any(',' in c.text or '.' in c.text for _,c in ledger.checkpoints)
+                    for c in amounts())
     for style in (('dot','comma') if localized else ('dot',)):
         try:
             readings[style] = _materialize(ledger,style)
         except Mismatch:
+            # A repeated control may be visited before the line that rules
+            # out this convention. Never choose a scale by arithmetic fit.
+            try:
+                for i, c in enumerate(amounts()):
+                    if i % 512 == 0:
+                        tables.checkpoint()
+                    settlement._number(c.text, style)
+            except Invalid:
+                continue
             raise
         except Invalid as exc:
             if str(exc) != settlement.FORMAT:
@@ -389,7 +418,7 @@ def _present(ledger, choices, item, raw):
                           settlement.LABELS, (total,prior,-paid if paid is not None else None,due))
                           if n is not None])
         detail = ('One item agrees' if len(rows)==1 else f'{len(rows):,} items agree') + ' with the printed balance.'
-        if 'billed' in fields and len(ledger.controls['billed']) > 1:
+        if 'billed' in fields and ledger.witnesses('billed') > 1:
             detail = 'We counted the repeated invoice total once.'
         if ledger.link:
             detail = ('You linked the unnumbered items. ' if ledger.link[0] == ledger.link[1]
