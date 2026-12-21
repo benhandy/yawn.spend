@@ -309,6 +309,9 @@ def _materialize(ledger, style):
                 raise Mismatch(role, f'{LABEL[role]} differs at {first.source} and {cell.source}. '
                                'Ask for one consistent invoice.')
         fields[role] = first.text, first.source
+    if 'payable' in fields and 'prior' not in fields:
+        require(all(key(c.heading) != 'closingbalance' for c in ledger.controls['payable']),
+                'Include the opening balance and account activity to check a closing balance.')
     if 'deduction' in fields:
         raw_credit, source = fields.pop('deduction')
         credit = settlement._number(raw_credit, style)

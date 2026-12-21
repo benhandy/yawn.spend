@@ -79,3 +79,10 @@ class FirstRowControls(TestCase):
         question = preview([row], header)['items'][0]['question']
         self.assertEqual(question['references'][0]['source'], 'Sheet 1 · row 2 · column G')
         self.assertEqual(question['options'][0]['example'], '4.800 means USD 4.80')
+
+    def test_account_close_requires_history_even_if_amounts_match(self):
+        self.held(ROWS, HEADER[:-1] + ['Closing balance'])
+        self.held([r + ['AC13'] for r in ROWS], HEADER[:-1] + ['Closing balance', 'Account'])
+        header = HEADER[:-1] + ['Closing balance', 'Provider', 'Amount paid']
+        self.held([r[:5] + ['15', '12', provider, paid] for r, provider, paid in
+                   zip(ROWS, ['One', 'Two', 'One'], ['', '3', ''])], header)
