@@ -108,3 +108,19 @@ class Reading(TestCase):
             self.assertEqual(v['trust']['dispute'],'disputed')
             self.assertNotIn('warnings',v)
             self.assertIn('Line 8',str(v['items'][files.index(raw)]['notes']))
+
+    def test_unlabelled_heading_requires_evidence_even_if_arithmetic_matches(self):
+        raw = b'Orchard Labs\n' + TEXT
+        v, _ = review([raw])
+        q = v['items'][0]['question']
+        self.assertEqual(q['key'],'heading')
+        self.assertNotIn('due',v)
+        self.assertNotIn('total',v)
+        self.assertFalse(v['items'][0]['notes'])
+        answer = {'0':{'heading':q['options'][0]['value']}}
+        linked, _ = review([raw],answer)
+        self.assertEqual(linked['due'],'38')
+        self.assertEqual(linked['trust']['facts']['issuer'],'user_confirmed')
+        self.assertNotIn('due',review([b'Other Labs\n'+TEXT],answer)[0])
+        self.assertNotIn('due',review([raw],{'0':{'heading':'separate'}})[0])
+        self.assertNotIn('question',review([b'UNOFFICIAL FIGURES\n'+TEXT])[0]['items'][0])

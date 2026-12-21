@@ -5,6 +5,7 @@ A novel line is never silently treated as padding. Controls are independent of
 order, but belong to a single explicitly identified invoice and currency.
 """
 import csv
+from hashlib import sha256
 import re
 
 from . import folio, meanings, normalize, tables
@@ -103,7 +104,7 @@ def _identity(role, text):
         return bool(re.search('[0-9]', text)) and not re.fullmatch('0+', text)
     if role in ('issuer','bill_to'):
         return (not re.search(r'\b(?:invoice|statement|bill|due|total|hold|billing period|example|provisional|'
-                              r'this|document|ignore|simulation|simulated|withdrawn|remit|notice|demo|caution|fictional|'
+                              r'unofficial|unapproved|withdrawn|illustration|nonbinding|unverified|this|document|ignore|simulation|simulated|withdrawn|remit|notice|demo|caution|fictional|'
                               r'training|is|do|please|illustrative|internal|reference|issued|approved|final|nonbinding|'
                               r'pro[ -]?forma|quot\w*|preliminar\w*|draft|nonbinding|unapproved|unauthori\w*|unconfirmed|'
                               r'preview|illustrat\w*|only|investigation|unverified|nonbillable|tentative|estimate\w*|correct\w*|amend\w*|sample|history|terms|rates|units|'
@@ -117,6 +118,7 @@ class _Statement:
         self.ledger = Ledger()
         self.symbols = set()
         self.status = set()
+        self.unlabelled = None
         self.spans = []
         self.columns = ()
         self.summary = False
@@ -196,7 +198,9 @@ class _Statement:
         parts = line.split()
         require(len(parts) >= 2 and all(p[0].isupper() or p in ('of','and','the','&')
                                         for p in parts), tables.FORMAT)
+        require(self.unlabelled is None, tables.FORMAT)
         self.record('issuer', line, fragment)
+        self.unlabelled = fragment
 
     def item(self, label, value, fragment, extras=None):
         require(label and label[0].isalpha() and not re.search(r'\b(?:provisional|unapplied|'
@@ -322,6 +326,28 @@ class _Statement:
         return ledger
 
 
+def _check_title(fragment, raw, choices, result):
+    """A plausible title is not evidence of an issuer or finality."""
+    require(choices.get('heading') != 'separate',
+            'Request a final invoice with the issuer and document status explicitly labelled.')
+    token = sha256(b'invoice-title-v1\0' + raw + b'\0' +
+                   choices.get('numbers', '').encode()).hexdigest()
+    if choices.get('heading') != token:
+        question = Question('heading', 'Is this the issuer’s name?',
+            [dict(value=token, label='Yes, on the final invoice',
+                  detail=(result['title'] + ' would remain due' if result['reconciled']
+                          else 'Only the charges could be checked')),
+             dict(value='separate', label='No, keep this on hold', detail='No balance will be confirmed')],
+            f'{fragment.source} has no label. Confirm only if your original identifies this as the '
+            'issuer of a final bill. A draft or estimate is not a bill.')
+        question.data['references'] = [dict(label='Unlabelled heading', source=fragment.source,
+                                            display='Check original', span=fragment.span())]
+        raise question
+    result['evidence']['confirmations'].append('meaning of the heading')
+    result['_evidence']['issuer'] = 'user_confirmed'
+    result['detail'] = 'You identified the issuer heading. ' + result['detail']
+
+
 def review(raw, choices):
     """Return a local preview for trust.classify, or abstain from this layout."""
     text = decode(raw)
@@ -337,7 +363,11 @@ def review(raw, choices):
     view = dict(items=[item], title='Check the statement.', caption='', detail='', facts=[],
                 ready=False, reconciled=False)
     try:
-        result = normalize._present(ledger, choices, item, raw)
+        provisional = {}
+        result = normalize._present(ledger, choices, provisional, raw)
+        if statement.unlabelled:
+            _check_title(statement.unlabelled, raw, choices, result)
+        item.update(provisional)
         view['ready'] = True
         view.update(result)
     except Question as exc:

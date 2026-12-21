@@ -27,6 +27,7 @@ function ask(item, name, primary) {
   const detail = text => text ? `<small>${text.split(" · ").map(esc).map(part =>
     `<span>${part}</span>`).join(" · ")}</small>` : "";
   const guidance = {
+    heading: "Compare the highlighted line with the issuer on the original bill. Request a labelled final copy if it might be an estimate or draft.",
     payment: "Request a remittance record from the issuer that names this invoice. Leave the receipt unlinked until you have it.",
     link: "Ask the issuer for the full itemized statement with matching invoice numbers, service dates and payment allocations.",
     invoice: "Find the account on your original bill. Match its first sheet and row before choosing.",

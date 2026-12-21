@@ -11,7 +11,7 @@ from evidence.ingest import check
 
 # Each attachment's reader exposes its earliest unmet prerequisite. Across
 # attachments, establish scope before interpreting amounts and linking payments.
-_ORDER = ('sheet', 'invoice', 'dates', 'amount', 'scale', 'numbers', 'summaryNumbers',
+_ORDER = ('sheet', 'invoice', 'heading', 'dates', 'amount', 'scale', 'numbers', 'summaryNumbers',
           'credit', 'link', 'payment', 'association')
 
 
