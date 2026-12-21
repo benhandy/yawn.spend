@@ -1,20 +1,25 @@
 // A draft contains local File references and explicit answers. The server owns
 // recognition, all quoted amounts, reconciliations and any decision evidence.
 import { $, button, esc } from "/decisions/ui.js";
+import { lens, bindLens, why } from "./source.js";
 import { review, remember, remembered, forget, forgetAll, renderOutcome, wireOutcome } from "./ordinary.js";
 
-const formats = ".csv,.tsv,.xlsx,.json,.jsonl,.ndjson";
+const formats = ".csv,.tsv,.xlsx,.json,.jsonl,.ndjson,.txt,.html,.htm,.eml";
 const quiet = (id, text) => button(id, text, "quiet");
 const lines = list => (list || []).map(line => `<li>${esc(line)}</li>`).join("");
 const source = file => ({ file, answers: [], id: Symbol(), replacements: 0 });
 function label(file, index) {
-  const format = file.name.match(/\.(csv|tsv|xlsx|json|jsonl|ndjson|pdf|xls|xlsm|png|jpg|jpeg)$/i)?.[1];
+  const format = file.name.match(/\.(csv|tsv|xlsx|json|jsonl|ndjson|txt|html?|eml|pdf|xls|xlsm|png|jpg|jpeg)$/i)?.[1];
   return `File ${index + 1}${format ? " · " + format.toUpperCase() : ""}`;
 }
 
 function sourceLabel(row, index) {
   const name = label(row.file, index);
   return row.replacements ? name + " · Replacement " + row.replacements : name;
+}
+
+function choiceLabel(q, option) {
+  return q.key === "payment" && option.value !== "separate" ? "Yes, link for review" : option.label;
 }
 
 function ask(item, name, primary) {
@@ -38,8 +43,9 @@ function ask(item, name, primary) {
     ${primary ? "" : `<small id="questionSource">${name}</small>
     <h2 id="fileQuestion" tabindex="-1" aria-describedby="questionSource questionReason">${esc(q.text)}</h2>
     <p id="questionReason">${esc(q.why)}</p>`}
+    ${q.key === "payment" ? '<small class="previewOnly">Preview only · No payment will be made</small>' : ""}
     ${q.options.map((option, index) =>
-      `<button id="answer${index}" class="pick"><span>${esc(option.label)}
+      `<button id="answer${index}" class="pick"><span>${esc(choiceLabel(q,option))}
         ${detail(option.detail)}</span>
         <span aria-hidden="true">→</span></button>`).join("")}
     <details id="questionHelp"><summary>I’m not sure</summary>
@@ -243,6 +249,7 @@ export function intake(files, {page, exit, change, commit, valid, clear, replaci
     const question = index < 0 ? "" : ask(v.items[index], name, primary);
     const add = v.operation?.next?.startsWith("Add ") && !v.outcome ? v.operation.next : "Add files";
     const read = proof(v, sources, log);
+    const inspect = lens(v, sources, index);
     const list = `<div class="fileSources">
       <ol>${v.items.map((item, i) => attachment(item, i, sources)).join("")}</ol>
       <input type="file" accept="${formats}" hidden id="addFiles" multiple>
@@ -258,7 +265,7 @@ export function intake(files, {page, exit, change, commit, valid, clear, replaci
       ${opened ? `<div class="tools">${controls}</div>` : ""}`;
     const rollback = prior && !active ? quiet("restoreBatch", "Undo changes") : "";
     const toolbar = opened ? "" : `${active && ready ? "<small>Opening replaces the analysis in this tab.</small>" : ""}<div class="tools fileConfirm">${rollback}${controls}</div>`;
-    const body = `<div id="fileDeck">${question}${primary ? read : ""}${statement(v)}${opened ? driver(v) : ""}${v.outcome ? "" : context(v,opened)}
+    const body = `<div id="fileDeck">${previous && question ? inspect : ""}${question}${primary ? read : ""}${statement(v)}${opened ? driver(v) : ""}${v.outcome ? "" : context(v,opened)}
       ${previous ? `<small>${esc(v.detail)}</small>` : ""}
       <div id="fileAlert" role="alert" tabindex="-1"></div>
       ${v.outcome || !ready ? "" : toolbar}${list}${v.outcome || ready ? "" : toolbar}
@@ -269,8 +276,8 @@ export function intake(files, {page, exit, change, commit, valid, clear, replaci
         <div class="fileEvidence"><div>${read}</div>${body}</div><div class="shelf">${foot}</div>`, "", false);
     } else if (primary) {
       const q = v.items[index].question;
-      page(esc(q.text), body, `${stage} · ${name}`, false, {
-        lead: `<p id="questionReason">${esc(q.why)}${v.trust.dispute === "disputed" ? " A dispute is also reported in this file." : ""}</p>`, foot,
+      page(esc(q.text), body, `Review · ${name}`, false, {
+        lead: `<p id="questionReason">${esc(why(q))}${v.trust.dispute === "disputed" ? " A dispute is also reported in this file." : ""}</p>${inspect}`, foot,
       });
       const title = document.querySelector(".desk h1");
       title.id = "fileQuestion";
@@ -284,12 +291,13 @@ export function intake(files, {page, exit, change, commit, valid, clear, replaci
           "The previous preview is unchanged. Undo changes to return to it.",
       } : v;
       page(heading(lead), body, status, false, {
-        lead: `${lead.detail ? `<p>${esc(lead.detail)}</p>` : ""}${read}`,
+        lead: `${lead.detail ? `<p>${esc(lead.detail)}</p>` : ""}${previous && question ? "" : inspect}${read}`,
         foot,
       });
     }
     bindDeck();
     bindSources(state, index);
+    bindLens(v, sources, index);
     if ($("openBatch")) $("openBatch").onclick = () => check(state, "accept");
     if ($("restoreBatch")) $("restoreBatch").onclick = () => {
       const {state, position} = prior;
@@ -330,8 +338,8 @@ export function intake(files, {page, exit, change, commit, valid, clear, replaci
       const q = v.items[index].question, row = sources[index];
       q.options.forEach((option, i) => {
         $("answer" + i).onclick = () => {
-          const answer = {...option, key:q.key};
-          modify(index, [{...row, answers:[...row.answers, answer]}], q.text + " " + option.label, "answer");
+          const answer = {...option, key:q.key, label:choiceLabel(q,option)};
+          modify(index, [{...row, answers:[...row.answers, answer]}], q.text + " " + answer.label, "answer");
         };
       });
     }

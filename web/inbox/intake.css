@@ -150,3 +150,37 @@
 .desk:has(.itemized) .filePeriod { margin-top: 14px; font-size: 15px }
 .desk:has(.itemized) h1 .unit { font-size: .76em }
 #readFiles li { overflow-wrap: anywhere }
+
+/* Read-only source excerpts. No raw text in print or persisted layouts. */
+.desk .witness { margin: 18px 0 0; font-variant-numeric: tabular-nums; max-width: 28rem }
+.witness > div { display:flex; align-items:baseline; justify-content:space-between; gap: 14px; border-top: 1px solid var(--line); padding: 12px 0; font-size: 17px }
+.witness dd { margin:0; font-weight:560; text-align:right }
+.witness small { display:block; margin-top:3px; font-size:13px }
+.desk #sourceLens { border-top:1px solid var(--line); max-width:100%; margin:12px 0 0; padding:0 }
+.desk .witness + #sourceLens { margin-top:0; max-width:28rem }
+#sourceLens summary { min-height:44px; width:fit-content; display:flex; align-items:center; font-size:16px; font-weight:550; gap:10px }
+#sourceLens summary::-webkit-details-marker { display:none }
+#sourceLens summary::after { content:"＋" }
+#sourceLens[open] summary::after { content:"−" }
+#sourceLens .traceControls { display:flex; flex-wrap:wrap; gap:2px 16px }
+#sourceLens button { padding:0; font-size:14px; font-weight:520; border:0; min-height:44px; background:transparent; color:var(--ink); text-transform:capitalize }
+#sourceLens button[aria-pressed=true],#sourceLens button:hover,#sourceLens summary:hover { text-decoration: underline; text-underline-offset:4px }
+.paperTrace { max-height:14rem; overflow:auto; padding:14px; white-space:pre-wrap; overflow-wrap:anywhere; background:#efeee8; font:13px/1.7 ui-monospace,monospace; position:relative; tab-size:3 }
+.paperTrace mark { background:var(--ink); color:var(--paper); box-decoration-break:clone }
+.paperTrace mark:has(~ div),.paperTrace div ~ mark { display:block }
+#tracePosition,.desk #sourceLens small { font-size:13px; line-height:1.4; margin-top:6px; overflow-wrap:anywhere }
+#sourceLens[open] { padding-bottom:14px }
+.warningLine { padding-inline-start:12px; border-left:2px solid; font-size:16px; margin-top:12px }
+@media print { #sourceLens { display:none } }
+#fileDeck .statement dt button {
+  color:inherit; background:none; border:none; padding:0; font:inherit; letter-spacing:inherit;
+  text-decoration: underline dotted; text-underline-offset:5px; min-height:26px; text-align:left
+}
+#fileDeck .statement dt button:hover { text-decoration-style:solid }
+#fileDeck .askFile .previewOnly { margin:12px 0; font-size:14px }
+@media(max-width:850px) {
+  .desk:has(.askFile) .witness { margin:0; max-width:none }
+  .desk:has(.askFile) .witness > div { padding-block:8px }
+  .desk:has(.askFile) .witness + #sourceLens { margin-top:-14px }
+  .desk:has(.askFile) .witness small { display:inline; margin-left:8px }
+}
