@@ -62,7 +62,7 @@ class Ledger:
     unlinked_payment: Cell | None = None
     link: tuple[int, int, str] | None = None
 
-    def record(self, row, dimension):
+    def record(self, row, dimension, *, item_month=False):
         for name in sorted((SCOPE | {'line_id','team','department','project'}) & row.keys()):
             text = row[name].text
             require(dimension(name, text),
@@ -76,6 +76,8 @@ class Ledger:
                 raise Mismatch(name, f'{previous.source} and {cell.source} disagree. '
                                'Keep each invoice, currency and account together.')
         for name in ('start','end','period'):
+            if name == 'period' and item_month:
+                continue
             if name in row and row[name].heading.startswith('billing'):
                 cell = row[name]
                 if self.scope.setdefault('billing_' + name, cell).text != cell.text:
@@ -136,7 +138,7 @@ def _period(row):
     return ' to '.join(dates)
 
 
-def _collect(detail, summary, structured, continuation=False):
+def _collect(detail, summary, structured, continuation=False, *, ambiguity=None):
     block, names = detail
     ledger = Ledger()
     dimension = lru_cache(maxsize=128)(_dimension)
@@ -158,7 +160,7 @@ def _collect(detail, summary, structured, continuation=False):
     ids = set()
     stopped = False
     for row in _rows(block, names, structured, continuation):
-        ledger.record(row, dimension)
+        ledger.record(row, dimension, item_month=ambiguity == 'period')
         if 'kind' in row:
             kind = key(row['kind'].text)
             label = key(row['service'].text)
@@ -439,7 +441,7 @@ def _verify(ledger, style, doc, fields, values):
     return notes, facts, normalized, gap
 
 
-def _present(ledger, choices, item, raw):
+def _present(ledger, choices, item, raw, *, pending_scope=False):
     readings = {}
     numeric = set(CONTROLS) | UNIT.keys() | RATES | {'amount','list_price','line_discount'}
     def amounts():
@@ -490,7 +492,7 @@ def _present(ledger, choices, item, raw):
             if choices.get('numbers') == token:
                 selected = style
             options.append(dict(value=token, convention=style, label='Point for decimals (1.50)' if style == 'dot'
-                                else 'Comma for decimals (1,50)',detail=f'{_show(total,code)} in charges' + (' if linked' if ledger.link or ledger.unlinked_payment else '')))
+                                else 'Comma for decimals (1,50)',detail=f'{_show(total,code)} in charges' + (' if linked' if pending_scope or ledger.link or ledger.unlinked_payment else '')))
         if not selected:
             raise Question('numbers','Which decimal mark does this invoice use?',options,
                            'Both readings fit. Check a known price on the original invoice.')
@@ -674,15 +676,20 @@ def review(raw, sheets, choices, item):
             continuation = True
         elif len(groups) > 1:
             return _choose(raw,block,names,groups,structured,choices,item)
-    ledger = _collect(detail, others[0] if others else None, structured, continuation)
-    return _finish(ledger, raw, choices, item)
+    from . import item_scope
+    ambiguity = item_scope.candidate(block, names) if not (others or continuation) else None
+    ledger = _collect(detail, others[0] if others else None, structured, continuation, ambiguity=ambiguity)
+    scope = item_scope.describe(ambiguity, ledger) if ambiguity else None
+    return _finish(ledger, raw, choices, item, scope=scope)
 
 
-def _finish(ledger, raw, choices, item):
+def _finish(ledger, raw, choices, item, *, scope=None):
     provisional = {}
     try:
-        result = _present(ledger, choices, provisional, raw)
-    except Mismatch:
+        result = _present(ledger, choices, provisional, raw, pending_scope=bool(scope))
+    except Mismatch as exc:
+        if scope:
+            raise Mismatch(exc.kind, 'The items and printed amounts disagree. Request a corrected invoice.') from None
         if ledger.link or ledger.unlinked_payment:
             raise Invalid('The records do not agree. Ask for a numbered, itemized invoice.') from None
         raise
@@ -724,6 +731,8 @@ def _finish(ledger, raw, choices, item):
                                  detail='No balance will be confirmed')],
                            f'{loc}. {reason} Check the issuer’s records. '
                            'Matching amounts alone aren’t enough.')
+    if scope:
+        scope.confirm(raw, choices, result, provisional['notes'])
     item.update(provisional)
     return 'statement',dict(count=len(ledger.lines),view=result)
 
