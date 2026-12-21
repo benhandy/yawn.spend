@@ -197,7 +197,7 @@ def _sheet(book, sheet, rows):
     title = getattr(rows, 'tab_title', '')
     require(not title or meanings._name(title) in _TITLES or
             re.fullmatch(r'Sheet ?[0-9]+', title, re.I), 'Check the scope of each sheet.')
-    receipt_sheet = meanings._name(title) in {'payments','receipts','paymentregister','paymentschedule'}
+    receipt_sheet = meanings._name(title) in {'payments','receipts','paymentregister','paymentschedule','paymentsummary'}
     current, header, body = '', (), []
     has_data = False
     for i, (number, raw) in enumerate(rows):

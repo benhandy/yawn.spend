@@ -25,3 +25,9 @@ class DocumentNotices(TestCase):
         self.assertEqual(view['trust']['dispute'],'unknown')
         self.assertIn('disagree',view['detail'])
         self.assertFalse(view['ready'])
+
+    def test_status_value_is_not_a_new_header(self):
+        v = review([b'Invoice,Currency,Service,Amount,InvoiceTotal,Due,Dispute status\n'
+                    b'A,USD,Compute,invalid,15,15,Disputed'])[0]
+        self.assertEqual(v['trust']['dispute'],'disputed')
+        self.assertFalse(v['ready'])

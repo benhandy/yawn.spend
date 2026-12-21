@@ -554,6 +554,7 @@ def review(raw, sheets, choices, item):
         return None
     detail = details[0]
     block, names = detail
+    require(key(block.title) != 'paymentsummary', 'Keep the items separate from the payment summary.')
     others = [entry for entry in tableset if entry[0] is not block]
     if len(others)>1 or (others and not {'total','due'} & set(others[0][1])):
         return None

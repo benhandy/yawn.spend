@@ -32,7 +32,12 @@ def _rows(sheets):
         for i, (_, row) in enumerate(rows):
             if i % 128 == 0:
                 tables.checkpoint()
-            if not positions or any('disput' in c.lower() for c in row):
+            if positions and max(positions) < len(row):
+                values = [row[j] for j in positions]
+                if any(v.strip().lower() in YES | NO for v in values):
+                    yield _status(values)
+                    continue
+            if any('disput' in c.lower() for c in row):
                 roles = meanings.roles(tuple(row))
                 if FLAGS.intersection(roles):
                     if len(row) == 2 and roles[0] in FLAGS and not roles[1]:
@@ -40,8 +45,7 @@ def _rows(sheets):
                         continue
                     positions = [j for j,r in enumerate(roles) if r in FLAGS]
                     continue
-            if positions and max(positions) < len(row):
-                yield _status(row[j] for j in positions)
+
 
 
 def notice(raw):
@@ -54,4 +58,6 @@ def notice(raw):
             states = set(_rows(tables.read(raw)))
     except (Invalid, ValueError, RecursionError):
         return ''
-    return 'reported' if 'reported' in states else 'conflicting' if 'conflicting' in states else ''
+    if 'reported' in states:
+        return 'reported'
+    return 'conflicting' if 'conflicting' in states else ''
