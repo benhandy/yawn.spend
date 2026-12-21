@@ -1,0 +1,15 @@
+{
+  "invoice_id": "FICTIONAL-12",
+  "bill_to": "Example Research",
+  "currency": "USD",
+  "items": [
+    {"line_id": "L1", "description": "Compute", "line_amount": "720.00"},
+    {"line_id": "L2", "description": "Storage", "line_amount": "80.00"}
+  ],
+  "invoice_total": "800.00",
+  "payments": [
+    {"receipt_id": "R7", "amount": "130.00"},
+    {"receipt_id": "R9", "amount": "70.00"}
+  ],
+  "amount_due": "600.00"
+}
