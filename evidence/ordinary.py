@@ -949,9 +949,13 @@ def _compare(result, bills):
 def review(files, choices=None, memory=None, *, original=None, saved=None, crosswalk=None, workspace_scope=None):
     from .trust import classify
     from . import claims
+    local = len(files) == 1 and original is None and saved is None and crosswalk is None and workspace_scope is None
     with claims.capture() as amounts:
         view, follow = _review(files, choices, memory, original=original, saved=saved,
                                crosswalk=crosswalk, workspace_scope=workspace_scope)
+        if local and not view.get('ready'):
+            from .reading import recover
+            view = recover(view, files[0], (choices or {}).get('0', {}))
     if not view.get('ready') and view.get('_evidence', {}).get('dispute') != 'disputed':
         from .warnings import notice
         for raw, item in zip(files, view['items']):
@@ -964,6 +968,9 @@ def review(files, choices=None, memory=None, *, original=None, saved=None, cross
                     break
                 if status == 'conflicting':
                     view['detail'] = 'Dispute flags disagree. Confirm the current status with the issuer.'
+    if local and not view.get('ready'):
+        from .reading import annotate
+        annotate(view, files[0])
     view['trust'] = classify(view)
     if view['trust']['checkedBalance']:
         explanation = {

@@ -45,6 +45,9 @@ _RESERVED = re.compile(r'\b(?:invoice|subtotal|total|currency|tax|due|settlement
 _JOIN = 'Export one invoice with its own header, item table and settlement.'
 
 
+ALIGN_FIELDS = 'Label each field or align it with the item headings.'
+
+
 def _control(label):
     # The same words in item headings denote line amounts.
     return _SCOPED.get(key(label)) or {'net': 'subtotal', 'netamount': 'subtotal', 'total': 'billed'}.get(key(label)) or field(label)
@@ -266,7 +269,7 @@ def _sheet(doc, sheet, rows):
         indices, values = zip(*data)
         labels = tuple(v.casefold() for v in values)
         first = labels[0]
-        error = f'Check sheet {sheet}, row {number}. Label each field or align it with the item headings.'
+        error = f'Check sheet {sheet}, row {number}. ' + ALIGN_FIELDS
         offset += 1
 
         if labels == ('disputed line id', 'disputed amount', 'status'):

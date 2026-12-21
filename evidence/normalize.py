@@ -540,6 +540,10 @@ def _present(ledger, choices, item, raw, *, pending_scope=False):
                       bridge=[dict(label=label,amount=show(n)) for label,n in zip(
                           settlement.LABELS, (total,prior,-paid if paid is not None else None,due))
                           if n is not None])
+        # Keep the source control distinguishable from the checked result,
+        # even when both represent the same amount.
+        if 'payable' in fields:
+            result['printedDue'] = display(settlement._number(fields['payable'][0], selected))
         detail = ('One item agrees' if len(rows)==1 else f'{len(rows):,} items agree') + ' with the printed balance.'
         if services:
             result['contested'] = facts['dispute'] == 'disputed'
