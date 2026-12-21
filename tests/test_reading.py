@@ -124,3 +124,11 @@ class Reading(TestCase):
         self.assertNotIn('due',review([b'Other Labs\n'+TEXT],answer)[0])
         self.assertNotIn('due',review([raw],{'0':{'heading':'separate'}})[0])
         self.assertNotIn('question',review([b'UNOFFICIAL FIGURES\n'+TEXT])[0]['items'][0])
+
+    def test_priority_is_not_a_prior_period(self):
+        raw = b'Invoice,Currency,Service,Amount,Invoice total,Due\nA,USD,Priority support,15,15,15'
+        self.assertEqual(review([raw])[0]['due'],'15')
+        for label in (b'Prior support',b'Prior period',b'Priority payment',b'Priority prior invoice',
+                      b'PriorCharge',b'Priority credit',b'Priority adjustment'):
+            v = review([raw.replace(b'Priority support',label)])[0]
+            self.assertFalse(v['trust']['checkedBalance'],label)

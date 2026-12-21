@@ -454,9 +454,12 @@ def posting_role(text, code, loc):
     """Reject inline qualifiers that would change a signed line's meaning."""
     category = kind(text, False)
     label = key(text)
-    require(re.fullmatch(r'[a-zA-Z][a-zA-Z0-9 ._-]*', text) and not re.search(
+    # Exclude a complete service adjective only for the period-word check.
+    # Keep the unmodified label for every other accounting constraint.
+    temporal = key(re.sub(r'\bpriority\b', '', text, flags=re.I))
+    require('prior' not in temporal and re.fullmatch(r'[a-zA-Z][a-zA-Z0-9 ._-]*', text) and not re.search(
         r'exclud|waiv|nonbillable|notbill|notcharg|nocharge|notinclud|writeoff|writtenoff|unbilled|'
-        r'revers|prepaid|deposit|receipt|account|carryforward|prior|previous|invoice|statement|'
+        r'revers|prepaid|deposit|receipt|account|carryforward|previous|invoice|statement|'
         r'nocost|nonchargeable|donotpay|in[0-9]+s|cash|carried|debt|applied|chargeback|arrears|paid|notdue|outstanding|cancell?ed|provisional|rejected|estimate|void|'
         r'disput|contest|draft|supersed|partial|pending|freeofcharge|nobill|notowed|'
         r'cents?|micros?|minorunit|thousand|million|microunit|perrequest|pertoken|per[0-9]', label)
