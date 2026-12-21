@@ -343,6 +343,9 @@ def _services(ledger, doc, fields, values):
     lines = (total,None,None,None,rows,disputes,printed,{},[],None)
     notes = settlement._check(doc, {k:v for k,v in fields.items()
                              if k not in {'payable','invoice_payment','tax','promotion'}}, lines)
+    if 'provider' in ledger.lines[0]:
+        notes.append(f"{ledger.lines[0]['provider'].source} · Providers describe the services. "
+                     f"The issuer is listed at {ledger.scope['issuer'].source}.")
     tax, deduction = adjustments.get('tax',0), adjustments.get('promotion',0)
     require(tax >= 0 and deduction <= 0 and (paid is None or paid >= 0),
             'Check whether a payment, credit or tax was reversed.')

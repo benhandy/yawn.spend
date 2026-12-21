@@ -21,11 +21,12 @@ _NAMES = {
     **dict.fromkeys(('paymentreceived', 'paymentsreceived', 'paymentapplied',
                     'paymentsapplied', 'amountpaid', 'paidamount'), 'invoice_paid'),
     'invoicedisputestatus': 'status',
+    'workload': 'service',
     # A closing balance can include previous invoices or other activity.
     'closingbalance': '',
 }
 _CONTROLS = {'charges_subtotal', 'tax', 'credit_amount', 'invoice_paid', 'due', 'status'}
-_ITEM = {'service', 'amount', 'line_id', 'team', 'project', 'department', 'start', 'end', 'period'}
+_ITEM = {'provider', 'service', 'amount', 'line_id', 'team', 'project', 'department', 'start', 'end', 'period'}
 _ITEM |= UNIT.keys() | RATES
 _LAYOUT = 'Use one item table with a labeled charges subtotal and clearly identified invoice controls.'
 _OWNER = 'Include one invoice number and currency. Keep each customer and supplier separate.'
@@ -37,6 +38,11 @@ def _names(labels):
                  for label, role in zip(labels, meanings.roles(labels)))
 
 
+def _services(names):
+    return 'service' in names and ('amount' in names or any(
+        name in names and rate in names for name, (rate, _) in UNIT.items()))
+
+
 def _candidate(rows):
     # Bound speculation even for a large unrelated register. Other readers
     # own printed final totals and classified quantity schedules.
@@ -46,7 +52,7 @@ def _candidate(rows):
         if 'total' in names or ('service' in names and classified.candidate(cells)):
             return False
         found.update(names)
-    return {'charges_subtotal', 'service', 'amount'} <= found
+    return 'charges_subtotal' in found and _services(found)
 
 
 class _Book:
@@ -59,7 +65,7 @@ class _Book:
 
     def record(self, row, *, item=False):
         if item:
-            require({'service', 'amount'} <= row.keys() <= SCOPE | _CONTROLS | _ITEM, _LAYOUT)
+            require(_services(row) and row.keys() <= SCOPE | _CONTROLS | _ITEM, _LAYOUT)
             require(not self.summary & row.keys() & _CONTROLS, _LAYOUT)
             if 'line_id' in row:
                 identity = row['line_id'].text.casefold()
@@ -97,14 +103,22 @@ class _Book:
         return ledger
 
 
-def _columns(labels):
+def _columns(labels, *, separate_issuer=False):
     names = _names(labels)
+    if separate_issuer:
+        names = tuple('provider' if meanings._name(label) == 'provider' else name
+                      for label,name in zip(labels,names))
     require(all(names) and len(set(names)) == len(names), _LAYOUT)
     return [(name, meanings._name(label)) for name, label in zip(names, labels)]
 
 
 def _items(book, labels, rows, location, *, child=False):
-    columns = _columns(labels)
+    # Only an independent invoice header can make a provider a line
+    # attribute. A second issuer column remains subject to identity checks.
+    issuer = book.ledger.scope.get('issuer')
+    independent = ({'issuer','invoice','currency'} <= book.summary and issuer
+                   and issuer.heading in {'supplier','issuer','invoiceissuer','issuedby','billedby'})
+    columns = _columns(labels, separate_issuer=independent)
     schema = {name for name, _ in columns}
     require(schema <= _ITEM | SCOPE | _CONTROLS and not schema & book.summary & _CONTROLS, _LAYOUT)
     if child:
@@ -136,9 +150,9 @@ def _matrix(rows, location):
         i += 1
         if len(labels) == 1 and meanings._name(labels[0]) in {'servicedetail', 'servicedetails'}:
             require(header is None and i < len(rows)
-                    and {'service', 'amount'} <= set(_names(rows[i][1])), _LAYOUT)
+                    and _services(_names(rows[i][1])), _LAYOUT)
             continue
-        if {'service', 'amount'} <= set(names):
+        if _services(set(names)):
             require(header is None, _LAYOUT)
             header = cells[:positions[-1]+1]
             start = i
