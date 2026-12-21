@@ -74,3 +74,15 @@ class Columns(TestCase):
         self.check(rows)
         self.check([rows[0],rows[1]|dict(LineID='A')],None)
         self.check([rows[0]|dict(DiscountAmount='-15'),rows[1]|dict(DiscountAmount='30')],None)
+
+    def test_a_discount_limit_cannot_choose_a_scale(self):
+        row = COVER|dict(LineID='X',ChargeAmount='1.234',DiscountAmount='200',InvoiceTotal='1034',Due='1034')
+        self.check([row],None)
+        self.check([row|dict(ChargeAmount='1234')],'1034')
+
+    def test_payment_state_is_not_an_identifier(self):
+        for status in ['DECLINED','Failed','Unallocated','OTHER-INVOICE','Bounced']:
+            raw = dict(invoice_id='A',currency='USD',invoice_total=100,due=80,
+                       items=[dict(service='Compute',amount=100)],
+                       payments=[dict(receipt_id=status,amount=20)])
+            self.assertFalse(review([json.dumps(raw).encode()])[0]['ready'])

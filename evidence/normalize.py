@@ -34,6 +34,8 @@ def _dimension(name, text):
             (name not in {'invoice','account','line_id','revision'} or ' ' not in text) and
             not re.search(r'amount|thousand|million|billion|billable|included|'
                           r'never|deduct|allowance|prepaid|refunded|debit|chargeback|reversal|'
+                          r'declined|failed|unallocated|unlinked|otherinvoice|bounced|writtenoff|writeoff|'
+                          r'minorunit|unmatched|unassigned|unconfirmed|recalled|returned|rejected|'
                           r'nocharge|feewaived|waived|unpaid|balance|donot|testonly|rejected', key(text)) and
             re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_. /-]{0,95}', text) and
             not re.search(r'disput|contest|applie|paid|payment|unbilled|revers|prior|cancel|'
@@ -381,7 +383,6 @@ def _verify(ledger, style, doc, fields, values):
 
 def _present(ledger, choices, item, raw):
     readings = {}
-    error = Invalid(settlement.FORMAT)
     numeric = set(CONTROLS) | UNIT.keys() | RATES | {'amount','list_price','line_discount'}
     def amounts():
         for row in ledger.lines:
@@ -396,26 +397,23 @@ def _present(ledger, choices, item, raw):
 
     localized = any(not isinstance(c.text,tables.Numeric) and (',' in c.text or '.' in c.text)
                     for c in amounts())
+    code = ledger.scope['currency'].text
     for style in (('dot','comma') if localized else ('dot',)):
-        try:
-            readings[style] = _materialize(ledger,style)
-        except Mismatch:
-            # A repeated control may be visited before the line that rules
-            # out this convention. Never choose a scale by arithmetic fit.
+        if localized:
+            # Only numeral syntax may rule out a convention. A failed cap,
+            # product or sign check must never select the other reading.
             try:
-                for i, c in enumerate(amounts()):
+                for i, cell in enumerate(amounts()):
                     if i % 512 == 0:
                         tables.checkpoint()
-                    settlement._number(c.text, style)
+                    if ',' in cell.text or '.' in cell.text:
+                        settlement._denominated(cell.text, code, style)
+            except Mismatch:
+                raise
             except Invalid:
                 continue
-            raise
-        except Invalid as exc:
-            if str(exc) != settlement.FORMAT:
-                error = exc
-    if not readings:
-        raise error
-    code = ledger.scope['currency'].text
+        readings[style] = _materialize(ledger, style)
+    require(readings, settlement.FORMAT)
     ambiguous = len(readings) > 1 and readings['dot'][2] != readings['comma'][2]
     selected = choices.get('numbers') if ambiguous else next(iter(readings))
     if ambiguous:
