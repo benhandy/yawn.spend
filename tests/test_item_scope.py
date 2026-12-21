@@ -80,3 +80,37 @@ class Scope(TestCase):
     def test_explicit_service_period_needs_no_answer(self):
         raw = table(LINES).replace(b'BillingPeriod', b'ServicePeriod')
         self.assertTrue(read(raw)['trust']['checkedBalance'])
+
+    def providers(self):
+        return [BILL | dict(Service='Storage', Charge='25', Provider='Private Alpha', AmountDue='23', AmountPaid=''),
+                BILL | dict(Service='Hosting', Charge='5', Provider='Private Beta', AmountDue='23', AmountPaid='7')]
+
+    def test_provider_role_and_payment_control(self):
+        for rows in (self.providers(), self.providers()[::-1]):
+            for raw in (table(rows), table(rows, '\t'), json.dumps(rows).encode()):
+                token = self.ask(raw)
+                question = read(raw)['items'][0]['question']
+                self.assertIn('EUR 7', str(question))
+                self.assertIn('EUR 23', str(question))
+                result = read(raw, link=token)
+                self.assertEqual((result['total'], result['due']), ('30', '23'))
+                self.assertEqual(result['normalized']['payment'], '7')
+                self.assertEqual(result['trust']['facts']['paymentScope'], 'user_confirmed')
+                self.assertEqual(result['trust']['facts']['issuer'], 'unknown')
+                self.assertNotIn('issuer', result['evidence']['locations'])
+                self.assertNotIn('Private', str(result))
+                self.assertFalse(read(raw.replace(b'Alpha',b'Gamma'), link=token)['ready'])
+
+    def test_providers_never_override_owners_or_payment_evidence(self):
+        rows = self.providers()
+        for change in (dict(AmountPaid='7'), dict(Invoice='Private21'), dict(Currency='USD'),
+                       dict(AmountDue='24'), dict(Charge='26'), dict(Provider='Unlinked payment')):
+            self.blocked([rows[0] | change, rows[1]])
+        self.blocked([rows[0], rows[1] | dict(AmountPaid='')])
+        self.blocked([r | dict(AmountDue='22') for r in rows])
+        for name in ('Provider', 'Account', 'Issuer', 'BillTo', 'Revision', 'PaymentDate'):
+            if name == 'Provider':
+                for heading in ('Issuer', 'InvoiceIssuer', 'Supplier','Vendor'):
+                    self.blocked([{(heading if k == name else k):v for k,v in r.items()} for r in rows])
+            else:
+                self.blocked([r | {name:str(i)} for i,r in enumerate(rows)])

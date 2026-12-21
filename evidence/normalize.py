@@ -63,7 +63,7 @@ class Ledger:
     link: tuple[int, int, str] | None = None
 
     def record(self, row, dimension, *, item_month=False):
-        for name in sorted((SCOPE | {'line_id','team','department','project'}) & row.keys()):
+        for name in sorted((SCOPE | {'line_id','team','department','project','provider'}) & row.keys()):
             text = row[name].text
             require(dimension(name, text),
                     f'{row[name].source}. Check the identifier or allocation for payment or status details.')
@@ -96,7 +96,7 @@ class Ledger:
         return len(self.controls[role]) + self.repeats.get(role, 0)
 
 
-def _rows(block, names, structured, continuation=False):
+def _rows(block, names, structured, continuation=False, *, sparse_paid=False):
     require(len(set(names)) == len(names) and all(names),
             'Check the extra or repeated columns. Export one clearly labeled value for each field.')
     headers = [(name, key(label), letter(j)) for j, (name,label) in enumerate(zip(names,block.header))]
@@ -108,6 +108,8 @@ def _rows(block, names, structured, continuation=False):
         # A continuation has *no* identity or controls. Do not copy the
         # anchor into its cells. Only an explicit answer can link these rows.
         skipped = ({'invoice'} | CONTROLS.keys()) if continuation and i else set()
+        if sparse_paid and not cells[names.index('paid')].strip():
+            skipped.add('paid')
         require(len(names) == len(cells) and
                 all(bool(c.strip()) == (k not in skipped) for k,c in zip(names,cells)),
                 f'{prefix}. Fill in missing details or ask for a complete export.')
@@ -159,7 +161,10 @@ def _collect(detail, summary, structured, continuation=False, *, ambiguity=None)
                     'Include matching account and currency details on both sheets.')
     ids = set()
     stopped = False
-    for row in _rows(block, names, structured, continuation):
+    if ambiguity == 'provider':
+        names = tuple('provider' if name == 'issuer' else name for name in names)
+    sparse = ambiguity == 'provider' and 'paid' in names
+    for row in _rows(block, names, structured, continuation, sparse_paid=sparse):
         ledger.record(row, dimension, item_month=ambiguity == 'period')
         if 'kind' in row:
             kind = key(row['kind'].text)
@@ -182,6 +187,8 @@ def _collect(detail, summary, structured, continuation=False, *, ambiguity=None)
             ids.add(identity)
         # Scope and controls have already been checked and retained once.
         ledger.lines.append({k:v for k,v in row.items() if k not in SCOPE and k not in CONTROLS})
+    if sparse:
+        require('paid' in ledger.controls, 'Ask for the payment amount applied to this invoice.')
     require('invoice' in ledger.scope and 'currency' in ledger.scope and ledger.lines,
             'Include an invoice number, currency and itemized charges.')
     require(ledger.scope['currency'].text in SUPPORTED, 'Use one supported currency code.')
@@ -658,7 +665,9 @@ def review(raw, sheets, choices, item):
         for b,_ in tableset:
             require(not b.title or key(b.title) in TABS or re.fullmatch(r'Sheet ?[0-9]+',b.title,re.I),
                     'Check the scope of each sheet. Use an item table and a matching invoice summary.')
-    if 'issuer' in names and 'provider' in {meanings._name(h) for h in block.header}:
+    from . import item_scope
+    ambiguity = item_scope.candidate(block, names) if not others else None
+    if ambiguity != 'provider' and 'issuer' in names and 'provider' in {meanings._name(h) for h in block.header}:
         index = names.index('issuer')
         if any(row[index] != block.rows[0][1][index] for _,row in block.rows):
             raise Mismatch('issuer','Several providers appear on this bill. Ask for a shared invoice issuer '
@@ -676,8 +685,6 @@ def review(raw, sheets, choices, item):
             continuation = True
         elif len(groups) > 1:
             return _choose(raw,block,names,groups,structured,choices,item)
-    from . import item_scope
-    ambiguity = item_scope.candidate(block, names) if not (others or continuation) else None
     ledger = _collect(detail, others[0] if others else None, structured, continuation, ambiguity=ambiguity)
     scope = item_scope.describe(ambiguity, ledger) if ambiguity else None
     return _finish(ledger, raw, choices, item, scope=scope)
