@@ -482,6 +482,14 @@ def review(raw, sheets, choices, item):
     if not structured and not any('invoice' in key(c) for _,rows in sheets
                                   for _,cells in rows[:8] for c in cells):
         return None
+    from . import sections, streams
+    with tables.probe() as retain:
+        packet = streams.read(raw) if structured else sections.read(sheets)
+        if packet:
+            retain()
+            if isinstance(packet, list):
+                return _selection(packet, raw, choices, item)
+            return _finish(packet, raw, choices, item)
     try:
         blocks = shapes.read(raw,sheets)
     except Invalid as exc:
@@ -490,6 +498,10 @@ def review(raw, sheets, choices, item):
         return None
     if not blocks:
         return None
+    if not structured and len(blocks) == 1:
+        register = streams.register(blocks[0])
+        if register:
+            return _finish(register, raw, choices, item)
     tableset = [(b,meanings.roles(b.header)) for b in blocks if structured or not _lookup(b)]
     # A dispute notice can support a warning without establishing either
     # the amount in dispute or a relationship to any other document.
