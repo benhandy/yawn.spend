@@ -39,3 +39,12 @@ class DocumentNotices(TestCase):
             view = review([raw])[0]
             self.assertEqual(view['trust']['dispute'],'disputed',view)
             self.assertFalse(view['trust']['checkedBalance'])
+
+    def test_summary_warning_survives_disagreeing_settlement(self):
+        record = dict(invoice='I1', currency='USD', invoice_dispute_status='Disputed',
+                      charges_subtotal='10', service='Storage', amount='10', amount_due='11')
+        for raw in [json.dumps(record).encode(), (','.join(record)+'\n'+','.join(record.values())).encode()]:
+            view = review([raw])[0]
+            self.assertFalse(view['trust']['checkedBalance'])
+            self.assertEqual(view['trust']['dispute'],'disputed')
+            self.assertNotIn('due',view)

@@ -7,6 +7,13 @@ YES = {'yes', 'true', 'disputed'}
 NO = {'no', 'false', 'undisputed'}
 
 
+def _flags(labels):
+    # A summary-level annotation can support a document warning, but
+    # must never be broadcast as a status on every line.
+    return [i for i,(label,role) in enumerate(zip(labels,meanings.roles(tuple(labels))))
+            if role in FLAGS or meanings._name(label) == 'invoicedisputestatus']
+
+
 def _status(values):
     flags = {str(v).strip().lower() for v in values}
     if flags & YES:
@@ -16,8 +23,8 @@ def _status(values):
 
 def _nested(value):
     if isinstance(value, dict):
-        roles = meanings.roles(tuple(value))
-        yield _status(v for k,v in zip(roles,value.values()) if k in FLAGS)
+        values = tuple(value.values())
+        yield _status(values[i] for i in _flags(value))
         for child in value.values():
             if isinstance(child, (dict,list)):
                 yield from _nested(child)
@@ -45,11 +52,9 @@ def _rows(sheets):
                     yield _status(values)
                     continue
             if any('disput' in c.lower() for c in row):
-                roles = meanings.roles(tuple(row))
-                if FLAGS.intersection(roles):
-                    positions = [j for j,r in enumerate(roles) if r in FLAGS]
-                    continue
-
+                flags = _flags(row)
+                if flags:
+                    positions = flags
 
 
 def _structured(raw):
