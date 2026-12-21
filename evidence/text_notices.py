@@ -143,6 +143,7 @@ _NONCURRENT = re.compile(
     r"for disputed|disputed charges are|disputed amounts are|include disputed|report disputed|"
     r"was|were|past|former|previous(?:ly)?|prior|last month|history|historical|in the past|"
     r"resolved|settled|closed|withdrawn|rejected|dismissed|cancelled dispute|"
+    r"nothing (?:else )?(?:remains |is )?(?:in dispute|disputed|contested)|"
     r"no|none|false|isn.t|aren.t|doesn.t|don.t|hasn.t|haven.t|without)\b")
 _EVENTS = {
     'pending_credit': (r'credit(?: note)?s?.{0,30}\b(?:pending|awaiting|unapplied)|pending credits?',
