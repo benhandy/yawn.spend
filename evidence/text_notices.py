@@ -116,7 +116,8 @@ _CLEAR = re.compile(
 _NONCURRENT = re.compile(
     r"\b(?:if|when|should|could|may|might|would|can|example|sample|hypothetical|"
     r"policy|terms|instructions?|how to|for help|any disputed|all disputed|please|must|right to|never|no longer|not|"
-    r"was|were|past|former|previous(?:ly)?|prior|last month|history|historical|"
+    r"for disputed|disputed charges are|disputed amounts are|include disputed|report disputed|"
+    r"was|were|past|former|previous(?:ly)?|prior|last month|history|historical|in the past|"
     r"resolved|settled|closed|withdrawn|rejected|dismissed|cancelled dispute|"
     r"no|none|false|isn.t|aren.t|doesn.t|don.t|hasn.t|haven.t|without)\b")
 _EVENTS = {
@@ -146,7 +147,33 @@ _EVENTS = {
 _EVENTS = {kind: (re.compile(r'\b(?:'+pattern+r')\b'), note) for kind,(pattern,note) in _EVENTS.items()}
 
 
+# A column name describes the records that follow. It cannot establish the
+# value of the field. Structured readers retain ownership of row-level flags.
+_COLUMN = re.compile(
+    r'^(?:is )?(?:disputed|contested|undisputed|disputed amount|disputed charges?|'
+    r'dispute(?: status| flag)?|pending credit|unapplied payment|duplicate invoice)$')
+_PAIR = re.compile(
+    r'^(?:invoice )?(?:dispute(?: status)?|is disputed|disputed|status|flag|disputed amount)$')
+
+
+def _heading(text):
+    cells = [cell.strip(' "\'').lower().replace('_', ' ') for cell in
+             re.split(r'[,;|\t]| {2,}', text) if cell.strip()]
+    if len(cells) < 2 or not any(_COLUMN.fullmatch(c) for c in cells):
+        return False
+    if len(cells) == 2 and _PAIR.fullmatch(cells[0]):
+        if cells[0] == 'disputed amount' and re.fullmatch(r'[0-9]+(?:[.,][0-9]+)?', cells[1]):
+            return False
+        return cells[1] not in ('yes','true','no','false','disputed','undisputed','open','active','pending')
+    if any(c in ('amount','currency','invoice','invoice id','line id','service','customer','item',
+                  'description','status','balance','flag') for c in cells):
+        return True
+    return not any(re.fullmatch(r'[0-9]+(?:[.,][0-9]+)?', c) for c in cells)
+
+
 def signals(text):
+    if text.strip().lower() in ('disputed','undisputed','contested','uncontested') or _heading(text):
+        return
     for part in re.split(r'(?<!\d)\.(?=\s|$)|[;!]|\b(?:but|however)\b', text.casefold()):
         if not part.strip() or '?' in part:
             continue
@@ -159,6 +186,9 @@ def signals(text):
         # as negation of the warning, or infer any payment amount.
         context = words.replace('not applied', 'unapplied').replace('not resolved', 'unresolved')
         if _NONCURRENT.search(context):
+            continue
+        if (re.fullmatch(r'disputed (?:charges?|amounts?|items?|invoices?)', words)
+                or re.fullmatch(r'disputed (?:amount|charges?) (?:[a-z]{3} )?0(?: 0+)?', words)):
             continue
         if _DISPUTED.search(context):
             yield 'dispute', 'A dispute is reported. Confirm what it covers with the issuer.'
