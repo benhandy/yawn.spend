@@ -16,6 +16,7 @@ _LOCATION = re.compile(
     r'Sheet [0-9]+ · [A-Z]{1,3}[0-9]+|Line [0-9]+ · [0-9]+–[0-9]+|'
     r'Record [0-9]+ · [A-Z]{1,3} · line [0-9]+|'
     r'Record [0-9]+(?: · (?:Field|Item|Key) [0-9]+)+')
+_REMITTANCE_LOCATION = re.compile(r'Remittance · Record [0-9]+ · [A-Z]{1,3} · line [0-9]+')
 _DEDUCTION = re.compile(
     r'(?:(?:less|minus|deduct|subtract)?(?:service|invoice|promotional|promo)?credits?'
     r'(?:applied|deducted|subtracted)|(?:less|minus|deduct|subtract)(?:service|invoice)?credits?)')
@@ -32,7 +33,8 @@ def _collect(rows, style):
         require(isinstance(row, (list, tuple)) and len(row) == 5 and all(isinstance(v, str) for v in row),
                 'Reopen the original file to review these entries.')
         role, loc, raw, label, ref = row
-        require(_LOCATION.fullmatch(loc) and loc not in seen, 'Check overlapping or unreadable source locations.')
+        readable = _LOCATION.fullmatch(loc) or (role == 'receipt' and _REMITTANCE_LOCATION.fullmatch(loc))
+        require(readable and loc not in seen, 'Check overlapping or unreadable source locations.')
         seen.add(loc)
         require(not ref or role in ('item', 'receipt'), f'{loc}. Check the invoice reference.')
         require(not extension or role == ('rate' if len(extension)==1 else 'item'),
