@@ -30,6 +30,7 @@ async function close(p) {
   await p.context().close();
 }
 async function inspect(p,name) {
+  await p.waitForLoadState("load");
   for(const width of [320,390,768,1280,1920,1440]) {
     await p.setViewportSize({width,height:900});
     await p.evaluate(()=>document.fonts.ready);

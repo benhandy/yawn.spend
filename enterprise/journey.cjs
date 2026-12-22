@@ -31,6 +31,7 @@ async function startServer() {
     const goto = route => page.goto(base+route);
     const logout = () => click('form[action="/logout/"] button');
     const check = async name => {
+      await page.waitForLoadState("load");
       for (const width of [320,390,768,1280,1920,1440]) {
         await page.setViewportSize({width,height:900});
         await page.evaluate(()=>document.fonts.ready);
