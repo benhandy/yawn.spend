@@ -37,10 +37,20 @@ def main():
         raise RuntimeError
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
     from pilot import finance
+    raw = sys.stdin.buffer.read(finance.MAX_BYTES + 1)
     try:
-        data = finance.parse(sys.stdin.buffer.read(finance.MAX_BYTES + 1), sys.argv[1])
+        data = finance.parse(raw, sys.argv[1])
         print(json.dumps({"data": data}))
     except finance.Hold as error:
+        if "Duplicate charge." in str(error):
+            from enterprise import duplicates
+            try:
+                case = duplicates.inspect(raw, sys.argv[1])
+            except (ValueError, IndexError):
+                case = None
+            if case:
+                print(json.dumps({"repeat": case}))
+                return
         print(json.dumps({"hold": str(error)}))
 
 

@@ -8,3 +8,5 @@ select:focus-visible {outline:3px solid;outline-offset:3px}
 .recent a {display:inline-block;padding:4px 0;font-variant-numeric:tabular-nums}
 #history,#compare {scroll-margin-top:32px}
 .recipient {min-width:0;max-width:100%;overflow-wrap:anywhere}
+#repair select, #repair input[type=file] {max-width:100%;min-width:0}
+#repair {margin-top:24px}

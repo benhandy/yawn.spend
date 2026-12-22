@@ -1,0 +1,115 @@
+from datetime import timedelta
+from uuid import uuid4
+
+from django.conf import settings
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.utils import timezone
+from django.db import transaction
+
+from pilot import finance, store
+from . import duplicates, jobs, parser
+from .test_ops import Rehearsal
+
+
+def raw(name):
+    return (settings.ROOT / "evaluation/duplicates" / (name + ".csv")).read_bytes()
+
+
+class Correction(Rehearsal):
+    def setUp(self):
+        super().setUp()
+        self.member = self.owner("First")
+        self.client = self.signed_in(self.member)
+        self.baseline = store.save(self.member, 0, finance.parse(raw("baseline"), "csv"))
+        self.source = jobs.enqueue(self.member, 1, raw("ambiguous"), "csv")
+        jobs.work_once()
+        self.url = f"/imports/{self.source.pk}/"
+
+    def attempt(self, decision, data):
+        child = jobs.enqueue(self.member, 1, data, "csv", request_id=str(uuid4()),
+                             repair=(str(self.source.pk), decision))
+        jobs.work_once()
+        return jobs.lookup(self.member, child.pk)
+
+    def test_decisions_cannot_override_checked_data(self):
+        self.assertContains(self.client.get(self.url), "One charge or two?")
+        held = jobs.lookup(self.member, self.source.pk)
+        self.assertNotIn(b"Pine", bytes(held.payload))
+        with self.assertRaises(store.Conflict):
+            jobs.accept(self.member, held.pk)
+        for decision, data in [
+            ("single", raw("consolidated")), ("separate", raw("corrected")),
+            ("separate", raw("wrong-total")), ("single", raw("ambiguous")),
+            ("single", raw("corrected").split(b",Total")[0]),
+            ("single", raw("corrected").replace(b"Bay", b"Other")),
+            ("single", raw("corrected").replace(b"USD", b"GBP")),
+            ("single", raw("corrected").replace(b"10.00", b"10.000000000001", 1)
+             .replace(b"32.25", b"32.250000000001")),
+        ]:
+            with self.subTest(data=data, choice=decision):
+                job = self.attempt(decision, data)
+                self.assertEqual(job.state, "held")
+                self.assertFalse(job.payload)
+                with self.assertRaises(store.Conflict):
+                    jobs.accept(self.member, job.pk)
+        self.assertEqual(store.history(self.member), [self.baseline])
+
+    def test_reordered_corrected_source_and_no_silent_provenance_loss(self):
+        lines = raw("corrected").splitlines()
+        lines[1], lines[2] = lines[2], lines[1]
+        data = b"\n".join(lines)
+        job = self.attempt("single", data)
+        other = self.attempt("separate", raw("consolidated"))
+        revision = jobs.accept(self.member, job.pk)
+        self.assertEqual(revision.data["resolution"]["row"], 2)
+        self.assertEqual(revision.data["total"], "32.25")
+        with self.assertRaises(store.Conflict):
+            jobs.accept(self.member, other.pk)
+        repeat = jobs.enqueue(self.member, 2, data, "csv")
+        jobs.work_once()
+        self.assertEqual(jobs.lookup(self.member, repeat.pk).state, "duplicate")
+        self.assertEqual(store.history(self.member)[0].pk, revision.pk)
+        self.assertNotContains(self.client.get(self.url), "Check new export")
+
+    def test_separate_and_bounded(self):
+        self.assertEqual(self.signed_in(self.owner("Other")).get(self.url).status_code, 409)
+        token = self.client.get(self.url).context["token"]
+        fields = dict(token=token, file=SimpleUploadedFile("new.csv", raw("consolidated")),
+                      decision="separate")
+        self.assertEqual(self.client.post("/preview/", fields).status_code, 422)
+        fields["file"].seek(0)
+        pending = self.client.post("/preview/", fields | {"confirmed": "yes"})
+        jobs.work_once()
+        preview = self.client.get(pending.url)
+        self.assertContains(preview, "44.50")
+        self.assertContains(preview, "two separate charges")
+        self.client.post("/save/", {"token": preview.context["token"], "scope": "yes"})
+        home = self.client.get("/")
+        self.assertEqual(home.context["result"]["change"], "+4.50")
+        brief = self.client.get(home.context["brief_url"]).content.decode()
+        self.assertIn("two separate charges combined at source", brief)
+        self.assertNotIn("Pine", brief)
+
+    def test_expiry_between_submit_and_publish(self):
+        job = jobs.enqueue(self.member, 1, raw("corrected"), "csv", repair=(self.source.pk, "single"))
+        self.source.created = timezone.now() - timedelta(minutes=16)
+        with transaction.atomic():
+            store._workspace(self.member, write=True)
+            self.source.save(update_fields=["created"])
+        jobs.work_once()
+        self.assertEqual(jobs.lookup(self.member, job.pk).state, "held")
+        self.assertEqual(self.client.get(self.url).status_code, 409)
+
+    def test_ambiguous_controls_and_precision(self):
+        for content in [raw("ambiguous") + b",Total,99.00,USD\n",
+                        raw("ambiguous").replace(b"12.25", b"0"),
+                        raw("ambiguous") + b"2025-01-05,Pine,12.25,USD\n"]:
+            with self.assertRaises(finance.Hold) as error:
+                parser.parse(content, "csv")
+            self.assertNotIsInstance(error.exception, duplicates.Repeated)
+        with self.assertRaises(duplicates.Repeated) as held:
+            parser.parse(raw("ambiguous").replace(b"12.25", b"0.000000000001"), "csv")
+        data = finance.parse(raw("consolidated").replace(b"24.50", b"0.000000000002")
+                             .replace(b"44.50", b"20.000000000002"), "csv")
+        duplicates.verify(data, held.exception.case, "separate")
+        self.assertEqual(data["total"], "20.000000000002")

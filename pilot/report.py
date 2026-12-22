@@ -10,6 +10,12 @@ def render_brief(revisions, review):
                  else "reported charges only, no printed total")
         lines += [f"{i}. {p['start']} to {p['end']}  ·  {p['format']}  ·  revision {revision.version}",
                   f"   {unit} {p['total']}  ·  {check}"]
+        if source := p.get("resolution"):
+            decision = ("one repeated posting" if source["choice"] == "single"
+                        else "two separate charges combined at source")
+            lines += [f"   Owner reported {decision}.",
+                      f"   Prior {source['format']} rows {source['first']} and {source['second']}"
+                      f" → current row {source['row']}. Posting identities unverified."]
     comparing = len(revisions) == 2
     lines += ["", f"Net change   {unit} {review['change']}" if comparing
               else "One period cannot show a change.", "",

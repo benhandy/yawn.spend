@@ -32,7 +32,14 @@
       <h1>{% if job.state == 'held' %}Check the source.{% elif job.state == 'canceled' %}Import canceled.{% else %}Import stopped.{% endif %}</h1>
       <p class="lead" role="alert">{{ job.message }}</p>
       <p>Saved periods are unchanged.</p>
-      <a href="/#upload" class="primary">Try another export</a>
+      {% if retry %}
+        <a href="/imports/{{ job.source_job }}/" class="primary">Return to source check</a>
+      {% elif job.source_job %}
+        <p>The original check is no longer current. Start again with the original file.</p>
+        <a href="/#upload">Return to imports</a>
+      {% else %}
+        <a href="/#upload" class="primary">Try another export</a>
+      {% endif %}
     {% endif %}
   </div>
   <div class="sheet">

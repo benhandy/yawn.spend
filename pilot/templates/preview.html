@@ -7,6 +7,7 @@
       <h1>{{ candidate.currency }} {{ candidate.total }} in charges</h1>
       <p class="lead">{{ candidate.start }}{% if candidate.start != candidate.end %} to {{ candidate.end }}{% endif %}</p>
       {% include "status.html" with p=candidate %}
+      {% if candidate.resolution %}<p class="notice">The export matches your source decision. All other charges are unchanged. Check the row references in Source evidence before saving.</p>{% endif %}
       {% if recurring %}<p class="note">Confirm within 15 minutes of upload.</p>{% endif %}
       {% if duplicate %}
         <p role="status">This export is already saved. No new revision was created.</p>

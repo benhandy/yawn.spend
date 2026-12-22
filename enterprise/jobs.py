@@ -16,7 +16,7 @@ from django.http import Http404
 
 from pilot import finance, store
 from .models import ImportJob, Membership
-from . import ops
+from . import duplicates, ops
 
 TTL = timedelta(minutes=15)
 LEASE = timedelta(seconds=30)
@@ -73,7 +73,7 @@ def _one(rows, pk):
 
 
 @transaction.atomic
-def enqueue(member, generation, raw, extension, *, request_id=None):
+def enqueue(member, generation, raw, extension, *, request_id=None, repair=None):
     workspace, rows = _scoped(member)
     if ops.paused():
         raise finance.Hold(PAUSED)
@@ -85,10 +85,18 @@ def enqueue(member, generation, raw, extension, *, request_id=None):
         raise finance.Hold("Choose a file of at most 1,000,000 bytes.")
     # The form's server-generated, session-signed UUID fences double clicks.
     # Never return the preview of a different file submitted from a stale tab.
+    parent = choice = None
+    if repair:
+        parent, choice = repair
+        case = repeat_case(_one(rows, parent), workspace.generation)
+        if choice not in duplicates.CHOICES or not case:
+            raise store.Conflict
+        parent = UUID(str(parent))
     if request_id:
         existing = rows.filter(pk=request_id).first()
         if existing:
-            if existing.state in ("queued", "running") and existing.extension == extension:
+            if (existing.state in ("queued", "running") and existing.extension == extension
+                    and (existing.source_job, existing.source_choice) == (parent, choice)):
                 try:
                     if _open(existing, "raw") == raw:
                         return existing
@@ -104,6 +112,7 @@ def enqueue(member, generation, raw, extension, *, request_id=None):
                     generation=generation, extension=extension)
     if request_id:
         job.pk = UUID(request_id)
+    job.source_job, job.source_choice = parent, choice
     job.payload = _cipher().encrypt(_prefix(job, "raw") + raw)
     job.save(force_insert=True)
     ops.audit(member, "import.queued")
@@ -119,6 +128,23 @@ def lookup(member, pk):
 def recent(member):
     active_first = Case(When(state__in=ACTIVE, then=0), default=1)
     return list(_scoped(member)[1].defer("payload").order_by(active_first, "-created")[:10])
+
+
+def repeat_case(job, generation):
+    if job.state != "held" or job.generation != generation or not job.payload:
+        return None
+    try:
+        return json.loads(_open(job, "repeat"))
+    except (InvalidToken, OSError):
+        raise finance.Hold(FAILED) from None
+
+
+def retry_case(member, job):
+    try:
+        parent = lookup(member, job.source_job)
+    except store.Conflict:
+        return None
+    return repeat_case(parent, job.generation)
 
 
 def _result(job):
@@ -152,7 +178,10 @@ def accept(member, pk):
             raise store.Conflict from None
     if ops.paused():
         raise finance.Hold(PAUSED)
-    revision = store.save(member, job.generation, _result(job))
+    data = _result(job)
+    revision = store.save(member, job.generation, data)
+    if "resolution" in data:
+        ops.audit(member, "repeat." + data["resolution"]["choice"])
     job.revision_id = revision.pk
     _finish(job, "accepted")
     return revision
@@ -199,8 +228,11 @@ def _publish(member, claim, data, hold):
         return
     if ops.paused():
         _finish(job, "canceled", PAUSED)
+    elif isinstance(hold, duplicates.Repeated) and not job.source_job:
+        sealed = _cipher().encrypt(_prefix(job, "repeat") + json.dumps(hold.case).encode())
+        _finish(job, "held", str(hold), payload=sealed)
     elif hold:
-        _finish(job, "held", hold)
+        _finish(job, "held", str(hold))
     elif data is None:
         if job.attempts < ATTEMPTS:
             _finish(job, "queued", payload=job.payload)
@@ -208,8 +240,13 @@ def _publish(member, claim, data, hold):
             _finish(job, "failed", FAILED)
     else:
         try:
+            if job.source_job:
+                case = retry_case(member, job)
+                if not case:
+                    raise finance.Hold("Source check expired. Start again with the original export.")
+                duplicates.verify(data, case, job.source_choice)
             match = validate(data, store.history(member))
-            if match and match.data == data:
+            if match and duplicates.unchanged(match.data, data):
                 job.revision_id = match.pk
                 _finish(job, "duplicate")
                 return
@@ -239,7 +276,7 @@ def work_once():
             try:
                 data = _parse(claim)
             except finance.Hold as error:
-                hold = str(error)
+                hold = error
             except (InvalidToken, OSError, RuntimeError):
                 pass  # Transient process failure. Never log input or parser errors.
             _publish(member, claim, data, hold)
