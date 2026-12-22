@@ -3,6 +3,8 @@ import base64
 import unittest
 
 from opportunities.onboard import preview
+from test_progressive import xml_rows
+from test_tables import workbook
 
 
 BILL = b"""Invoice number,FJ-80
@@ -171,6 +173,20 @@ class InvoiceEvidenceRecovery(unittest.TestCase):
         removed = request(raw, verified)
         self.assertEqual(removed['mapping']['remittance']['status'], 'needed')
         self.assertFalse(removed['ready'])
+
+    def test_detached_remittance_cannot_bind_unscoped_worksheet(self):
+        charges = b'Invoice number,FJ-80\nCurrency,USD\nService,Line amount\nCompute,100\nInvoice total,100'
+        summary = b'Payment applied,30\nReceipt ID,R-11\nAmount due,70'
+        raw = workbook(xml_rows(summary), extra={
+            'xl/worksheets/sheet2.xml': f'<worksheet><sheetData>{xml_rows(charges)}</sheetData></worksheet>'
+        })
+        out = begin(raw)
+        while out['mapping']['stage'] == 'teach' and not out['mapping'].get('remittance', {}).get('enter'):
+            out = request(raw, out, move=[0])
+        self.assertTrue(out['mapping']['remittance']['enter'])
+        held = request(raw, out, move=[2], proof=REGISTER)
+        self.assertFalse(held['trust']['checkedBalance'])
+        self.assertIn('single invoice sheet', held['mapping']['reason'])
 
     def test_recovered_credit_preserves_the_printed_sign(self):
         for credit in (b'5', b'-5'):

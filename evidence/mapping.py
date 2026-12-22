@@ -286,13 +286,17 @@ def _step(model, raw, rows, path, move, disputed, plan=None, *,
         if external:
             sheet_rows = {r[1].split(' · ', 1)[0] for r in rows
                           if r[0] in MONEY | {'invoice', 'currency', 'qty'} and r[1].startswith('Sheet ')}
-            if not plan and len(sheet_rows) > 1:
-                return stop('Get a single invoice sheet with its currency, charges and applied payment shown together.',
+            if detached_reference and detached_reference.source.startswith('Sheet '):
+                sheet_rows.add(detached_reference.source.split(' · ', 1)[0])
+            if len(sheet_rows) > 1:
+                return stop('Get a single invoice sheet with its invoice number, currency, charges and payment shown together.',
                             payments[0])
             target = _payment_target(rows, payments[0], invoice[0], ids('currency')[0], style, detached_reference)
             reason = _attach_receipt(model, rows, amounts, payments[0], target, attachment, match, binding)
             if reason:
                 return stop(reason, payments[0])
+        elif detached_reference is not None:
+            return stop('Get one positive invoice payment with a final invoice total and amount due.')
         elif attachment is not None:
             return stop('Remove the separate remittance to continue with the payment evidence on this bill.')
         try:
