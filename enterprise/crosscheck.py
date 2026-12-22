@@ -8,7 +8,7 @@ from django.views.decorators.http import require_http_methods
 
 from pilot import finance, store
 from pilot.views import _context
-from . import ops, periods
+from . import governance, ops, periods
 
 
 def mismatch(fields, leaders, data):
@@ -44,7 +44,7 @@ def check(request, earlier, later):
     error = ""
     if request.method == "POST":
         error = mismatch(request.POST, leaders, data) if leaders else "Review this pair manually."
-    context.update(pair=pair, periods=data, leaders=leaders,
+    context.update(export_allowed=governance.may_export(member), pair=pair, periods=data, leaders=leaders,
                    names=sorted(d["provider"] for d in drivers),
                    answer=request.POST, error=error,
                    matched=result if request.method == "POST" and not error else None)

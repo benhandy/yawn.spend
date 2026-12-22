@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% block title %}{% if closing %}Close local account{% else %}Records and permissions{% endif %}{% endblock %}
+{% block content %}
+<div class="spread">
+  {% if closing %}
+    <div>
+      <p class="label recipient">{{ user.username }}</p>
+      <h1>Close this account?</h1>
+      <p class="lead">You have {{ count }} workspace seat{{ count|pluralize }}. Closing your local account disables sign-in across all businesses.</p>
+      <div class="actions"><a href="/choose/">Keep my account</a></div>
+    </div>
+    <div class="sheet">
+      {% if owns %}
+        <h2>Transfer ownership first</h2>
+        <p>Open each business you own. In Team, transfer ownership to a reviewer before returning here.</p>
+        <div class="actions"><a href="/choose/">Review workspaces →</a></div>
+      {% else %}
+        <h2>Before you leave</h2>
+        <p>Your reviewer seats and current invitations will be removed. Other sessions lose access on their next request. Your local address stays reserved, and activity history, billing data and downloads remain.</p>
+        <form id="closure" method="post">
+          {% csrf_token %}
+          <label>Current password<input type="password" name="password" required autocomplete="current-password"></label>
+          <label class="check"><input type="checkbox" name="confirm" value="yes" required>Close my account across every workspace. I understand I cannot reopen it here.</label>
+          <div class="actions"><button class="primary">Close local account</button></div>
+        </form>
+      {% endif %}
+    </div>
+  {% else %}
+    <div>
+      <p class="label">{{ business }} · Workspace {{ workspace.pk }}</p>
+      <h1>Who can take a copy?</h1>
+      <p class="lead">All reviewers can read saved evidence. You choose who can download briefs.</p>
+      <p>Changing access applies to the next download. It cannot recall previous copies or prevent someone copying what they can read.</p>
+      <div class="actions"><a href="/team/">Manage seats</a><a href="/access/">Review access and activity</a></div>
+    </div>
+    <div class="sheet" id="reviews">
+      <h2>Brief downloads</h2>
+      <p class="note">Owners can always download. New reviewers invited through Team start with downloads allowed.</p>
+      {% for seat in reviewers %}
+        <form method="post" class="sheet">
+          {% csrf_token %}
+          <input type="hidden" name="workspace" value="{{ workspace.pk }}">
+          <input type="hidden" name="membership" value="{{ seat.pk }}">
+          <p class="recipient">{{ seat.user.username }} · {% if seat.can_export %}Allowed{% else %}Blocked{% endif %}</p>
+          <div class="actions">
+            {% if seat.can_export %}
+              <button name="action" value="block" aria-label="Block downloads for {{ seat.user.username }}">Block downloads</button>
+            {% else %}
+              <button name="action" value="allow" aria-label="Allow downloads for {{ seat.user.username }}">Allow downloads</button>
+            {% endif %}
+          </div>
+        </form>
+      {% empty %}
+        <p>You are the only member. Invite a reviewer in Team to share saved evidence.</p>
+      {% endfor %}
+    </div>
+  {% endif %}
+</div>
+{% if not closing %}
+  <div class="spread records">
+    <section class="sheet">
+      <h2>Take your billing records</h2>
+      <p>Download the current revisions as JSON. The file includes provider aliases, exact amounts, source references and follow-up records. A referenced revision may have been replaced.</p>
+      <p class="note">Keep the file private. It excludes original uploads, failed attempts, identities and the activity log. Later deletion cannot remove this copy.</p>
+      <div class="actions"><a id="portability" class="primary" href="/governance/records/?workspace={{ workspace.pk }}&amp;generation={{ workspace.generation }}">Download records ↓</a></div>
+    </section>
+    <section class="sheet">
+      <h2>Retention review</h2>
+      <p>{% if due %}Review due since {{ workspace.review_due|date:"Y-m-d" }}.{% elif workspace.review_due %}Next review on {{ workspace.review_due|date:"Y-m-d" }}.{% else %}No review date set.{% endif %} Accepted bills stay until you replace or delete them.</p>
+      <p class="note">This is an in-app reminder in UTC. Recording a review starts a new interval today. No automatic deletion or email.</p>
+      <form id="retention" method="post">
+        {% csrf_token %}
+        <input type="hidden" name="workspace" value="{{ workspace.pk }}">
+        <label>Review again in
+          <select name="days">
+            <option value="0">No reminder</option>
+            {% for days in intervals %}<option value="{{ days }}"{% if workspace.review_days == days %} selected{% endif %}>{{ days }} days</option>{% endfor %}
+          </select>
+        </label>
+        <div class="actions"><button class="primary" name="action" value="review">Record review</button><a href="/delete/">Check deletion options</a></div>
+      </form>
+    </section>
+  </div>
+{% endif %}
+{% endblock %}

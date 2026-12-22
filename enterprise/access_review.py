@@ -16,6 +16,8 @@ from .models import Audit, ImportJob, Membership, Revision
 LIMIT = 50
 # Never pass through unknown action text or the external deletion ledger reference.
 ACTIONS = {
+    "export.blocked", "export.allowed", "records.exported", "retention.reviewed",
+    "account.closed", "directory.provisioned", "directory.removed", "repeat.groups",
     "repeat.single", "repeat.separate",
     "workspace.created", "reviewer.invited", "invitation.cancelled", "reviewer.joined",
     "reviewer.removed", "ownership.transferred", "review.read", "preview.read",

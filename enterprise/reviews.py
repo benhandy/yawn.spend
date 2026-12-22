@@ -5,7 +5,9 @@ from uuid import uuid4
 from django.conf import settings
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
-from django.db import DatabaseError
+from django.core.exceptions import PermissionDenied
+from django.utils import timezone
+from django.db import DatabaseError, transaction
 from django.http import FileResponse, Http404, HttpResponse
 from django.shortcuts import redirect, render
 from django.views.decorators.http import require_GET, require_http_methods
@@ -13,7 +15,7 @@ from django.views.decorators.http import require_GET, require_http_methods
 from pilot import finance, store
 from pilot.report import render_brief
 from pilot.views import _context, _owner, _issue, _read, _revision_ids
-from . import jobs, ops, periods, retention
+from . import governance, jobs, ops, periods, retention
 
 
 def show(request, member, pk=None, *, error="", status=200):
@@ -23,6 +25,8 @@ def show(request, member, pk=None, *, error="", status=200):
     context = _context(member, history)
     owner = context["owner"]
     context.update(
+        export_blocked=not governance.may_export(member),
+        review_due=owner and member.workspace.review_due and member.workspace.review_due <= timezone.now().date(),
         paused=ops.paused(), recurring=True, third=member.workspace.name != "Birch Works",
         periods=data, result=finance.review(*data) if data else None,
         earlier=selected[0] if len(selected) == 2 else None,
@@ -50,8 +54,13 @@ def workspace(request, pk=None):
 
 @login_required
 @require_GET
+@transaction.atomic
 def brief(request, pk=None):
     member = store.member(request.user, request.session)
+    from .models import Workspace
+    Workspace.objects.select_for_update().get(pk=member.workspace_id)
+    if not governance.may_export(member):
+        raise PermissionDenied
     history = store.history(member)
     if not history:
         raise Http404

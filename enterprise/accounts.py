@@ -85,6 +85,8 @@ def _record(member, action):
 @transaction.atomic
 def choose(request):
     user = request.user
+    if request.POST.get("action") in ("create", "join"):
+        user = get_object_or_404(User.objects.select_for_update(no_key=True), pk=user.pk, is_active=True)
     memberships = Membership.objects.filter(user=user).select_related("workspace")
     invitations = _pending().filter(email=user.username).select_related("workspace")
     action = request.POST.get("action")
