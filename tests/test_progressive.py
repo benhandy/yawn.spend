@@ -135,6 +135,18 @@ class ProgressiveReview(unittest.TestCase):
         # must never be replaced by the printed amounts on that same bill.
         self.assertFalse(confirm(raw)['trust']['checkedBalance'])
 
+    def test_adjacent_controls_cannot_borrow_a_priced_column(self):
+        raw = (BILL.replace(b'Service,Line amount\nCompute,65',
+                            b'Service,Quantity,Unit price,Line amount\nCompute,1,65,65')
+               .replace(b'Service,Line amount\nStorage,35',
+                        b'Service,Quantity,Unit price,Line amount\nStorage,1,35,35')
+               .replace(b'\n\nInvoice total,100', b'\nInvoice total,,100'))
+        result = confirm(raw)
+        self.assertFalse(result['trust']['checkedBalance'])
+        self.assertEqual(result['mapping']['stage'], 'hold')
+        detached = raw.replace(b'\nInvoice total,,100', b'\n\nInvoice total,,100')
+        self.assertEqual(confirm(detached)['due'], '100')
+
     def test_choices_are_bound_and_server_generated(self):
         current = enter(BILL)
         change = BILL.replace(b'Compute,65', b'Compute,64')

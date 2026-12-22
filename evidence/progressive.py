@@ -279,12 +279,6 @@ class Statement(teach.Statement):
                 return self.emit(reference, 'context', first.text)
         return super().consume(row)
 
-    def detached_control(self, row, role):
-        return (role in {'subtotal', 'total', 'due', 'tax', 'credit', 'discount'}
-                and row.keys() != set(self.active['fields'].values())
-                and _numeric(list(row.values())[1])) or super().detached_control(row, role)
-
-
 class Review:
     def __init__(self, pages):
         self.pages = pages

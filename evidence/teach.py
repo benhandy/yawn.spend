@@ -405,7 +405,7 @@ class Statement:
                 # A control printed under a unit rate cannot become a line amount.
                 index=list(row)[1]
                 if not self.active['horizontal'] and index in (self.active['fields']['qty'],self.active['fields']['rate']):
-                    require(self.active['records'] and self.detached_control(row, role),_STOP)
+                    require(self.active['records'] and self._detached(first),_STOP)
             return self.pair(first,rest[0],role)
         if not rest and (grid._NAME(label) in grid._TITLES or _SECTION.fullmatch(label)
                          or re.fullmatch(r'Sheet [0-9]+',first.source) and
@@ -463,9 +463,6 @@ class Statement:
             return
         require(self.active is not None,_STOP)
         self.service(row)
-
-    def detached_control(self,row,role):
-        return self._detached(next(iter(row.values())))
 
     def _detached(self,first):
         """A separate summary must start after a physical break, not in a priced row."""
