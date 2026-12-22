@@ -198,6 +198,16 @@ class Teaching(unittest.TestCase):
             self.assertFalse(mixed['trust']['checkedBalance'])
             self.assertTrue(mixed.get('mapping',mixed.get('inspectOffer',{}))['disputed'])
 
+    def test_unresolved_dispute_language_is_a_question(self):
+        raw=SIMPLE+b'\nAsk accounting about the dispute process.'
+        offer=view(raw)['inspectOffer']
+        self.assertTrue(offer['checkNotice'])
+        self.assertFalse(offer['disputed'])
+        m=view(raw,offer)['mapping']
+        self.assertTrue(m['checkNotice'])
+        self.assertFalse(m['disputed'])
+        self.blocked(raw)
+
     def test_layout_is_a_hint_only(self):
         a,b = [teach((EXAMPLES/name).read_bytes())['mapping'] for name in ('bridge.csv','changed.csv')]
         self.assertEqual(a['shape'],b['shape'])

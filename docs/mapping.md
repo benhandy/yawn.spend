@@ -68,3 +68,7 @@ bash scripts/verify.sh
 ```
 
 The full verification runs against a Git archive of the current commit. Browser coverage includes touch, keyboard, four widths, correction, reversibility, session reset, a separate tab and interruption. The examples and assertions are synthetic and do not predict accuracy on customer documents.
+
+### When dispute wording is unclear
+
+An explicit active notice stays visible when reviewing the calculation. If the reader recognizes dispute language but cannot tell its status, it asks you to check the wording with the issuer. A denial or closed notice does not clear other disputes. Unresolved financial notes can still block analysis. A quiet preview cannot certify the absence of disputes.

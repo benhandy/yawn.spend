@@ -248,7 +248,8 @@ export function renderMap(page,v,active,hints) {
   const actions = m.retryReceipt ? button("retryReceipt","Choose another receipt","primary") : checked ? button("openBatch",active?"Update analysis →":"Open analysis →","primary")
     : m.stage==="decimal" ? m.options.map((text,i)=>button("scale"+i,esc(text),"pick")).join("")
     : m.stage==="charges" ? button("whole",m.first===m.last?"Use this line":"Use all "+m.rows.filter(r=>r[0]==="item").length+" lines","primary") : "";
-  const dispute = m.disputed ? '<p id="mapDispute" class="mapWarning">Dispute reported. Confirm its scope before paying.</p>' : "";
+  const dispute = m.disputed ? '<p id="mapDispute" class="mapWarning">Dispute reported. Confirm its scope before paying.</p>' :
+    m.checkNotice ? '<p id="mapDispute" class="mapWarning">Check the dispute wording with the issuer. Its status is unclear.</p>' : "";
   const source = teaching ? lesson(m.lesson,hints) : table ? tables(m,hints) : `
     ${sourceExcerpts(m,invoice)}
     <div id="meaning" aria-live="polite"></div>
@@ -358,7 +359,7 @@ function bindForget(t,index,hints,update) {
 export function bindMap(m,step,back,replace,hints) {
   const heading = document.querySelector(".desk h1");
   heading.tabIndex = -1;
-  heading.setAttribute("aria-describedby",m.disputed ? "explain mapDispute" : "explain");
+  heading.setAttribute("aria-describedby",m.disputed || m.checkNotice ? "explain mapDispute" : "explain");
   heading.focus({preventScroll:true});
   let start;
   function point(i,focus=false) {

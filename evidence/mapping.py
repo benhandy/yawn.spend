@@ -293,12 +293,14 @@ def offer(view, raw, request=None):
             possible = False
     disputed = disputed or has_dispute(rows)
     plan = None
+    uncertain_notice = False
     if eligible and (not possible or any(r[0]=='unknown' for r in rows)
                      or (region and not regions[0]['options'])):
         from . import teach, teach_source
         try:
             pages=teach_source.capture(raw)
-            disputed |= any(teach.warning(c.text) for page in pages for row in page for c in row.values())
+            active, uncertain_notice = teach.alert(pages)
+            disputed |= active
             if pages:
                 plan=teach.Statement(pages).build()
         except (ValueError, ArithmeticError, RecursionError, csv.Error):
@@ -319,12 +321,18 @@ def offer(view, raw, request=None):
         elif possible:
             view['mapOffer'] = dict(stamp=_bind(raw,rows,[]), disputed=disputed,
                                     count=sum(r[0]=='item' for r in rows), held='unknown' in roles)
+        if uncertain_notice and not disputed:
+            for name in ('mapOffer','inspectOffer'):
+                if name in view:
+                    view[name]['checkNotice']=True
         return view
     check(possible and type(request) is dict and request.keys() <= {'path','stamp','move'})
     path = request.get('path')
     check(type(path) is list and len(path)<=(12 if plan else 3) and request.get('stamp')==_bind(raw,rows,path))
     check('move' not in request or type(request['move']) is list)
     model = dict(disputed=disputed,rows=[r[:4] for r in rows])
+    if uncertain_notice and not disputed:
+        model['checkNotice']=True
     if region:
         model.update(tables=regions,context=context)
     result = _step(model,raw,rows,path,request.get('move'),disputed,plan)

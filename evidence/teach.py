@@ -84,6 +84,9 @@ def notice(text):
     subject = r'(?:(?:this|the) )?(?:bill|invoice|statement|charges?|items?|lines?)'
     dispute = rf'(?:(?:the|a|previous|former|billing|prior|original) )?disputes?(?: (?:on|over|about|for) {subject})?'
     closed = r'(?:closed|withdrawn|settled|dismissed|resolved)'
+    if re.fullmatch(rf'(?:the )?(?:customer|client|buyer) (?:has not disputed (?:any |these |the )?'
+                    rf'(?:items?|charges?|invoices?)|(?:has )?(?:withdrawn|withdrew|closed|resolved) {dispute})',value):
+        return 'context'
     if re.fullmatch(rf'(?:billing |invoice )?dispute(?: status)? *[:=-] *(?:none|no|{closed})',value):
         return 'context'
     if re.fullmatch(rf'(?:no (?:active |open |current |outstanding )?{dispute}|'
@@ -112,6 +115,31 @@ def warning(text):
                     r'[1-9][0-9]? days of issue)?|how to dispute',value):
         return False
     return notice(text)!='context'
+
+
+def alert(pages):
+    """Keyword sightings merit review. Only affirmative evidence reports a dispute."""
+    uncertain = False
+    for page in pages:
+        for row in page:
+            for cell in row.values():
+                text=cell.text
+                if not warning(text):
+                    continue
+                uncertain=True
+                if (notice(text)=='dispute' or
+                        re.search(r'\bnew dispute (?:pending|active|open)\.?$',text,re.I)):
+                    return True,False
+                for sentence in re.split(r'[.;!\n]+ +',text):
+                    phrase=' '.join(sentence.casefold().split()).strip(' .')
+                    if notice(phrase)=='dispute' or re.fullmatch(
+                            r'(?:the )?(?:customer|client|buyer|we) (?:currently )?(?:disputes?|contests?) '
+                            r'(?:the |these |this )?(?:charges?|items?|amount|invoice|bill)(?: on invoice [a-z0-9._-]+)?|'
+                            r'(?:new |open |active )?dispute(?: status)? *[:=-]? *(?:yes|active|open|pending)|'
+                            r'(?:an? )?(?:open|active) dispute (?:covers|affects) (?:these|the) charges|'
+                            r'invoice [a-z0-9._-]+ is disputed(?: in writing)?',phrase):
+                        return True,False
+    return False,uncertain
 
 
 def _dispute(text, invoice):

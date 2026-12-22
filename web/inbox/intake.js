@@ -335,21 +335,23 @@ export function intake(files, {page, exit, change, commit, valid, clear, replaci
       const unreadable = !offer?.table && !previous && ["unsupported","invalid"].includes(v.trust.state);
       const separate = !previous && !v.trust.reviewable && sources.some(s=>s.answers.at(-1)?.value==="separate");
       const totalsDiffer = !previous && v.items.some(t=>t.error?.startsWith("Invoice total differs at "));
+      const notice = offer?.disputed ? " A dispute is reported." :
+        offer?.checkNotice ? " Check the dispute wording with the issuer. Its status is unclear." : "";
       const headingText = offer?.teaching ? {
         title: "Help us read this bill.",
         detail: "Tell us what the highlighted entries mean. We’ll check the figures against the bill."
-          + (offer.disputed ? " A dispute is reported." : "")
+          + notice
           + (previous ? " Your previous result is unchanged." : ""),
       } : offer?.table ? {
         title: v.inspectOffer ? "Check the source." : "Where are the charges?",
         detail: (v.inspectOffer ? "We can show the original rows, but can’t safely identify a cost column."
           : "We found " + (offer.count === 1 ? "a table." : offer.count + " tables.") + " Choose the heading for the full cost of each service.")
-          + (offer.disputed ? " A dispute is reported." : "")
+          + notice
           + (previous ? " Your previous result is unchanged." : ""),
       } : offer && !previous ? {title:offer.held?"One entry needs review.":"Check the charges.",
         detail:"We found " + offer.count + (offer.count===1?" possible charge.":" possible charges.") +
           (offer.held?" An unclassified entry could change the total.":" Point to the amounts to check this bill.") +
-          (offer.disputed?" A dispute is reported.":"")}
+          notice}
         : separate ? {...lead,title:"No confirmed balance."}
         : totalsDiffer ? {...lead,title:"Invoice totals disagree."}
         : unreadable ? {...lead,title:"We need a clearer copy."} : lead;
