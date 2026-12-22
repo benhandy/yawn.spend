@@ -40,7 +40,7 @@ jobs:
       - name: Verify public and PostgreSQL business journeys
         run: |
           export PATH="$(pg_config --bindir):$PATH"
-          python3 -m pip install --only-binary=:all: -r enterprise/requirements.txt
+          python3 -m pip install --only-binary=:all: --require-hashes -r enterprise/requirements-3.13.lock -r enterprise/requirements.txt
           bash enterprise/verify.sh
       - name: Rehearse encrypted backup and isolated recovery
         run: |

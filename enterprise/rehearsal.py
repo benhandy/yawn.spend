@@ -5,7 +5,7 @@ from pathlib import Path
 
 from cryptography.fernet import InvalidToken
 
-from .recovery import Outdated, require, snapshot, verify, vault
+from .recovery import Outdated, pg, require, snapshot, verify, vault
 
 
 def run():
@@ -17,6 +17,7 @@ def run():
     from django.contrib.auth.models import User
     from django.contrib.sessions.backends.db import SessionStore
     from django.http import Http404
+    from django.db import connection
     from . import jobs, retention
     from .fixtures import provision
     from .models import Membership, Workspace, Invitation, Audit
@@ -83,20 +84,32 @@ def run():
         else:
             raise RuntimeError("Foreign evidence returned")
 
+    # This cluster was just created by rehearse.sh. Only the encrypted
+    # archives and the separate recovery controls remain available.
+    socket = connection.settings_dict["HOST"]
+    source = str(settings.STATE / "db")
+    connection.close()
+    pg(socket, "pg_ctl", "-D", source, "-m", "fast", "-w", "stop")
+    print("Disposable source stopped")
     try:
-        verify(prior)
-    except Outdated:
-        print("PASS · pre-correction dump restored but blocked by financial reconciliation")
-    else:
-        raise RuntimeError("Pre-correction archive incorrectly passed reconciliation")
+        try:
+            verify(prior)
+        except Outdated:
+            print("PASS · pre-correction dump restored but blocked by financial reconciliation")
+        else:
+            raise RuntimeError("Pre-correction archive incorrectly passed reconciliation")
 
-    # The newer archive includes the deletion. The older requires replay.
-    for reference, needs_replay in ((before, True), (after, False)):
-        result = verify(reference, inspect)
-        require(result["deletion_replay"] == needs_replay, "Unexpected deletion gate decision")
-        print(json.dumps(result))
-        require(result["restore_seconds"] <= 4*3600 and 0 <= result["snapshot_age_seconds"] <= 900,
-                "Proposed local recovery target missed")
+        # The newer archive includes the deletion. The older requires replay.
+        for reference, needs_replay in ((before, True), (after, False)):
+            result = verify(reference, inspect)
+            require(result["deletion_replay"] == needs_replay, "Unexpected deletion gate decision")
+            print(json.dumps(result))
+            require(result["restore_seconds"] <= 4*3600 and 0 <= result["snapshot_age_seconds"] <= 900,
+                    "Proposed local recovery target missed")
+    finally:
+        pg(socket, "pg_ctl", "-D", source, "-l", os.devnull, "-o",
+           f"-k {socket} -h '' -p 5432 -c log_min_error_statement=panic -c log_min_messages=panic",
+           "-w", "start")
     require(brief() == text and not store.history(a), "Source changed during recovery")
     require(Invitation.objects.exists() and User.objects.filter(is_active=True).exists(),
             "Source access changed during rehearsal")
