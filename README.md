@@ -8,6 +8,8 @@
 
 **[Explore the public sample and PostgreSQL workspaces](docs/business.md)** · Local preview with fictional bills, separate business accounts and read-only review.
 
+**[Rehearse the full pilot and follow the next bill](docs/enterprise-release.md)** · Local enterprise setup, source checks, reviewer permissions and recovery.
+
 Run locally with Python 3.10+ and the standard library.
 
 ```sh
