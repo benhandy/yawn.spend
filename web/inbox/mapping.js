@@ -5,7 +5,7 @@ import { $, esc, button } from "/decisions/ui.js";
 const labels = {
   item:"Service", header:"Cost column", subtotal:"Service subtotal", total:"New charges",
   tax:"Tax added", credit:"Credit deducted", discount:"Discount deducted", paid:"Payments subtracted",
-  receipt:"Receipt", invoice_paid:"Payment subtracted", opening:"Opening balance",
+  separate:"Separate payment", receipt:"Receipt", invoice_paid:"Payment subtracted", opening:"Opening balance",
   due:"Amount due", closing:"Closing balance", dispute:"Dispute", unknown:"Needs review",
   context:"Context", invoice:"Invoice reference", currency:"Currency", period:"Period",
   account:"Account", issuer:"Issuer",
@@ -19,9 +19,13 @@ function story(m,v) {
   const header = firstOf(m,"header") >= 0;
   switch (m.stage) {
     case "decimal": return ["How is this price written?", "Compare the printed amount with a price you know. This choice applies to the whole bill."];
-    case "charges": return ["Where are the charges?", header
+    case "charges": {
+      if (header && m.rows[firstOf(m,"header")][2].toLowerCase()==="value")
+        return ["Is this the cost?", "Choose Value only if it shows the amount charged for each line in "+m.currency+". If it counts units, ask for line costs."];
+      return ["Where are the charges?", header
       ? "Choose the cost heading to include all service rows. Or select the first and last charges."
       : "Confirm the service amounts together, or select the first and last charges."];
+    }
     case "receipt": return ["Which receipt applies?", "Match the invoice number " + invoice + " on the receipt. The amount alone can’t tell us."];
     case "hold": {
       const entry = m.rows[m.focus];
@@ -56,6 +60,7 @@ function effect(m,i) {
       : "Excluded. This receipt names another invoice.") : "Only a receipt naming this invoice can reduce the balance.",
     paid: payment,
     invoice_paid:payment,
+    separate:"Excluded. The statement explicitly assigns this payment to a different invoice.",
     dispute:"The warning stays with this bill. It doesn’t change the arithmetic.",
     unknown:"Not classified. We cannot leave this out.",
   };
@@ -100,7 +105,7 @@ export function renderMap(page,v,active) {
     : m.stage==="decimal" ? "Check the decimal mark with the issuer. Both readings fit the printed format."
     : "Ask for one final invoice with itemized service amounts, adjustments and a printed total.";
   const skipped = m.rows.flatMap(([role,loc],i)=>{
-    if (role==="receipt" && m.stage==="checked" && m.receipt!==i) return [loc+" · Receipt for another invoice."];
+    if (role==="separate" || (role==="receipt" && m.stage==="checked" && m.receipt!==i)) return [loc+" · Receipt for another invoice."];
     if (role==="unknown") return [loc+" · Unresolved. No result released."];
     if (role==="item" && m.selected && !m.selected.includes(i)) return [loc+" · Outside selection. Check stopped."];
     return [];
@@ -155,6 +160,9 @@ export function bindMap(m,step,back,replace) {
     if (focus) {
       el.focus({preventScroll:true});
       el.scrollIntoView({block:"nearest"});
+      if ($("meaning").getBoundingClientRect().bottom>innerHeight &&
+          $("meaning").getBoundingClientRect().bottom-el.getBoundingClientRect().top<innerHeight)
+        $("meaning").scrollIntoView({block:"nearest"});
     }
   }
   point(m.focus);
