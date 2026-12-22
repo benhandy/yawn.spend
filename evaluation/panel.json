@@ -1,0 +1,21 @@
+{
+  "hold_csv": {
+    "one_cent": "date,provider,amount,currency\n2025-01-01,Red,8,USD\n,Total,8.01,USD",
+    "ambiguous": "date,provider,amount,cost,currency\n2025-01-01,Red,8,8,USD",
+    "different_units": "date,provider,amount,currency\n2025-01-01,Red,8,USD\n2025-01-02,Red,8,EUR",
+    "duplicate": "date,provider,amount,currency\n2025-01-01,Red,8,USD\n2025-01-01,Red,8,USD",
+    "gap": "date,provider,amount,currency\n2025-01-01,Red,8,USD\n2025-01-03,Red,8,USD",
+    "no_date": "date,provider,amount,currency\n,Red,8,USD",
+    "equal_payment": "date,provider,amount,currency\n2025-01-01,Red,8,USD\n2025-01-02,Payment,8,USD",
+    "credit": "date,provider,amount,currency\n2025-01-01,Red,8,USD\n2025-01-02,Credit,-8,USD"
+  },
+  "hold_sheet": "Payroll",
+  "reported_csv": "date,provider,amount,currency\n2025-01-01,Red,8,USD",
+  "hold_comparison_csv": [
+    "date,provider,amount,currency\n2025-02-01,Red,8,EUR",
+    "date,provider,amount,currency\n2025-02-01,Red,8,USD\n2025-02-02,Red,8,USD",
+    "date,provider,amount,currency\n2025-01-01,Red,9,USD"
+  ],
+  "aster": {"before": 52200, "after": 60200, "net": 8000, "deltas": {"South":10000, "North":-1500, "Harbor":-500}, "south_tuesday":8975},
+  "birch": {"before": 24000, "after": 21000, "net": -3000, "deltas": {"Slate":-4500, "Willow":1500}, "verified_savings":false}
+}
