@@ -74,3 +74,30 @@ class Monitoring(Rehearsal):
         with self.settings(OPS_PATH=settings.STATE), patch("enterprise.ops.sys.stderr") as sink:
             ops.observe("request")
             self.assertIn("unavailable", str(sink.write.call_args_list))
+
+    def test_operator_incident_pause_and_resume(self):
+        from pilot import finance, store
+        owner = self.owner("Incident exercise")
+        client = self.signed_in(owner)
+        raw = (settings.ROOT / "examples/pilot/aster.csv").read_bytes()
+        first = store.save(owner, 0, finance.parse(raw, "csv"))
+        next_bill = (settings.ROOT / "examples/pilot/aster.xlsx").read_bytes()
+        waiting = jobs.enqueue(owner, 1, next_bill, "xlsx")
+        running = jobs._claim(owner)
+        queued = jobs.enqueue(owner, 1, next_bill, "xlsx")
+        token = client.get("/").context["token"]
+        ops.set_pause(True)
+        self.assertContains(self.submit(client, token, raw), "Imports paused", status_code=503)
+        jobs._publish(owner, running, finance.parse(next_bill, "xlsx"), "")
+        self.assertEqual(jobs.lookup(owner, waiting.pk).state, "canceled")
+        self.assertFalse(jobs.work_once())
+        self.assertEqual(store.history(owner), [first])
+        self.assertEqual(client.get(f"/period/{first.pk}/brief/").status_code, 200)
+        ops.set_pause(False)
+        self.assertTrue(jobs.work_once())
+        ops.set_pause(True)
+        with self.assertRaises(finance.Hold):
+            jobs.accept(owner, queued.pk)
+        ops.set_pause(False)
+        self.assertEqual(jobs.accept(owner, queued.pk).data["total"], "602.00")
+        self.assertEqual(len(store.history(owner)), 2)

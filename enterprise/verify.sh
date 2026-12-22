@@ -4,7 +4,7 @@ set -euo pipefail
 python -m unittest discover -s evaluation
 bash enterprise/local.sh setup
 python -m enterprise makemigrations --check --dry-run
-python -m enterprise test enterprise
+python -m enterprise test enterprise enterprise.capacity
 python -m enterprise worker &
 worker=$!
 python -m public.serve &

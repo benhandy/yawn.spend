@@ -23,7 +23,7 @@ def show(request, member, pk=None, *, error="", status=200):
     context = _context(member, history)
     owner = context["owner"]
     context.update(
-        recurring=True, third=member.workspace.name != "Birch Works",
+        paused=ops.paused(), recurring=True, third=member.workspace.name != "Birch Works",
         periods=data, result=finance.review(*data) if data else None,
         earlier=selected[0] if len(selected) == 2 else None,
         later=selected[-1] if selected else None,

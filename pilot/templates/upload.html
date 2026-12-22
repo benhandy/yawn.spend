@@ -1,3 +1,9 @@
+{% if paused %}
+<section id="upload">
+  <h2>Imports paused</h2>
+  <p>Saved reviews remain available. Check with the local operator before trying again.</p>
+</section>
+{% else %}
 <form id="upload" action="/preview/" method="post" enctype="multipart/form-data">
   {% csrf_token %}
   <input type="hidden" name="token" value="{{ token }}">
@@ -29,4 +35,5 @@
       {% if third %}<a href="/third.csv" download>Third CSV ↓</a>{% endif %}
     </div>
   </div>
+{% endif %}
 {% endif %}

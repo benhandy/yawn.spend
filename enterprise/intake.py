@@ -36,7 +36,8 @@ def preview(request):
                            request_id=request_id)
     except finance.Hold as error:
         ops.observe("preview_rejected")
-        return reviews.show(request, member, error=str(error), status=422)
+        return reviews.show(request, member, error=str(error),
+                            status=503 if str(error) == jobs.PAUSED else 422)
     except store.Conflict:
         return changed(request, member)
     return redirect(f"/imports/{job.pk}/")
@@ -55,6 +56,8 @@ def status(request, pk):
                 store.get(member, job.revision_id)
             except Http404:
                 context["superseded"] = True
+        if ops.paused() and job.state in jobs.ACTIVE:
+            return reviews.show(request, member, error=jobs.PAUSED, status=503)
         if job.state == "ready":
             data = jobs.result(member, pk)
             history = store.history(member)
@@ -69,7 +72,8 @@ def status(request, pk):
     except store.Conflict:
         return changed(request, member)
     except finance.Hold as error:
-        return reviews.show(request, member, error=str(error), status=422)
+        return reviews.show(request, member, error=str(error),
+                            status=503 if str(error) == jobs.PAUSED else 422)
     if context["pending"]:
         context["nonce"] = secrets.token_urlsafe(24)
     response = render(request, "progress.html", context)
@@ -104,6 +108,7 @@ def save(request):
     except store.Conflict:
         return changed(request, member)
     except finance.Hold as error:
-        return reviews.show(request, member, error=str(error), status=422)
+        return reviews.show(request, member, error=str(error),
+                            status=503 if str(error) == jobs.PAUSED else 422)
     messages.success(request, f"Saved {revision.start} to {revision.end} · Revision {revision.version}.")
     return redirect("/")

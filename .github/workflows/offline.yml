@@ -42,3 +42,7 @@ jobs:
           export PATH="$(pg_config --bindir):$PATH"
           python3 -m pip install --only-binary=:all: -r enterprise/requirements.txt
           bash enterprise/verify.sh
+      - name: Rehearse encrypted backup and isolated recovery
+        run: |
+          export PATH="$(pg_config --bindir):$PATH"
+          bash enterprise/rehearse.sh

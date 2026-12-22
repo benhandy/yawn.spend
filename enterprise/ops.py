@@ -1,7 +1,8 @@
 """Operator-only aggregate counters. No URL, identity, file or error arguments."""
+import argparse
 from contextlib import closing
 import json
-from pathlib import Path
+import os
 import sqlite3
 import sys
 from time import perf_counter, time
@@ -69,9 +70,28 @@ def summary(path):
                 for name, n, total, peak in rows if name in METRICS}
 
 
+def paused():
+    return (settings.STATE / "imports.paused").exists()
+
+
+def set_pause(enabled):
+    """Local operator control, never exposed as an HTTP action."""
+    flag = settings.STATE / "imports.paused"
+    if enabled:
+        flag.touch(mode=0o600)
+    else:
+        flag.unlink(missing_ok=True)
+
+
 if __name__ == "__main__":
+    os.environ["DJANGO_SETTINGS_MODULE"] = "enterprise.settings"
+    cli = argparse.ArgumentParser(description=__doc__)
+    cli.add_argument("action", nargs="?", default="status", choices=["status", "pause", "resume"])
+    action = cli.parse_args().action
+    if action != "status":
+        set_pause(action == "pause")
+    print("Imports paused" if paused() else "Imports enabled")
     try:
-        print(json.dumps(summary(Path(__file__).resolve().parents[1] /
-                                 "private/enterprise/operations.sqlite3"), indent=2))
+        print(json.dumps(summary(settings.OPS_PATH), indent=2))
     except sqlite3.Error:
-        raise SystemExit("No readable counters. Check the local service.") from None
+        print("No readable counters. Check the local service.")
