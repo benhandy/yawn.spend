@@ -28,6 +28,7 @@ def changed(request, member):
 @require_POST
 def preview(request):
     member = _owner(request)
+    parent = None
     try:
         generation, request_id = _read(request, member, "preview")
         repair = None
@@ -37,12 +38,16 @@ def preview(request):
                 raise finance.Hold("Confirm the source records before checking a replacement.")
             repair = parent, request.POST["decision"]
         file = request.FILES.get("file")
-        if not file:
+        if not file or len(request.FILES.getlist("file")) != 1:
             raise finance.Hold("Choose one billing export to preview.")
         job = jobs.enqueue(member, generation, file.read(), Path(file.name).suffix[1:].lower(),
                            request_id=request_id, repair=repair)
     except finance.Hold as error:
         ops.observe("preview_rejected")
+        if parent:
+            context = _context(member, [])
+            context.update(error=str(error), parent=parent)
+            return render(request, "retry.html", context, status=503 if str(error) == jobs.PAUSED else 422)
         return reviews.show(request, member, error=str(error),
                             status=503 if str(error) == jobs.PAUSED else 422)
     except store.Conflict:

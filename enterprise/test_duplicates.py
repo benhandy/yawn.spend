@@ -76,7 +76,7 @@ class Correction(Rehearsal):
         token = self.client.get(self.url).context["token"]
         fields = dict(token=token, file=SimpleUploadedFile("new.csv", raw("consolidated")),
                       decision="separate")
-        self.assertEqual(self.client.post("/preview/", fields).status_code, 422)
+        self.assertContains(self.client.post("/preview/", fields), self.url, status_code=422)
         fields["file"].seek(0)
         pending = self.client.post("/preview/", fields | {"confirmed": "yes"})
         jobs.work_once()
@@ -99,6 +99,13 @@ class Correction(Rehearsal):
         jobs.work_once()
         self.assertEqual(jobs.lookup(self.member, job.pk).state, "held")
         self.assertEqual(self.client.get(self.url).status_code, 409)
+
+    def test_original_control_cannot_be_discarded(self):
+        with self.assertRaises(duplicates.Repeated) as held:
+            parser.parse(raw("ambiguous") + b",Total,44.50,USD\n", "csv")
+        with self.assertRaises(finance.Hold):
+            duplicates.verify(finance.parse(raw("corrected"), "csv"), held.exception.case, "single")
+        duplicates.verify(finance.parse(raw("consolidated"), "csv"), held.exception.case, "separate")
 
     def test_ambiguous_controls_and_precision(self):
         for content in [raw("ambiguous") + b",Total,99.00,USD\n",
