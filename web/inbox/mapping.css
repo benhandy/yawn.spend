@@ -96,3 +96,5 @@
 
 .mapGrid th button.askColumn { background: var(--paper); color: var(--ink); border-color: transparent }
 .mapGrid th[data-column] button.askColumn { border-color: currentColor }
+/* Arrow navigation can otherwise leave focus hidden behind the heading. */
+.mapGrid th:has(.askColumn) { position: static }

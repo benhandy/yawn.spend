@@ -88,6 +88,20 @@ Amount due,115`);
       await act("#mapContext summary","#mapContext[open]");
       assert.match(await page.innerText("#mapContext"),/Invoice total/);
       await act("#cancelBatch","#choose");
+      const many = opaque.buffer.toString().replace("Inference,120,80,65",Array.from(
+        {length:24},(_,i)=>`Service ${i},120,80,65`).join("\n"));
+      await open(csv(many));
+      await page.locator("#cell0-0-0").focus();
+      for (const key of ["ArrowDown","ArrowUp"]) {
+        for (let i=0;i<24;i++) {
+          await page.keyboard.press(key);
+          assert.ok(await page.evaluate(()=>{
+            const el = document.activeElement;
+            const r = el.getBoundingClientRect();
+            return el.matches("td button") && el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
+          }),"The focused source cell must stay visible");
+        }
+      }
       assert.deepEqual(errors,[]);
       await page.close();
     }
