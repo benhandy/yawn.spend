@@ -47,7 +47,7 @@ def _outcome(view, saved, original, doc, proposed):
 
 
 def preview(path, request, file=None):
-    check(request.keys() <= {'op','files','choices','memory','next','bindings','mapping'})
+    check(request.keys() <= {'op','files','choices','memory','next','bindings','mapping','remittance'})
     encoded = request['files']
     check(type(encoded) is list and 1 <= len(encoded) <= 12 and all(isinstance(x,str) for x in encoded))
     files = [b64decode(x,validate=True) for x in encoded]
@@ -80,12 +80,19 @@ def preview(path, request, file=None):
         clarify.prepare(result, files, choices)
     local = (len(files)==1 and prior is None and original is None and not choices
              and 'bindings' in request and request.get('next') is None)
+    attachment = None
     if 'mapping' in request:
         check(local and type(request['mapping']) is dict)
+    if 'remittance' in request:
+        encoded_remittance = request['remittance']
+        check(local and 'mapping' in request and type(encoded_remittance) is str
+              and 0 < len(encoded_remittance) <= 170_668)
+        attachment = b64decode(encoded_remittance, validate=True)
+        check(0 < len(attachment) <= 128_000)
     if local and ('mapping' in request or not result.get('ready')):
         from evidence.mapping import offer
         with tables.limited():
-            result = offer(result, files[0], request.get('mapping'))
+            result = offer(result, files[0], request.get('mapping'), attachment)
     if prior is not None:
         if result.get('nextQuestion', -1) >= prior:
             result['nextQuestion'] += 1

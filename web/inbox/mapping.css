@@ -136,10 +136,11 @@
 .progressiveReview .paperTitle span { font-size: 13px; color: var(--soft) }
 .progressiveExcerpt {
   margin: 0; padding: 14px 16px; border-block: 1px solid var(--line);
-  background: #ffffff45; white-space: pre-wrap; overflow-wrap: anywhere;
+  background: #ffffff45; overflow-wrap: anywhere;
   font-size: 19px; line-height: 1.4;
   display: flex; justify-content: space-between; align-items: flex-start; gap: 8px 16px;
 }
+.progressiveExcerpt bdi { white-space: pre-wrap }
 .progressiveExcerpt .progressiveValue { text-align: end; font-weight: 550 }
 .progressiveExcerpt .progressiveValue small { margin-top: 0; font-weight: 400 }
 .progressiveGrid { max-height: min(19rem, 41svh); border-bottom: 1px solid var(--line) }
@@ -171,3 +172,43 @@
   .progressiveGrid th, .progressiveGrid td, .progressiveGrid th:has(button) { padding: 6px }
   .progressiveExcerpt { font-size: 17px }
 }
+
+.rowContext {
+  list-style: none; margin: 0; padding: 4px 14px 9px; overflow-wrap: anywhere;
+  background: #ffffff45; border-top: 1px solid var(--line); font-size: 14px;
+}
+.rowContext li {
+  display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px;
+}
+.rowContext small { margin: 0; font-size: 12px }
+.rowScope {
+  display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 0 0 8px; overflow-wrap: anywhere;
+  font-size: 14px;
+}
+.rowScope dt { font-weight: 550 }
+.rowScope dd { margin: 0 }
+.rowScope dd small { margin: 0; font-size: 12px }
+.progressiveOptions .progressiveOption small { margin: 3px 0 1px; line-height: 1.35 }
+
+.remittanceReview { margin-block: 0 12px; overflow-wrap: anywhere }
+.remittanceReview details, details.remittanceReview { padding-block: 0 }
+.remittanceReview .paperTitle {
+  align-items: baseline; flex-wrap: wrap; gap: 2px 12px; padding: 10px 0;
+}
+.remittanceReview .paperTitle span { color: var(--soft); font-size: 13px }
+.remittanceCompare {
+  display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,13.5rem),1fr)); gap: 0 20px;
+}
+.remittanceRecord dl { margin: 0 0 10px; padding: 1px 11px; background: #ffffff45; border-block: 1px solid var(--line) }
+.remittanceRecord dl > div {
+  display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1.4fr); gap: 4px 12px;
+  align-items: baseline; padding: 6px 0; font-size: 15px;
+}
+.remittanceRecord dl > div + div { border-top: 1px solid var(--line) }
+.remittanceRecord dd { margin: 0; text-align: end; font-weight: 550 }
+.desk .remittanceRecord dd small { margin: 0; font-weight: 400; font-size: 12px }
+.remittanceReview p { font-size: 14px }
+.remittanceTools { display: flex; flex-wrap: wrap; align-items: center; gap: 0 18px; margin-block: 6px }
+.remittanceTools button { min-height: 44px }
+.remittanceTools small { margin: 0 }
+.remittanceReview summary { min-height: 44px }

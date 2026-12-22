@@ -4,7 +4,7 @@ import csv
 import json
 import re
 
-from . import map_grid, map_text, settlement, tables
+from . import map_grid, map_text, remittance, settlement, tables
 from .charges import Invalid, SUPPORTED
 from .ingest import check
 from .map_check import verify
@@ -89,7 +89,68 @@ def _bind(raw, rows, path):
     return sha256(VERSION + sha256(raw).digest() + data).hexdigest()
 
 
-def _step(model, raw, rows, path, move, disputed, plan=None):
+def _match_choice(request):
+    match = request.get('match')
+    check('match' not in request or (
+        type(match) is str and re.fullmatch(r'[a-f0-9]{64}', match) and 'move' not in request))
+    return match
+
+
+def _payment_target(rows, payment, invoice, currency, style, receipt=None, applied=None):
+    number, code, paid = rows[invoice], rows[currency], rows[payment]
+    return remittance.PaymentTarget(invoice=number[2], invoice_source=number[1], currency=code[2],
+                         currency_source=code[1], amount=paid[2] if applied is None else applied,
+                         amount_source=paid[1], style=style,
+                         receipt=receipt.text if receipt else '', receipt_source=receipt.source if receipt else '')
+
+
+def _attach_receipt(model, rows, amounts, payment, target, attachment, choice, binding):
+    """Supply one verified witness to the existing allocator. Never replace a printed payment."""
+    from .ingest import display
+
+    missing = 'Add a remittance that names this invoice and the amount applied to it.'
+    evidence = dict(status='needed', detail=missing, invoice=target.view())
+    evidence['invoice']['amount'] = model['rows'][payment][2]
+    if attachment is None:
+        model['remittance'] = evidence
+        return missing
+    try:
+        evidence.update(remittance.detached(attachment).propose(target))
+    except Invalid as exc:
+        evidence.update(status='held', detail=str(exc))
+    evidence['invoice']['amount'] = model['rows'][payment][2]
+    model['remittance'] = evidence
+    if evidence['status'] != 'match':
+        return evidence['detail']
+    candidate = evidence['candidate']
+    normalized = candidate.pop('checkedAmount')
+    token = sha256(b'yawn.remittance.1\0' + binding.encode() + sha256(attachment).digest()).hexdigest()
+    if choice != token:
+        evidence['token'] = token
+        if choice is not None:
+            evidence['detail'] = 'The evidence or invoice selections changed. Check the match again.'
+        return evidence['detail']
+    source = 'Remittance · ' + candidate['amountSource']
+    location = len(rows)
+    label = f"Invoice {target.invoice} · Receipt {candidate['receipt']}"
+    if amounts[payment] < 0:
+        # The signed invoice deduction and the positive remitted amount
+        # refer to the same posting. Keep the printed sign in the viewer.
+        amounts[payment] = -amounts[payment]
+        role, witness, _, heading, ref = rows[payment]
+        rows[payment] = [role, witness, tables.Numeric(display(amounts[payment])), heading, ref]
+        model['money'][payment] = settlement._show(amounts[payment], target.currency)
+    rows.append(['receipt', source, normalized, label, target.invoice])
+    model['rows'].append(['receipt', source, candidate['amount'], label])
+    amounts[location] = settlement._denominated(normalized, target.currency, target.style)
+    model['money'][location] = settlement._show(amounts[location], target.currency)
+    model.update(receipt=location, match=token)
+    evidence.update(status='confirmed', detail='The records identify one allocation to this invoice.')
+    return None
+
+
+def _step(model, raw, rows, path, move, disputed, plan=None, *,
+          attachment=None, match=None, review_stamp=None):
     def ids(role):
         return [i for i,r in enumerate(rows) if r[0] == role]
 
@@ -104,18 +165,30 @@ def _step(model, raw, rows, path, move, disputed, plan=None):
         check(type(action) is list and all(type(i) is int for i in action) and valid(action))
         return action
 
-    actions = path.copy()
-    if move is not None:
-        actions.append(move)
+    updated = path + ([] if move is None else [move])
+    binding = review_stamp or _bind(raw, rows, updated)
+    actions = updated.copy()
     def process():
         group = None
+        detached_reference = None
         if plan:
             model.update(teaching=True, taught=[], coverage=plan.coverage())
             for lesson in plan.lessons:
-                answer=take('teach',lambda a:a in ([0],[1]))
+                can_attach = lesson['role'] == 'payment' and plan.reference is not None
+                answer = take('teach', lambda a: a in ([0], [1]) or can_attach and a == [2])
                 if not answer:
                     model['lesson']=lesson
+                    if can_attach:
+                        target = _payment_target(rows, ids('paid')[0], ids('invoice')[0], ids('currency')[0],
+                                                 'dot', plan.reference)
+                        model['remittance'] = dict(status='needed', enter=True, invoice=target.view(),
+                                                   detail='Add a remittance that shows the printed receipt and the amount applied.')
                     return
+                if answer == [2]:
+                    # Keep the choice to require proof even if the separate
+                    # attachment is later removed.
+                    detached_reference = plan.reference
+                    continue
                 if answer==[1]:
                     model["unresolved"]=lesson
                     return stop('Ask the issuer to clarify this entry before including it. No figures were released.',
@@ -210,6 +283,30 @@ def _step(model, raw, rows, path, move, disputed, plan=None):
                 model['retryReceipt'] = True
                 return stop('This receipt names another invoice. A matching amount cannot link it to this bill.',
                             selected[0])
+        payments = ids('paid')
+        eligible_payment = len(payments) == 1 and amounts[payments[0]] != 0 and remittance.supports_payment_label(
+            rows[payments[0]][3], signed=amounts[payments[0]] < 0)
+        external = (eligible_payment and not receipts and not ids('opening') and not ids('invoice_paid')
+                    and len(ids('total')) == 1 and len(ids('due')) == 1
+                    and (not plan or detached_reference or getattr(plan, 'pending_payment', None) == rows[payments[0]][1]))
+        if external:
+            sheet_rows = {r[1].split(' · ', 1)[0] for r in rows
+                          if r[0] in MONEY | {'invoice', 'currency', 'qty'} and r[1].startswith('Sheet ')}
+            if detached_reference and detached_reference.source.startswith('Sheet '):
+                sheet_rows.add(detached_reference.source.split(' · ', 1)[0])
+            if len(sheet_rows) > 1:
+                return stop('Get a single invoice sheet with its invoice number, currency, charges and payment shown together.',
+                            payments[0])
+            from .ingest import display
+            applied = tables.Numeric(display(abs(amounts[payments[0]])))
+            target = _payment_target(rows, payments[0], invoice[0], ids('currency')[0], style, detached_reference, applied)
+            reason = _attach_receipt(model, rows, amounts, payments[0], target, attachment, match, binding)
+            if reason:
+                return stop(reason, payments[0])
+        elif detached_reference is not None:
+            return stop('Get one explicit applied payment with a final invoice total and amount due.')
+        elif attachment is not None:
+            return stop('Remove the separate remittance to continue with the payment evidence on this bill.')
         try:
             if plan:
                 plan.prepare(rows,amounts)
@@ -220,6 +317,11 @@ def _step(model, raw, rows, path, move, disputed, plan=None):
             if plan and isinstance(cause, settlement.Mismatch) and cause.kind == 'product':
                 model['equation'] = str(cause)
             return stop(str(exc))
+        if external:
+            result['evidence']['locations']['applied remittance'] = rows[model['receipt']][1]
+            result['evidence']['confirmations'].append('Invoice allocation corroborated by a separate remittance')
+            result['facts'][0] = 'Payment is not authorized. The check used the supplied documents.'
+            result['facts'].append('The remittance corroborates the printed deduction. Cash clearance was not checked.')
         if plan:
             for n,q in enumerate(model['taught'],1):
                 result['evidence']['confirmations'].append(q['role']+' interpretation')
@@ -249,12 +351,11 @@ def _step(model, raw, rows, path, move, disputed, plan=None):
     rows = list(rows)
     result = process()
     check(not actions)
-    updated = path + ([] if move is None else [move])
-    model.update(path=updated,stamp=_bind(raw,original,updated))
+    model.update(path=updated,stamp=binding)
     return result
 
 
-def _progressive(view, raw, request, review, disputed, uncertain_notice):
+def _progressive(view, raw, request, review, disputed, uncertain_notice, attachment=None):
     from .progressive import FIRST_QUESTION, MAX_MOVES
 
     anchors = [[q['role'], q['source']] for q in review.questions.values()]
@@ -269,7 +370,8 @@ def _progressive(view, raw, request, review, disputed, uncertain_notice):
             view['inspectOffer']['checkNotice'] = True
         return view
 
-    check(type(request) is dict and request.keys() <= {'path', 'stamp', 'move'})
+    check(type(request) is dict and request.keys() <= {'path', 'stamp', 'move', 'match'})
+    match = _match_choice(request)
     path = request.get('path')
     check(type(path) is list and len(path) <= MAX_MOVES and request.get('stamp') == stamp(path))
     move = request.get('move')
@@ -302,7 +404,13 @@ def _progressive(view, raw, request, review, disputed, uncertain_notice):
     elif next_question is not None:
         model['question'] = review.questions[next_question]
     elif len(decisions) != len(review.questions) or any(option < 0 for option in decisions.values()):
-        model.update(stage='hold', reason='Some sections still need an answer. Reopen an answer or ask the issuer to clarify.')
+        deferred = next((q for number, q in review.questions.items()
+                         if q.get('recovery') and decisions.get(number) == -1), None)
+        if deferred:
+            model.update(stage='hold', rows=[['unknown', deferred['source'], deferred['label'], 'Unresolved source']],
+                         focus=0, reason='Ask the issuer what this entry means and how its sign affects this invoice.')
+        else:
+            model.update(stage='hold', reason='Some sections still need an answer. Reopen an answer or ask the issuer to clarify.')
     else:
         plan, error, missing = review.build(decisions)
         model['coverage'] = review.coverage(decisions, plan)
@@ -314,7 +422,8 @@ def _progressive(view, raw, request, review, disputed, uncertain_notice):
             rows = plan.rows
             model['rows'] = [row[:4] for row in rows]
             answers = model['taught']
-            result = _step(model, raw, rows, financial_moves, None, disputed, plan)
+            result = _step(model, raw, rows, financial_moves, None, disputed, plan,
+                           attachment=attachment, match=match, review_stamp=stamp(updated))
             offset = len(updated)-len(financial_moves)
             for i, answer in enumerate(model['taught']):
                 answer['pathIndex'] = offset+i
@@ -330,7 +439,7 @@ def _progressive(view, raw, request, review, disputed, uncertain_notice):
     return dict(view, mapping=model)
 
 
-def offer(view, raw, request=None):
+def offer(view, raw, request=None, attachment=None):
     """Ordinary decisions have priority. Excerpts appear only on explicit local inspection."""
     eligible = (not view.get('ready') and view['trust']['state'] in ('unsupported','insufficient')
                 and all(w['kind']=='dispute' for w in view.get('warnings',()))
@@ -417,8 +526,9 @@ def offer(view, raw, request=None):
                    or request.get('stamp') != _bind(raw,rows,request['path'])):
         # Previously offered bindings continue to replay against the original
         # reader. Workspace prefers incremental review when both are offered.
-        return _progressive(view, raw, request, review, disputed, uncertain_notice)
-    check(possible and type(request) is dict and request.keys() <= {'path','stamp','move'})
+        return _progressive(view, raw, request, review, disputed, uncertain_notice, attachment)
+    check(possible and type(request) is dict and request.keys() <= {'path','stamp','move','match'})
+    match = _match_choice(request)
     path = request.get('path')
     check(type(path) is list and len(path)<=(12 if plan else 3) and request.get('stamp')==_bind(raw,rows,path))
     check('move' not in request or type(request['move']) is list)
@@ -427,5 +537,5 @@ def offer(view, raw, request=None):
         model['checkNotice']=True
     if region:
         model.update(tables=regions,context=context)
-    result = _step(model,raw,rows,path,request.get('move'),disputed,plan)
+    result = _step(model,raw,rows,path,request.get('move'),disputed,plan,attachment=attachment,match=match)
     return dict(result or view, mapping=model)

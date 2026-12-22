@@ -25,6 +25,16 @@ function story(m,v) {
   const invoice = m.rows[firstOf(m,"invoice")]?.[2];
   const header = firstOf(m,"header") >= 0;
   if (m.progressive && m.question) return [m.question.title,m.question.detail || ""];
+  if (m.remittance && !m.remittance.enter && m.stage!=="checked") {
+    const title = {
+      needed:"Which remittance applies?",
+      match:"Does this remittance match?",
+      held:"The payment is on hold.",
+      confirmed:"The invoice is on hold.",
+    }[m.remittance.status];
+    return [title || "Review the remittance.",
+      m.remittance.status==="confirmed" ? m.reason || m.remittance.detail : m.remittance.detail];
+  }
   switch (m.stage) {
     case "teach": return [m.lesson.title,m.lesson.detail];
     case "table": return m.tables.some(t => t.options.length)
@@ -201,12 +211,17 @@ function lesson(t,hints) {
 function progressiveQuestion(q, editing) {
   const option = (o,i) => `<button type="button" id="interpretationOption${i}"
     class="${Number.isInteger(o.column)?"progressiveColumn":"progressiveOption"}" data-interpret="${i}">
-    ${esc(o.label)}</button>`;
+    <span>${esc(o.label)}</span>${o.effect ? `<small>${esc(o.effect)}</small>` : ""}</button>`;
   const table = q.columns?.length && q.records?.length;
   const columnChoices = table && q.options.some(o=>Number.isInteger(o.column));
   const plainChoices = q.options.map((o,i)=>!table || !Number.isInteger(o.column) ? option(o,i) : "").join("");
   const end = q.locations?.at(-1)?.at(-1);
   const range = end && end!==q.source ? q.source + " to " + end : q.source;
+  const scope = q.scope?.length ? `<dl class="rowScope" aria-label="Printed invoice context">
+    ${q.scope.map(({role,label,source,value})=>`<div><dt>${esc(label || readings[role] || "Source")}</dt>
+      <dd><bdi>${esc(value)}</bdi> <small>${esc(source)}</small></dd></div>`).join("")}</dl>` : "";
+  const nearby = q.nearby?.length ? `<ul class="rowContext" aria-label="Nearby printed entries">
+    ${q.nearby.map(({source,value})=>`<li><small>${esc(source)}</small><bdi>${esc(value)}</bdi></li>`).join("")}</ul>` : "";
   const snippet = table ? `<div class="mapGrid progressiveGrid" role="region" aria-labelledby="progressiveLocation" tabindex="0">
     <table aria-labelledby="progressiveLocation">
       <thead><tr>${q.columns.map((label,j)=>{
@@ -224,7 +239,7 @@ function progressiveQuestion(q, editing) {
     </blockquote>`;
   return `<section class="progressiveReview" aria-labelledby="progressiveQuestion">
     <p class="paperTitle" id="progressiveLocation"><strong>${esc(table && q.label!=="Service table" ? q.label : "From the bill")}</strong><span>${esc(range)}</span></p>
-    ${snippet}
+    ${scope}${nearby}${snippet}
     ${plainChoices ? `<div class="progressiveOptions">${plainChoices}</div>` : ""}
     <div class="progressiveControls">
       ${quiet("progressiveUnsure","I’m not sure")}
@@ -262,7 +277,76 @@ function sourceExcerpts(m,invoice) {
     <details id="otherEvidence"><summary>Other source excerpts</summary>${source}</details>`;
 }
 
-export function renderMap(page,v,active,hints) {
+function remittanceRecord(title, record, {invoice=false, allocation=false}={}) {
+  const amountHeading = invoice ? "Printed payment" : record.amountHeading || (allocation ? "Applied amount" : "Printed amount");
+  const fields = [
+    ["Invoice reference","reference"], ["Currency","currency"],
+    [amountHeading,"amount"],
+    ["Receipt reference","receipt"], ["Payment status","status"],
+  ].flatMap(([label,key]) => record[key] == null || record[key]==="" ? [] : [
+    `<div><dt>${esc(label)}</dt><dd><bdi>${esc(record[key])}</bdi>
+      ${record[key+"Source"] && record[key+"Source"]!==record.source ? `<small>${esc(record[key+"Source"])}</small>` : ""}</dd></div>`,
+  ]).join("");
+  return `<div class="remittanceRecord">
+    <div class="paperTitle"><strong>${title}</strong><span>${esc(record.source || "")}</span></div>
+    <dl>${fields}</dl></div>`;
+}
+
+export function renderRemittance(m, attached, disclosure=false) {
+  const r = m.remittance;
+  if (!r && !attached) return "";
+  if (r?.enter) return `<div class="remittanceTools">${quiet("pickRemittance","Add remittance")}
+    <small>CSV or TSV from the issuer</small><input type="file" accept=".csv,.tsv" hidden id="newRemittance"></div>`;
+  const checked = r?.status==="confirmed";
+  const printed = r?.invoice && m.rows.find(([role,source]) =>
+    (role==="paid" || role==="invoice_paid") && source===r.invoice.amountSource)?.[3];
+  const invoiceTitle = printed ? `From the invoice · <bdi>${esc(printed)}</bdi>` : "From the invoice";
+  const compare = r?.invoice ? `<div class="remittanceCompare">
+      ${remittanceRecord(invoiceTitle,r.invoice,{invoice:true})}
+      ${r.candidate ? remittanceRecord(checked ? "Matched remittance" : "Proposed remittance",r.candidate,{allocation:true}) : ""}
+    </div>` : "";
+  const records = r?.records?.filter(record => !r.candidate || record.source!==r.candidate.source) || [];
+  const others = records.length ? `<details id="remittanceRecords"><summary>
+    ${r.candidate ? "Other remittance entries" : "Printed remittance entries"} (${records.length})</summary>
+    ${records.map(record=>remittanceRecord("From the remittance",record)).join("")}</details>` : "";
+  const needsReplacement = r?.status==="held" && !disclosure;
+  const controls = attached ? `<div class="remittanceTools">
+      ${button("pickRemittance","Replace remittance",needsReplacement?"primary":"quiet")}
+      ${quiet("removeRemittance","Remove remittance")}
+    </div>` : `<div class="remittanceTools">
+      ${button("pickRemittance","Add remittance","primary")}<small>CSV or TSV from the issuer</small>
+    </div>`;
+  const assurance = checked ? "<p>Allocation checked against these documents. Funds clearance and payment authorization are unverified.</p>" : "";
+  const panel = `${compare}
+    ${r?.status==="match" && r.token ? `<div class="remittanceTools">${button("confirmRemittance","Confirm match","primary")}</div>` : ""}
+    ${assurance}${needsReplacement ? controls+others : others+controls}
+    <input type="file" accept=".csv,.tsv" hidden id="newRemittance">`;
+  return disclosure ? `<details id="remittanceEvidence" class="remittanceReview"><summary>
+    ${checked ? "Checked allocation · Remittance" : "Remittance attachment"}</summary>${panel}</details>`
+    : `<section class="remittanceReview" aria-label="Payment evidence">${panel}</section>`;
+}
+
+export function bindRemittance(m, change, confirm) {
+  const picker = $("newRemittance");
+  if (!picker) return;
+  $("pickRemittance").onclick = () => picker.click();
+  picker.onchange = () => {
+    const file = picker.files[0];
+    picker.value = "";
+    if (!file || !picker.isConnected) return;
+    if (!/\.(csv|tsv)$/i.test(file.name) || !file.size) {
+      const alert = $("fileAlert");
+      alert.textContent = "Choose a CSV or TSV remittance with at least one record.";
+      alert.focus();
+      return;
+    }
+    change(file);
+  };
+  if ($("removeRemittance")) $("removeRemittance").onclick = () => change(undefined);
+  if ($("confirmRemittance")) $("confirmRemittance").onclick = () => confirm(m.remittance.token);
+}
+
+export function renderMap(page,v,active,hints,attached) {
   const m = v.mapping;
   const [title,detail] = story(m,v);
   const invoice = m.rows[firstOf(m,"invoice")]?.[2];
@@ -279,6 +363,7 @@ export function renderMap(page,v,active,hints) {
   const table = m.stage==="table";
   const teaching = m.stage==="teach";
   const progress = m.progressive && m.question;
+  const paymentStep = m.remittance && !m.remittance.enter && !checked && !progress;
   const change = !m.progressive && (m.teaching ? m.stage==="hold" && !m.retryReceipt : m.selected || m.tableLabel);
   const column = m.rows.find(([role,loc]) => role==="header" && loc===m.tableLabel);
   const remember = checked && m.shape && Number.isInteger(m.slot) && hints
@@ -287,7 +372,7 @@ export function renderMap(page,v,active,hints) {
   const convention = m.style ? `<div class="mapConvention">Decimal ${m.style==="dot"?"point":"comma"} ·
     ${esc(m.rows[m.decimal][2])} means ${esc(m.reading)}
     ${quiet("changeDecimal","Change decimal mark")}</div>` : "";
-  const actions = progress ? "" : m.retryReceipt ? button("retryReceipt","Choose another receipt","primary") : checked ? button("openBatch",active?"Update analysis →":"Open analysis →","primary")
+  const actions = progress || paymentStep ? "" : m.retryReceipt ? button("retryReceipt","Choose another receipt","primary") : checked ? button("openBatch",active?"Update analysis →":"Open analysis →","primary")
     : m.stage==="decimal" ? m.options.map((text,i)=>button("scale"+i,esc(text),"pick")).join("")
     : m.stage==="charges" ? button("whole",m.first===m.last?"Use this line":"Use all "+m.rows.filter(r=>r[0]==="item").length+" lines","primary") : "";
   const dispute = m.disputed ? '<p id="mapDispute" class="mapWarning">Dispute reported. Confirm its scope before paying.</p>' :
@@ -300,9 +385,10 @@ export function renderMap(page,v,active,hints) {
       <p>${checked?"All service rows are included.":"Nothing has entered analysis."} Headings, identifiers and notes add no money. Printed totals check the calculation. A receipt and its payment are never added together.</p>
       ${skipped.map(text=>`<p>${esc(text)}</p>`).join("")}</details>`;
   const html = `<div id="fileDeck" class="mapDeck${m.progressive?" progressiveDeck":""}">
-    ${source}
+    ${paymentStep ? renderRemittance(m,attached) : source}
     <div id="fileAlert" role="alert" tabindex="-1"></div>
     ${teaching?quiet("teachNo","I’m not sure"):""}
+    ${paymentStep ? "" : renderRemittance(m,attached,true)}
     ${teachingRecord(m)}
     ${teaching || progress ? "" : checked ? remember : m.progressive && m.stage==="hold" ? "" :
       `<details id="mapHelp"><summary>I’m not sure</summary><p>${help} Cancel to leave the file unchanged.</p></details>`}
@@ -314,8 +400,8 @@ export function renderMap(page,v,active,hints) {
   page(esc(title),html,"Document review · Preview",false,{
     lead:`<p id="explain"${detail?"":" hidden"}>${esc(detail)}</p>${dispute}
       ${!progress && m.stage==="decimal"?`<strong>Printed · ${esc(m.rows[m.decimal][2])}</strong>`:""}
-      ${!progress && m.stage==="receipt"?'<button class="jumpReceipt" id="jumpReceipt">Jump to receipts</button>':""}
-      ${progress?"":convention+summary(m)}
+      ${!progress && !paymentStep && m.stage==="receipt"?'<button class="jumpReceipt" id="jumpReceipt">Jump to receipts</button>':""}
+      ${progress || paymentStep ? "" : convention+summary(m)}
       <div class="mapActions">${actions}</div>
       ${checked?'<small>Arithmetic only. No payment authorized.</small>':""}
       ${m.tableLabel?`<small>Cost column · ${column ? "<bdi>"+esc(column[2])+"</bdi> · " : ""}${esc(m.tableLabel)}</small>`:""}
@@ -409,7 +495,7 @@ export function bindMap(m,step,back,replace,hints) {
   heading.setAttribute("aria-describedby",
     ["explain",m.disputed || m.checkNotice ? "mapDispute" : ""].filter(Boolean).join(" "));
   heading.focus({preventScroll:true});
-  if (m.progressive) heading.scrollIntoView({block:"nearest"});
+  if (m.progressive || m.remittance) heading.scrollIntoView({block:"nearest"});
   let start;
   function point(i,focus=false) {
     if (i==null) return;
@@ -453,14 +539,14 @@ export function bindMap(m,step,back,replace,hints) {
       grid.scrollLeft = Math.max(0,$("teachYes").getBoundingClientRect().right-grid.getBoundingClientRect().right);
     }
   } else if (m.stage==="table") m.tables.forEach((t,index) => bindTable(t,index,step,hints));
-  else if (m.stage==="receipt") {
+  else if (m.stage==="receipt" && $("jumpReceipt")) {
     $("jumpReceipt").onclick = () => {
       $("piece"+m.focus).focus({preventScroll:true});
       const choices = $("receiptChoices");
       if (choices.offsetHeight < innerHeight) choices.scrollIntoView({block:"nearest"});
       else $("piece"+m.focus).scrollIntoView({block:"start"});
     };
-  } else if (m.rows.length) {
+  } else if (m.rows.length && $("mapSource")) {
     const issue = m.stage==="hold" ? m.rows.findIndex(r => r[1] && m.reason.startsWith(r[1]+".")) : -1;
     // The question may point at the heading next to a payment or credit.
     // Highlight the amount only when its printed label and value agree.

@@ -28,6 +28,20 @@ def noncurrent(label):
                           label.replace('_', ' ').replace('-', ' '), re.I))
 
 
+_DIGITAL_TRANSFER = re.compile(
+    r'(?:(?:cloud|object storage|regional|cross[- ]region|inter[- ]region|outbound|inbound|'
+    r'internet|private|public|metered|billed|cdn|network) ){0,3}'
+    r'(?:data|network|file|packet|object|storage) transfers?'
+    r'(?: (?:ingress|egress|outbound|inbound))?',
+    re.I,
+)
+
+
+def digital_transfer(label):
+    """A whole technical description, usable only in an already scoped service table."""
+    return len(label) <= 96 and bool(_DIGITAL_TRANSFER.fullmatch(' '.join(label.split())))
+
+
 def qualified(label):
     text = meanings.service_text(label)
     if re.search(r'\b(?:budget\w*|gratis|free|complimentary|hypothetical|mock|dummy|synthetic|fictitious|'

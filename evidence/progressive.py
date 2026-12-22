@@ -2,7 +2,7 @@
 from dataclasses import dataclass
 import re
 
-from . import charges, map_grid as grid, map_terms, teach, teach_columns, teach_source
+from . import charges, map_grid as grid, map_terms, remittance, row_recovery, teach, teach_columns, teach_source
 from .charges import require
 from .ingest import check
 from .teach_source import Cell
@@ -152,7 +152,8 @@ def _sections(pages):
                 for row in part[index+1:]:
                     if row.keys() != heading.keys() or not any(_numeric(c) for c in row.values()):
                         break
-                    if teach.field(_first(row).text) in grid._SINGLE | {'receipt', 'section_total'}:
+                    label = _first(row).text
+                    if teach.field(label) in grid._SINGLE | {'receipt', 'section_total'} or row_recovery.role(label):
                         break
                     records.append(row)
                 if not records:
@@ -199,6 +200,34 @@ def _control_question(label, value, role, number):
     return None
 
 
+def _recovery_rows(pages, occupied):
+    """Find standalone two-cell witnesses. No arbitrary role or amount is accepted."""
+    for page in pages:
+        scope = {'invoice': [], 'currency': [], 'period': []}
+        for row in page:
+            if len(row) == 2:
+                label, value = row.values()
+                meaning = teach.field(label.text)
+                if meaning in scope:
+                    scope[meaning].append(dict(role=meaning, label=label.text, source=value.source, value=value.text))
+        witnesses = [entries[0] for entries in scope.values() if len(entries) == 1]
+        for index, row in enumerate(page):
+            if len(row) != 2:
+                continue
+            label, value = row.values()
+            role = row_recovery.role(label.text)
+            if not role or Statement.field(label.text) or not _numeric(value):
+                continue
+            if label.source in occupied or value.source in occupied:
+                continue
+            context = []
+            for adjacent in page[max(0, index-2):index]:
+                first = _first(adjacent)
+                if len(adjacent) == 1 or teach.field(first.text) in grid._SCOPE:
+                    context.extend(dict(source=cell.source, value=cell.text) for cell in adjacent.values())
+            yield label, value, role, context[-3:], witnesses
+
+
 class Statement(teach.Statement):
     """Reuse strict coverage, scope, payment and settlement after the questions."""
 
@@ -210,6 +239,9 @@ class Statement(teach.Statement):
         self.selected_headings = {}
         self.selected_captions = set()
         self.confirmed_costs = set()
+        self.recovered = {q['source']: q for q in questions.values()
+                          if q.get('recovery') and decisions.get(q['id']) == 0}
+        self.pending_payment = None
         self.invoice_pages = set()
         self.currency_pages = set()
         self.sequence_names = {}
@@ -228,6 +260,12 @@ class Statement(teach.Statement):
             self.invoice_pages.add(self.tab)
         elif role == 'currency':
             self.currency_pages.add(self.tab)
+
+    def defer_unreferenced_payment(self, heading, value):
+        if not remittance.supports_payment_label(heading.text, signed='-' in value.text or '(' in value.text):
+            return False
+        self.pending_payment = value.source
+        return True
 
     def service(self, row):
         column = self.active['fields']['service']
@@ -264,8 +302,7 @@ class Statement(teach.Statement):
         credits = self.confirmed_credits.values()
         for index, row in enumerate(rows):
             role, source, value, label, ref = row
-            if role == 'credit' and source in credits:
-                require(amounts[index] > 0, 'Check whether this credit is already signed.')
+            if role == 'credit' and source in credits and amounts[index] > 0:
                 rows[index] = [role, source, value, 'Credit applied', ref]
 
     def validate_descriptions(self):
@@ -303,6 +340,18 @@ class Statement(teach.Statement):
 
     def consume(self, row):
         first = _first(row)
+        if choice := self.recovered.get(first.source):
+            require(len(row) == 2 and not self.service_title and self.register is None, teach._STOP)
+            value = list(row.values())[1]
+            role = choice['role']
+            require(value.source == choice['valueSource'] and row_recovery.role(first.text) == role, teach._STOP)
+            if self.expect:
+                require(role in self.expect, teach._STOP)
+                self.expect = None
+            if self.active and 'qty' in self.active['fields']:
+                if list(row)[1] in {self.active['fields']['qty'], self.active['fields']['rate']}:
+                    require(self.active['records'] and self._detached(first), teach._STOP)
+            return self.pair(first, value, role)
         if first.source in self.selected_captions:
             self.finish_section()
             require(not self.expect and not self.service_title, teach._STOP)
@@ -334,6 +383,11 @@ class Review:
             question = _control_question(label, value, role, FIRST_QUESTION + len(self.questions))
             if question:
                 self.questions[question['id']] = question
+        occupied = {cell.source for section in self.sections
+                    for row in (section.heading, *section.records) for cell in row.values()}
+        for label, value, role, context, scope in _recovery_rows(pages, occupied):
+            number = FIRST_QUESTION + len(self.questions)
+            self.questions[number] = row_recovery.question(number, label, value, role, context, scope)
         if len(self.questions) > 20:
             self.questions.clear()
 
@@ -355,6 +409,7 @@ class Review:
                 ends[end] = {section.roles['qty'], section.roles['rate']}
         if not ends:
             return
+        recovered = {q['source']: q['role'] for q in self.questions.values() if q.get('recovery')}
         for page in self.pages:
             for part in teach_source.sections(page):
                 rate_columns = set()
@@ -366,7 +421,8 @@ class Review:
                             len(row) == 1 and grid._NAME(label.text) in
                             {'invoicesummary', 'accountsummary', 'settlement', 'summary', 'totals'}):
                         rate_columns = set()
-                    if rate_columns and len(row) == 2 and Statement.field(label.text) in grid._CONTROL:
+                    if rate_columns and len(row) == 2 and (Statement.field(label.text) or
+                            recovered.get(label.source)) in grid._CONTROL:
                         column = list(row)[1]
                         require(column not in rate_columns,
                                 f'{row[column].source}. The amount is in a quantity or unit price column. '
@@ -428,10 +484,6 @@ class Review:
             return statement, None, None
         except charges.Invalid as exc:
             missing = next((c for c in statement.cells.values() if c.source not in statement.covered), None)
-            unlinked = next((c for _, c, role in self.controls if role == 'paid' and re.search('[1-9]', c.text)), None)
-            if (str(exc) == teach._STOP and missing is None and unlinked
-                    and not statement.reference and not any(row[0] in ('opening', 'receipt') for row in statement.rows)):
-                return statement, 'Ask for a remittance record that names this invoice and shows where the payment was applied.', unlinked
             return statement, str(exc), missing
 
     def apply(self, decisions, entry):

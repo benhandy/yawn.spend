@@ -1,0 +1,16 @@
+Invoice number,FJ-80
+Currency,USD
+
+Harbor Branch
+Service,Line amount
+Model inference,65
+
+Upland Branch
+Service,Line amount
+Embeddings,35
+
+Invoice Summary
+Tax on this invoice,5
+Invoice total,105
+Payment applied,30
+Amount due,75

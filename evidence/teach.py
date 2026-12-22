@@ -504,6 +504,9 @@ class Statement:
                  'Yes, keep separate')
         return part[end:]
 
+    def defer_unreferenced_payment(self, heading, value):
+        return False
+
     def build(self):
         for tab,page in enumerate(self.pages):
             self.tab=tab
@@ -559,6 +562,8 @@ class Statement:
             if 'opening' not in ids and 'receipt' not in ids:
                 require('invoice_paid' not in ids,_STOP)
                 if re.search('[1-9]',v.text):
+                    if not self.reference and self.defer_unreferenced_payment(k,v):
+                        continue
                     require(self.reference,_STOP)
                     self.signed_payment=v.text.startswith(('-', '('))
                     if self.signed_payment:
@@ -591,7 +596,8 @@ class Statement:
                 match=re.fullmatch(r'(.+), +(lot|batch|visit) +([1-9][0-9]{0,5})',name,re.I)
                 if match and match[1] in names:
                     name=self.lots[source]=match[1]
-                require(grid._service(self.service_description(source, name), self.scope['currency']),_STOP)
+                require(grid._service(self.service_description(source, name), self.scope['currency']),
+                        f'{source}. Ask the issuer if this line is a current service, a payment or an adjustment.')
     def coverage(self):
         return [dict(role=self.covered[key],source=key,value=c.text) for key,c in self.cells.items()]
 
