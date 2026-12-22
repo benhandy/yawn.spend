@@ -91,6 +91,8 @@ _UNSAFE = re.compile(
     r'rates?|price|per|list|usage|limit|volume|minimum|maximum|cap|forecast|possible|optional|'
     r'potential|unclear|withheld|offset|unallocated|unapplied|deposits?|arrears|settled|outstanding|'
     r'hold|due|past|prior|previous|old|overdue|outstanding|applied|paid|balance|carried|allocation|'
+    r'investigation|holdback|department|payer|liabilit(?:y|ies)|approval|deadline|unrelated|'
+    r'unrecogni[sz]ed|deductions?|unexplained|unidentified|withholding|suspense|'
     r'notes?|estimated?|unknown|unverified|included|waived|draft|provisional|pro forma|'
     r'vat|gst|tax\w*|credits?|discounts?|refunds?|adjustments?|subtotal|total|payment[s]?|'
     r'receipts?|reversal|reversed|pending|disput\w*|contested|duplicate|unpaid|debit|cancel\w*)\b', re.I)

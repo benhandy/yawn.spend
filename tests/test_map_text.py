@@ -141,6 +141,7 @@ Closing balance due: 1.410"""
                      'Storage $12,10', 'Storage 12,10 USD', 'Storage €2 12,10', 'Credit: 12,10',
                      'Quantity 12,10', 'Optional support 12,10', 'Storage: =12,10',
                      'Storage  20  12,10', 'Account S-217   12,10', 'Unallocated credit 12,10',
+                     'Deduction: 12,10', 'Unrelated charge 12,10', 'Under investigation 12,10',
                      'Unit charge: 12,10', 'Amount in cents: 12', 'Usage rate: 1200'):
             with self.subTest(line=line):
                 self.blocked(BILL.replace('Storage                    12,10', line))
