@@ -69,6 +69,12 @@ async function run(browser,b) {
   assert.doesNotMatch(text,/Pine|P101|P201/);
   await reader.locator('#evidence summary').last().click();
   await inspect(reader,b.id);
+  await reader.click('a[href^="/check/"]');
+  await reader.selectOption('[name=provider]','Pine');
+  await reader.fill('[name=amount]',signed(b.change_cents));
+  for(const field of ['earlier','later']) await reader.fill('[name='+field+']','3');
+  await reader.click('button.primary');
+  assert.equal(await reader.innerText('h1'),'Figures match.');
   const before = await snapshot(owner);
   assert.equal(before.reviewer_seats,1);
   assert.equal(before.saved_periods,2);
@@ -86,6 +92,7 @@ async function run(browser,b) {
     assert.equal(after[k],0);
   assert.equal((await owner.request.get(brief)).status(),404);
   assert.equal((await owner.request.get(hold)).status(),409);
+  assert.match(await owner.innerText('.notice'),/No reviewer seats/);
   if(decision==='separate') await inspect(owner,'exit');
   await close(owner); await reader.context().close();
   return {id:b.id,status:'matched',decision,changeUSD:signed(b.change_cents),
