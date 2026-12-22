@@ -29,3 +29,23 @@ class Check(Rehearsal):
         self.assertEqual(self.client.get("/delete/").status_code, 403)
         store.save(self.owner_seat, 2, self.data[1] | {"checked": False, "control": None})
         self.assertEqual(self.client.post(self.url, self.answer).status_code, 409)
+
+    def test_tied_absent_leader_and_flat(self):
+        seat = self.owner("Ties")
+        client = self.signed_in(seat)
+
+        def save(n, charges):
+            csv = "date,provider,amount,currency\n" + "".join(
+                f"2025-01-0{n+1},{name},{amount},USD\n" for name, amount in charges)
+            return store.save(seat, n, finance.parse(csv.encode(), "csv"))
+
+        a = save(0, [("Birch", 10)])
+        b = save(1, [("Alder", 10), ("Birch", 20)])
+        c = save(2, [("Alder", 15), ("Birch", 15)])
+        url = f"/check/{a.pk}/{b.pk}/"
+        fields = dict(provider="Birch", amount="10", earlier="2", later="3")
+        self.assertContains(client.post(url, fields), "unit rates for Birch")
+        self.assertEqual(client.post(url, fields | {"provider": "Alder"}).status_code, 422)
+        flat = f"/check/{b.pk}/{c.pk}/"
+        self.assertContains(client.get(flat), "Review this pair manually")
+        self.assertEqual(client.post(flat, fields).status_code, 422)

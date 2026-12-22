@@ -36,7 +36,7 @@
         {% include "drivers.html" %}
         <p class="note">The brief uses provider numbers to keep aliases private.</p>
         {% if periods|length == 1 %}
-          <p class="note">One period cannot show what changed.{% if history|length >= 2 %} <a href="/">Compare the latest two</a>{% endif %}</p>
+          <p class="note">One period cannot show what changed.{% if recurring and history|length == 1 %} Next time, use the same accounts, aliases, currency and number of complete days. Keep unequal months separate.{% endif %}{% if history|length >= 2 %} <a href="/">Compare the latest two</a>{% endif %}</p>
         {% endif %}
       </div>
     {% elif owner %}

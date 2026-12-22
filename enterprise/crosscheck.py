@@ -14,7 +14,7 @@ from . import ops, periods
 def mismatch(fields, leaders, data):
     provider = fields.get("provider")
     if provider not in leaders:
-        return "Check which provider moved most in the direction of the total change."
+        return "Check which provider moved most in the direction of the total change. Choose a provider present in both exports."
     amount = fields.get("amount", "").strip()
     if not re.fullmatch(r"[+-]?[0-9]{1,24}(?:\.[0-9]{1,12})?", amount) or (
             Decimal(amount) != Decimal(leaders[provider])):

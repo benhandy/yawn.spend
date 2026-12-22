@@ -8,11 +8,11 @@
     {% if matched %}
       <p class="lead">{{ matched.finding }}</p>
       <p>{{ answer.provider }} · Row {{ answer.earlier }} in the earlier export and row {{ answer.later }} in the later export both cite this provider.</p>
-      <p>{{ matched.next_step }}</p>
+      {% if matched.drivers.0.provider == answer.provider %}<p>{{ matched.next_step }}</p>{% else %}<p>Check usage and unit rates for {{ answer.provider }} across both periods before assigning a cause.</p>{% endif %}
       <p class="note">The change uses all charges for this provider. Matching rows cannot establish cause or savings. No sign-off was recorded.</p>
     {% elif leaders %}
       <p class="lead">Which provider contributed most to the rise or fall? Check your own totals against the saved exports.</p>
-      <p>Use all charges for that provider. Cite one example row from each export. Either leader counts in a tie.</p>
+      <p>Use all charges for that provider. Cite one example row from each export. Any tied leader present in both exports counts.</p>
       <a href="#evidence">Inspect source rows ↓</a>
     {% else %}
       <p class="lead">Review this pair manually. A two-sided check needs a nonzero overall change and a leading provider in both exports.</p>

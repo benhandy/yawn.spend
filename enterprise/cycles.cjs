@@ -65,10 +65,12 @@ async function cycle(browser,b) {
   assert.equal(await r.innerText('.drivers tfoot td'),money(b.before));
   const start = performance.now();
   await submit(p,b.hold || b.second);
-  let hold = null;
+  let hold = null, heldAt = null;
   if(b.hold || !b.eligible) {
     hold = await p.innerText('[role=alert]');
     assert.match(hold,expected[b.id]);
+    heldAt = Math.round(performance.now()-start);
+    if(b.recovery==='assisted') console.log('Scripted guidance: regenerate all days from source.');
     await r.reload();
     assert.equal(await r.innerText('.drivers tfoot td'),money(b.before));
     if(!b.eligible || b.recovery==='unresolved') {
@@ -76,10 +78,11 @@ async function cycle(browser,b) {
       const elapsed = Math.round(performance.now()-start);
       await inspect(p,b.id);
       await close(p); await close(r);
-      return {id:b.id,eligible:b.eligible,hold,elapsed,matched:false};
+      return {id:b.id,eligible:b.eligible,hold,heldAt,elapsed,matched:false};
     }
     await p.click('a[href="/#upload"]');
     await submit(p,b.second);
+    assert.equal(await p.locator('[name=scope]').count(),1);
   }
   await save(p);
   await r.reload();
@@ -108,11 +111,21 @@ async function cycle(browser,b) {
     await inspect(r,'matched');
     await r.goto(check);
     await inspect(r,'check');
+    await r.selectOption('[name=provider]',b.provider);
+    await r.fill('[name=amount]',signed(b.delta));
+    await r.fill('[name=earlier]','12');
+    await r.fill('[name=later]',String(b.row2));
+    await r.click('button.primary');
+    assert.match(await r.innerText('[role=alert]'),/earlier export/);
+    await inspect(r,'retry');
+    await r.fill('[name=earlier]',String(b.row1));
+    await r.click('button.primary');
+    assert.equal(await r.innerText('h1'),'Figures match.');
     await r.goto(base);
     await inspect(r,'return');
   }
   await close(p); await close(r);
-  return {id:b.id,eligible:true,hold,elapsed,matched:true,assisted:b.recovery==='assisted',brief,check};
+  return {id:b.id,eligible:true,hold,heldAt,elapsed,matched:true,assisted:b.recovery==='assisted',brief,check};
 }
 
 (async()=>{
@@ -151,7 +164,8 @@ async function cycle(browser,b) {
     const counts = [results.length,eligible.length,good.length,good.filter(r=>!r.assisted).length,
                     good.filter(r=>!r.hold).length,good.filter(r=>r.hold).length,eligible.filter(r=>r.hold).length];
     assert.deepEqual(counts,[5,4,3,2,1,2,3]);
-    const report = {synthetic:true, medianAutomationMs:times[1], eligible:eligible.length,
+    const report = {synthetic:true, medianAutomationMs:times[1], unassisted:counts[3],
+      firstPass:counts[4], recovered:counts[5], correctable:counts[6], eligible:eligible.length,
       correct:good.length, targetMet:good.length*100>=80*eligible.length,
       results:results.map(({brief,check,...facts})=>facts)};
     console.log(JSON.stringify(report));
