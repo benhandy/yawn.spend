@@ -6,6 +6,8 @@
 
 [![yawn.spend Home with a trail of three-circle marks passing behind an engraved glass case.](docs/home.png)](docs/vitrine.md)
 
+**[Explore the public sample and PostgreSQL workspaces](docs/business.md)** · Local preview with fictional bills, separate business accounts and read-only review.
+
 Run locally with Python 3.10+ and the standard library.
 
 ```sh

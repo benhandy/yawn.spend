@@ -10,7 +10,7 @@ const address = role => role + id + '@journey.test';
 // The clean verification harness owns its child server. Interactive runs leave
 // the operator's server untouched.
 let server;
-async function start() {
+async function startServer() {
   server = require('node:child_process').spawn('python',['-m','enterprise']);
   server.stderr.pipe(process.stderr);
   await new Promise((resolve,reject)=>{
@@ -22,7 +22,7 @@ async function start() {
 (async () => {
   const browser = await chromium.launch();
   try {
-    if (process.env.OWN_WORKSPACE_SERVER) await start();
+    if (process.env.OWN_WORKSPACE_SERVER) await startServer();
     const page = await browser.newPage({viewport:{width:1440,height:900}, reducedMotion:'reduce'});
     page.setDefaultTimeout(5000);
     await page.addInitScript({path:require.resolve('axe-core/axe.min.js')});
@@ -106,7 +106,7 @@ async function start() {
       const stopped = require('node:events').once(server,'exit');
       server.kill();
       await stopped;
-      await start();
+      await startServer();
       await goto('');
       assert.match(page.url(),/login/);
       console.log('Restart invalidated session');
