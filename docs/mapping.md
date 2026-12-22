@@ -11,6 +11,16 @@ Also try the [short CSV](../examples/mapping/may.csv), [ambiguous prices](../exa
 
 For a separate test, compare [British pound rates](../examples/mapping/rates.csv) with [a rate error](../examples/mapping/rate-error.csv). Both have a printed total of GBP 74. The first passes. The second shows three units at GBP 9 with a GBP 24 line amount. A matching invoice total cannot clear a failed line extension. A supplier caption is only context, never a claim of ownership.
 
+## When a column name is unfamiliar
+
+Open [June](../examples/mapping/june.xlsx) in Workspace. Open **Choose cost column** and select **Metered spend** above the 720 and 80 entries. Check the invoice number before choosing a receipt. R-1 belongs to AX-317. R-2 belongs to this invoice, AX-694. The same arithmetic and dispute checks as April apply. Open analysis and follow the largest charge back to its source.
+
+* For [a shorter bill](../examples/mapping/storage.csv), try **Choose a range of rows**. Selecting just the first row leaves out USD 80. Correct the selection without re-uploading.
+* Compare [usage debits](../examples/mapping/compute.csv) with [a contradictory extension](../examples/mapping/error.csv). A heading can suggest a cost. It cannot establish that quantity times price agrees.
+* Inspect [two competing figures](../examples/mapping/opaque.csv). Ask the issuer which column is billed and what the other represents. A matching sum cannot answer that question.
+
+[Source inspection](../evidence/map_inspect.py) can display bounded rectangular excerpts independently of the financial grammar. It limits that fallback to 1,800 populated cells and 90,000 characters. No inspected number becomes a posting. [Region selection](../evidence/map_regions.py) can offer a complete schedule with recognized service labels and one defensible extended cost column. [Text schedules](../evidence/map_native.py) use source positions. Skipping a row, changing a formula or hiding another table cannot resolve a check. Separate tables, unlabelled lists and side-by-side schedules may remain inspection-only or unsupported. This is a projection of evidence, not a rendered workbook or a general spreadsheet editor.
+
 ## What is checked
 
 The normal reader and existing questions take priority. In the local Workspace, the optional review covers a single small unresolved attachment with recognizable service amounts and a printed control. Supported patterns include CSV and TSV records, values-only XLSX, bounded text, simple email and static HTML statements, and some structured JSON and JSONL. The viewer shows excerpts and coordinates, not a facsimile. Text positions count Unicode code points after the optional BOM. Delimited records report both logical row and starting line. JSON locations use ordinal fields and items. Worksheet locations use tab order and original cell addresses.
@@ -22,7 +32,7 @@ The normal reader and existing questions take priority. In the local Workspace, 
 
 ## Boundaries
 
-Use this locally with documents you are allowed to view. Opening review explicitly returns source excerpts to this browser over loopback. Private text can be visible on screen. Do not share the screen with unauthorized parties. No reusable mapping, account access or remote parsing. Reload clears the session. Source coordinates and disclosed decisions do not prove real ownership.
+Use this locally with documents you are allowed to view. Opening review explicitly returns source excerpts to this browser over loopback. Private text can be visible on screen. Do not share the screen with unauthorized parties. After a checked table you may choose **Suggest this column next time**. Only the structural signature and column index stay in this tab’s memory. Use **Forget this suggestion** to remove it. A similar layout can highlight the wrong column. Confirm against the new source every time. No account access or remote parsing. Reload clears the session. Source coordinates and disclosed decisions do not prove real ownership.
 
 Guided review is capped at 512,000 input bytes, 600 extracted entries and 180,000 excerpt characters. Larger files keep the existing import route. For unsupported files, request a single final values-only statement, with service descriptions, extended amounts, currency, itemized adjustments, invoice total and applied receipts naming the invoice. Complex layouts, multiple allocations, unclear signs, units or rates, unsupported formulas, images and scans may require a new export. The mapper cannot assign arbitrary meanings to unknown fields. Use an itemized usage export with model, provider, workflow, dates and rates for deeper attribution.
 
@@ -30,6 +40,7 @@ Guided review is capped at 512,000 input bytes, 600 extracted entries and 180,00
 
 ```sh
 python3 -m unittest discover -s tests -p 'test_map*.py'
+python3 -m unittest discover -s tests -p 'test_table_review.py'
 # With the Chromium and PDF tools pinned in .github/workflows/offline.yml
 bash scripts/verify.sh
 ```

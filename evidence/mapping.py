@@ -1,6 +1,7 @@
 """Short-lived source selections. Reparse the complete attachment on every move."""
 from hashlib import sha256
 import json
+import re
 
 from . import map_grid, map_text, settlement, tables
 from .charges import Invalid, SUPPORTED
@@ -8,7 +9,7 @@ from .ingest import check
 from .map_check import verify
 
 MONEY = {'rate','item','total','subtotal','tax','credit','discount','opening','invoice_paid','paid','due','closing','receipt'}
-VERSION = b'yawn.mapping.3\0'
+VERSION = b'yawn.mapping.4\0'
 
 
 def _source(raw):
@@ -22,6 +23,31 @@ def _source(raw):
     if any(tables.CONTROL.search(s) for row in rows for s in row):
         return []
     return rows
+
+
+_LOCALIZED = re.compile(
+    r'(?P<sign>-|\()?(?P<mark>[A-Z]{3} |(?:US|CA?|AU?|NZ|HK|SG)?\$|[£€¥])?'
+    r' *(?P<inner>-)?(?P<amount>[0-9][0-9.,]*)(?P<end>\))?')
+_DOLLARS = {'A$':'AUD','AU$':'AUD','C$':'CAD','CA$':'CAD','US$':'USD',
+            'NZ$':'NZD','HK$':'HKD','SG$':'SGD'}
+
+
+def _printed_money(token, code):
+    """Strip a corroborating marker on a copy. Never discard a sign or scale."""
+    from .text_review import _SYMBOLS
+    if isinstance(token, tables.Numeric):
+        return token
+    value = _LOCALIZED.fullmatch(token)
+    if not value or not (value['mark'] or value['sign']=='('):
+        return token
+    if value['inner'] and (value['sign'] or not value['mark']):
+        raise Invalid('Check the sign on this amount.')
+    if bool(value['end']) != (value['sign']=='('):
+        raise Invalid('Check the sign and parentheses on this amount.')
+    mark = value['mark']
+    if mark and code not in _SYMBOLS.get(mark, {_DOLLARS.get(mark, mark.strip())}):
+        raise Invalid('This currency symbol conflicts with the bill. Request a single currency.')
+    return ('-' if value['sign'] or value['inner'] else '') + value['amount']
 
 
 def _styles(rows, code):
@@ -80,6 +106,25 @@ def _step(model, raw, rows, path, move, disputed):
     if move is not None:
         actions.append(move)
     def process():
+        group = None
+        if 'tables' in model:
+            pick = take('table', lambda a:len(a) in (1,3) and a[0]==0 and bool(model['tables'][0]['options']))
+            if not pick:
+                return
+            table = model.pop('tables')[0]
+            del model['context']
+            model.update(tableLabel=table['title'],shape=table['shape'],slot=table['slot'])
+            # The selected heading includes every repeated occurrence. Restricting
+            # its bounds is a preview only until all source rows are covered.
+            items = ids('item')
+            if len(pick)==3:
+                check(0<=pick[1]<=pick[2]<len(table['records']))
+            if ids('unknown') or len(items)!=len(table['records']):
+                return stop('This entry could change the bill. Ask for its purpose, amount and sign.',
+                            next(iter(ids('unknown')),None))
+            group = [items[0],items[-1]] if len(pick)==1 else [items[pick[1]],items[pick[2]]]
+            for i in ids('caption'):
+                rows[i] = ['context', *rows[i][1:]]
         items = ids('item')
         headers = ids('header')
         invoice = ids('invoice')
@@ -98,12 +143,12 @@ def _step(model, raw, rows, path, move, disputed):
             return stop('More than one invoice total. Ask for a single final statement.',ids('total')[1])
         # Keep printed tokens in the viewer. Strip a currency marker only on a
         # verified copy and only if the billing currency independently agrees.
-        from .text_review import _SYMBOLS
         for i,(role,location,value,label,ref) in enumerate(rows):
-            if role in MONEY and value[:1] in _SYMBOLS:
-                if code not in _SYMBOLS[value[0]]:
-                    return stop('This currency symbol conflicts with the bill. Request a single currency.',i)
-                rows[i] = [role,location,value[1:].strip(),label,ref]
+            if role in MONEY:
+                try:
+                    rows[i] = [role,location,_printed_money(value,code),label,ref]
+                except Invalid as exc:
+                    return stop(str(exc),i)
         reads = _styles(rows, code)
         if not reads:
             return stop(settlement.FORMAT)
@@ -125,7 +170,7 @@ def _step(model, raw, rows, path, move, disputed):
             style = next(iter(reads))
         amounts = reads[style]
         model['money'] = {i:settlement._show(n, code) for i,n in amounts.items() if rows[i][0]!='qty'}
-        group = take('charges', lambda a:(len(a)==1 and a[0] in headers) or
+        group = group or take('charges', lambda a:(len(a)==1 and a[0] in headers) or
                      (len(a)==2 and all(i in items for i in a) and a[0]<=a[1]))
         if not group:
             return
@@ -152,6 +197,13 @@ def _step(model, raw, rows, path, move, disputed):
             result = verify(rows, style, disputed, confirmed_scale=len(reads)==2)
         except Invalid as exc:
             return stop(str(exc))
+        if model.get('tableLabel'):
+            if any(r[0]=='caption' for r in original):
+                result['evidence']['confirmations'].append('unlabelled title')
+                result['facts'].append('You treated the opening title as context. It does not identify the issuer.')
+            result['evidence']['confirmations'].append('service amount column')
+            result['evidence']['locations']['service column'] = model['tableLabel']
+            result['facts'].append('You identified the service cost column. Only the printed arithmetic was checked.')
         check(result['trust']['checkedCharges'] and result['trust']['reviewable'])
         if result['trust']['checkedBalance']:
             due = amounts[(ids('due') or ids('closing'))[0]]
@@ -183,11 +235,41 @@ def offer(view, raw, request=None):
             rows = _source(raw)
         except (ValueError, RecursionError, ArithmeticError):
             pass
+    def has_dispute(entries):
+        return any(r[0]=='dispute' or (r[0]=='unknown' and r[4]=='dispute') for r in entries)
+
+    disputed = view['trust']['dispute']=='disputed' or has_dispute(rows)
     roles = {r[0] for r in rows}
     possible = 'item' in roles and bool(roles & {'subtotal','due','closing','total'})
-    disputed = view['trust']['dispute']=='disputed' or 'dispute' in roles or any(r[4]=='dispute' and r[0]=='unknown' for r in rows)
+    region = None
+    if eligible and (not possible or 'caption' in roles or 'unknown' in roles):
+        from . import map_regions
+        try:
+            if possible and 'caption' not in roles:
+                region = map_regions.text_schedule(rows)
+            else:
+                region = map_regions.discover(raw)
+        except (ValueError, ArithmeticError, RecursionError):
+            pass
+        if not region and not possible:
+            from . import map_inspect
+            import csv
+            try:
+                region = map_inspect.inspect(raw)
+            except (ValueError, ArithmeticError, RecursionError, csv.Error):
+                pass
+        if region:
+            rows, regions, context = region
+            possible = True
+        elif 'caption' in roles:
+            possible = False
+    disputed = disputed or has_dispute(rows)
     if request is None:
-        if possible:
+        if region:
+            key = 'mapOffer' if regions[0]['options'] else 'inspectOffer'
+            view[key] = dict(stamp=_bind(raw,rows,[]),disputed=disputed,table=True,
+                             count=len(regions),held=key=='inspectOffer')
+        elif possible:
             view['mapOffer'] = dict(stamp=_bind(raw,rows,[]), disputed=disputed,
                                     count=sum(r[0]=='item' for r in rows), held='unknown' in roles)
         return view
@@ -196,5 +278,7 @@ def offer(view, raw, request=None):
     check(type(path) is list and len(path)<=3 and request.get('stamp')==_bind(raw,rows,path))
     check('move' not in request or type(request['move']) is list)
     model = dict(disputed=disputed,rows=[r[:4] for r in rows])
+    if region:
+        model.update(tables=regions,context=context)
     result = _step(model,raw,rows,path,request.get('move'),disputed)
     return dict(result or view, mapping=model)

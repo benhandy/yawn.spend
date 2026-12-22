@@ -1,0 +1,7 @@
+Invoice number: S-884
+Currency: GBP
+Activity,Units,Unit price,Usage debit
+Model inference,2,£25.00,£50.00
+Hosting,3,£8.00,£24.00
+Invoice total,,,£74.00
+Amount due,,,£74.00

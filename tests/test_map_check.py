@@ -58,7 +58,7 @@ class MappingSettlement(TestCase):
 
     def test_foreign_or_unallocated_or_duplicate_receipts_stop(self):
         for receipts in ([OTHER], [MATCH,MATCH], [MATCH,(*OTHER[:3], '')],
-                         [MATCH,(*OTHER[:3],'canary-7')], [MATCH,(*OTHER[:3],'unknown')],
+                         [MATCH,(*OTHER[:3],'Canary7')], [MATCH,(*OTHER[:3],'canary-7')], [MATCH,(*OTHER[:3],'unknown')],
                          [MATCH, ('receipt','-25',*OTHER[2:])], [MATCH, ('invoice_paid','24')],
                          [MATCH, ('paid','24')]):
             with self.subTest(receipts=receipts):

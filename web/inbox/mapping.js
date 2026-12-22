@@ -8,7 +8,7 @@ const labels = {
   separate:"Separate payment", receipt:"Receipt", invoice_paid:"Payment subtracted", opening:"Opening balance",
   due:"Amount due", closing:"Closing balance", dispute:"Dispute", unknown:"Needs review",
   context:"Context", invoice:"Invoice reference", currency:"Currency", period:"Period",
-  account:"Account", issuer:"Issuer",
+  account:"Account", issuer:"Issuer", caption:"Title",
 };
 const quiet = (id, text) => button(id, text, "quiet");
 const valueHeading = text => text.replace(/[\s_-]+/g,"").toLowerCase()==="value";
@@ -19,6 +19,9 @@ function story(m,v) {
   const invoice = m.rows[firstOf(m,"invoice")]?.[2];
   const header = firstOf(m,"header") >= 0;
   switch (m.stage) {
+    case "table": return m.tables.some(t => t.options.length)
+      ? ["Which column shows each line’s cost?", "Select the heading for the full charge per service. We’ll check every row against the bill."]
+      : ["Keep this on hold.", m.reason || "We can’t tell which amounts are final. Inspect the source before asking the issuer."];
     case "decimal": return ["How is this number written?", "Compare the printed amount with a value you know. This choice applies to the whole bill."];
     case "charges": {
       if (header && valueHeading(m.rows[firstOf(m,"header")][2]))
@@ -95,15 +98,69 @@ function summary(m) {
 function excerpts(m) {
   return m.rows.map(([role,loc,value,label],i) => {
     const prompt = (role==="header" && m.stage==="charges") || (role==="receipt" && m.stage==="receipt");
-    const used = m.selected?.includes(i) || (m.receipt===i && m.stage==="checked");
+    const used = m.stage==="checked" && (m.selected?.includes(i) || m.receipt===i);
+    const name = esc(label || labels[role]);
+    const text = role==="receipt" ? name.replace(/\b[\w-]{1,10}-[\w-]{1,10}\b/g,"<bdi>$&</bdi>") : name;
     return `<button type="button" id="piece${i}" data-row="${i}" class="piece ${prompt?"target":""}">
       <span class="coord">${esc(loc)}</span>
-      <span>${used?'<span aria-label="Included">✓ </span>':""}${esc(label || labels[role])}</span>
+      <span>${used?'<span aria-label="Included">✓ </span>':""}${text}</span>
       <b>${esc(value)}${prompt?" →":""}</b></button>`;
   }).join("");
 }
 
-export function renderMap(page,v,active) {
+function rangePicker(t, index) {
+  if (t.records.length < 2 || !t.options.length) return "";
+  const columns = t.options.map(o => `<option value="${o.id}">${esc(t.columns[o.column])}</option>`).join("");
+  const line = (label, name, selected) => `<label>${label}<select name="${name}">${t.records.map((row,i) =>
+    `<option value="${i}" ${selected===i?"selected":""}>${esc(t.locations[i][0])} · ${esc(row[0])}</option>`).join("")}</select></label>`;
+  return `<details id="range${index}" class="mapRange"><summary>Choose a range of rows</summary>
+    <p>Use this to check where the charges start and end. Leaving out a charge stops the check.</p>
+    <form>
+      <label>Cost column<select name="cost">${columns}</select></label>
+      ${line("First row","first",0)}${line("Last row","last",t.records.length-1)}
+      <button id="useRange${index}">Check range →</button>
+    </form></details>`;
+}
+
+function sourceTable(t, index, hints) {
+  const suggested = t.shape && t.options.find(o => o.column===hints?.get(t.shape));
+  const count = t.records.length;
+  const heads = t.columns.map((name,j) => {
+    const o = t.options.find(o => o.column===j);
+    const label = `<bdi>${esc(name)}</bdi>`;
+    return o ? `<th scope="col"><button id="column${o.id}" aria-describedby="table${index} hint${index}${t.caption?" caption"+index:""}">
+      ${label} <span aria-hidden="true">↓</span>${o===suggested?"<small>Used before</small>":""}</button></th>`
+      : t.options.length ? `<th scope="col">${label}</th>`
+      : `<th scope="col"><button class="askColumn" tabindex="-1" aria-describedby="hint${index}">${label}</button></th>`;
+  }).join("");
+  const rows = t.records.map((row,i) => `<tr>${row.map((cell,j) => {
+    const value = `<bdi>${esc(cell)}</bdi>`;
+    const inspect = `<button id="cell${index}-${i}-${j}" tabindex="-1">${cell ? value : "—"}</button>`;
+    return `<td title="${esc(t.locations[i][j])}">${t.options.length ? value : inspect}</td>`;
+  }).join("")}</tr>`).join("");
+  const hint = suggested ? "You used this column position in a similar table. Check the heading again."
+    : t.options.length ? t.note : "Select a cell or heading to see what to ask. Use arrows to move.";
+  return `<section class="mapRegion">
+    <div class="paperTitle" id="table${index}"><strong>${esc(t.title)}</strong><span>${count} ${count===1?"row":"rows"}</span></div>
+    ${t.caption ? `<p class="mapWarning" id="caption${index}">Choose only if “<bdi>${esc(t.caption)}</bdi>” is a title with no payment terms.</p>` : ""}
+    <div class="mapGrid" id="grid${index}" role="region" aria-labelledby="table${index}">
+      <table aria-labelledby="table${index}"><thead><tr>${heads}</tr></thead><tbody>${rows}</tbody></table>
+    </div>
+    ${!t.options.length && t.note ? `<small>${esc(t.note)}</small>` : ""}
+    <small class="mapHint" id="hint${index}" aria-live="polite">${esc(hint || "")}</small>
+    ${suggested ? quiet("forgetHint"+index,"Forget this suggestion") : ""}
+    ${rangePicker(t,index)}
+  </section>`;
+}
+
+function tables(m,hints) {
+  const context = m.context?.length ? `<details id="mapContext"><summary>Other source rows</summary>
+    <dl>${m.context.map(([loc,text]) => `<div><dt>${esc(loc)}</dt><dd><bdi>${esc(text)}</bdi></dd></div>`).join("")}</dl>
+    </details>` : "";
+  return m.tables.map((t,i) => sourceTable(t,i,hints)).join("") + context;
+}
+
+export function renderMap(page,v,active,hints) {
   const m = v.mapping;
   const [title,detail] = story(m,v);
   const invoice = m.rows[firstOf(m,"invoice")]?.[2];
@@ -117,6 +174,11 @@ export function renderMap(page,v,active) {
     return [];
   });
   const checked = m.stage==="checked";
+  const table = m.stage==="table";
+  const column = m.rows.find(([role,loc]) => role==="header" && loc===m.tableLabel);
+  const remember = checked && m.shape && Number.isInteger(m.slot) && hints
+    ? `<div class="mapRemember">${quiet("hintMap",hints.get(m.shape)===m.slot ? "Forget this suggestion" : "Suggest this column next time")}
+      <small>Only the column position and table layout stay in this tab until the session ends. You’ll choose each time.</small></div>` : "";
   const convention = m.style ? `<div class="mapConvention">Decimal ${m.style==="dot"?"point":"comma"} ·
     ${esc(m.rows[m.decimal][2])} means ${esc(m.reading)}
     ${quiet("changeDecimal","Change decimal mark")}</div>` : "";
@@ -124,15 +186,17 @@ export function renderMap(page,v,active) {
     : m.stage==="decimal" ? m.options.map((text,i)=>button("scale"+i,esc(text),"pick")).join("")
     : m.stage==="charges" ? button("whole",m.first===m.last?"Use this line":"Use all "+m.rows.filter(r=>r[0]==="item").length+" lines","primary") : "";
   const dispute = m.disputed ? '<p class="mapWarning">Dispute reported. Confirm its scope before paying.</p>' : "";
-  const html = `<div id="fileDeck" class="mapDeck">
+  const source = table ? tables(m,hints) : `
     <div class="paperTitle"><strong>Source excerpts</strong><span>${invoice?esc(invoice):"File 1"}</span></div>
     <div id="mapSource" role="group" aria-label="Original evidence">${excerpts(m)}</div>
     <div id="meaning" aria-live="polite"></div>
-    <div id="fileAlert" role="alert" tabindex="-1"></div>
-    <details><summary>What did you leave out?</summary>
+    <details id="mapOmissions"><summary>What did you leave out?</summary>
       <p>${checked?"All service rows are included.":"Nothing has entered analysis."} Headings, identifiers and notes add no money. Printed totals check the calculation. A receipt and its payment are never added together.</p>
-      ${skipped.map(text=>`<p>${esc(text)}</p>`).join("")}</details>
-    ${checked?"":`<details><summary>I’m not sure</summary><p>${help} Cancel to leave the file unchanged.</p></details>`}
+      ${skipped.map(text=>`<p>${esc(text)}</p>`).join("")}</details>`;
+  const html = `<div id="fileDeck" class="mapDeck">
+    ${source}
+    <div id="fileAlert" role="alert" tabindex="-1"></div>
+    ${checked?remember:`<details id="mapHelp"><summary>I’m not sure</summary><p>${help} Cancel to leave the file unchanged.</p></details>`}
     <div class="tools">${m.path.length?quiet("undoMap","Undo")+quiet("resetMap","Start over"):""}
       ${quiet("replaceMap","Replace file")}${quiet("cancelBatch",active?"Cancel changes":"Cancel")}
       <input type="file" hidden id="newMap"></div>
@@ -144,12 +208,85 @@ export function renderMap(page,v,active) {
       ${convention}${summary(m)}
       <div class="mapActions">${actions}</div>
       ${checked?'<small>Arithmetic only. No payment authorized.</small>':""}
-      ${m.selected?quiet("changeMap","Change selection"):""}`,
+      ${m.tableLabel?`<small>Cost column · ${column ? "<bdi>"+esc(column[2])+"</bdi> · " : ""}${esc(m.tableLabel)}</small>`:""}
+      ${m.selected || m.tableLabel ? quiet("changeMap","Change selection"):""}`,
     foot:"<small>Local to this tab · Selections end on reload</small>",
   });
 }
 
-export function bindMap(m,step,back,replace) {
+// Keep even a large read-only table to one Tab stop. Moving through the
+// source never submits an answer or assigns a role to an unknown amount.
+function inspectCells(grid,t,hint) {
+  const rows = grid.querySelector("table").rows;
+  let current = grid.querySelector("td button");
+  if (!current) return;
+  current.tabIndex = 0;
+  const inspect = event => {
+    const button = event.target.closest("button");
+    if (!button) return;
+    current.tabIndex = -1;
+    current = button;
+    current.tabIndex = 0;
+    const cell = button.closest("td,th");
+    const j = cell.cellIndex;
+    for (const row of rows)
+      for (const el of row.cells) el.toggleAttribute("data-column",el.cellIndex===j);
+    const span = [t.locations[0][j], t.locations.at(-1)[j]];
+    const place = cell.title || [...new Set(span)].join(" to ");
+    hint.textContent = place+" · Ask the issuer “What does ‘"+t.columns[j]+
+      "’ represent, and which column gives the final cost per line?” Nothing has been added.";
+  };
+  grid.addEventListener("focusin",inspect);
+  grid.onclick = inspect;
+  grid.onkeydown = event => {
+    const offset = {ArrowUp:[-1,0],ArrowDown:[1,0],ArrowLeft:[0,-1],ArrowRight:[0,1]}[event.key];
+    if (!offset || event.target!==current) return;
+    event.preventDefault();
+    const cell = current.closest("td,th");
+    rows[cell.parentNode.rowIndex+offset[0]]?.cells[cell.cellIndex+offset[1]]?.querySelector("button").focus();
+  };
+}
+
+function bindTable(t,index,step,hints) {
+  const grid = $("grid"+index);
+  const hint = $("hint"+index);
+  if (!t.options.length) return inspectCells(grid,t,hint);
+  let idle = hint.textContent;
+  const mark = o => {
+    for (const row of grid.querySelectorAll("tr"))
+      for (const cell of row.cells) cell.toggleAttribute("data-column", cell.cellIndex===o?.column);
+    hint.textContent = o?.hint || idle;
+  };
+  for (const o of t.options) {
+    const button = $("column"+o.id);
+    button.onfocus = button.onmouseenter = () => mark(o);
+    button.onblur = button.onmouseleave = () => mark(t.options.find(c => $("column"+c.id)===document.activeElement));
+    button.onclick = () => step([o.id]);
+  }
+  const form = $("range"+index)?.querySelector("form");
+  if (form) {
+    const {first,last,cost} = form.elements;
+    first.onchange = last.onchange = () => {
+      last.setCustomValidity(+last.value < +first.value ? "Choose a last row at or after the first row." : "");
+    };
+    form.onsubmit = event => {
+      event.preventDefault();
+      step([+cost.value,+first.value,+last.value]);
+    };
+  }
+  const forget = $("forgetHint"+index);
+  if (forget) forget.onclick = () => {
+    hints.delete(t.shape);
+    const badge = grid.querySelector("button small");
+    badge.closest("button").focus();
+    badge.remove();
+    idle = "Suggestion forgotten.";
+    hint.textContent = idle;
+    forget.remove();
+  };
+}
+
+export function bindMap(m,step,back,replace,hints) {
   const heading = document.querySelector(".desk h1");
   heading.tabIndex = -1;
   heading.setAttribute("aria-describedby","explain");
@@ -171,7 +308,17 @@ export function bindMap(m,step,back,replace) {
         $("meaning").scrollIntoView({block:"nearest"});
     }
   }
-  point(m.focus);
+  if (m.stage==="table") m.tables.forEach((t,index) => bindTable(t,index,step,hints));
+  else {
+    const issue = m.stage==="hold" ? m.rows.findIndex(r => r[1] && m.reason.startsWith(r[1]+".")) : -1;
+    point(issue>=0 ? issue : m.focus);
+  }
+  if ($("hintMap")) $("hintMap").onclick = () => {
+    const saved = hints.get(m.shape)===m.slot;
+    if (saved) hints.delete(m.shape);
+    else hints.set(m.shape,m.slot);
+    $("hintMap").textContent = saved ? "Suggest this column next time" : "Forget this suggestion";
+  };
   if (m.stage==="receipt") {
     $("piece"+m.focus).removeAttribute("data-ink");
     $("jumpReceipt").onclick = () => $("piece"+m.focus).focus();
@@ -195,9 +342,9 @@ export function bindMap(m,step,back,replace) {
   if ($("whole")) $("whole").onclick = () => step([m.first,m.last]);
   if (m.stage==="decimal") m.options.forEach((_,i)=>$("scale"+i).onclick = ()=>step([m.decimal,i]));
   if ($("undoMap")) $("undoMap").onclick = ()=>back(m.path.length-1);
-  if ($("changeDecimal")) $("changeDecimal").onclick = ()=>back(0);
+  if ($("changeDecimal")) $("changeDecimal").onclick = ()=>back(m.tableLabel?1:0);
   if ($("resetMap")) $("resetMap").onclick = ()=>back(0);
-  if ($("changeMap")) $("changeMap").onclick = ()=>back(m.style?1:0);
+  if ($("changeMap")) $("changeMap").onclick = ()=>back(m.style && !m.tableLabel?1:0);
   $("replaceMap").onclick = ()=>$("newMap").click();
   $("newMap").onchange = event=>{if(event.target.files.length) replace(event.target.files[0]);};
 }

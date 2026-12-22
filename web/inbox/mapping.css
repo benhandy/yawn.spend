@@ -43,4 +43,58 @@
 .desk:has(.mapDeck) .lead p { margin-block:12px }
 .desk .mapMath button { min-height:44px; padding-block:7px }
 .mapConvention { font-size: 15px; line-height: 1.45; font-variant-numeric: tabular-nums } .mapConvention button { margin-left: 6px; text-decoration: underline; text-underline-offset: 4px }
-.jumpReceipt:not(:focus) { position:absolute; width:1px; height:1px; clip-path:inset(50%); overflow:hidden }
+.desk .jumpReceipt { margin-bottom: 8px }
+.mapDeck .piece bdi { display: inline-block; max-width: 100% }
+
+/* Keep the printed columns aligned, including while scanning long tables. */
+.mapDeck .mapRegion { margin: 0 }
+.mapRegion .mapWarning { margin: 0 0 14px }
+.mapRegion .mapWarning bdi { font-weight: 600 }
+.mapDeck:has(.mapRegion) details { padding: 0 }
+.mapRegion .paperTitle { align-items: baseline; flex-wrap: wrap; gap: 2px 12px }
+.mapRegion .paperTitle strong { font-weight: 560 }
+.mapRegion .paperTitle span { font-size: 14px; color: var(--soft) }
+.mapGrid { max-height: max(14rem,48svh); overflow: auto; scrollbar-width: thin; background: #ffffff45 }
+.mapGrid table { border-spacing: 0; border-collapse: separate; font-size: 16px; white-space: normal }
+.mapGrid th, .mapGrid td { padding: 12px; overflow-wrap: break-word; max-width: 26ch }
+.mapGrid th { position: sticky; top: 0; font-size: 15px; border-top: 1px solid var(--line) }
+.mapGrid th:has(button) { padding: 4px 0 }
+.mapGrid th button {
+  display: block; width: 100%; padding: 8px 11px; border-color: var(--ink);
+  color: var(--paper); background: var(--ink); text-align: inherit; line-height: 1.35;
+}
+.mapGrid button small { color: inherit; margin: 2px 0 0; font-size: 13px }
+.mapGrid td:has(button) { padding: 0 }
+.mapGrid td button { width: 100%; text-align: inherit; padding-inline: 8px; border: none; font-size: inherit }
+.mapGrid td button:focus { color: var(--paper); background: var(--ink) }
+.mapGrid button:focus-visible { outline: 2px dashed; outline-offset: -5px }
+.mapGrid [data-column] button { text-decoration: underline; text-underline-offset: 3px }
+.mapGrid td[data-column] { background: #e6e5de; color: var(--ink) }
+.mapGrid tr:last-child td[data-column] { border-bottom-color: var(--ink) }
+.mapRegion .mapHint:empty { display: none }
+.mapRegion .mapHint { color: var(--ink) }
+.mapRegion + .mapRegion { border-top: 1px solid }
+.mapRegion:not(:has(.mapRange)) + details, .mapRange { margin-top: 15px }
+.mapRange form { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; margin: 12px 0 22px }
+.mapRange form label:first-child { grid-column: 1/-1 }
+.mapRange form button { justify-self: start; grid-column: 1/-1 }
+.mapRegion .quiet, .mapRemember .quiet { text-decoration: underline; text-underline-offset: 4px }
+.mapRemember small { margin-top: 0 }
+#mapContext dl { margin: 0 0 16px }
+#mapContext dl div { border-top: 1px solid var(--line); padding: 8px 0 }
+#mapContext dt { font-size: 13px }
+#mapContext dd { text-align: left; white-space: pre-wrap }
+@media(max-width:530px) {
+  .mapGrid table, .mapGrid th, .mapGrid th button { font-size: 14px }
+  .mapGrid th, .mapGrid td { padding: 10px 6px }
+  .mapGrid th button { padding: 6px }
+  .mapRange form { grid-template-columns: minmax(0,1fr) }
+}
+@media(forced-colors:active) {
+  .mapGrid td[data-column] { border-inline: 2px solid Highlight }
+}
+
+.mapGrid th button.askColumn { background: var(--paper); color: var(--ink); border-color: transparent }
+.mapGrid th[data-column] button.askColumn { border-color: currentColor }
+/* Arrow navigation can otherwise leave focus hidden behind the heading. */
+.mapGrid th:has(.askColumn) { position: static }

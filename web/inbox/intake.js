@@ -197,7 +197,7 @@ function context(v, opened = false) {
 // retain a closed import, and there are no source identifiers in history.
 window.addEventListener("popstate", () => ($("fileDeck") || $("progress"))?.dispatchEvent(new Event("leaveBatch")));
 
-export function intake(files, {page, exit, change, commit, valid, clear, replacing}) {
+export function intake(files, {page, exit, change, commit, valid, clear, replacing, tableHints}) {
   let active, draft, pending, position, prior;
 
   function locationInView() {
@@ -253,12 +253,12 @@ export function intake(files, {page, exit, change, commit, valid, clear, replaci
     const m = v.mapping;
     const open = (request, trail=[]) => check({...state, request, trail}, "map");
     if (m && !opened) {
-      renderMap(page,v,active);
+      renderMap(page,v,active,tableHints);
       bindDeck();
       const here = {stamp:m.stamp,path:m.path};
       bindMap(m, move => open({...here,move},[...state.trail,here]),
         n => open(state.trail[n],state.trail.slice(0,n)),
-        file => check({sources:[source(file)],next:null,log:[]}, "replace"));
+        file => check({sources:[source(file)],next:null,log:[]}, "replace"),tableHints);
       if ($("openBatch")) $("openBatch").onclick = () => check(state,"accept");
       $("cancelBatch").onclick = cancel;
       return;
@@ -278,8 +278,9 @@ export function intake(files, {page, exit, change, commit, valid, clear, replaci
     // Preserve the first Tab stop for the first answer. Keep noninteractive
     // references beside the question and put source controls after its options.
     const trace = m ? {context:"",disclosure:""} : lens(v, sources, index);
-    const offer = v.mapOffer;
-    const entry = offer ? button("beginMap",offer.held?"Inspect the bill →":"Show the charges →","primary")
+    const offer = v.mapOffer || v.inspectOffer;
+    const entry = offer ? button("beginMap", v.inspectOffer ? "Inspect source rows →" : offer.table ? "Choose cost column →"
+      : offer.held ? "Inspect the bill →" : "Show the charges →","primary")
       : m ? quiet("beginMap","Review source & selections") : "";
     const setting = m?.style ? `<small>Decimal ${m.style==="dot"?"point":"comma"} confirmed for this file only.</small>` : "";
     const inspect = setting + entry + confirmed + trace.context + (question ? "" : trace.disclosure);
@@ -323,10 +324,16 @@ export function intake(files, {page, exit, change, commit, valid, clear, replaci
         detail: active ? "Your earlier analysis is unchanged. Cancel changes to return to it." :
           "The previous preview is unchanged. Undo changes to return to it.",
       } : v;
-      const unreadable = !previous && ["unsupported","invalid"].includes(v.trust.state);
+      const unreadable = !offer?.table && !previous && ["unsupported","invalid"].includes(v.trust.state);
       const separate = !previous && !v.trust.reviewable && sources.some(s=>s.answers.at(-1)?.value==="separate");
       const totalsDiffer = !previous && v.items.some(t=>t.error?.startsWith("Invoice total differs at "));
-      const headingText = offer && !previous ? {title:offer.held?"One entry needs review.":"Check the charges.",
+      const headingText = offer?.table ? {
+        title: v.inspectOffer ? "Check the source." : "Where are the charges?",
+        detail: (v.inspectOffer ? "We can show the original rows, but can’t safely identify a cost column."
+          : "We found " + (offer.count === 1 ? "a table." : offer.count + " tables.") + " Choose the heading for the full cost of each service.")
+          + (offer.disputed ? " A dispute is reported." : "")
+          + (previous ? " Your previous result is unchanged." : ""),
+      } : offer && !previous ? {title:offer.held?"One entry needs review.":"Check the charges.",
         detail:"We found " + offer.count + (offer.count===1?" possible charge.":" possible charges.") +
           (offer.held?" An unclassified entry could change the total.":" Point to the amounts to check this bill.") +
           (offer.disputed?" A dispute is reported.":"")}
@@ -404,6 +411,7 @@ export function intake(files, {page, exit, change, commit, valid, clear, replaci
     };
     $("forgetLayouts").onclick = () => {
       forgetAll();
+      tableHints?.clear();
       if (v.items.some(item => item.layout?.reused)) return check(state);
       const before = locationInView();
       draw(state);
@@ -539,6 +547,9 @@ export function intake(files, {page, exit, change, commit, valid, clear, replaci
       if (!active) commit(resume);
       active = state;
       draw(state);
+      // Open a reviewed bill at its balance and any dispute warning, even
+      // when the last action was deep in a scrolled list of source rows.
+      if (v.mapping) return;
       restore({...before, focus:"main"});
       if (!v.outcome) {
         const headline = document.querySelector("#fileDeck .fileContext h2") || document.querySelector(".desk h1");
@@ -547,7 +558,7 @@ export function intake(files, {page, exit, change, commit, valid, clear, replaci
         // Keep the disclosure open, but bring the newly requested finding
         // into view even on a phone with a long evidence list.
         if (headline.closest(".fileContext")) {
-          headline.closest(".fileContext").scrollIntoView({block:v.mapping?"start":"center"});
+          headline.closest(".fileContext").scrollIntoView({block:"center"});
         } else {
           headline.scrollIntoView({block:"nearest"});
         }
