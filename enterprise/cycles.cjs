@@ -5,6 +5,9 @@ const {chromium} = require('playwright');
 assert.equal(process.cwd(), process.env.YAWN_DISPOSABLE);
 const panel = require('../evaluation/cycles/panel.json');
 const {base,out,money,signed,login,close,inspect,submit,save} = require('./panel.cjs');
+const responsive = process.argv[3]==='responsive';
+const protocol = responsive?'responsive':'frozen';
+assert(!fs.existsSync('evaluation/cycles/opal-2.csv'));
 const expected = {lake:/disagrees/, reed:/Missing charges/, opal:/Duplicate charge/, vale:/same number/};
 
 async function trace(p,b,rows) {
@@ -16,6 +19,34 @@ async function trace(p,b,rows) {
     await d.locator('summary').click();
   }
 }
+async function sourceReply(p,r,b) {
+  const held = p.url();
+  assert.equal((await r.request.get(held)).status(),403);
+  assert.equal(await r.locator('a[href^="/check/"]').count(),0);
+  const request = await p.innerText('#source-request');
+  await inspect(p,'request');
+  await p.click('main a[href="/"]');
+  assert.equal(await p.innerText('.drivers tfoot td'),money(b.before));
+  const {respond} = require('./source_reply.cjs');
+  assert.throws(()=>respond(request.replace('Rows 13','Rows 12')));
+  assert.throws(()=>respond(request.replace('70.00','71.00')));
+  const reply = respond(request);
+  assert.equal(reply.count,1);
+  await p.click('.recent summary');
+  await p.getByRole('link',{name:/Review hold/}).click();
+  assert.equal(p.url(),held);
+  assert.equal(await p.innerText('#source-request'),request);
+  assert.equal(await p.inputValue('[name=decision]'),'');
+  await p.selectOption('[name=decision]','single');
+  await p.setInputFiles('#repair [type=file]',reply.file);
+  await p.check('[name=confirmed]');
+  await p.focus('#repair button');
+  await p.keyboard.press('Enter');
+  await p.waitForSelector('#import-result',{timeout:30000});
+  assert.match(await p.innerText('.notice'),/source decision/);
+  await inspect(p,'reply');
+}
+
 async function cycle(browser,b) {
   const p = await login(browser,b,'owner'), r = await login(browser,b,'reviewer');
   assert.equal(await r.innerText('.drivers tfoot td'),money(b.before));
@@ -29,15 +60,21 @@ async function cycle(browser,b) {
     if(b.recovery==='assisted') console.log('Scripted guidance: regenerate all days from source.');
     await r.reload();
     assert.equal(await r.innerText('.drivers tfoot td'),money(b.before));
-    if(!b.eligible || b.recovery==='unresolved') {
+    if(responsive && b.id==='opal') {
+      await sourceReply(p,r,b);
+    } else if(!b.eligible || b.recovery==='unresolved') {
       assert.equal(await r.locator('a[href^="/check/"]').count(),0);
       const elapsed = Math.round(performance.now()-start);
       await inspect(p,b.id);
       await close(p); await close(r);
       return {id:b.id,eligible:b.eligible,hold,heldAt,elapsed,matched:false};
+    } else {
+      const request = await p.innerText('#source-request');
+      assert.match(request,b.id==='lake'?/410.01.*410.00/:/2026-08-17/);
+      if(responsive) await inspect(p,b.id+'-request');
+      await p.click('a[href="/#upload"]');
+      await submit(p,b.second);
     }
-    await p.click('a[href="/#upload"]');
-    await submit(p,b.second);
     assert.equal(await p.locator('[name=scope]').count(),1);
   }
   await save(p);
@@ -63,7 +100,12 @@ async function cycle(browser,b) {
   assert(!text.includes(b.provider) && text.includes('('+signed(b.delta)+')'));
   for(const i of [1,2]) assert(text.includes('Export '+i+' · source rows 13\n'));
   assert.equal(text.includes('reported charges only'),b.id==='lake');
-  if(b.id==='elm') {
+  if(b.id==='opal') {
+    assert(text.includes('Prior CSV rows 13 and 14 → current row 13. Posting identities unverified.'));
+    assert(text.includes('one repeated posting') && !text.includes('POST-AUG-'));
+    await inspect(r,'resolved');
+  }
+  if(b.id==='elm' && !responsive) {
     await inspect(r,'matched');
     await r.goto(check);
     await inspect(r,'check');
@@ -81,7 +123,7 @@ async function cycle(browser,b) {
     await inspect(r,'return');
   }
   await close(p); await close(r);
-  return {id:b.id,eligible:true,hold,heldAt,elapsed,matched:true,assisted:b.recovery==='assisted',brief,check};
+  return {id:b.id,eligible:true,hold,heldAt,elapsed,matched:true,assisted:b.recovery==='assisted'||b.id==='opal',brief,check};
 }
 
 (async()=>{
@@ -119,12 +161,13 @@ async function cycle(browser,b) {
     const times = good.map(r=>r.elapsed).sort((a,b)=>a-b);
     const counts = [results.length,eligible.length,good.length,good.filter(r=>!r.assisted).length,
                     good.filter(r=>!r.hold).length,good.filter(r=>r.hold).length,eligible.filter(r=>r.hold).length];
-    assert.deepEqual(counts,[5,4,3,2,1,2,3]);
-    const report = {synthetic:true, medianAutomationMs:times[1], unassisted:counts[3],
+    assert.deepEqual(counts,responsive?[5,4,4,2,1,3,3]:[5,4,3,2,1,2,3]);
+    const median = (times[Math.floor((times.length-1)/2)]+times[Math.floor(times.length/2)])/2;
+    const report = {synthetic:true, protocol, medianAutomationMs:median, unassisted:counts[3],
       firstPass:counts[4], recovered:counts[5], correctable:counts[6], eligible:eligible.length,
       correct:good.length, targetMet:good.length*100>=80*eligible.length,
       results:results.map(({brief,check,...facts})=>facts)};
     console.log(JSON.stringify(report));
-    if(out) fs.writeFileSync(out+'/scores.json',JSON.stringify(report,null,2));
+    if(out) fs.writeFileSync(out+(responsive?'/responsive.json':'/scores.json'),JSON.stringify(report,null,2));
   } finally {await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

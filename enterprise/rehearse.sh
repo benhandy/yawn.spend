@@ -21,9 +21,11 @@ git archive HEAD | tar -xf - -C "$source_dir"
 cd "$source_dir"
 export YAWN_DISPOSABLE="$(pwd -P)"
 bash enterprise/local.sh setup
-if [ "${1:-}" = cycles ] || [ "${1:-}" = duplicates ] || [ "${1:-}" = returning ]; then
+if [ "${1:-}" = responsive ] || [ "${1:-}" = cycles ] || [ "${1:-}" = duplicates ] || [ "${1:-}" = returning ]; then
   if [ "$1" = returning ]; then
     python -m unittest evaluation.groups.test_controls evaluation.returning.test_controls
+  elif [ "$1" = responsive ]; then
+    python -m unittest evaluation.cycles.test_answers
   else
     python -m unittest "evaluation.$1.test_answers"
   fi
