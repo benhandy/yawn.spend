@@ -20,7 +20,7 @@ def qualified(label):
     return bool(_UNSAFE.search(charges.key(text)) or re.search(
         r'liabilit|withoutcharge|uncharged|unbilled|unpaid|pending|cancel|reversal|'
         r'disallow|disput|noncharge|nonbill|void|freeofcharge|overcharg|'
-        r'investigat|deduct|withheld|error|erroneous|reference|proforma|ineligible|'
+        r'investigat|approval|prepay|deduct|withheld|error|erroneous|reference|proforma|ineligible|'
         r'unapproved|exempt|waiv|unposted|unapplied|suspend|forinfo|provision|'
         r'unclear|unexplained|unconfirmed|notvalid|unrecognised|contingent|'
         r'pending|underquery|unresolved|estimate|disagree|cancel|writeoff|denied',

@@ -145,3 +145,11 @@ class DocumentMapping(unittest.TestCase):
                     data = data.replace(b'</worksheet>',b'<headerFooter><oddFooter>Invoice void.</oddFooter></headerFooter></worksheet>')
                 dst.writestr(name,data)
         self.assertNotIn('mapOffer',read(out.getvalue()))
+
+    def test_existing_material_warning_cannot_be_replaced_by_review(self):
+        bad = example('may.csv').replace(b'Chat inference',b'Under investigation')
+        view = read(bad)
+        self.assertIn('investigation',{w['kind'] for w in view['warnings']})
+        self.assertNotIn('mapOffer',view)
+        with self.assertRaises(ValueError):
+            read(bad,mapping=dict(path=[],stamp='0'*64))
