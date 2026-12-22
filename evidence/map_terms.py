@@ -19,7 +19,9 @@ _UNSAFE = re.compile(r'possible|offset|surcharge|unallocated|unapplied|withhold|
 def noncurrent(label):
     """Explicitly historical, future, draft or archived labels need their own scope."""
     return bool(re.search(r'\b(?:archived|closed|historical|historic|history|past|earlier|prior|previous|'
-                          r'draft|superseded|future|planned|planning|estimated|estimate|former|old|last (?:month|year|period|quarter))\b',
+                          r'draft|superseded|future|planned|planning|estimated|estimate|former|old|'
+                          r'(?:last|preceding) +(?:(?:billing|invoice|service|account) +)?'
+                          r'(?:month|year|period|quarter|cycle))\b',
                           label.replace('_', ' ').replace('-', ' '), re.I))
 
 

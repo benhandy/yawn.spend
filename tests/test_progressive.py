@@ -190,7 +190,10 @@ class ProgressiveReview(unittest.TestCase):
                       b'In Cents Services', b'Amounts in Cents Section', b'Canadian Dollars Services'):
             with self.subTest(title=label):
                 self.assertFalse(confirm(BILL.replace(b'Harbor Branch', label))['ready'])
-        self.assertFalse(confirm(BILL.replace(b'Compute,65', b'Historical compute,65'))['ready'])
+        for label in (b'Historical compute', b'Compute from last billing period', b'Compute from preceding month',
+                      b'Compute from last billing cycle', b'Compute from preceding invoice quarter'):
+            with self.subTest(service=label):
+                self.assertFalse(confirm(BILL.replace(b'Compute,65', label+b',65'))['ready'])
 
     def test_matching_units_cannot_turn_deposit_column_into_line_cost(self):
         raw = BILL.replace(b'Service,Line amount\nCompute,65', b'Service,Quantity,Unit price,Deposit\nCompute,1,65,65')
