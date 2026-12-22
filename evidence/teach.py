@@ -504,6 +504,9 @@ class Statement:
                  'Yes, keep separate')
         return part[end:]
 
+    def defer_unreferenced_payment(self, heading, value):
+        return False
+
     def build(self):
         for tab,page in enumerate(self.pages):
             self.tab=tab
@@ -559,6 +562,8 @@ class Statement:
             if 'opening' not in ids and 'receipt' not in ids:
                 require('invoice_paid' not in ids,_STOP)
                 if re.search('[1-9]',v.text):
+                    if not self.reference and self.defer_unreferenced_payment(k,v):
+                        continue
                     require(self.reference,_STOP)
                     self.signed_payment=v.text.startswith(('-', '('))
                     if self.signed_payment:
