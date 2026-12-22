@@ -193,7 +193,8 @@ _PENDING_STATUS = re.compile(r'\b(?:pending|processing|scheduled|initiated|await
 
 
 _EXPLICIT_PAYMENT_LABELS = {'payment applied', 'payments applied', 'applied payment',
-                            'payment received', 'payments received'}
+                            'payment received', 'payments received', 'payment posted', 'posted payment',
+                            'payment credited to invoice'}
 
 
 def supports_payment_label(label, *, signed=False):

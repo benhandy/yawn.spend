@@ -69,6 +69,8 @@ def field(text):
     name = grid._NAME(text)
     if name in remittance.RECEIPT_REFERENCE_VARIANTS:
         return 'receipt'
+    if remittance.supports_payment_label(text, signed=True):
+        return 'paid'
     return _FIELD.get(name) or grid._field(text)
 
 
@@ -605,8 +607,10 @@ class Statement:
                     self.signed_payment=v.text.startswith(('-', '('))
                     requires_remittance = False
                     if self.signed_payment:
+                        from .mapping import _printed_money
+                        token = _printed_money(v.text, self.scope['currency'])
                         require(remittance.supports_payment_label(k.text,signed=True) and
-                                re.fullmatch(r'(?:-[0-9][0-9,.]*|\([0-9][0-9,.]*\))',v.text),
+                                re.fullmatch(r'-[0-9][0-9,.]*', token),
                                 f'{v.source}. Ask the issuer whether this payment is a deduction and how its sign is printed.')
                         requires_remittance = (charges.key(k.text) != 'paymentreceived' or
                                                self.reference_requires_remittance)

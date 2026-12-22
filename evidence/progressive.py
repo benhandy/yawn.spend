@@ -287,7 +287,7 @@ class Statement(teach.Statement):
         return True
 
     def pair(self, label, value, role):
-        if self.workbook_scope and role in {'total', 'subtotal', 'due', 'closing'}:
+        if self.workbook_scope and role in sheet_scope.REPEATED_CONTROLS:
             previous = self._control_sources.setdefault(role, [])
             require(not any(self.workbook_scope.same_sheet(source, value.source) for source in previous),
                     f'{value.source}. This sheet prints more than one {label.text.lower()}. Ask for one final figure.')
@@ -570,7 +570,10 @@ class Review:
             return statement, None, None
         except charges.Invalid as exc:
             missing = next((c for c in statement.cells.values() if c.source not in statement.covered), None)
-            return statement, str(exc), missing
+            reason = str(exc)
+            if self.workbook_scope and missing and reason == teach._STOP:
+                reason = f'{missing.source}. Ask what this entry does to the invoice. {reason}'
+            return statement, reason, missing
 
     def apply(self, decisions, entry):
         check(type(entry) is list and len(entry) == 2 and all(type(v) is int for v in entry))
