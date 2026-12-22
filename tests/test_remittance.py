@@ -77,7 +77,9 @@ class DetachedRemittanceTest(unittest.TestCase):
 
     def test_status_and_reference_cannot_make_a_gross_amount_an_allocation(self):
         generic = HEADER.replace(b'Applied Amount', b'Payment Amount')
-        self.assertHeld(proposal(MATCH, header=generic), 'shows a receipt amount')
+        held = proposal(MATCH, header=generic)
+        self.assertHeld(held, 'shows a receipt amount')
+        self.assertEqual(held['records'][0]['amountHeading'], 'Payment Amount')
         self.assertHeld(proposal(MATCH.replace(b'Posted', b'Applied'), header=generic), 'shows a receipt amount')
         explicit = generic.replace(b'Invoice Reference', b'Applied to Invoice')
         self.assertHeld(proposal(MATCH, header=explicit), 'shows a receipt amount')

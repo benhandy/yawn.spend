@@ -304,8 +304,7 @@ class Statement(teach.Statement):
         credits = self.confirmed_credits.values()
         for index, row in enumerate(rows):
             role, source, value, label, ref = row
-            if role == 'credit' and source in credits:
-                require(amounts[index] > 0, 'Check whether this credit is already signed.')
+            if role == 'credit' and source in credits and amounts[index] > 0:
                 rows[index] = [role, source, value, 'Credit applied', ref]
 
     def validate_descriptions(self):

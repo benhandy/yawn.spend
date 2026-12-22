@@ -96,20 +96,21 @@ def _match_choice(request):
     return match
 
 
-def _attach_receipt(model, rows, amounts, payment, invoice, currency, style, attachment, choice, binding):
+def _payment_target(rows, payment, invoice, currency, style, receipt=None):
+    from .remittance import PaymentTarget
+
+    number, code, paid = rows[invoice], rows[currency], rows[payment]
+    return PaymentTarget(invoice=number[2], invoice_source=number[1], currency=code[2],
+                         currency_source=code[1], amount=paid[2], amount_source=paid[1], style=style,
+                         receipt=receipt.text if receipt else '', receipt_source=receipt.source if receipt else '')
+
+
+def _attach_receipt(model, rows, amounts, payment, target, attachment, choice, binding):
     """Supply one verified witness to the existing allocator. Never replace a printed payment."""
     from . import remittance
 
-    reference, currency_row, paid = rows[invoice], rows[currency], rows[payment]
-    target = remittance.PaymentTarget(
-        invoice=reference[2], invoice_source=reference[1], currency=currency_row[2],
-        currency_source=currency_row[1], amount=paid[2], amount_source=paid[1], style=style,
-    )
     missing = 'Add a remittance that names this invoice and the amount applied to it.'
-    evidence = dict(status='needed', detail=missing,
-                    invoice=dict(reference=reference[2], referenceSource=reference[1],
-                                 currency=currency_row[2], currencySource=currency_row[1],
-                                 amount=model['rows'][payment][2], amountSource=paid[1]))
+    evidence = dict(status='needed', detail=missing, invoice=target.view())
     if attachment is None:
         model['remittance'] = evidence
         return missing
@@ -131,11 +132,11 @@ def _attach_receipt(model, rows, amounts, payment, invoice, currency, style, att
         return evidence['detail']
     source = 'Remittance · ' + candidate['amountSource']
     location = len(rows)
-    label = f"Invoice {reference[2]} · Receipt {candidate['receipt']}"
-    rows.append(['receipt', source, normalized, label, reference[2]])
+    label = f"Invoice {target.invoice} · Receipt {candidate['receipt']}"
+    rows.append(['receipt', source, normalized, label, target.invoice])
     model['rows'].append(['receipt', source, candidate['amount'], label])
-    amounts[location] = settlement._denominated(normalized, currency_row[2], style)
-    model['money'][location] = settlement._show(amounts[location], currency_row[2])
+    amounts[location] = settlement._denominated(normalized, target.currency, target.style)
+    model['money'][location] = settlement._show(amounts[location], target.currency)
     model.update(receipt=location, match=token)
     evidence.update(status='confirmed', detail='The records identify one allocation to this invoice.')
     return None
@@ -162,13 +163,25 @@ def _step(model, raw, rows, path, move, disputed, plan=None, *,
     actions = updated.copy()
     def process():
         group = None
+        detached_reference = None
         if plan:
             model.update(teaching=True, taught=[], coverage=plan.coverage())
             for lesson in plan.lessons:
-                answer=take('teach',lambda a:a in ([0],[1]))
+                can_attach = lesson['role'] == 'payment' and plan.reference is not None and not plan.signed_payment
+                answer = take('teach', lambda a: a in ([0], [1]) or can_attach and a == [2])
                 if not answer:
                     model['lesson']=lesson
+                    if can_attach:
+                        target = _payment_target(rows, ids('paid')[0], ids('invoice')[0], ids('currency')[0],
+                                                 'dot', plan.reference)
+                        model['remittance'] = dict(status='needed', enter=True, invoice=target.view(),
+                                                   detail='Add a remittance that shows the printed receipt and the amount applied.')
                     return
+                if answer == [2]:
+                    # Keep the choice to require proof even if the separate
+                    # attachment is later removed.
+                    detached_reference = plan.reference
+                    continue
                 if answer==[1]:
                     model["unresolved"]=lesson
                     return stop('Ask the issuer to clarify this entry before including it. No figures were released.',
@@ -267,7 +280,7 @@ def _step(model, raw, rows, path, move, disputed, plan=None, *,
         external = (not receipts and not ids('opening') and not ids('invoice_paid') and
                     len(payments) == 1 and amounts[payments[0]] > 0 and len(ids('total')) == 1 and
                     len(ids('due')) == 1 and
-                    ((plan and getattr(plan, 'pending_payment', None) == rows[payments[0]][1]) or
+                    ((plan and (detached_reference or getattr(plan, 'pending_payment', None) == rows[payments[0]][1])) or
                      (not plan and map_grid._NAME(rows[payments[0]][3]) in
                       {'paymentapplied', 'paymentsapplied', 'amountpaid', 'paidamount'})))
         if external:
@@ -276,8 +289,8 @@ def _step(model, raw, rows, path, move, disputed, plan=None, *,
             if not plan and len(sheet_rows) > 1:
                 return stop('Get a single invoice sheet with its currency, charges and applied payment shown together.',
                             payments[0])
-            reason = _attach_receipt(model, rows, amounts, payments[0], invoice[0], ids('currency')[0],
-                                     style, attachment, match, binding)
+            target = _payment_target(rows, payments[0], invoice[0], ids('currency')[0], style, detached_reference)
+            reason = _attach_receipt(model, rows, amounts, payments[0], target, attachment, match, binding)
             if reason:
                 return stop(reason, payments[0])
         elif attachment is not None:

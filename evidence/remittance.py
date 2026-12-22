@@ -216,12 +216,13 @@ class PaymentTarget:
 class DetachedRecord:
     source: str
     cells: dict
+    amount_heading: str
 
     def value(self, role):
         return self.cells.get(role, ('', ''))[0].strip()
 
     def view(self):
-        result = dict(source=self.source)
+        result = dict(source=self.source, amountHeading=self.amount_heading)
         for role in ('receipt', 'reference', 'currency', 'amount', 'status', 'date'):
             value, source = self.cells.get(role, ('', ''))
             result[role] = value
@@ -361,11 +362,13 @@ def detached(raw):
         if len(first) == 1 and first[0] in _DETACHED_TITLES:
             rows.pop(0)
     require(2 <= len(rows) <= _DETACHED_ROWS + 1, 'Use one remittance table with 1 to 200 payment rows.')
-    headings = [meanings._name(label) for label in rows[0][1]]
+    printed_headings = rows[0][1]
+    headings = [meanings._name(label) for label in printed_headings]
     roles = [_DETACHED_HEADINGS.get(heading) for heading in headings]
     require(None not in roles and len(set(roles)) == len(roles) and {'receipt', 'reference', 'currency'} <= set(roles)
             and (('amount' in roles) != ('allocated' in roles)), _DETACHED_FIELDS)
     allocated = 'allocated' in roles
+    amount_heading = printed_headings[roles.index('allocated' if allocated else 'amount')]
     records = []
     for (record, line), values in rows[1:]:
         require(len(values) <= len(roles), f'Record {record}. Check the remittance row for an extra field.')
@@ -378,5 +381,5 @@ def detached(raw):
                 require(date.fromisoformat(day).isoformat() == day, 'Use YYYY-MM-DD for remittance dates.')
             except ValueError:
                 raise tables.Invalid(f'Record {record}. Use YYYY-MM-DD for remittance dates.') from None
-        records.append(DetachedRecord(f'Record {record} · line {line}', cells))
+        records.append(DetachedRecord(f'Record {record} · line {line}', cells, amount_heading))
     return DetachedRegister(tuple(records), allocated)

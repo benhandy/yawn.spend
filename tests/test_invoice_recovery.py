@@ -154,6 +154,35 @@ class InvoiceEvidenceRecovery(unittest.TestCase):
         result = request(raw, proposed, proof=REGISTER, match=proposed['mapping']['remittance']['token'])
         self.assertEqual(result['due'], '70')
 
+    def test_attachment_must_agree_with_printed_receipt_reference(self):
+        raw = BILL.replace(b'Payment applied,30', b'Receipt ID,R-99\nPayment applied,30')
+        row = choose_row(raw)
+        lesson = request(raw, row, move=[row['mapping']['question']['id'], 0])
+        self.assertEqual(lesson['mapping']['lesson']['role'], 'payment')
+        self.assertTrue(lesson['mapping']['remittance']['enter'])
+        self.assertEqual(lesson['mapping']['remittance']['invoice']['receipt'], 'R-99')
+        wrong = request(raw, lesson, move=[2], proof=REGISTER)
+        self.assertFalse(wrong['ready'])
+        self.assertIn('differs', wrong['mapping']['reason'])
+        proof = REGISTER.replace(b'R-11', b'R-99')
+        proposal = request(raw, wrong, proof=proof)
+        verified = request(raw, proposal, proof=proof, match=proposal['mapping']['remittance']['token'])
+        self.assertEqual(verified['due'], '75')
+        removed = request(raw, verified)
+        self.assertEqual(removed['mapping']['remittance']['status'], 'needed')
+        self.assertFalse(removed['ready'])
+
+    def test_recovered_credit_preserves_the_printed_sign(self):
+        for credit in (b'5', b'-5'):
+            raw = (BILL.replace(b'Tax on this invoice,5', b'Credit applied to this invoice,'+credit)
+                   .replace(b'Invoice total,105', b'Invoice total,95')
+                   .replace(b'Amount due,75', b'Amount due,65'))
+            proposal = attach(raw=raw)
+            self.assertEqual(proposal['mapping']['remittance']['status'], 'match')
+            out = request(raw, proposal, proof=REGISTER, match=proposal['mapping']['remittance']['token'])
+            self.assertEqual(out['due'], '65')
+            self.assertEqual(out['normalized']['credit'], '5')
+
     def test_proof_cannot_be_used_without_active_invoice_source(self):
         with self.assertRaises(ValueError):
             request(BILL, proof=REGISTER)
