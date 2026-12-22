@@ -37,3 +37,8 @@ jobs:
         run: |
           python3 -m pip install --only-binary=:all: --require-hashes -r pilot/requirements.txt
           bash scripts/verify_pilot.sh
+      - name: Verify public and PostgreSQL business journeys
+        run: |
+          export PATH="$(pg_config --bindir):$PATH"
+          python3 -m pip install --only-binary=:all: -r enterprise/requirements.txt
+          bash enterprise/verify.sh

@@ -5,7 +5,7 @@ from django.conf import settings
 from django.contrib.auth.models import User
 from django.contrib.sessions.models import Session
 from django.core.exceptions import PermissionDenied
-from django.db import connection, connections, transaction
+from django.db import connections, transaction
 from django.test import TransactionTestCase
 from django.utils import timezone
 
@@ -73,3 +73,17 @@ class Isolation(TransactionTestCase):
         self.assertEqual(self.client.get(url).status_code, 409)
         Session.objects.update(expire_date=timezone.now())
         self.assertRedirects(self.client.get("/"), "/login/?next=/")
+
+    def test_open_reviewer_session(self):
+        reviewer = Membership.objects.create(workspace=self.a.workspace, role="reviewer",
+                                             user=User.objects.create_user("reader"))
+        row = store.save(self.a, 0, self.data)
+        self.client.force_login(reviewer.user)
+        self.client.post("/choose/", {"action": "open", "membership": reviewer.pk})
+        url = f"/period/{row.pk}/brief/"
+        self.assertEqual(self.client.get(url).status_code, 200)
+        for path in ("preview", "save", "delete"):
+            self.assertEqual(self.client.post(f"/{path}/").status_code, 403)
+        reviewer.delete()
+        for path in ("/", url, "/example.csv"):
+            self.assertEqual(self.client.get(path).status_code, 403)

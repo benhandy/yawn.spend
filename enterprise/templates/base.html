@@ -23,7 +23,7 @@
       <span class="label">Local workspace</span>
     {% endif %}
   </header>
-  <main id="main">
+  <main id="main" tabindex="-1">
     {% for message in messages %}<p role="status" class="notice">{{ message }}</p>{% endfor %}
     {% if error %}
       <p role="alert" class="notice"><strong>Request held.</strong> {{ error }}
