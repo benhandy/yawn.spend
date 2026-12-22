@@ -62,12 +62,28 @@ def measure(get_response):
     return timed
 
 
-def summary(path):
+def summary(path, hours=HOURS):
+    hour = int(time() // 3600)
     with closing(sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True)) as db:
         rows = db.execute("""SELECT metric, sum(n), sum(elapsed), max(peak)
-            FROM counters WHERE hour > ? GROUP BY metric""", (int(time() // 3600) - HOURS,))
+            FROM counters WHERE hour > ? AND hour <= ? GROUP BY metric""", (hour - hours, hour))
         return {name: dict(count=n, mean_ms=round(total/n), max_ms=peak)
                 for name, n, total, peak in rows if name in METRICS}
+
+
+def alerts(path):
+    """Read the current and prior UTC buckets. Emit bounded local signals only."""
+    try:
+        metrics = summary(path, hours=2)
+    except (sqlite3.Error, OSError):
+        return ["counters_unavailable"]
+    if not metrics:
+        return ["no_recent_samples"]
+    signals = [name for name in ("purge_failed", "server_error", "failed") if name in metrics]
+    if any(metrics.get(name, {}).get("max_ms", 0) > 15000
+           for name in ("queue_delay", "ready", "held")):
+        signals.append("slow_import")
+    return signals
 
 
 def paused():
@@ -86,8 +102,12 @@ def set_pause(enabled):
 if __name__ == "__main__":
     os.environ["DJANGO_SETTINGS_MODULE"] = "enterprise.settings"
     cli = argparse.ArgumentParser(description=__doc__)
-    cli.add_argument("action", nargs="?", default="status", choices=["status", "pause", "resume"])
+    cli.add_argument("action", nargs="?", default="status", choices=["status", "pause", "resume", "alerts"])
     action = cli.parse_args().action
+    if action == "alerts":
+        signals = alerts(settings.OPS_PATH)
+        print(json.dumps({"signals": signals, "imports_paused": paused()}))
+        sys.exit(1 if signals else 0)
     if action != "status":
         set_pause(action == "pause")
     print("Imports paused" if paused() else "Imports enabled")

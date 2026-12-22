@@ -5,7 +5,7 @@ from pathlib import Path
 
 from cryptography.fernet import InvalidToken
 
-from .recovery import Outdated, pg, require, snapshot, verify, vault
+from .recovery import CUSTODY, Outdated, pg, require, snapshot, verify, vault
 
 
 def run():
@@ -14,6 +14,7 @@ def run():
     os.environ["DJANGO_SETTINGS_MODULE"] = "enterprise.settings"
     django.setup()
     from django.conf import settings
+    from django.test import override_settings
     from django.contrib.auth.models import User
     from django.contrib.sessions.backends.db import SessionStore
     from django.http import Http404
@@ -28,6 +29,12 @@ def run():
             os.environ.get("YAWN_DISPOSABLE") == str(settings.ROOT)
             and not Workspace.objects.exists() and not User.objects.exists(),
             "An empty disposable rehearsal checkout is required")
+    # Always sandbox the drill, even if an operator has configured their own vault.
+    state = settings.STATE
+    for name in CUSTODY:
+        location = state.parent / name
+        location.mkdir(mode=0o700)
+        os.environ[name] = str(location)
     provision((("aster", "Aster Studio"), ("birch", "Birch Works"), ("pine", "Pine Studio")))
     a, b, c = Membership.objects.filter(role="owner").order_by("pk")
     reader = Membership.objects.get(workspace=b.workspace, role="reviewer")
@@ -111,13 +118,33 @@ def run():
         else:
             raise RuntimeError("Pre-correction archive incorrectly passed reconciliation")
 
-        # The newer archive includes the deletion. The older requires replay.
-        for reference, needs_replay in ((before, True), (after, False)):
-            result = verify(reference, inspect)
-            require(result["deletion_replay"] == needs_replay, "Unexpected deletion gate decision")
+        # Keep the first verified database alive while exercising a second
+        # read-only route. Neither target serves traffic or receives user writes.
+        def cutover(blocked):
+            require(blocked, "Expected deletion replay on rollback target")
+            inspect(blocked)
+            fallback = connection.settings_dict["HOST"]
+
+            def candidate(replayed):
+                require(not replayed and connection.settings_dict["HOST"] != fallback,
+                        "Wrong candidate target")
+                inspect(replayed)
+
+            with override_settings(STATE=state):
+                result = verify(after, candidate)
             print(json.dumps(result))
             require(result["restore_seconds"] <= 4*3600 and 0 <= result["snapshot_age_seconds"] <= 900,
                     "Proposed local recovery target missed")
+            require(connection.settings_dict["HOST"] == fallback, "Rollback route lost")
+            inspect(blocked)
+            require(connection.connection.info.host == fallback, "Rollback read used wrong cluster")
+
+        result = verify(before, cutover)
+        print(json.dumps(result))
+        require(result["restore_seconds"] <= 4*3600 and 0 <= result["snapshot_age_seconds"] <= 900,
+                "Proposed local recovery target missed")
+        require(connection.settings_dict["HOST"] == socket, "Source route lost")
+        print("PASS · read-only rehearsal switched between isolated targets and rolled back")
     finally:
         pg(socket, "pg_ctl", "-D", source, "-l", os.devnull, "-o",
            f"-k {socket} -h '' -p 5432 -c log_min_error_statement=panic -c log_min_messages=panic",
