@@ -3,7 +3,7 @@ from io import BytesIO
 import unittest
 from zipfile import ZipFile
 
-from pilot.finance import Hold, parse
+from pilot.finance import Hold, parse, review
 
 HEADER = 'date,provider,amount,currency\n'
 FIRST = '2025-01-01,Quartz,0.100000000001,USD\n'
@@ -87,3 +87,70 @@ class Intake(unittest.TestCase):
                     (HEADER.replace('amount', 'cents') + FIRST).encode()):
             with self.subTest(), self.assertRaises(Hold):
                 parse(raw, 'csv')
+
+
+def day(number, **charges):
+    return csv_period(''.join(f'2025-01-{number:02d},{name},{value},USD\n' for name, value in charges.items()))
+
+
+class Reviews(unittest.TestCase):
+    def test_concentration_does_not_claim_movement(self):
+        result = review(csv_period(FIRST + SECOND))
+        self.assertEqual(result['change'], '')
+        self.assertIn('Flint accounts for USD 0.20', result['finding'])
+        self.assertIn('2025-01-02', result['next_step'])
+        self.assertIn('tie', review(day(1, Pine=5, Ash=5))['finding'])
+        self.assertIn('USD 0.00', review(day(1, Pine=0))['finding'])
+
+    def test_net_and_driver_order_are_independent_of_input_order(self):
+        earlier = day(1, Pine=100, Ash=200, Cedar=80)
+        later = day(8, Pine=250, Ash=150, Cedar=70)
+        result = review(later, earlier)
+        self.assertEqual(result, review(earlier, later))
+        self.assertEqual(result['change'], '+90.00')
+        self.assertEqual(result['drivers'], [
+            dict(provider='Pine', before='100.00', after='250.00', change='+150.00'),
+            dict(provider='Ash', before='200.00', after='150.00', change='-50.00'),
+            dict(provider='Cedar', before='80.00', after='70.00', change='-10.00')])
+        self.assertIn('2025-01-08', result['next_step'])
+        self.assertIn('2025-01-01', result['next_step'])
+
+    def test_same_day_rows_and_shifted_weekdays(self):
+        early = csv_period('2025-01-01,Pine,1,USD\n2025-01-01,Pine,3,USD')
+        self.assertIn('USD 4.00', review(early)['next_step'])
+        self.assertNotIn('2025-', review(early, day(9, Pine=5))['next_step'])
+
+    def test_decline_is_not_a_savings_claim(self):
+        result = review(day(1, Pine=100, Elm=20), day(8, Pine=20, Elm=35))
+        self.assertEqual((result['change'], result['drivers'][0]['change']), ('-65.00', '-80.00'))
+        self.assertIn('fell', result['finding'])
+        self.assertNotIn('sav', result['finding'])
+
+    def test_trillionth_change_near_limit(self):
+        before = day(1, Pine='999999999999999.000000000001', Ash='999999999999999')
+        after = day(8, Pine='999999999999999', Ash='999999999999999')
+        self.assertEqual(review(before, after)['change'], '-0.000000000001')
+
+    def test_absent_provider_is_distinct_from_measured_zero(self):
+        result = review(day(1, Pine=0), day(8, Elm=20))
+        elm, pine = result['drivers']
+        self.assertEqual((elm['before'], pine['before'], pine['after']), ('Absent', '0.00', 'Absent'))
+        self.assertIn('just one', result['next_step'])
+        self.assertIn('just one', review(day(1, Pine=0), day(8, Elm=0))['next_step'])
+
+    def test_offset_flat_and_tied_drivers(self):
+        prior = day(1, Pine=20, Elm=20)
+        self.assertIn('offset', review(prior, day(8, Pine=10, Elm=30))['finding'])
+        self.assertIn('same', review(prior, day(8, Pine=20, Elm=20))['finding'])
+        self.assertIn('tied', review(prior, day(8, Pine=10, Elm=10))['finding'])
+
+    def test_holds(self):
+        prior = day(1, Pine=100)
+        for other, reason in [
+            (prior, 'overlap'),
+            (day(8, PINE=100), 'capitalization'),
+            (csv_period('2025-01-08,Pine,100,EUR'), 'same currency'),
+            (csv_period(FIRST.replace('01-01', '01-08') + SECOND.replace('01-02', '01-09')), 'number of calendar days'),
+        ]:
+            with self.subTest(reason=reason), self.assertRaisesRegex(Hold, reason):
+                review(prior, other)

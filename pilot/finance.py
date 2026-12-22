@@ -3,7 +3,7 @@ import csv
 import re
 
 from evidence import tables
-from evidence.ingest import display, money
+from evidence.ingest import money
 from operations import utc
 from opportunities import intake
 
@@ -120,3 +120,111 @@ def parse(raw: bytes, extension: str) -> dict:
                 format=extension.upper(),
                 rows=[dict(number=i, date=day, provider=name, amount=_amount(value))
                       for i, (day, name, value, _) in enumerate(rows, 2)])
+
+
+def _window(period):
+    charges = [(r['date'], r['provider'], r['amount'], period['currency']) for r in period['rows']]
+    summary = _summary(charges)
+    return {k: summary[k] for k in ('start', 'end', 'days', 'currency', 'total', 'providers')}
+
+
+def _one(window):
+    providers = window['providers']
+    lead = providers[0]
+    name, amount = lead['name'], lead['amount']
+    ties = sum(p['amount'] == amount for p in providers)
+    price = f"{window['currency']} {_amount(amount)}"
+    if amount == '0':
+        finding = f'The export records {price} in charges.'
+        step = 'Confirm the export covers all billed accounts and includes the full period.'
+    else:
+        if ties > 1:
+            finding = f'{ties} providers tie for the largest expense at {price} each.'
+        else:
+            finding = f'{name} accounts for {price} of the recorded spend.'
+        peak = max(lead['entries'], key=lambda r: money(r['amount'], aggregate=True))
+        step = (f"Check {name} on {peak['date']} against the statement. "
+                f"The export shows {window['currency']} {_amount(peak['amount'])} that day.")
+    return dict(finding=finding, next_step=step, change='',
+                drivers=[dict(provider=p['name'], before='', after=_amount(p['amount']), change='')
+                         for p in providers])
+
+
+def _signed(value):
+    return ('+' if value != '0' and not value.startswith('-') else '') + _amount(value)
+
+
+def _delta(row):
+    raw = row['delta']
+    amount = money(raw.removeprefix('-'), aggregate=True)
+    return -amount if raw.startswith('-') else amount
+
+
+def _step(lead, currency):
+    name = lead['name']
+    if lead['prior'] is None or lead['now'] is None:
+        return f'{name} appears in just one export. Check account filters and aliases before inferring a change.'
+    same_direction = [pair for pair in lead['pairs'] if _delta(pair) * _delta(lead) > 0]
+    if same_direction:
+        pair = max(same_direction, key=lambda r: abs(_delta(r)))
+        return (f"Check {name} usage and rates on {pair['date']} against {pair['earlier']}. "
+                f"Those dates account for {currency} {_signed(pair['delta'])} of the difference.")
+    return f'Compare {name} usage and contract rates for these periods to investigate the difference.'
+
+
+def review(period, other=None):
+    """Review accepted projections. The caller must obtain matching-scope confirmation."""
+    try:
+        if other is None:
+            return _one(_window(period))
+        before, after = sorted((period, other), key=lambda p: p['start'])
+        earlier, current = _window(before), _window(after)
+        movement = intake.period(dict(kind='period', earlier=earlier, current=current,
+                                      sameScope=True), utc().date())
+    except intake.Invalid as error:
+        raise Hold(str(error)) from None
+
+    rows = movement['rows']
+    if len({row['name'].casefold() for row in rows}) != len(rows):
+        raise Hold('Check provider aliases. Use consistent capitalization across both files.')
+
+    unit = current['currency']
+    net = movement['delta']
+    # Start with the largest contributor in the direction of the net change.
+    # When spend is flat, show the largest increase and retain every offset.
+    falling = net.startswith('-')
+    def importance(row):
+        delta = _delta(row)
+        direction = -delta if falling else delta
+        return (direction <= 0, -abs(delta), row['name'])
+
+    rows.sort(key=importance)
+    lead = rows[0]
+    if net == '0':
+        if movement['increases'] == '0':
+            finding = 'Recorded spend is flat.'
+            absent = next((r for r in rows if r['prior'] is None or r['now'] is None), None)
+            if absent:
+                step = _step(absent, unit)
+            else:
+                finding += ' Provider totals also stayed the same.'
+                step = 'Check the daily rows for timing differences before assuming usage stayed flat.'
+        else:
+            finding = (f"Spend stayed flat. Increases of {unit} {_amount(movement['increases'])} "
+                       'were fully offset by decreases.')
+            step = _step(lead, unit)
+    else:
+        direction = 'fell' if falling else 'rose'
+        finding = f"Recorded spend {direction} by {unit} {_amount(net.removeprefix('-'))}."
+        ties = sum(r['delta'] == lead['delta'] for r in rows)
+        amount = f"{unit} {_signed(lead['delta'])}"
+        if ties > 1:
+            finding += f' {ties} providers tied as the main drivers at {amount} each.'
+        else:
+            finding += f" {lead['name']} contributed {amount}."
+        step = _step(lead, unit)
+    return dict(finding=finding, next_step=step, change=_signed(net),
+                drivers=[dict(provider=r['name'], change=_signed(r['delta']),
+                              before='Absent' if r['prior'] is None else _amount(r['prior']),
+                              after='Absent' if r['now'] is None else _amount(r['now']))
+                         for r in rows])
