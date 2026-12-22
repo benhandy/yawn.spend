@@ -48,9 +48,9 @@ class ReviewTask:
                                           user_id=self.actor, user__is_active=True)
         except Membership.DoesNotExist:
             raise PermissionDenied from None
-        rows = sorted(store.history(seat), key=lambda row: row.start)
-        if (business.generation != self.generation or not rows
-                or tuple(row.pk for row in rows) != self.revisions):
+        from .periods import resolve
+        rows = resolve(store.history(seat), [str(pk) for pk in self.revisions])
+        if business.generation != self.generation:
             raise store.Conflict
         return review(*(row.data for row in rows))
 

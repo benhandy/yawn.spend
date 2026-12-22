@@ -1,4 +1,5 @@
 """Separate business membership, current evidence and minimal activity trail."""
+import uuid
 
 from django.conf import settings
 from django.db import models
@@ -52,3 +53,23 @@ class Audit(models.Model):
     actor = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL)
     action = models.CharField(max_length=64)
     created = models.DateTimeField(auto_now_add=True)
+
+
+class ImportJob(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    workspace = models.ForeignKey(Workspace, on_delete=models.CASCADE)
+    # Recheck both identifiers. Rejoining must not revive a previous membership.
+    seat_id = models.PositiveBigIntegerField()
+    actor_id = models.PositiveBigIntegerField()
+    generation = models.PositiveBigIntegerField()
+    created = models.DateTimeField(auto_now_add=True)
+    extension = models.CharField(max_length=4)
+    state = models.CharField(max_length=10, default="queued")
+    attempts = models.PositiveSmallIntegerField(default=0)
+    lease = models.DateTimeField(null=True)
+    message = models.TextField(blank=True)
+    payload = models.BinaryField()
+    revision_id = models.PositiveBigIntegerField(null=True)
+
+    class Meta:
+        indexes = [models.Index(fields=["workspace", "created"], name="job_history")]

@@ -33,9 +33,12 @@ REVOKE CREATE ON SCHEMA public FROM PUBLIC;
 GRANT USAGE ON SCHEMA public TO reader_writer;
 GRANT USAGE ON ALL SEQUENCES IN SCHEMA public TO reader_writer;
 GRANT SELECT, INSERT, UPDATE, DELETE ON auth_user, django_session, enterprise_workspace,
-  enterprise_membership, enterprise_invitation, enterprise_revision TO reader_writer;
+  enterprise_membership, enterprise_invitation, enterprise_revision, enterprise_importjob TO reader_writer;
 GRANT SELECT, INSERT ON enterprise_audit TO reader_writer;
 SQL
 if [ "${1:-}" != setup ]; then
-  exec python -m enterprise
+  python -m enterprise worker &
+  worker=$!
+  trap 'kill "$worker" 2>/dev/null || true' EXIT
+  python -m enterprise
 fi

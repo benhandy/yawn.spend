@@ -1,0 +1,48 @@
+"""Isolated executable. Only read the input pipe after installing all limits."""
+import ctypes
+import errno
+import json
+from pathlib import Path
+import resource
+import sys
+
+
+def deny_network():
+    # No inherited endpoints (Popen close_fds), no new sockets.
+    lib = ctypes.CDLL("libseccomp.so.2")
+    lib.seccomp_init.restype = ctypes.c_void_p
+    ctx = ctypes.c_void_p(lib.seccomp_init(0x7fff0000))  # SCMP_ACT_ALLOW
+    if not ctx:
+        raise RuntimeError
+    try:
+        for name in (b"socket", b"socketpair", b"io_uring_setup", b"execve", b"execveat",
+                     b"clone"):
+            number = lib.seccomp_syscall_resolve_name(name)
+            if number < 0 or lib.seccomp_rule_add(ctx, 0x50000 | errno.EPERM, number, 0):
+                raise RuntimeError
+        if lib.seccomp_load(ctx):
+            raise RuntimeError
+    finally:
+        lib.seccomp_release(ctx)
+
+
+def main():
+    resource.setrlimit(resource.RLIMIT_CPU, (4, 5))
+    resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
+    resource.setrlimit(resource.RLIMIT_FSIZE, (0, 0))
+    if sys.platform == "linux":
+        resource.setrlimit(resource.RLIMIT_AS, (256 * 1024**2,) * 2)
+        deny_network()
+    elif sys.platform != "darwin":
+        raise RuntimeError
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+    from pilot import finance
+    try:
+        data = finance.parse(sys.stdin.buffer.read(finance.MAX_BYTES + 1), sys.argv[1])
+        print(json.dumps({"data": data}))
+    except finance.Hold as error:
+        print(json.dumps({"hold": str(error)}))
+
+
+if __name__ == "__main__":
+    main()

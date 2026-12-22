@@ -9,6 +9,12 @@ from pilot.__main__ import LocalServer, QuietHandler
 def main():
     os.umask(0o077)
     os.environ["DJANGO_SETTINGS_MODULE"] = "enterprise.settings"
+    if sys.argv[1:] == ["worker"]:
+        import django
+        django.setup()
+        from .jobs import run
+        run()
+        return
     if len(sys.argv) > 1:
         execute_from_command_line(sys.argv)
         return
