@@ -80,6 +80,10 @@ def sections(page):
     return main, side
 
 
+class Horizontal(dict):
+    """A logical row whose physical columns are records, not price roles."""
+
+
 def orient(rows):
     """Read an explicitly labelled horizontal price schedule.
 
@@ -97,7 +101,7 @@ def orient(rows):
             roles = teach_columns.heading(labels)
             if roles == {'service': 0, 'qty': 1, 'rate': 2, 'amount': 3}:
                 for column in first:
-                    yield {j: r[column] for j, r in enumerate(block)}
+                    yield Horizontal({j: r[column] for j, r in enumerate(block)})
                 i += 4
                 continue
         yield first

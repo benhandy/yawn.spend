@@ -20,6 +20,9 @@ _QUALIFIER = re.compile(
     r'example|sample|quote|proposal|demo|pending|projected|doNot|partial|defer|supersed',re.I)
 # A numeric reconciliation cannot make a qualification into a service or a title.
 _RESTRICTION = re.compile(
+    r'probono|noobligation|overstat|understat|double|faulty|unperformed|never|undelivered|notdelivered|'
+    r'pastperiod|futureperiod|priorperiod|received|deferred|lapsed|disallow|obsolete|'
+    r'withhold|hold|unauthori|unrendered|notprovided|incomplete|failed|denied|'
     r'terminat|litigat|collect(?:ed|ion|ab)|arbitrat|resciss|rescind|revok|protest|'
     r'forgiv|annul|expir|withdraw|withdrawn|nullif|replac|estimat|nonbinding|bindingarbitration|jurisdic|'
     r'court|debt|educational|fictional|simulat|training(?:copy|exercise)|duplicate|'
@@ -96,11 +99,13 @@ class Statement:
         self.status = []
         self.active = None
         self.register = None
+        self.expect = None
         self.title = None
         self.tab = 0
         self.receipt_ids = set()
         self.lots = {}
         self.history = []
+        self.service_months = set()
         self.signed_payment = False
 
     def mark(self,c,role):
@@ -192,7 +197,7 @@ class Statement:
         c=row[fields['amount']]
         for j,cell in row.items():
             self.emit(cell,'header' if j==fields['amount'] else 'context','Service schedule')
-        self.active=dict(header=header,fields=fields,records=[],locations=[],items=[],names=[],sheet=self.tab)
+        self.active=dict(horizontal=isinstance(row,teach_source.Horizontal),header=header,fields=fields,records=[],locations=[],items=[],names=[],sheet=self.tab)
         self.schedules.append(self.active)
         self.ask('amount',c,'Which column shows each line’s cost?',
                  'Choose the full charge per service. Every row in this section will count.',
@@ -202,6 +207,7 @@ class Statement:
     def service(self,row):
         t=self.active
         fields=t['fields']
+        require(t['horizontal']==isinstance(row,teach_source.Horizontal),_STOP)
         require(row.keys()==set(fields.values()),_STOP)
         values={role:row[j] for role,j in fields.items()}
         name=values['service'].text
@@ -217,6 +223,7 @@ class Statement:
                 self.identity(role,c,role,True)
             elif role=='work_date':
                 require(date.fromisoformat(c.text).isoformat()==c.text,_STOP)
+                self.service_months.add(c.text[:7])
                 self.emit(c,'context','Service date')
             elif role=='period':
                 self.identity(role,c,role,True)
@@ -235,6 +242,7 @@ class Statement:
                             and not _QUALIFIER.search(charges.key(c.text))
                             and not re.search(r'\b(?:closed|yes|no|open|settled|thank|unpaid|paid)\b',c.text,re.I),_STOP)
                 else:
+                    require(not _RESTRICTION.search(charges.key(c.text)) and not map_terms.qualified(c.text),_STOP)
                     require(role=='line_id' and (map_terms.identifier(role,c.text)
                             or re.fullmatch(r'0|[1-9][0-9]{0,30}',c.text)),_STOP)
                 self.mark(c,role)
@@ -260,6 +268,7 @@ class Statement:
                 target=row[fields['invoice']]
                 require(map_terms.identifier('invoice',target.text) and ident.text.casefold() not in entries,_STOP)
                 key=charges.key(ident.text)
+                require(not _RESTRICTION.search(key) and not _RESTRICTION.search(charges.key(target.text)),_STOP)
                 require(key not in self.receipt_ids and not map_terms.qualified(ident.text)
                         and not map_terms.qualified(target.text),_STOP)
                 self.receipt_ids.add(key)
@@ -272,6 +281,10 @@ class Statement:
                 self.emit(row[fields['amount']],'receipt',f'Invoice {target.text} · Receipt {ident.text}',target.text)
                 return
         header=grid._heading(names)
+        if self.expect:
+            kind='receipt' if header and header[0]=='receipt' else role
+            require(kind in self.expect and len(rest)>0,_STOP)
+            self.expect=None
         if header and header[0]=='receipt':
             self.finish_section()
             require({'invoice','receipt','amount'}<=header[1].keys()<=
@@ -289,7 +302,7 @@ class Statement:
             if self.active and role in grid._CONTROL and 'qty' in self.active['fields']:
                 # A control printed under a unit rate cannot become a line amount.
                 index=list(row)[1]
-                if index in (self.active['fields']['qty'],self.active['fields']['rate']):
+                if not self.active['horizontal'] and index in (self.active['fields']['qty'],self.active['fields']['rate']):
                     require(self.active['records'] and self._detached(first),_STOP)
             return self.pair(first,rest[0],role)
         if not rest and (grid._NAME(label) in grid._TITLES or _SECTION.fullmatch(label)
@@ -297,6 +310,13 @@ class Statement:
                          re.fullmatch(r'(?:cover|detail|line detail|billing|ledger|service lines|'
                                       r'items|summary|remittance|charges|work|account|bill)',label,re.I)):
             self.finish_section()
+            name=charges.key(label)
+            if name.startswith(('payment','receipt','remittanc')):
+                self.expect={'receipt','paid','invoice_paid'}
+            elif name.startswith('credit'):
+                self.expect={'credit'}
+            elif name.startswith('tax'):
+                self.expect={'tax'}
             self.mark(first,'section')
             return
         if not rest and re.fullmatch(r'dispute policy: contact (?:accounts|billing) within '
@@ -377,10 +397,13 @@ class Statement:
                     tables.checkpoint()
                     self.consume(row)
                 self.finish_section()
+                require(not self.expect,_STOP)
         require(self.schedules and self.covered.keys()==self.cells.keys(),_STOP)
         require(len(self.rows)<=600 and {'currency','invoice'}<=self.scope.keys(),_STOP)
         ids=[r[0] for r in self.rows]
         require(ids.count('total')==1 and ids.count('due')+ids.count('closing')==1,_STOP)
+        if self.service_months and 'period' in self.scope:
+            require(self.service_months=={self.scope['period']},_STOP)
         if self.history:
             period=self.scope.get('period') or self.scope.get('date','')[:7]
             require(period and 'opening' not in ids and self.history[-1]<tuple(map(int,period.split('-'))),_STOP)
@@ -430,7 +453,7 @@ class Statement:
         slots=[l for l in self.lessons if l['role']=='amount']
         if len(slots)==1:
             # Role layout only. Never hash user titles, identifiers or amounts for reuse.
-            shape=[sorted(self.schedules[0]['fields'].items()),list(dict.fromkeys(ids)),len(self.pages),
+            shape=[self.schedules[0]['horizontal'],sorted(self.schedules[0]['fields'].items()),list(dict.fromkeys(ids)),len(self.pages),
                    [q['role'] for q in self.lessons],len(references),len(self.sections),self.signed_payment,
                    self.scope['currency'], [len(p)>0 for p in self.pages],
                    [self.covered[c.source] for p in self.pages for row in p for c in row.values()
