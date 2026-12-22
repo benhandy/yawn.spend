@@ -5,9 +5,11 @@ python -m unittest discover -s evaluation
 bash enterprise/local.sh setup
 python -m enterprise makemigrations --check --dry-run
 python -m enterprise test enterprise
+python -m enterprise worker &
+worker=$!
 python -m public.serve &
 site=$!
-trap 'kill "$site" 2>/dev/null || true' EXIT
+trap 'kill "$worker" "$site" 2>/dev/null || true' EXIT
 curl -fsS --retry 8 --retry-connrefused --retry-delay 1 http://localhost:8770/ >/dev/null
 kill -0 "$site"
 node public/check.cjs

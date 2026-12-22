@@ -1,0 +1,246 @@
+"""Durable, tenant-scoped intake. Lock the business, never a parser process."""
+import json
+import os
+import tempfile
+import time
+from datetime import timedelta
+from uuid import UUID
+
+from cryptography.fernet import Fernet, InvalidToken
+from django.conf import settings
+from django.core.exceptions import PermissionDenied
+from django.db import OperationalError, close_old_connections, transaction
+from django.db.models import Case, When
+from django.utils import timezone
+from django.http import Http404
+
+from pilot import finance, store
+from .models import ImportJob, Membership
+
+TTL = timedelta(minutes=15)
+LEASE = timedelta(seconds=30)
+ATTEMPTS = 2
+ACTIVE = ("queued", "running", "ready")
+FAILED = "We couldn’t process this file. Start a new preview. Saved periods are unchanged."
+
+
+def _cipher():
+    # Atomic, first-use installation for the disposable cluster. The key must
+    # survive app restarts, but must never be copied alongside a database dump.
+    path = settings.STATE / "import.key"
+    if not path.exists():
+        with tempfile.NamedTemporaryFile(dir=settings.STATE) as temporary:
+            temporary.write(Fernet.generate_key())
+            temporary.flush()
+            try:
+                os.link(temporary.name, path)
+            except FileExistsError:
+                pass
+    return Fernet(path.read_bytes())
+
+
+def _prefix(job, kind):
+    return f"{job.workspace_id}/{job.pk}/{job.generation}/{kind}/".encode()
+
+
+def _open(job, kind):
+    data = _cipher().decrypt(bytes(job.payload))
+    prefix = _prefix(job, kind)
+    if not data.startswith(prefix):
+        raise InvalidToken
+    return data[len(prefix):]
+
+
+def _scoped(member):
+    """Called inside atomic. Expire old jobs and invalidate superseded work."""
+    workspace = store._workspace(member, write=True)
+    rows = ImportJob.objects.filter(workspace=workspace)
+    rows.filter(created__lte=timezone.now() - TTL).delete()
+    mine = rows.filter(actor_id=member.user_id, seat_id=member.pk)
+    rows.exclude(actor_id=member.user_id, seat_id=member.pk).delete()
+    mine.filter(state__in=ACTIVE).exclude(generation=workspace.generation).update(
+        state="canceled", payload=b"", message="The workspace changed. Preview again.", lease=None)
+    return workspace, mine
+
+
+def _one(rows, pk):
+    try:
+        return rows.get(pk=UUID(str(pk)))
+    except (ValueError, ImportJob.DoesNotExist):
+        raise store.Conflict from None
+
+
+@transaction.atomic
+def enqueue(member, generation, raw, extension, *, request_id=None):
+    workspace, rows = _scoped(member)
+    if generation != workspace.generation:
+        raise store.Conflict
+    if not raw or extension not in ("csv", "xlsx"):
+        raise finance.Hold(finance.FORMAT)
+    if len(raw) > finance.MAX_BYTES:
+        raise finance.Hold("Choose a file of at most 1,000,000 bytes.")
+    # The form's server-generated, session-signed UUID fences double clicks.
+    # Never return the preview of a different file submitted from a stale tab.
+    if request_id:
+        existing = rows.filter(pk=request_id).first()
+        if existing:
+            if existing.state in ("queued", "running") and existing.extension == extension:
+                try:
+                    if _open(existing, "raw") == raw:
+                        return existing
+                except (OSError, InvalidToken):
+                    pass
+            raise store.Conflict
+    pending = rows.filter(state__in=ACTIVE)
+    if pending.count() >= 3:
+        raise finance.Hold("Three imports are open. Finish or cancel a preview before uploading.")
+    if rows.count() >= 50:
+        raise finance.Hold("This workspace reached 50 imports in 15 minutes. Try again later.")
+    job = ImportJob(workspace=workspace, seat_id=member.pk, actor_id=member.user_id,
+                    generation=generation, extension=extension)
+    if request_id:
+        job.pk = UUID(request_id)
+    job.payload = _cipher().encrypt(_prefix(job, "raw") + raw)
+    job.save(force_insert=True)
+    return job
+
+
+@transaction.atomic
+def lookup(member, pk):
+    return _one(_scoped(member)[1], pk)
+
+
+@transaction.atomic
+def recent(member):
+    active_first = Case(When(state__in=ACTIVE, then=0), default=1)
+    return list(_scoped(member)[1].defer("payload").order_by(active_first, "-created")[:10])
+
+
+def _result(job):
+    if job.state != "ready":
+        raise store.Conflict
+    try:
+        return json.loads(_open(job, "preview"))
+    except (InvalidToken, OSError):
+        raise finance.Hold(FAILED) from None
+
+
+@transaction.atomic
+def result(member, pk):
+    return _result(lookup(member, pk))
+
+
+def _finish(job, state, message="", payload=b""):
+    job.state, job.message, job.payload, job.lease = state, message, payload, None
+    job.save(force_update=True)
+
+
+@transaction.atomic
+def accept(member, pk):
+    job = lookup(member, pk)
+    if job.state == "accepted":
+        try:
+            return store.get(member, job.revision_id)
+        except Http404:
+            raise store.Conflict from None
+    revision = store.save(member, job.generation, _result(job))
+    job.revision_id = revision.pk
+    _finish(job, "accepted")
+    return revision
+
+
+@transaction.atomic
+def cancel(member, pk):
+    job = lookup(member, pk)
+    if job.state not in ACTIVE and job.state != "canceled":
+        raise store.Conflict
+    _finish(job, "canceled", "Import canceled.")
+
+
+def purge(workspace):
+    """Called inside the same locked transaction as the generation advance."""
+    ImportJob.objects.filter(workspace=workspace).delete()
+
+
+@transaction.atomic
+def _claim(member):
+    _, rows = _scoped(member)
+    now = timezone.now()
+    if rows.filter(state="running", lease__gt=now).exists():
+        return None
+    job = rows.filter(state__in=("queued", "running")).order_by("created").first()
+    if job is None:
+        return None
+    if job.attempts >= ATTEMPTS:
+        _finish(job, "failed", FAILED)
+        return None
+    job.state, job.lease = "running", now + LEASE
+    job.attempts += 1
+    job.save(update_fields=["state", "lease", "attempts"])
+    return job
+
+
+@transaction.atomic
+def _publish(member, claim, data, hold):
+    from .periods import validate
+
+    job = lookup(member, claim.pk)
+    if job.state != "running" or job.attempts != claim.attempts or job.lease <= timezone.now():
+        return
+    if hold:
+        _finish(job, "held", hold)
+    elif data is None:
+        if job.attempts < ATTEMPTS:
+            _finish(job, "queued", payload=job.payload)
+        else:
+            _finish(job, "failed", FAILED)
+    else:
+        try:
+            match = validate(data, store.history(member))
+            if match and match.data == data:
+                job.revision_id = match.pk
+                _finish(job, "duplicate")
+                return
+        except finance.Hold as error:
+            _finish(job, "held", str(error))
+            return
+        sealed = _cipher().encrypt(_prefix(job, "preview") + json.dumps(data).encode())
+        _finish(job, "ready", payload=sealed)
+
+
+def _parse(claim):
+    from .parser import parse
+    return parse(_open(claim, "raw"), claim.extension)
+
+
+def work_once():
+    # Only read the membership directory without a scope. The worker cannot
+    # read any payload before rechecking the owner inside the transaction.
+    worked = False
+    for member in Membership.objects.filter(role="owner", user__is_active=True).order_by("pk"):
+        try:
+            claim = _claim(member)
+            if not claim:
+                continue
+            worked = True
+            data, hold = None, ""
+            try:
+                data = _parse(claim)
+            except finance.Hold as error:
+                hold = str(error)
+            except (InvalidToken, OSError, RuntimeError):
+                pass  # Transient process failure. Never log input or parser errors.
+            _publish(member, claim, data, hold)
+        except (PermissionDenied, store.Conflict):
+            continue  # Removed owner or deleted work.
+    return worked
+
+
+def run():
+    while True:
+        try:
+            if not work_once():
+                time.sleep(0.5)
+        except OperationalError:
+            close_old_connections()
+            time.sleep(2)

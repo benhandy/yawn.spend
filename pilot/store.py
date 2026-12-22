@@ -1,17 +1,16 @@
-"""Tenant-scoped access to the last accepted version of two billing periods.
+"""Tenant-scoped access to the last accepted version of billing periods.
 
-Only pass a validated server preview to save. Parsing, signing and comparison
-take place outside the transaction. SQLite starts each transaction IMMEDIATE,
-so the generation check, current membership check and write are serialized.
+Only pass a validated server preview to save. Parsing happens before
+commit. PostgreSQL locks the workspace while rechecking all comparable pairs.
+The two-slot SQLite pilot uses IMMEDIATE transactions.
 """
 
 from datetime import date
 
+from django.apps import apps
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.http import Http404
-
-from django.apps import apps
 
 BUSINESSES = apps.is_installed("enterprise")
 if BUSINESSES:
@@ -64,7 +63,7 @@ def _workspace(m, *, write=False):
 
 @transaction.atomic
 def history(m):
-    return list(Revision.objects.filter(workspace=_workspace(m)).order_by("-pk"))
+    return list(Revision.objects.filter(workspace=_workspace(m)).order_by("-start" if BUSINESSES else "-pk"))
 
 
 @transaction.atomic
@@ -88,21 +87,20 @@ def _advance(workspace, generation):
 def save(m, generation, data):
     workspace = _workspace(m, write=True)
     start, end = date.fromisoformat(data["start"]), date.fromisoformat(data["end"])
-    prior = None
-    for revision in Revision.objects.filter(workspace=workspace):
-        if revision.data == data:
-            return revision  # retry after a successful commit with a lost response
-        if (revision.start, revision.end) == (start, end):
-            prior = revision
-            continue
-        if (
-            revision.data["currency"] != data["currency"]
-            or revision.end - revision.start != end - start
-            or not (end < revision.start or start > revision.end)
-        ):
-            raise Conflict
-    if prior is None and Revision.objects.filter(workspace=workspace).count() >= 2:
-        raise Conflict
+    current = list(Revision.objects.filter(workspace=workspace))
+    if BUSINESSES:
+        from enterprise.periods import validate
+        from .finance import Hold
+        try:
+            prior = validate(data, current)
+        except Hold:
+            raise Conflict from None
+        if prior and prior.data == data:
+            return prior
+    else:
+        prior = _pilot_prior(current, start, end, data)
+        if prior and prior.data == data:
+            return prior
     _advance(workspace, generation)
     version = 1
     if prior is not None:
@@ -116,12 +114,34 @@ def save(m, generation, data):
     )
 
 
+def _pilot_prior(current, start, end, data):
+    prior = None
+    for revision in current:
+        if revision.data == data:
+            return revision  # retry after a successful commit with a lost response
+        if (revision.start, revision.end) == (start, end):
+            prior = revision
+            continue
+        if (
+            revision.data["currency"] != data["currency"]
+            or revision.end - revision.start != end - start
+            or not (end < revision.start or start > revision.end)
+        ):
+            raise Conflict
+    if prior is None and len(current) >= 2:
+        raise Conflict
+    return prior
+
+
 @transaction.atomic
 def erase(m, generation):
     workspace = _workspace(m, write=True)
     # Keep the watermark even when there was no data yet. Previously issued
     # preview forms must not be able to repopulate an empty workspace.
     _advance(workspace, generation)
+    if BUSINESSES:
+        from enterprise.jobs import purge
+        purge(workspace)
     Revision.objects.filter(workspace=workspace).delete()
     if BUSINESSES:
         Audit.objects.create(workspace=workspace, actor_id=m.user_id, action="Billing data deleted")

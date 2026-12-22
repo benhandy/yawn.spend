@@ -1,0 +1,7 @@
+{% if imports %}
+<details class="recent">
+  <summary>Recent imports · Last 15 minutes</summary>
+  {% for item in imports %}<p><a href="/imports/{{ item.pk }}/">{{ item.created|date:"H:i:s" }} UTC · {{ item.extension|upper }} · {{ item.state|capfirst }}</a></p>{% endfor %}
+</details>
+{% endif %}
+{% if history or imports %}<a class="delete" href="/delete/">Delete workspace data</a>{% endif %}

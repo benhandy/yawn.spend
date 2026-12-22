@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}Import · {{ job.state }}{% endblock %}
+{% block content %}
+<div class="spread" {% if not pending %}id="import-result"{% endif %}>
+  <div>
+    <p class="label">{{ business }} · {{ job.state|capfirst }}</p>
+    {% if pending %}
+      <h1>Checking your export.</h1>
+      <p class="lead" role="status">Checking dates, daily charges and any printed total. Nothing has been saved to history.</p>
+      <script nonce="{{ nonce }}">
+        let attempts = 0;
+        async function check() {
+          try {
+            const reply = await fetch(location.href, {cache: 'no-store'});
+            if (reply.redirected || reply.headers.get('X-Import-State') !== 'pending') {
+              location.reload();
+              return;
+            }
+          } catch {}
+          if (++attempts < 20) setTimeout(check, 1000);
+          else document.getElementById('delayed').hidden = false;
+        }
+        setTimeout(check, 650);
+      </script>
+    {% elif superseded %}
+      <h1>This period was corrected.</h1>
+      <a href="/#history">Review the current revision</a>
+    {% elif job.state == 'accepted' or job.state == 'duplicate' %}
+      <h1>{% if job.state == 'duplicate' %}This export is already saved.{% else %}Period saved.{% endif %}</h1>
+      <p><a href="/period/{{ job.revision_id }}/">Open the saved revision</a></p>
+    {% else %}
+      <h1>{% if job.state == 'held' %}Check the source.{% elif job.state == 'canceled' %}Import canceled.{% else %}Import stopped.{% endif %}</h1>
+      <p class="lead" role="alert">{{ job.message }}</p>
+      <p>Saved periods are unchanged.</p>
+      <a href="/#upload" class="primary">Try another export</a>
+    {% endif %}
+  </div>
+  <div class="sheet">
+    <h2>Next steps</h2>
+    {% if pending %}
+      <p>You can leave this page. Return from Recent imports within 15 minutes to confirm the result.</p>
+      <p id="delayed" role="status" hidden>Still waiting. Check again, or ask the local operator to check the worker.</p>
+      <form action="/imports/{{ job.pk }}/cancel/" method="post">{% csrf_token %}
+        <div class="actions"><a href="">Check again</a><button>Cancel import</button></div>
+      </form>
+    {% endif %}
+    <p><a href="/">Return to workspace</a></p>
+  </div>
+</div>
+{% endblock %}

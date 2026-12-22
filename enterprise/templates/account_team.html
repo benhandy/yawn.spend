@@ -45,7 +45,7 @@
         {% csrf_token %}
         <input type="hidden" name="workspace" value="{{ workspace.pk }}">
         <input type="hidden" name="invitation" value="{{ invitation.pk }}">
-        {{ invitation.email }} <button name="action" value="cancel">Cancel invitation</button>
+        <span class="recipient">{{ invitation.email }}</span> <button name="action" value="cancel">Cancel invitation</button>
       </form>
     {% endfor %}
   </div>

@@ -1,12 +1,13 @@
 {% extends "base.html" %}
 {% block title %}Preview{% endblock %}
 {% block content %}
-  <div class="spread">
+  <div class="spread" id="import-result">
     <div>
       <p class="label">{{ business }} · Preview</p>
       <h1>{{ candidate.currency }} {{ candidate.total }} in charges</h1>
       <p class="lead">{{ candidate.start }}{% if candidate.start != candidate.end %} to {{ candidate.end }}{% endif %}</p>
       {% include "status.html" with p=candidate %}
+      {% if recurring %}<p class="note">Confirm within 15 minutes of upload.</p>{% endif %}
       {% if duplicate %}
         <p role="status">This export is already saved. No new revision was created.</p>
         <div class="actions"><a class="primary" href="/">Return to workspace <span aria-hidden="true">→</span></a></div>
@@ -14,19 +15,23 @@
         {% if replacing %}
           <p>Saving replaces revision {{ replacing.version }} ({{ replacing.data.currency }} {{ replacing.data.total }}) for these dates and removes its evidence. You cannot undo this change.</p>
         {% endif %}
+        {% if recurring and others %}
+          <p>After saving, choose any two periods to compare. The newest dates appear first.</p>
+        {% else %}
         {% for p in others %}
           <p>Compare with {{ p.start }} to {{ p.end }} · {{ p.currency }} {{ p.total }}.</p>
         {% endfor %}
+        {% endif %}
         <form action="/save/" method="post">
           {% csrf_token %}
           <input type="hidden" name="token" value="{{ token }}">
           <label class="check">
             <input type="checkbox" name="scope" value="yes" required>
-            <span>This file contains only charges for {{ business }} in major currency units, such as dollars or euros.{% if others %} Both exports cover the same accounts, filters, billing terms and provider aliases.{% endif %}</span>
+            <span>This file contains only charges for {{ business }} in major currency units, such as dollars or euros.{% if others %} {% if recurring %}All saved periods and this export cover{% else %}Both exports cover{% endif %} the same accounts, filters, billing terms and provider aliases.{% endif %}</span>
           </label>
           <div class="actions">
             <button class="primary">{% if replacing %}Replace{% else %}Save{% endif %} period <span aria-hidden="true">→</span></button>
-            <a href="/">Cancel</a>
+            {% if recurring %}<button type="submit" formaction="/imports/{{ job.pk }}/cancel/" formnovalidate>Cancel import</button>{% else %}<a href="/">Cancel</a>{% endif %}
           </div>
         </form>
         <p class="note retention">Saving keeps dates, provider aliases, amounts, currency and source references locally until replacement or deletion. This workspace does not retain the file.</p>

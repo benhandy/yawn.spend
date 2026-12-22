@@ -1,0 +1,53 @@
+"""One bounded child per import. No server settings, sockets or credentials."""
+import json
+import subprocess
+import sys
+from pathlib import Path
+from concurrent.futures import ThreadPoolExecutor, wait
+from time import monotonic
+
+import psutil
+from pilot import finance
+
+ROOT = Path(__file__).resolve().parents[1]
+MEMORY = 256 * 1024 * 1024
+SECONDS = 8
+
+
+def parse(raw, extension):
+    if extension not in ("csv", "xlsx") or len(raw) > finance.MAX_BYTES:
+        raise finance.Hold(finance.FORMAT)
+    command = [sys.executable, "-IB", str(ROOT / "enterprise/parse_child.py"), extension]
+    if sys.platform == "darwin":
+        command = ["/usr/bin/sandbox-exec", "-D", f"PRIVATE={ROOT / 'private'}",
+                   "-p", '(version 1)(allow default)(deny network*)(deny file-write*)'
+                         '(deny file-read* (subpath (param "PRIVATE")))', *command]
+    elif sys.platform != "linux":
+        raise RuntimeError("No parser isolation available")
+    deadline = monotonic() + SECONDS
+    with subprocess.Popen(command, env={}, cwd=ROOT, stdin=subprocess.PIPE,
+                          stdout=subprocess.PIPE, stderr=subprocess.DEVNULL) as child:
+        # One continuous pipe transfer. Restarting communicate after a timeout
+        # can strand a partially written CSV larger than the OS pipe buffer.
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            transfer = pool.submit(child.communicate, raw)
+            try:
+                process = psutil.Process(child.pid)
+                while not wait([transfer], timeout=0.05).done:
+                    if monotonic() >= deadline or process.memory_info().rss > MEMORY:
+                        raise finance.Hold("Processing limit exceeded. Export fewer rows.")
+            except psutil.NoSuchProcess:
+                pass  # The transfer thread reaped the child between samples.
+            finally:
+                if not transfer.done() and child.poll() is None:
+                    child.kill()
+            output, _ = transfer.result()
+    if child.returncode != 0 or len(output) > 2_000_000:
+        raise RuntimeError("Parser unavailable")
+    try:
+        result = json.loads(output)
+    except ValueError:
+        raise RuntimeError("Unreadable parser response") from None
+    if "hold" in result:
+        raise finance.Hold(result["hold"])
+    return result["data"]

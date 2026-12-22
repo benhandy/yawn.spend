@@ -27,15 +27,23 @@ fi
 if ! psql -d postgres -Atc "select rolname from pg_roles where rolname='reader_writer'" | grep -qx reader_writer; then
   createuser -D -R -S reader_writer
 fi
-python -m enterprise migrate --noinput
+# On PostgreSQL 14 the database owner need not own the public schema.
+# Preserve DDL for migrations after revoking the cluster-wide default.
 psql -v ON_ERROR_STOP=1 -d spend <<'SQL'
 REVOKE CREATE ON SCHEMA public FROM PUBLIC;
+GRANT USAGE, CREATE ON SCHEMA public TO workspace;
+SQL
+python -m enterprise migrate --noinput
+psql -v ON_ERROR_STOP=1 -d spend <<'SQL'
 GRANT USAGE ON SCHEMA public TO reader_writer;
 GRANT USAGE ON ALL SEQUENCES IN SCHEMA public TO reader_writer;
 GRANT SELECT, INSERT, UPDATE, DELETE ON auth_user, django_session, enterprise_workspace,
-  enterprise_membership, enterprise_invitation, enterprise_revision TO reader_writer;
+  enterprise_membership, enterprise_invitation, enterprise_revision, enterprise_importjob TO reader_writer;
 GRANT SELECT, INSERT ON enterprise_audit TO reader_writer;
 SQL
 if [ "${1:-}" != setup ]; then
-  exec python -m enterprise
+  python -m enterprise worker &
+  worker=$!
+  trap 'kill "$worker" 2>/dev/null || true' EXIT
+  python -m enterprise
 fi

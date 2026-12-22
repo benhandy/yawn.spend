@@ -15,10 +15,11 @@
           {% endif %}
           <a href="#evidence">Trace the figures</a>
         </div>
+        {% if recurring and history|length > 1 %}{% include "compare.html" %}{% endif %}
       {% elif owner %}
         <h1>Start with one bill.</h1>
         <p class="lead">See which providers account for the most spend. Save the first period, then add a second to see what changed.</p>
-        <p class="note">Preview before saving. Reviewers can read saved evidence and download briefs. This workspace keeps only the fields you save and their row references until you replace or delete them.</p>
+        <p class="note">Preview before saving. Reviewers can read saved evidence and download briefs. Accepted charges and row references stay until you replace or delete them.</p>
       {% else %}
         <h1>No saved periods yet.</h1>
         <p class="lead">Ask your workspace owner to save the first export. Then return here to review charges and download a brief.</p>
@@ -28,16 +29,17 @@
       <div class="sheet">
         {% for p in periods %}
           <p class="dates">{% if periods|length == 2 %}{% if forloop.first %}Earlier{% else %}Later{% endif %} · {% endif %}{{ p.start }}{% if p.start != p.end %} to {{ p.end }}{% endif %}</p>
+          {% if recurring %}<span class="label">Revision {% if forloop.first and earlier %}{{ earlier.version }}{% else %}{{ later.version }}{% endif %} · {{ p.format }}</span>{% endif %}
           {% include "status.html" %}
         {% endfor %}
         {% include "drivers.html" %}
         <p class="note">The brief uses provider numbers to keep aliases private.</p>
         {% if periods|length == 1 %}
-          <p class="note">One period cannot show what changed.{% if history|length == 2 %} <a href="/">Compare both periods</a>{% endif %}</p>
+          <p class="note">One period cannot show what changed.{% if history|length >= 2 %} <a href="/">Compare the latest two</a>{% endif %}</p>
         {% endif %}
       </div>
     {% elif owner %}
-      <div class="sheet">{% include "upload.html" %}</div>
+      <div class="sheet">{% include "upload.html" %}{% if recurring %}{% include "recent.html" %}{% endif %}</div>
     {% endif %}
   </div>
   {% if result %}
@@ -56,7 +58,7 @@
       </div>
       {% if owner %}
         <div>
-          {% if history|length == 2 %}
+          {% if not recurring and history|length == 2 %}
             <details class="replace" {% if error %}open{% endif %}>
               <summary>Replace a period</summary>
               {% include "upload.html" %}
@@ -65,7 +67,7 @@
             {% include "upload.html" %}
           {% endif %}
           <p class="note retention">Saved fields and source row references remain on this machine until replaced or deleted. Check downloaded briefs before sharing.</p>
-          <a class="delete" href="/delete/">Delete workspace data</a>
+          {% if recurring %}{% include "recent.html" %}{% else %}<a class="delete" href="/delete/">Delete workspace data</a>{% endif %}
         </div>
       {% endif %}
     </div>

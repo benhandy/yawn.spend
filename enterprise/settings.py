@@ -26,6 +26,14 @@ DATABASES = {"default": {
     "HOST": (STATE / "socket").read_text().strip(),
     "PORT": 5432,
     "USER": "evaluator" if sys.argv[1:2] == ["test"] else (
-        "workspace" if len(sys.argv) > 1 else "reader_writer"),
+        "workspace" if sys.argv[1:2] in (["migrate"], ["makemigrations"]) else "reader_writer"),
     "TEST": {"NAME": os.getenv("YAWN_TEST_DB", "test_spend")},
 }}
+
+
+# Resolve the authenticated seat before CSRF accesses a multipart body.
+MIDDLEWARE = MIDDLEWARE.copy()
+auth = "django.contrib.auth.middleware.AuthenticationMiddleware"
+MIDDLEWARE.remove(auth)
+csrf = MIDDLEWARE.index("django.middleware.csrf.CsrfViewMiddleware")
+MIDDLEWARE[csrf:csrf] = [auth, "enterprise.intake.authorize_upload"]

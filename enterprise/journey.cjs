@@ -5,7 +5,7 @@ const {chromium} = require('playwright');
 const base = 'http://127.0.0.1:8771/', out = process.argv[2];
 const mail = 'private/enterprise/mail/';
 const id = Date.now(), pass = require('node:crypto').randomBytes(24).toString('hex');
-const address = role => role + id + '@journey.test';
+const address = role => role + '.financial-review.' + id + '@journey.test';
 
 // The clean verification harness owns its child server. Interactive runs leave
 // the operator's server untouched.
@@ -68,9 +68,25 @@ async function startServer() {
       await click('button.primary');
       await click('[value=open]');
     }
-    async function preview(file) {
-      await page.locator('#file').setInputFiles('examples/pilot/'+file);
+    async function submit(file) {
+      await page.locator('#file').setInputFiles(typeof file==='string' ? 'examples/pilot/'+file : file);
       await click('#upload button');
+    }
+    async function preview(file) {
+      await submit(file);
+      await page.waitForSelector('#import-result',{timeout:30000});
+    }
+    const briefLink = 'a[href^="/brief/"]';
+    const briefURL = () => page.locator(briefLink).getAttribute('href');
+    async function downloadBrief() {
+      const download = page.waitForEvent('download');
+      await click(briefLink);
+      return fs.readFileSync(await (await download).path(),'utf8');
+    }
+    async function compare(earlier, later) {
+      await page.selectOption('#compare select[name=earlier]',earlier);
+      await page.selectOption('#compare select[name=later]',later);
+      await click('#compare button');
     }
     async function save() {
       await page.check('[name=scope]');
@@ -90,12 +106,13 @@ async function startServer() {
     await check('empty');
     const interrupted = page.waitForEvent('requestfailed',r=>r.url().endsWith('/preview/'));
     await page.route('**/preview/',route=>route.abort(),{times:1});
-    await preview('aster.csv');
+    await submit('aster.csv');
     await interrupted; await page.waitForTimeout(250); await goto('');
     assert.equal(await page.locator('#history').count(),0);
     await preview('disputed.csv');
     assert(await page.locator('[role=alert]').isVisible());
     await check('held');
+    await goto('');
     let start = Date.now();
     await preview('aster.csv');
     assert.match(await page.innerText('h1'),/522/);
@@ -128,10 +145,47 @@ async function startServer() {
     await check('evidence');
     await page.evaluate(()=>document.documentElement.style.fontSize='200%');
     assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
-    const brief = await page.locator('a[href^="/brief/"]').getAttribute('href');
-    const download = page.waitForEvent('download');
-    await click('a[href^="/brief/"]');
-    assert.match(fs.readFileSync(await (await download).path(),'utf8'),/Net change.*80/);
+    const brief = await briefURL();
+    const original = await downloadBrief();
+    assert.match(original,/Net change.*80/);
+
+    // A third bill reverses part of the increase. Keep all three periods.
+    await logout();
+    await open('owner');
+    await preview('aster-third.csv');
+    assert.match(await page.innerText('h1'),/570/);
+    await save();
+    assert.equal(await page.locator('#history a').count(),3);
+    assert.match(await page.innerText('h1'),/fell.*32.*South.*50/);
+    const latest = await briefURL();
+    assert.match(await downloadBrief(),/Net change.*USD -32\.00/);
+    await check('history');
+    const ids = await page.locator('#compare select[name=earlier] option')
+      .evaluateAll(options=>options.map(o=>o.value).filter(Boolean));
+    assert.equal(ids.length,3);
+    const [third,second,first] = ids;
+    await compare(first,third);
+    assert.match(await page.innerText('h1'),/rose.*48.*South.*50/);
+    for(const summary of await page.locator('#evidence summary').all()) await summary.click();
+    const rows = await page.innerText('#evidence');
+    assert.match(rows,/2026-01-27.*South.*100\.00/);
+    assert.match(rows,/2026-02-10.*South.*139\.75/);
+    assert.doesNotMatch(rows,/2026-02-03/);
+    const selected = await briefURL();
+    const crossPeriod = await downloadBrief();
+    assert.match(crossPeriod,/Net change.*USD \+48\.00/);
+    assert.match(crossPeriod,/2026-01-26[\s\S]*2026-02-09/);
+    assert.match(crossPeriod,/161\.25.*211\.25.*\+50\.00/);
+    assert.doesNotMatch(crossPeriod,/2026-02-02|South|North|Harbor/);
+    await check('nonadjacent');
+    await compare(first,second);
+    assert.equal(await briefURL(),brief);
+    assert.equal(await downloadBrief(),original);
+
+    // A held correction must not invalidate previously accepted evidence.
+    await preview('disputed.csv');
+    assert(await page.locator('[role=alert]').isVisible());
+    assert.equal(await (await page.request.get(base+brief.slice(1))).text(),original);
     await goto('team/');
     await fill('email',address('reader'));
     await click('[value=invite]');
@@ -140,7 +194,15 @@ async function startServer() {
     await register('reader');
     await click('[value=join]');
     assert.equal(await page.locator('#upload').count(),0);
-    assert.match(await page.innerText('h1'),/South/);
+    assert.match(await page.innerText('h1'),/fell.*32.*South/);
+    assert.equal(await briefURL(),latest);
+    await compare(first,third);
+    assert.equal(await briefURL(),selected);
+    assert.equal(await downloadBrief(),crossPeriod);
+    assert.equal(await page.locator('#upload').count(),0);
+    await logout();
+    await open('reader');
+    assert.equal(await briefURL(),latest);
     assert.equal((await goto('delete/')).status(),403);
     await goto('choose/');
     await logout();
@@ -150,13 +212,44 @@ async function startServer() {
     await goto('');
     for(const file of ['birch.csv','birch.xlsx']) {await preview(file);await save();}
     assert.match(await page.innerText('h1'),/fell.*EUR 30/);
+    assert.equal((await page.request.get(base+selected.slice(1))).status(),409);
     await logout();
     await open('owner');
+    assert.equal(await page.locator('#history a').count(),3);
+    // Correct the middle bill only. Replacing it must not turn it into the
+    // latest billing period or invalidate a pair that doesn't use this bill.
+    await preview({
+      name:'corrected.csv', mimeType:'text/csv',
+      buffer:Buffer.from([
+        'date,provider,amount,currency',
+        '2026-02-02,North,141.28,USD',
+        '2026-02-03,South,190.75,USD',
+        '2026-02-04,North,123.87,USD',
+        '2026-02-05,Harbor,75.60,USD',
+        '2026-02-06,South,71.50,USD',
+        ',Total,603.00,USD',
+      ].join('\n')),
+    });
+    await check('correction');
+    await save();
+    assert.equal(await page.locator('#history a').count(),3);
+    assert.match(await page.innerText('h1'),/fell.*33.*South.*51/);
+    const corrected = await briefURL();
+    const newBrief = await downloadBrief();
+    assert.match(newBrief,/2026-02-02.*revision 2/);
+    assert.match(newBrief,/Net change.*USD -33\.00/);
+    for (const path of [brief,latest]) {
+      assert.equal((await page.request.get(base+path.slice(1))).status(),409);
+    }
+    assert.equal(await (await page.request.get(base+selected.slice(1))).text(),crossPeriod);
     await goto('delete/');
     await check('delete');
     await page.check('[name=confirm]');
     await click('button.primary');
     await check('cleared');
+    for (const path of [latest,selected,corrected]) {
+      assert.equal((await page.request.get(base+path.slice(1))).status(),404);
+    }
     assert.equal((await goto(brief.slice(1))).status(),404);
     await goto('');
     await logout();
