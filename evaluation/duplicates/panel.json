@@ -1,0 +1,33 @@
+{
+  "baseline": "baseline.csv",
+  "before_cents": 4000,
+  "held": "ambiguous.csv",
+  "held_rows": [3, 4],
+  "cases": [
+    {
+      "id": "accidental",
+      "statement": "The source ledger confirms one Pine posting, P101, on January 5. The export repeated its identifier.",
+      "posting_ids": ["P101", "P101"],
+      "replacement": "corrected.csv",
+      "after_cents": 3225,
+      "change_cents": -775
+    },
+    {
+      "id": "genuine",
+      "statement": "The source ledger confirms two separate Pine postings, P201 and P202, on January 5. The regenerated daily export combines both charges.",
+      "posting_ids": ["P201", "P202"],
+      "replacement": "consolidated.csv",
+      "after_cents": 4450,
+      "change_cents": 450
+    },
+    {
+      "id": "unresolved",
+      "statement": "No source ledger or independent control is available. Keep the baseline and request evidence.",
+      "posting_ids": null,
+      "replacement": null,
+      "after_cents": null,
+      "change_cents": null
+    }
+  ],
+  "conflicting_control": "wrong-total.csv"
+}
