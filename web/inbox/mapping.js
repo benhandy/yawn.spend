@@ -31,7 +31,7 @@ function story(m,v) {
     default: return [m.creditBalance ? "A credit balance." : m.style ? "Check the scale." :
       v.trust.checkedBalance ? "Figures agree." : "Charges agree.",
       m.creditBalance ? "The balance is negative. Confirm how the issuer will apply the credit." : m.style ?
-      "Both scales can add up. Confirm the price against your records before using this result." :
+      "Both formats fit the printed digits. Confirm the price against your records before using this result." :
       v.trust.checkedBalance ? "Review the amounts before opening analysis."
       : "The itemized charges agree. Get the final statement to check the balance."];
   }
