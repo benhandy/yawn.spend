@@ -6,6 +6,7 @@ A finance owner can bring a series of daily provider exports, correct an error, 
 
 [Run the two-cycle rehearsal and check a brief](paid-pilot.md) · Synthetic controls, recovery scoring and decisions before a paid offer.
 
+[Check a repeated charge and review access before exit](source-review.md) · Includes the source decision contract and migration 0005.
 ## Start on a trusted single-user machine
 
 Use a non-root account, Python 3.13 and PostgreSQL server utilities on PATH. The local parser requires macOS with sandbox-exec or Linux with libseccomp.so.2. Use a supported PostgreSQL version for new installations. The initial Mac exercise used existing 14.16 in an isolated cluster. Do not point the launcher at a shared server.

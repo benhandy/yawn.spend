@@ -6,6 +6,8 @@ The proposed pilot helps a finance owner answer one recurring question. Which pr
 
 ## Rehearse now
 
+[Rehearse source-confirmed duplicate decisions and owner closeout](source-review.md). The separate panel leaves the original unresolved case and success denominator unchanged.
+
 Use the [five-business fixture guide](../evaluation/cycles/README.md) in a disposable [local workspace setup](business.md). Give each business its own owner and read-only reviewer. Start each first cycle empty. For cycle two, submit the designated hold file first, if present. Follow the assigned recovery path. Keep the clean Opal file out of the owner’s hands and preserve the failed attempt. Use the [answer key](../evaluation/cycles/panel.json) only for scoring. Confirm that deleting one workspace’s bills leaves the others intact.
 
 ### Run the local gate
