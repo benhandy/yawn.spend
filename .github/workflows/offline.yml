@@ -47,3 +47,4 @@ jobs:
           export PATH="$(pg_config --bindir):$PATH"
           bash enterprise/rehearse.sh
           bash enterprise/rehearse.sh cycles
+          bash enterprise/rehearse.sh duplicates
