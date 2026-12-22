@@ -322,7 +322,10 @@ class _Statement:
         elif match := _END.search(line):
             prefix = line[:match.start()].rstrip(' ')
             label = re.sub(r'(?:[:·|\t]|\.{2,}| at)$', '', prefix).rstrip(' ')
-            self.amount(match, index, label, label != prefix)
+            # A tab is a column boundary, not an explicit label separator
+            # when a quantity and price schedule is still active.
+            explicit = prefix.rstrip(' \t').endswith(':') if self.price_columns else label != prefix
+            self.amount(match, index, label, explicit)
             return
         else:
             # A leading company-like title is only context. Never assign a

@@ -266,9 +266,11 @@ class DocumentMapping(unittest.TestCase):
         m=start(raw)
         self.assertEqual(step(raw,m,[2])['due'],'16')
         bare = raw.replace(': £16.00'.encode(), b'    16.00')
-        self.assertFalse(read(bare)['trust']['checkedCharges'])
-        if 'mapOffer' in read(bare):
-            self.assertEqual(start(bare)['stage'], 'hold')
+        for separator in (b'    ', b'\t', b'\t\t', b' \t '):
+            ambiguous = bare.replace(b'    ', separator)
+            self.assertFalse(read(ambiguous)['trust']['checkedCharges'])
+            if 'mapOffer' in read(ambiguous):
+                self.assertEqual(start(ambiguous)['stage'], 'hold')
         summary = bare.replace(b'Invoice total', b'Summary\nInvoice total')
         self.assertEqual(step(summary, start(summary), [2])['due'], '16')
         for change in ('3  £2.00','3','£1.00'):
