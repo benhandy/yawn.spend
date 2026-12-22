@@ -1,0 +1,31 @@
+<table class="drivers">
+  <caption>{% if periods|length == 2 %}What changed{% else %}Recorded charges{% endif %} · {{ periods.0.currency }}</caption>
+  <thead>
+    <tr>
+      <th scope="col">Provider</th>
+      {% if periods|length == 2 %}
+        <th scope="col">Earlier</th><th scope="col">Later</th><th scope="col">Change</th>
+      {% else %}<th scope="col">Amount</th>{% endif %}
+    </tr>
+  </thead>
+  <tbody>
+    {% for driver in result.drivers %}
+      <tr>
+        <th scope="row">{{ driver.provider }}</th>
+        {% if periods|length == 2 %}<td>{{ driver.before }}</td>{% endif %}
+        <td>{{ driver.after }}</td>
+        {% if periods|length == 2 %}<td>{{ driver.change }}</td>{% endif %}
+      </tr>
+    {% endfor %}
+  </tbody>
+  <tfoot>
+    <tr>
+      <th scope="row">Total</th>
+      <td>{{ periods.0.total }}</td>
+      {% if periods|length == 2 %}<td>{{ periods.1.total }}</td><td>{{ result.change }}</td>{% endif %}
+    </tr>
+  </tfoot>
+</table>
+{% if periods|length == 2 %}
+  <p class="note">“Absent” means no matching record. It does not establish zero spend.</p>
+{% endif %}

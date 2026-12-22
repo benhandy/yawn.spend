@@ -1,0 +1,27 @@
+<section id="evidence">
+  <h2>Source evidence</h2>
+  {% for p in periods %}
+    <details>
+      <summary>
+        {{ p.start }}{% if p.end != p.start %} to {{ p.end }}{% endif %} · {{ p.format }} · {{ p.rows|length }} charge{{ p.rows|length|pluralize }}
+      </summary>
+      <table class="source">
+        <caption>Source rows in {{ p.currency }} · Header on row 1{% if p.format == 'XLSX' %} · Sheet 1{% endif %}</caption>
+        <thead><tr><th scope="col">Row</th><th scope="col">Date</th><th scope="col">Provider</th><th scope="col">Amount</th></tr></thead>
+        <tbody>
+        {% for row in p.rows %}
+          <tr><th scope="row">{{ row.number }}</th><td>{{ row.date }}</td><td>{{ row.provider }}</td><td>{{ row.amount }}</td></tr>
+        {% endfor %}
+        </tbody>
+        <tfoot>
+          <tr><th colspan="3" scope="row">Sum of charges</th><td>{{ p.total }}</td></tr>
+          {% if p.checked %}
+            <tr><th colspan="3" scope="row">Printed total · Row {{ p.control }}</th><td>{{ p.total }}</td></tr>
+          {% endif %}
+        </tfoot>
+      </table>
+    </details>
+    {% include "status.html" %}
+  {% endfor %}
+  <p class="note">Payment status is unknown. Arithmetic alone cannot establish completeness, ownership or realized savings.</p>
+</section>

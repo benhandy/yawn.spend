@@ -130,3 +130,62 @@ h2 + p { margin-top: 12px }
 @media (forced-colors: active) {
   .primary { border: 1px solid }
 }
+
+/* Export, evidence and revision review */
+#limits, .dates + .note, .samples .note { margin-top: 6px }
+.example { display: block; font-size: 14px; margin: 16px 0 }
+.samples, .records, #history, .drivers + #evidence {
+  border-top: 1px solid var(--line);
+  padding-top: 24px;
+  margin-top: 32px;
+}
+.samples { margin-top: 0 }
+details[open] + .samples { margin-top: 20px }
+.samples .actions { margin-top: 8px; font-size: 14px }
+.samples a, .delete { padding-block: 10px }
+.records { margin-top: clamp(40px, 6vw, 80px); padding-top: 32px }
+.dates { color: var(--ink); font-weight: 520; font-variant-numeric: tabular-nums }
+.dates + .note + .dates { margin-top: 16px }
+table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums }
+caption { text-align: left; font-size: 21px; font-weight: 555; letter-spacing: -.04em; padding-bottom: 8px }
+p + table { margin-top: 26px }
+th, td { text-align: right; padding: 12px 0 12px 8px; border-bottom: 1px solid var(--line) }
+th { font-weight: 480 }
+th:first-child { text-align: left; padding-left: 0 }
+thead { font-size: 14px; color: var(--muted) }
+tfoot :is(th, td) { font-weight: 610; border-bottom: 0 }
+tfoot tr:nth-child(2) :is(th, td) { padding-top: 0 }
+table + .note { margin-top: 10px }
+.source { font-size: 14px }
+.source td:nth-child(2), .source td:nth-child(3), .source thead th { text-align: left }
+.source thead th:last-child { text-align: right }
+.source caption { font: inherit; letter-spacing: inherit; color: var(--muted) }
+#evidence details { margin-top: 16px }
+#evidence details + .note { margin-top: -6px }
+#evidence details[open] + .note { margin-top: 8px }
+#history h2 { margin-bottom: 12px }
+#history a, .periods li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 16px;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+  padding-block: 14px;
+  border-bottom: 1px solid var(--line);
+}
+.periods { list-style: none; margin: 12px 0; padding: 0 }
+.replace { margin-top: 0; border-top: 0 }
+.replace > summary { font-size: 21px; letter-spacing: -.04em; padding-top: 0 }
+.retention { margin-top: 24px }
+.delete { display: inline-block; font-size: 14px }
+@media (max-width: 850px) {
+  .records > div + div { border-top: 1px solid var(--line); padding-top: 24px }
+}
+@media (max-width: 490px) {
+  table { font-size: 14px }
+  th, td { padding: 10px 0 10px 4px }
+}
+@media (max-width: 365px) {
+  table, .source, thead { font-size: 13px }
+}

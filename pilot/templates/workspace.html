@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block content %}
+  <div class="spread{% if not result %} welcome{% endif %}">
+    <div>
+      <p class="label">{{ business }} · {% if owner %}Owner{% else %}Read-only reviewer{% endif %}</p>
+      {% if result %}
+        <h1>{{ result.finding }}</h1>
+        <p class="lead">{{ result.next_step }}</p>
+        <div class="actions">
+          <a class="primary" href="{{ brief_url }}" download>Download brief <span aria-hidden="true">↓</span></a>
+          <a href="#evidence">Trace the figures</a>
+        </div>
+      {% elif owner %}
+        <h1>Start with one bill.</h1>
+        <p class="lead">See which providers account for the most spend. Save the first period, then add a second to see what changed.</p>
+        <p class="note">Preview before saving. Only the checked fields and source row references stay on this machine until you replace or delete them. The original file stays with you.</p>
+      {% else %}
+        <h1>No saved periods yet.</h1>
+        <p class="lead">Ask your workspace owner to save the first export. Then return here to review charges and download a brief.</p>
+      {% endif %}
+    </div>
+    {% if result %}
+      <div class="sheet">
+        {% for p in periods %}
+          <p class="dates">{% if periods|length == 2 %}{% if forloop.first %}Earlier{% else %}Later{% endif %} · {% endif %}{{ p.start }}{% if p.start != p.end %} to {{ p.end }}{% endif %}</p>
+          {% include "status.html" %}
+        {% endfor %}
+        {% include "drivers.html" %}
+        {% if periods|length == 1 %}
+          <p class="note">One period cannot show what changed.{% if history|length == 2 %} <a href="/">Compare both periods</a>{% endif %}</p>
+        {% endif %}
+      </div>
+    {% elif owner %}
+      <div class="sheet">{% include "upload.html" %}</div>
+    {% endif %}
+  </div>
+  {% if result %}
+    <div class="spread records">
+      <div>
+        {% include "evidence.html" %}
+        <section id="history">
+          <h2>Saved periods</h2>
+          {% for item in history %}
+            <a href="/period/{{ item.pk }}/">
+              <span>{{ item.data.start }}{% if item.data.start != item.data.end %} to {{ item.data.end }}{% endif %} · Rev {{ item.version }}</span>
+              <span>{{ item.data.currency }} {{ item.data.total }} <span aria-hidden="true">→</span></span>
+            </a>
+          {% endfor %}
+        </section>
+      </div>
+      {% if owner %}
+        <div>
+          {% if history|length == 2 %}
+            <details class="replace" {% if error %}open{% endif %}>
+              <summary>Replace a period</summary>
+              {% include "upload.html" %}
+            </details>
+          {% else %}
+            {% include "upload.html" %}
+          {% endif %}
+          <p class="note retention">Saved fields and source row references remain on this machine until replaced or deleted. Check downloaded briefs before sharing.</p>
+          <a class="delete" href="/delete/">Delete workspace data</a>
+        </div>
+      {% endif %}
+    </div>
+  {% endif %}
+{% endblock %}
