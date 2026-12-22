@@ -172,6 +172,9 @@ def _step(model, raw, rows, path, move, disputed):
         except Invalid as exc:
             return stop(str(exc))
         if model.get('tableLabel'):
+            if any(r[0]=='caption' for r in original):
+                result['evidence']['confirmations'].append('unlabelled title')
+                result['facts'].append('You treated the opening title as context. It does not identify the issuer.')
             result['evidence']['confirmations'].append('service amount column')
             result['evidence']['locations']['service column'] = model['tableLabel']
             result['facts'].append('You identified the service cost column. Only the printed arithmetic was checked.')
@@ -209,10 +212,13 @@ def offer(view, raw, request=None):
     roles = {r[0] for r in rows}
     possible = 'item' in roles and bool(roles & {'subtotal','due','closing','total'})
     region = None
-    if eligible and (not possible or 'caption' in roles):
+    if eligible and (not possible or 'caption' in roles or 'unknown' in roles):
         from . import map_regions
         try:
-            region = map_regions.discover(raw)
+            if possible and 'caption' not in roles:
+                region = map_regions.text_schedule(rows)
+            else:
+                region = map_regions.discover(raw)
         except (ValueError, ArithmeticError, RecursionError):
             pass
         if not region and not possible:

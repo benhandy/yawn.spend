@@ -79,3 +79,15 @@ class VisualReview(unittest.TestCase):
         self.assertIn(['Record 6 · B · line 6','25'],[list(row) for row in m['context']])
         with self.assertRaises(ValueError):
             view(raw,m,[0])
+
+    def test_customer_must_confirm_a_native_schedule_and_caption(self):
+        raw=b'Forest Hosting\nINVOICE\nInvoice number: S-112\nCurrency: GBP\nLine items\nHosting: 16.25\nStorage: 7.75\nInvoice total: 24.00\nAmount due: 24.00'
+        m=open_table(raw)
+        self.assertEqual(m['tables'][0]['caption'],'Forest Hosting')
+        result=view(raw,m,[0])
+        self.assertIn('unlabelled title',result['evidence']['confirmations'])
+        self.assertNotIn('issuer',result['evidence']['locations'])
+        for unsafe in (b'Debt Forgiven',b'Sample Invoice',b'In Hundreds',b'Canadian Dollars'):
+            bad=raw.replace(b'Forest Hosting',unsafe)
+            if 'mapOffer' in view(bad):
+                self.assertEqual(view(bad,view(bad)['mapOffer'])['mapping']['stage'],'hold')

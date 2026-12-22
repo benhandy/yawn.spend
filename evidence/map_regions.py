@@ -122,3 +122,30 @@ def discover(raw):
     g = Regions()
     if map_native.scan(raw,g):
         return g.result(g.finish())
+
+
+def text_schedule(rows):
+    """Project existing exact spans when a statement has a leading unlabelled title."""
+    from . import map_terms, map_text
+    if (len(rows)<3 or rows[0][0]!='unknown' or not rows[0][1].startswith('Line 1 · ')
+            or rows[0][3] or rows[0][4] or not map_terms.bare_caption(rows[0][2])
+            or not map_text._TITLE.fullmatch(rows[1][2]) or rows[1][0]!='context'
+            or any(r[0] in ('unknown','rate','qty') for r in rows[1:])):
+        return None
+    header = next((r for r in rows if r[0]=='header'),None)
+    schedule = next((r for r in rows if r[0]=='context' and map_text._ITEMS.fullmatch(r[2])),None)
+    if not header and not schedule:
+        return None
+    items = [r for r in rows if r[0]=='item']
+    if not items:
+        return None
+    region = Regions()
+    # The printed spans point to the amounts. The left column is the service
+    # label on the same line, never a second monetary field.
+    region.regions.append(dict(title=(header or schedule)[1],slot=1,options=[],
+        columns=['Service',header[2] if header else 'Line cost'],
+        note='Grouped by service from the printed lines.' if header else
+             'The source has no cost heading. Confirm only if these are whole line costs.',
+        records=[[r[3],r[2]] for r in items],
+        locations=[[r[1].split(' · ')[0],r[1]] for r in items]))
+    return region.result([['caption',*rows[0][1:]],*rows[1:]])
