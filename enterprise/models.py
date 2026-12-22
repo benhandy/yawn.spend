@@ -10,6 +10,7 @@ class Workspace(models.Model):
     generation = models.PositiveBigIntegerField(default=0)
     review_days = models.PositiveSmallIntegerField(default=0)
     review_due = models.DateField(null=True)
+    pilot = models.JSONField(default=dict)
 
 
 class Membership(models.Model):
@@ -33,6 +34,7 @@ class Revision(models.Model):
     end = models.DateField()
     version = models.PositiveBigIntegerField()
     data = models.JSONField()
+    followup = models.JSONField(default=dict)
 
     class Meta:
         constraints = [
