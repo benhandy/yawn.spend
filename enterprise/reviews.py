@@ -15,7 +15,7 @@ from django.views.decorators.http import require_GET, require_http_methods
 from pilot import finance, store
 from pilot.report import render_brief
 from pilot.views import _context, _owner, _issue, _read, _revision_ids
-from . import governance, jobs, ops, periods, retention
+from . import followup, governance, jobs, ops, periods, retention
 
 
 def show(request, member, pk=None, *, error="", status=200):
@@ -27,6 +27,7 @@ def show(request, member, pk=None, *, error="", status=200):
     context.update(
         export_blocked=not governance.may_export(member),
         review_due=owner and member.workspace.review_due and member.workspace.review_due <= timezone.now().date(),
+        investigations=followup.records(history),
         paused=ops.paused(), recurring=True, third=member.workspace.name != "Birch Works",
         periods=data, result=finance.review(*data) if data else None,
         earlier=selected[0] if len(selected) == 2 else None,

@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block title %}Follow-up{% endblock %}
+{% block content %}
+<div class="spread">
+  <div>
+    <p class="label">{{ business }} · Follow-up</p>
+    {% if case %}
+      <h1 class="recipient">{{ case.provider }}<br>What happened next?</h1>
+      <p class="lead">{{ question.0 }} · {{ question.1 }}</p>
+      <p>Opened {{ case.opened }} · Review on the next bill{% if case.limit %} · Whole-bill threshold {{ anchor.data.currency }} {{ case.limit }}{% endif %}</p>
+      {% if target %}<p role="status" class="notice">{{ status }} · {{ target.data.start }} · Rev {{ target.version }} · Updated {{ case.updated }}</p>
+      {% elif case.target %}<p class="notice">The follow-up bill was corrected. Recheck the new evidence before recording an outcome.</p>{% endif %}
+    {% else %}
+      <h1>What should we check?</h1>
+      <p class="lead">Choose one question to revisit when the next bill arrives.</p>
+    {% endif %}
+    <p>{{ result.finding }}</p>
+    <p class="note">{{ first.data.start }} · Rev {{ first.version }} → {{ anchor.data.start }} · Rev {{ anchor.version }}</p>
+    <a href="/?earlier={{ first.pk }}&amp;later={{ anchor.pk }}#evidence">Trace the original comparison →</a>
+  </div>
+  <div class="sheet">
+    {% if not case %}
+      {% if owner %}
+        <h2>Plan the next review</h2>
+        <form id="investigation" method="post">
+          {% csrf_token %}<input type="hidden" name="token" value="{{ token }}">
+          <label>Provider<select name="provider" required><option value="">Choose a provider</option>
+          {% for name in providers %}<option>{{ name }}</option>{% endfor %}</select></label>
+          <label>Question and team<select name="question">{% for key, option in questions.items %}<option value="{{ key }}">{{ option.0 }} · {{ option.1 }}</option>{% endfor %}</select></label>
+          <label>Whole-bill threshold in {{ anchor.data.currency }} (optional)<input name="limit" maxlength="33" inputmode="decimal"></label>
+          <p class="note">One investigation per later bill. The team name is a reminder. No notification is sent. Saving changes retires other open previews.</p>
+          <div class="actions"><button class="primary">Save follow-up →</button></div>
+        </form>
+      {% else %}<p>Only the owner can start a follow-up.</p>{% endif %}
+    {% else %}
+      <h2>Since {{ anchor.data.start }}</h2>
+      <p>Reference bill · {{ anchor.data.currency }} {{ anchor.data.total }}</p>
+      {% for r, driver, above in observations %}
+        <div class="observation">
+          <p class="label">{{ r.data.start }} to {{ r.data.end }} · Rev {{ r.version }}</p>
+          <h3>{{ r.data.currency }} {{ r.data.total }}{% if above %} · Above threshold{% endif %}</h3>
+          {% if driver %}<p>{{ case.provider }} · {{ driver.before }} → {{ driver.after }} ({{ driver.change }})</p>
+          {% else %}<p>Provider coverage differs or is missing. No two-sided movement can be confirmed.</p>{% endif %}
+          <a href="/?earlier={{ anchor.pk }}&amp;later={{ r.pk }}">Inspect these two bills →</a>
+        </div>
+      {% empty %}<p>Add the next comparable bill to see the recorded movement here.</p><a href="/#upload">Return to workspace →</a>{% endfor %}
+      {% if owner and subsequent and not closed %}
+        <form id="outcome" method="post">
+          {% csrf_token %}<input type="hidden" name="token" value="{{ token }}">
+          <label>Follow-up bill<select name="revision">{% for r in subsequent %}<option value="{{ r.pk }}">{{ r.data.start }} · Rev {{ r.version }}</option>{% endfor %}</select></label>
+          <label>Owner’s assessment<select name="outcome" required><option value="">Choose a status</option>{% for key, text in outcomes.items %}<option value="{{ key }}">{{ text }}</option>{% endfor %}</select></label>
+          <p class="note">Marking records reviewed closes this check. Saving a status retires other open previews.</p>
+          <div class="actions"><button class="primary">Record outcome</button></div>
+        </form>
+      {% endif %}
+      <p class="note">Later charges show what was recorded. They cannot establish causation, policy enforcement or realized savings.</p>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

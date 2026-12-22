@@ -10,3 +10,7 @@ select:focus-visible {outline:3px solid;outline-offset:3px}
 .recipient {min-width:0;max-width:100%;overflow-wrap:anywhere}
 #repair select, #repair input[type=file] {max-width:100%;min-width:0}
 #repair {margin-top:24px}
+.observation {padding:18px 0;border-block-start:1px solid var(--line);font-variant-numeric:tabular-nums}
+.observation h3 {font-size:24px;margin:8px 0;font-weight:540;letter-spacing:-.04em}
+#investigation, #outcome {min-width:0}
+#investigation select {text-overflow:ellipsis}
