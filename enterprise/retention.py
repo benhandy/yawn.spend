@@ -9,16 +9,41 @@ from uuid import uuid4
 from contextlib import closing, contextmanager
 
 from django.conf import settings
-from django.db import transaction
+from django.db import connection, transaction
 from pilot import store
 from .models import Audit, Membership, Workspace
 
 
-@contextmanager
-def ledger():
-    with closing(sqlite3.connect(Path(settings.STATE) / "deletions.sqlite3")) as db:
+def lineage():
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT lineage FROM enterprise_recovery_root")
+        return str(cursor.fetchone()[0])
+
+
+def initialize():
+    """Only called on first migration from the pre-lineage schema."""
+    path = Path(settings.STATE) / "deletions.sqlite3"
+    with closing(sqlite3.connect(path)) as db, db:
         db.execute("CREATE TABLE IF NOT EXISTS receipts "
                    "(business INTEGER PRIMARY KEY, reference TEXT, confirmed INTEGER)")
+        db.execute("CREATE TABLE IF NOT EXISTS origin (lineage TEXT PRIMARY KEY)")
+        if db.execute("SELECT count(*) FROM origin").fetchone()[0]:
+            raise RuntimeError("Refusing to rebind an existing ledger")
+        # Never bless an absent/incomplete Phase 3 ledger on upgrade.
+        for business in Audit.objects.filter(action__startswith="Deletion receipt ").values_list(
+                "workspace_id", flat=True).distinct():
+            if not db.execute("SELECT 1 FROM receipts WHERE business=?", (business,)).fetchone():
+                raise RuntimeError("Missing legacy receipt. Reconcile before upgrading.")
+        db.execute("INSERT INTO origin VALUES (?)", (lineage(),))
+
+
+@contextmanager
+def ledger():
+    path = (Path(settings.STATE) / "deletions.sqlite3").resolve()
+    # mode=rw prevents an absent file from being silently recreated.
+    with closing(sqlite3.connect(path.as_uri() + "?mode=rw", uri=True)) as db:
+        if db.execute("SELECT lineage FROM origin").fetchall() != [(lineage(),)]:
+            raise RuntimeError("Deletion ledger does not match database lineage.")
         yield db
 
 

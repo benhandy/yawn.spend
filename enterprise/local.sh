@@ -33,14 +33,19 @@ psql -v ON_ERROR_STOP=1 -d spend <<'SQL'
 REVOKE CREATE ON SCHEMA public FROM PUBLIC;
 GRANT USAGE, CREATE ON SCHEMA public TO workspace;
 SQL
+prior_root=$(psql -d spend -At -v ON_ERROR_STOP=1 -c "SELECT to_regclass('public.enterprise_recovery_root')")
 python -m enterprise migrate --noinput
 psql -v ON_ERROR_STOP=1 -d spend <<'SQL'
 GRANT USAGE ON SCHEMA public TO reader_writer;
+GRANT SELECT ON enterprise_recovery_root TO reader_writer;
 GRANT USAGE ON ALL SEQUENCES IN SCHEMA public TO reader_writer;
 GRANT SELECT, INSERT, UPDATE, DELETE ON auth_user, django_session, enterprise_workspace,
   enterprise_membership, enterprise_invitation, enterprise_revision, enterprise_importjob TO reader_writer;
 GRANT SELECT, INSERT ON enterprise_audit TO reader_writer;
 SQL
+if [ -z "$prior_root" ]; then
+  DJANGO_SETTINGS_MODULE=enterprise.settings python -c 'import django; django.setup(); from enterprise import retention; retention.initialize()'
+fi
 if [ "${1:-}" != setup ]; then
   python -m enterprise worker &
   worker=$!
