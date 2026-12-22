@@ -5,7 +5,7 @@ extension, including those whose headings need a priced schedule for context.
 """
 import re
 
-from . import map_grid, map_regions, map_terms
+from . import map_grid, map_regions
 
 
 _ROLES = {'service', 'amount', 'qty', 'rate', 'line_id', 'list_price', 'unit',
@@ -72,12 +72,9 @@ def _role(label):
         translated = _TRANSLATIONS.get(left)
         return translated if translated and translated == _role(right) else None
     words = label.replace('_', ' ').replace('-', ' ')
-    if re.fullmatch(r'[a-z]{3,20} (?:service|operation|job|activity|location|description|task)',words):
-        prefix=words.split()[0]
-        if (prefix not in ('unit','tax','credit','rate','payment','total','net','other','gross','balance','list',
-                           'paid','prior','past','future','old','optional','next','projected','deferred','unperformed')
-                and map_terms._caption_safe(words) and not map_grid.qualified(words)):
-            return 'service'
+    if re.fullmatch(rf'(?:{_DOMAIN}|cloud|platform|network|api|software|technical|site|product) '
+                    r'(?:service|operation|job|activity|location|description|task)',words):
+        return 'service'
     if _DESCRIPTION.fullmatch(words):
         return 'service'
     if _PRICED.fullmatch(words):
@@ -87,6 +84,15 @@ def _role(label):
     if not re.search(r'\b(?:total|tax|payable|debit)\b', words) and (
             _COST.fullmatch(words) or map_regions.propose({0: 'Service', 1: words})):
         return 'amount'
+
+
+_DURATION = {'hours':'hour','days':'day','weeks':'week','months':'month',
+             'hourlyrate':'hour','dailyprice':'day','dayrate':'day',
+             'dailyrate':'day','weeklyrate':'week','monthlyrate':'month'}
+
+
+def duration(label):
+    return _DURATION.get(map_grid._NAME(label))
 
 
 def heading(cells):
@@ -125,5 +131,10 @@ def heading(cells):
         return None
     if needs_pricing or fields.keys() & {'qty', 'rate', 'list_price', 'unit'}:
         if not {'qty', 'rate'} <= fields.keys():
+            return None
+    if 'qty' in fields:
+        qty=duration(cells[fields['qty']])
+        rate=duration(cells[fields['rate']])
+        if rate and (qty!=rate and (qty or 'unit' not in fields)):
             return None
     return fields

@@ -171,8 +171,22 @@ class Teaching(unittest.TestCase):
         m = teach(raw)['mapping']
         i = next(i for i,row in enumerate(m['rows']) if row[0]=='receipt')
         self.assertEqual(int(view(raw,m,[i])['due']),40)
+        for bad in (b'FAIL-X375',b'RC-1234FAIL',b'NSF-4567'):
+            self.assertNotIn('mapOffer',view(raw.replace(b'RC-X375',bad)))
         wrong = raw.replace(b'for invoice RM-32',b'for invoice RM-23')
         self.assertEqual(view(wrong,teach(wrong)['mapping'],[i])['mapping']['stage'],'hold')
+
+    def test_pricing_duration_is_one_relationship(self):
+        raw = SIMPLE.replace(b'Task,Work value\nCompute,40\nStorage,10',
+                             b'Task,Days,Daily rate,Work value\nCompute,2,20,40\nStorage,2,5,10\n')
+        self.assertEqual(int(teach(raw)['due']),50)
+        for bad in (b'Hourly rate',b'Weekly rate',b'Monthly rate'):
+            self.blocked(raw.replace(b'Daily rate',bad))
+        with_units = raw.replace(b'Work value',b'Work value,Unit').replace(
+            b',40\n',b',40,days\n').replace(b',10\n',b',10,hours\n')
+        self.blocked(with_units)
+        for title in (b'Revoked service',b'Unrendered service',b'Suppressed service'):
+            self.blocked(SIMPLE.replace(b'Task',title))
 
     def test_closed_notices_and_mixed_clauses(self):
         for text in (b'Dispute status: resolved', b'Previous dispute withdrawn',

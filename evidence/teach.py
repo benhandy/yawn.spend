@@ -64,7 +64,7 @@ def receipt_id(text):
     return (re.fullmatch(r'(?:[A-Za-z]{1,8}[-_.]?[A-Za-z]?)?[0-9]{1,32}',text)
             and map_terms.identifier('receipt',text)
             and not map_terms.qualified(text) and not _RESTRICTION.search(charges.key(text))
-            and not re.match(r'(?:nsf|stop|failed|reject|return|bounc|revok|invalid|refund)',text,re.I))
+            and not re.match(r'(?:nsf|stop|fail|reject|return|bounc|revok|invalid|refund|cancel|fake|void|test|expired|reverse|bad|error|denied|unpaid)',text,re.I))
 
 
 def caption(text):
@@ -275,7 +275,12 @@ class Statement:
                 self.emit(c,'list_price','List price only')
             else:
                 if role=='unit':
-                    require(c.text.lower() in ('each','hour','hours','day','seat','unit','job','request','token'),_STOP)
+                    unit=c.text.lower().removesuffix('s')
+                    require(unit in ('each','hour','day','week','month','seat','unit','job','request','token'),_STOP)
+                    headers=dict(t['header'])
+                    for key in ('qty','rate'):
+                        basis=teach_columns.duration(headers[fields[key]])
+                        require(not basis or unit==basis,_STOP)
                 elif role=='sku':
                     require(map_terms.sku(c.text),_STOP)
                 elif role=='allocation':
@@ -327,10 +332,10 @@ class Statement:
                 self.emit(row[fields['amount']],'receipt',f'Invoice {target.text} · Receipt {ident.text}',target.text)
                 return
         if len(rest)==1 and (pair:=re.fullmatch(
-                r'(?i:receipt) ([A-Z]{1,5}-[A-Z0-9]{4,16}) (?i:for invoice) ([A-Za-z0-9._-]+)',label)):
+                r'(?i:receipt) ((?:R|RC|RCPT|REF|PAY)-[A-Z0-9]{4,16}) (?i:for invoice) ([A-Za-z0-9._-]+)',label)):
             ident,target=pair.groups()
             key=charges.key(ident)
-            require(re.search(r'[0-9]',ident) and not re.search('[A-Z]{5}',ident.split('-')[1])
+            require(re.search(r'[0-9]',ident) and not re.search('[A-Z]{3}',ident.split('-')[1])
                     and map_terms.identifier('receipt',ident) and map_terms.identifier('invoice',target)
                     and key not in self.receipt_ids and not _RESTRICTION.search(key)
                     and not map_terms.qualified(ident) and not map_terms.qualified(target)
