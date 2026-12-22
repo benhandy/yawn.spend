@@ -78,10 +78,14 @@ class MappingSettlement(TestCase):
     def test_no_invoice_total_requires_independent_subtotal_and_payable(self):
         v = check(ITEM, ('subtotal','100'), ('credit','-5','Credit'), ('tax','10'),
                   ('invoice_paid','20'), ('due','85'))
-        self.assertEqual(v['total'], '105')
+        self.assertEqual(v['total'], '100')
+        self.assertEqual(v['bridge'][0]['label'],'Service subtotal')
+        self.assertEqual([r['amount'] for r in v['bridge']],
+                         ['USD 100.00','USD 10.00','USD −5.00','USD −20.00','USD 85.00'])
         facts = {f['role']:f for f in v['evidence']['facts']}
         self.assertEqual(facts['service subtotal']['amount'], '100')
         self.assertEqual(facts['invoice']['status'], 'calculated')
+        self.assertEqual(facts['invoice']['amount'],'105')
         for controls in ([DUE], [('subtotal','100')], [('subtotal','99'), DUE],
                          [('subtotal','100'), ('opening','0'), ('paid','0'), DUE],
                          [('subtotal','100'), ('tax','5'), DUE]):

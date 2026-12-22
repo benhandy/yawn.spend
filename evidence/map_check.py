@@ -193,8 +193,8 @@ def _present(ledger, doc, fields, values, notes, facts, normalized, confirmed_sc
     if 'billed' not in fields:
         # The service ledger checks subtotal and due independently. Its subtotal
         # is pre-adjustment, so expose net charges as calculated, never printed.
-        total = subtotal + adjustments.get('tax', 0) + adjustments.get('promotion', 0)
-        evidence['facts'].append(claims.Fact('invoice', claims.Money(total, code), fields['subtotal'][1],
+        net = subtotal + adjustments.get('tax', 0) + adjustments.get('promotion', 0)
+        evidence['facts'].append(claims.Fact('invoice', claims.Money(net, code), fields['subtotal'][1],
                                  'calculated', 'checked service subtotal and adjustments').export())
     elif 'subtotal' in fields:
         evidence['facts'].append(claims.Fact('service subtotal', claims.Money(subtotal, code), fields['subtotal'][1],
@@ -219,9 +219,15 @@ def _present(ledger, doc, fields, values, notes, facts, normalized, confirmed_sc
     else:
         bridge = [dict(label=label, amount=show(value)) for label, value in zip(
                   settlement.LABELS, (total, prior, -paid if paid is not None else None, due)) if value is not None]
+        basis = 'new charges'
+        if 'billed' not in fields:
+            basis = 'services before adjustments'
+            bridge[0]['label'] = 'Service subtotal'
+            bridge[1:1] = [dict(label=normalize.LABEL[k], amount=show(adjustments[k]))
+                           for k in ('tax','promotion') if k in adjustments]
         result.update(title=show(due), caption='Amount due', due=display(due), printedDue=display(due),
                       due_authority='printed and checked', invoice_only=prior is None, bridge=bridge,
-                      detail=f'{show(total)} in new charges. The calculation matches the printed amount due.' + warning)
+                      detail=f'{show(total)} in {basis}. The calculation matches the printed amount due.' + warning)
         if prior is None:
             result['facts'].append('Only this invoice was checked. Account history is unknown.')
     drivers = ((row[2], i) for i, row in enumerate(rows) if row[2] > 0
