@@ -9,12 +9,12 @@ from .models import Workspace, Membership
 
 
 @transaction.atomic
-def provision():
+def provision(businesses=(("aster", "Aster Studio"), ("birch", "Birch Works"))):
     Session.objects.all().delete()
     if User.objects.exists():
         return
     passwords = {}
-    for slug, name in (("aster", "Aster Studio"), ("birch", "Birch Works")):
+    for slug, name in businesses:
         business = Workspace.objects.create(name=name)
         for role in ("owner", "reviewer"):
             email = f"{role}@{slug}.test"

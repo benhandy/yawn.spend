@@ -2,9 +2,12 @@
 # Only committed, fictional inputs. No dependency on the active service or its state.
 set -euo pipefail
 umask 077
+worker=
+export NODE_PATH="$PWD/node_modules${NODE_PATH:+:$NODE_PATH}"
 source_dir=$(mktemp -d)
 cleanup() {
   local state="$source_dir/private/enterprise"
+  if [ -n "${worker:-}" ]; then kill "$worker" 2>/dev/null || true; wait "$worker" || true; fi
   if [ -f "$state/db/postmaster.pid" ]; then
     pg_ctl -D "$state/db" -m fast -w stop || return 1
   fi
@@ -18,4 +21,11 @@ git archive HEAD | tar -xf - -C "$source_dir"
 cd "$source_dir"
 export YAWN_DISPOSABLE="$(pwd -P)"
 bash enterprise/local.sh setup
-python -m enterprise.rehearsal
+if [ "${1:-}" = cycles ]; then
+  python -m unittest evaluation.cycles.test_answers
+  python -m enterprise worker &
+  worker=$!
+  python -m enterprise.cycles
+else
+  python -m enterprise.rehearsal
+fi
