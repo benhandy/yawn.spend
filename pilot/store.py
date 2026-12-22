@@ -11,7 +11,14 @@ from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.http import Http404
 
-from .models import Membership, Revision
+from django.apps import apps
+
+BUSINESSES = apps.is_installed("enterprise")
+if BUSINESSES:
+    from enterprise.models import Audit, Membership, Revision, Workspace
+    from django.db import connection
+else:
+    from .models import Membership, Revision
 
 
 class Conflict(Exception):
@@ -24,16 +31,21 @@ def _members():
     )
 
 
-def member(user):
+def member(user, session=None):
     if not user.is_authenticated:
         raise PermissionDenied
     try:
-        return _members().get(user=user)
+        query = _members()
+        if BUSINESSES:
+            query = query.filter(workspace_id=session.get("workspace"))
+        return query.get(user=user)
     except Membership.DoesNotExist:
         raise PermissionDenied from None
 
 
 def _workspace(m, *, write=False):
+    if BUSINESSES and write:
+        Workspace.objects.select_for_update().get(pk=m.workspace_id)
     # Recheck after any expensive preview work, including role or tenant changes.
     try:
         current = _members().get(pk=m.pk, user_id=m.user_id, workspace_id=m.workspace_id)
@@ -41,6 +53,12 @@ def _workspace(m, *, write=False):
         raise PermissionDenied from None
     if write and current.role != "owner":
         raise PermissionDenied
+    if BUSINESSES:
+        # Transaction-local, even when a pooled connection changes users.
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT set_config('spend.business', %s, true), "
+                           "set_config('spend.actor', %s, true)",
+                           [str(current.workspace_id), str(current.user_id)])
     return current.workspace
 
 
@@ -90,6 +108,9 @@ def save(m, generation, data):
     if prior is not None:
         version = prior.version + 1
         prior.delete()
+    if BUSINESSES:
+        Audit.objects.create(workspace=workspace, actor_id=m.user_id,
+                             action="Period replaced" if prior else "Period saved")
     return Revision.objects.create(
         workspace=workspace, start=start, end=end, data=data, version=version
     )
@@ -102,3 +123,5 @@ def erase(m, generation):
     # preview forms must not be able to repopulate an empty workspace.
     _advance(workspace, generation)
     Revision.objects.filter(workspace=workspace).delete()
+    if BUSINESSES:
+        Audit.objects.create(workspace=workspace, actor_id=m.user_id, action="Billing data deleted")
