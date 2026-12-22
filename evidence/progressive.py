@@ -1,0 +1,395 @@
+"""Source-backed review of bounded regions in a stalled local attachment."""
+from dataclasses import dataclass
+import re
+
+from . import charges, map_grid as grid, map_terms, teach, teach_columns, teach_source
+from .charges import require
+from .ingest import check
+from .teach_source import Cell
+
+FIRST_QUESTION = 1000
+MAX_MOVES = 40
+_NUMBER = re.compile(r'(?:[A-Z]{3} |[$€£])?[-(]?[0-9][0-9.,]*(?:\))?')
+_LABEL = re.compile(r'[^\W\d_][\w /().&-]{0,63}')
+_BRANCH = re.compile(r'(?:(?:[A-Za-z][A-Za-z-]* ){0,3}(?:branch|division|location|schedule|services|section)|'
+                     r'(?:branch|division|location|schedule|section) [A-Za-z][A-Za-z0-9 -]{0,20})', re.I)
+_UNSAFE_HEADER = re.compile(r'budget|projected|forecast|estimat|optional|earlier|future|draft|prior|pending|'
+                            r'reference|original|proforma|unbill|free|prepay|discount|adjust|tax|credit|'
+                            r'receipt|payment|outstand|balance|quantity|count|unit|price|rate|%',
+                            re.I)
+_STATUS = {
+    'invoice not disputed': 'context', 'no dispute reported': 'context',
+    'prior dispute settled in full': 'context', 'invoice disputed': 'dispute',
+    'open dispute': 'dispute',
+}
+
+
+def _first(row):
+    return next(iter(row.values()))
+
+
+def _known(label):
+    name = grid._NAME(label)
+    aliases = {
+        'code': 'sku', 'linetotal': 'amount',
+        'netline': 'amount', 'spend': 'amount', 'test': 'service',
+    }
+    words = ' '.join(label.lower().split())
+    if words in ('list price (reference)', 'list rate (reference)'):
+        return 'list_price'
+    if re.fullmatch(r'(?:branch|shift|monthly|weekly|daily|session|run|work|service) (?:cost|charge|fee|spend)', words):
+        return 'amount'
+    return aliases.get(name) or teach_columns._role(words)
+
+
+def _numeric(cell):
+    return bool(_NUMBER.fullmatch(cell.text))
+
+
+def _column_choices(row, records):
+    """Treat a heading choice as a role assertion, never as a financial value."""
+    roles = {}
+    description = []
+    amounts = []
+    for column, cell in row.items():
+        label = cell.text
+        role = _known(label)
+        data = [record[column] for record in records]
+        is_value = all(_numeric(value) for value in data)
+        if role == 'service':
+            if is_value or 'service' in roles:
+                return None
+            roles['service'] = column
+        elif role in ('amount', 'priced') or grid._NAME(label) == 'total':
+            if not is_value:
+                return None
+            amounts.append(column)
+        elif role in teach_columns._ROLES:
+            if role in roles:
+                return None
+            roles[role] = column
+        elif is_value and _LABEL.fullmatch(label) and not _UNSAFE_HEADER.search(label):
+            if teach._RESTRICTION.search(charges.key(label)) or teach.field(label):
+                return None
+            amounts.append(column)
+        elif not any(_numeric(value) for value in data) and _LABEL.fullmatch(label):
+            if _UNSAFE_HEADER.search(label) or teach.field(label) or map_terms.qualified(label):
+                return None
+            description.append(column)
+        else:
+            return None
+    if 'service' not in roles and len(description) == 1:
+        roles['service'] = description.pop()
+    if description or 'service' not in roles or not amounts:
+        return None
+    # Two competing money columns cannot be known duplicates or omitted
+    # alternatives. Users can inspect them, but only a fully typed table checks.
+    priced = {'qty', 'rate'} <= roles.keys()
+    if priced != bool(roles.keys() & {'qty', 'rate'}) or 'unit' in roles and not priced:
+        return None
+    if priced:
+        quantity = teach_columns.duration(row[roles['qty']].text)
+        rate = teach_columns.duration(row[roles['rate']].text)
+        if rate and quantity != rate and (quantity or 'unit' not in roles):
+            return None
+    elif any(_known(row[j].text) in ('priced', None) for j in amounts):
+        return None
+    return roles, amounts
+
+
+@dataclass
+class Section:
+    heading: dict
+    records: list
+    caption: Cell | None
+    roles: dict
+    amounts: list
+
+    @property
+    def source(self):
+        return _first(self.heading).source
+
+    def excerpt(self):
+        return dict(source=self.source, columns=[c.text for c in self.heading.values()],
+                    records=[[c.text for c in row.values()] for row in self.records],
+                    locations=[[c.source for c in row.values()] for row in self.records])
+
+    def questions(self, number):
+        source = self.excerpt()
+        title = self.caption.text if self.caption else 'Service table'
+        if self.caption:
+            source = dict(source, source=self.caption.source)
+        columns = list(self.heading)
+        yield dict(source, id=number, role='section', label=title,
+                   title='What does this section contain?',
+                   detail='Confirm only if all these rows belong to the current invoice.',
+                   options=[dict(label='Current service charges')])
+        yield dict(self.excerpt(), id=number+1, requires=number, role='amount', label=title,
+                   title='Which column shows the full line charge?',
+                   detail='Select the final cost for each row. Quantity, rates and reference prices have separate roles.',
+                   options=[dict(label=self.heading[column].text, column=columns.index(column))
+                            for column in self.amounts])
+
+
+def _sections(pages):
+    for page in pages:
+        for part in teach_source.sections(page):
+            for index, heading in enumerate(part):
+                if not 2 <= len(heading) <= len(teach_columns._ROLES):
+                    continue
+                if any(not _LABEL.fullmatch(c.text) or _numeric(c) for c in heading.values()):
+                    continue
+                records = []
+                for row in part[index+1:]:
+                    if row.keys() != heading.keys() or not any(_numeric(c) for c in row.values()):
+                        break
+                    if teach.field(_first(row).text) in grid._SINGLE | {'receipt', 'section_total'}:
+                        break
+                    records.append(row)
+                if not records:
+                    continue
+                fields = _column_choices(heading, records)
+                if not fields:
+                    continue
+                preceding = part[index-1] if index else {}
+                caption = _first(preceding) if len(preceding) == 1 else None
+                if not (caption and _BRANCH.fullmatch(caption.text)
+                        and not teach._RESTRICTION.search(charges.key(caption.text))
+                        and not map_terms.qualified(caption.text)
+                        and not re.fullmatch(r'Sheet [0-9]+', caption.source)):
+                    caption = None
+                yield Section(heading, records, caption, *fields)
+
+
+def _controls(pages):
+    """Track printed witnesses without treating their amounts as new charges."""
+    for page in pages:
+        for row in page:
+            if len(row) != 2:
+                continue
+            label, value = row.values()
+            role = Statement.field(label.text)
+            if role in grid._CONTROL and _numeric(value):
+                yield label, value, role
+
+
+def _control_question(label, value, role, number):
+    if role == 'credit' and grid._NAME(label.text) in ('credit', 'credits', 'accountcredit', 'servicecredit'):
+        if re.search('[1-9]', value.text) and not value.text.startswith(('-', '(')):
+            return dict(id=number, source=label.source, label=label.text, value=value.text,
+                        valueSource=value.source, role='credit', title='Does this credit reduce new charges?',
+                        detail='Confirm only if this is a deduction on this bill. The printed total still has to agree.',
+                        options=[dict(label='Deduct this credit')])
+    if role == 'opening':
+        return dict(id=number, source=label.source, label=label.text, value=value.text,
+                    valueSource=value.source, role='opening', title='Does this balance come from earlier bills?',
+                    detail='An opening balance carries forward. It does not count as new spending.',
+                    options=[dict(label='Use as an opening balance')])
+    return None
+
+
+class Statement(teach.Statement):
+    """Reuse strict coverage, scope, payment and settlement after the questions."""
+
+    inline_receipt = re.compile(r'(?i:receipt) ((?:R|RC|RCPT|REF|PAY)-[A-Za-z0-9]{4,16}) '
+                                r'(?i:for invoice) ([A-Za-z0-9._-]+)')
+
+    def __init__(self, pages, sections, decisions, questions):
+        super().__init__(pages)
+        self.selected_headings = {}
+        self.selected_captions = set()
+        self.confirmed_costs = set()
+        self.sequence_names = {}
+        self.confirmed_credits = {q['source']: q['valueSource'] for q in questions.values()
+                                  if q['role'] == 'credit' and decisions[q['id']] == 0}
+        for offset, section in enumerate(sections):
+            choice = decisions[FIRST_QUESTION+2*offset+1]
+            self.selected_headings[section.source] = dict(section.roles, amount=section.amounts[choice])
+            self.confirmed_costs.add(section.heading[section.amounts[choice]].source)
+            if section.caption:
+                self.selected_captions.add(section.caption.source)
+
+    def heading(self, row):
+        return self.selected_headings.get(_first(row).source) or super().heading(row)
+
+    def ask(self, role, cell, title, detail, action, **extras):
+        confirmed_amount = role == 'amount' and cell.source in self.confirmed_costs
+        confirmed_credit = role == 'credit' and cell.source in self.confirmed_credits
+        if confirmed_amount or confirmed_credit:
+            return
+        super().ask(role, cell, title, detail, action, **extras)
+
+    def prepare(self, rows, amounts):
+        super().prepare(rows, amounts)
+        credits = self.confirmed_credits.values()
+        for index, row in enumerate(rows):
+            role, source, value, label, ref = row
+            if role == 'credit' and source in credits:
+                require(amounts[index] > 0, 'Check whether this credit is already signed.')
+                rows[index] = [role, source, value, 'Credit applied', ref]
+
+    def validate_descriptions(self):
+        # A consistent A, B, C sequence is a printed line discriminator.
+        # Never strip a single multiplier-like letter on its own. Preserve
+        # original descriptions for duplicate checks and financial output.
+        series = {}
+        for table in self.schedules:
+            for source, name in zip(table['items'], table['names']):
+                match = re.fullmatch(r'([A-Za-z][A-Za-z -]{1,70}) ([A-Z])', name)
+                if match:
+                    series.setdefault(match[1], []).append((source, match[2]))
+        for name, entries in series.items():
+            printed = ''.join(letter for _, letter in entries)
+            if len(printed) >= 3 and printed == 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'[:len(printed)]:
+                self.sequence_names.update((source, name) for source, _ in entries)
+        super().validate_descriptions()
+
+    def service_description(self, source, name):
+        return self.sequence_names.get(source, name)
+
+    @staticmethod
+    def field(text):
+        aliases = {
+            'amountpaid': 'paid', 'paymentappliedtothisinvoice': 'invoice_paid',
+            'paymentsappliedtothisinvoice': 'invoice_paid', 'paidonthisinvoice': 'invoice_paid',
+            'amountpaidonthisinvoice': 'invoice_paid',
+        }
+        return aliases.get(grid._NAME(text)) or teach.field(text)
+
+    @staticmethod
+    def scoped_dispute(text, invoice):
+        return (_STATUS.get(text.casefold().rstrip('.')) == 'dispute'
+                or teach.Statement.scoped_dispute(text, invoice))
+
+    def consume(self, row):
+        first = _first(row)
+        if first.source in self.selected_captions:
+            self.finish_section()
+            require(not self.expect and not self.service_title, teach._STOP)
+            return self.emit(first, 'context', 'Confirmed service section')
+        if len(row) == 1 and (role := _STATUS.get(first.text.casefold().rstrip('.'))):
+            return self.emit(first, role)
+        if len(row) == 2 and self.field(first.text) == 'reference':
+            reference = list(row.values())[1]
+            if (re.fullmatch(r'[A-Za-z]{1,8}[-_][A-Fa-f0-9]{4,24}', reference.text)
+                    and map_terms.identifier('line_id', reference.text)
+                    and not self.active and 'reference' not in self.scope and not self.expect):
+                self.scope['reference'] = reference.text
+                self.mark(first, 'header')
+                return self.emit(reference, 'context', first.text)
+        return super().consume(row)
+
+    def detached_control(self, row, role):
+        return (role in {'subtotal', 'total', 'due', 'tax', 'credit', 'discount'}
+                and row.keys() != set(self.active['fields'].values())
+                and _numeric(list(row.values())[1])) or super().detached_control(row, role)
+
+
+class Review:
+    def __init__(self, pages):
+        self.pages = pages
+        self.sections = list(_sections(pages))
+        self.questions = {}
+        if not 0 < len(self.sections) <= 6:
+            return
+        for offset, section in enumerate(self.sections):
+            for question in section.questions(FIRST_QUESTION+2*offset):
+                self.questions[question['id']] = question
+        self.controls = list(_controls(pages))
+        for label, value, role in self.controls:
+            question = _control_question(label, value, role, FIRST_QUESTION + len(self.questions))
+            if question:
+                self.questions[question['id']] = question
+        if len(self.questions) > 20:
+            self.questions.clear()
+
+    def available(self, decisions):
+        for number, question in self.questions.items():
+            # Declining a table leaves independent questions available.
+            parent = question.get('requires')
+            if number not in decisions and (parent is None or decisions.get(parent) == 0):
+                return number
+        return None
+
+    def coverage(self, decisions, plan=None):
+        read = {}
+        for page in self.pages:
+            for row in page:
+                if len(row) == 2:
+                    label, value = row.values()
+                    role = teach.field(label.text)
+                    if role == 'currency' and value.text in charges.SUPPORTED or (
+                            role == 'invoice' and map_terms.identifier('invoice', value.text)):
+                        read[label.source] = 'header'
+                        read[value.source] = role
+        for offset, section in enumerate(self.sections):
+            number = FIRST_QUESTION+2*offset
+            if decisions.get(number) != 0:
+                continue
+            if section.caption:
+                read[section.caption.source] = 'section'
+            selected = decisions.get(number+1, -1)
+            for row in [section.heading, *section.records]:
+                if selected >= 0:
+                    read[row[section.amounts[selected]].source] = 'amount'
+                for role, column in section.roles.items():
+                    read[row[column].source] = role
+        for question in self.questions.values():
+            if 'valueSource' in question and decisions.get(question['id']) == 0:
+                read[question['source']] = 'header'
+                read[question['valueSource']] = question['role']
+        if plan is not None:
+            read.update(plan.covered)
+        return [dict(role=read.get(c.source, 'unknown'), source=c.source, value=c.text)
+                for page in self.pages for row in page for c in row.values()]
+
+    def build(self, decisions):
+        require(len(decisions) == len(self.questions) and all(value >= 0 for value in decisions.values()),
+                'There are unanswered questions. Reopen an answer or ask the issuer about the highlighted entries.')
+        statement = Statement(self.pages, self.sections, decisions, self.questions)
+        try:
+            for offset, section in enumerate(self.sections):
+                option = decisions[FIRST_QUESTION+2*offset+1]
+                require(len(section.amounts) == 1,
+                        f'{section.source}. Ask what the other amount columns represent. No figures were released.')
+                # The editable role is allowed to supply the heading, never
+                # unidentified data columns or an unqualified numeric scale.
+                column = section.amounts[option]
+                if _known(section.heading[column].text) is None and grid._NAME(section.heading[column].text) != 'total':
+                    require(any(role == 'subtotal' for _, _, role in self.controls),
+                            f'{section.source}. Request a printed service subtotal to confirm the unfamiliar amount column.')
+            statement.build()
+            invoice_source = next(row[1] for row in statement.rows if row[0] == 'invoice')
+            invoice_page = next(index for index, page in enumerate(self.pages)
+                                if any(cell.source == invoice_source for row in page for cell in row.values()))
+            for schedule in statement.schedules:
+                require(schedule['sheet'] == invoice_page or 'invoice' in schedule['fields'],
+                        'A service schedule is on another sheet. Ask for the invoice number beside those lines.')
+            return statement, None, None
+        except charges.Invalid as exc:
+            missing = next((c for c in statement.cells.values() if c.source not in statement.covered), None)
+            unlinked = next((c for _, c, role in self.controls if role == 'paid' and re.search('[1-9]', c.text)), None)
+            if (str(exc) == teach._STOP and missing is None and unlinked
+                    and not statement.reference and not any(row[0] in ('opening', 'receipt') for row in statement.rows)):
+                return statement, 'Ask for a remittance record that names this invoice and shows where the payment was applied.', unlinked
+            return statement, str(exc), missing
+
+    def apply(self, decisions, entry):
+        check(type(entry) is list and len(entry) == 2 and all(type(v) is int for v in entry))
+        number, option = entry
+        check(number in self.questions and (number in decisions or number == self.available(decisions)))
+        check(-1 <= option < len(self.questions[number]['options']))
+        if decisions.get(number) != option:
+            for dependent in self.questions.values():
+                if dependent.get('requires') == number:
+                    decisions.pop(dependent['id'], None)
+        decisions[number] = option
+
+    def history(self, decisions):
+        items = []
+        for number, option in decisions.items():
+            question = self.questions[number]
+            items.append(dict(id=number, role=question['role'], label=question['label'],
+                              source=question['source'], deferred=option < 0,
+                              action='Still unresolved' if option<0 else question['options'][option]['label']))
+        return items
