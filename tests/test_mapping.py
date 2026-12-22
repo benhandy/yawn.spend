@@ -224,6 +224,7 @@ class DocumentMapping(unittest.TestCase):
                 self.assertEqual(v['driver']['amount'],'GBP 50.00')
                 self.assertEqual(v,step(raw,v['mapping']))
             else:
+                self.assertIn('Record 5 · D · line 5', v['mapping']['reason'])
                 self.assertNotIn('total',v)
         for original,replacement in [('£8.00','$8.00'),('3,£8.00','-3,£8.00'),
                                      ('3,£8.00','0,£8.00'),('3,£8.00','3,£8.01'),
@@ -264,6 +265,12 @@ class DocumentMapping(unittest.TestCase):
         raw='Invoice number: P-217\nCurrency: GBP\nActivity  Units  Unit rate  Extended price\nCloud hosting  2  £6.50  £13.00\nStorage  3  £1.00  £3.00\nInvoice total: £16.00\nAmount due: £16.00'.encode()
         m=start(raw)
         self.assertEqual(step(raw,m,[2])['due'],'16')
+        bare = raw.replace(': £16.00'.encode(), b'    16.00')
+        self.assertFalse(read(bare)['trust']['checkedCharges'])
+        if 'mapOffer' in read(bare):
+            self.assertEqual(start(bare)['stage'], 'hold')
+        summary = bare.replace(b'Invoice total', b'Summary\nInvoice total')
+        self.assertEqual(step(summary, start(summary), [2])['due'], '16')
         for change in ('3  £2.00','3','£1.00'):
             bill=raw.replace('3  £1.00'.encode(),change.encode())
             if 'mapOffer' in read(bill):

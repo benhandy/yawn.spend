@@ -166,6 +166,7 @@ class _Statement:
         self.receipts = set()
         self.units = set()
         self.extension = None
+        self.price_columns = False
         self.section = ''
         self.statement = False
         self.title = False
@@ -217,6 +218,9 @@ class _Statement:
         plain = re.sub(r'^(?:the|your) ', '', plain)
         plain = re.sub(r' (?:is|was|of|comes to)$', '', plain)
         role = _CONTROL.get(plain)
+        # Whitespace alone can put an amount under Units or Rate.
+        require(not role or not self.price_columns or explicit,
+                'Separate the totals from the unit prices with a summary heading or label each total with a colon.')
         if role in ('credit', 'discount') and not value.startswith(('-', '−')) and not plain.endswith(' applied'):
             role = 'unknown'
         if original.lower() == 'credit reversal' and not value.startswith(('-', '−')):
@@ -249,6 +253,7 @@ class _Statement:
         if _ITEMS.fullmatch(line):
             self.section = 'items'
         elif _SUMMARY.fullmatch(line):
+            self.price_columns = False
             self.section = 'summary'
         elif _TITLE.fullmatch(line):
             require(not self.title and not self.section, _SCOPE)
@@ -259,6 +264,7 @@ class _Statement:
             columns = ' '.join(line.casefold().split())
             require(self.scope.setdefault('header',columns)==columns, _SCOPE)
             self.extension = prices.groupdict()
+            self.price_columns = True
             self.section = 'items'
             self.emit('header' if 'header' not in self.recorded else 'context',
                       index + prices.start('cost'),prices['cost'],line)
