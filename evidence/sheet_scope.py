@@ -150,8 +150,8 @@ class SheetScope:
                         _compatible(facts.setdefault(role, fact), fact, role)
             for role in ('invoice', 'currency'):
                 require(role in facts,
-                        f'{tab.source}. Ask for the {role if role == "currency" else "invoice number"} '
-                        'printed on this worksheet.')
+                        f'{tab.source}. Ask for the invoice number and currency on this worksheet. '
+                        f'The {role if role == "currency" else "invoice number"} is missing.')
             for role, fact in facts.items():
                 _compatible(shared.setdefault(role, fact), fact, role)
             witness = self._view(tab, facts)
