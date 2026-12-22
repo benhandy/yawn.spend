@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% block title %}Check deletion{% endblock %}
+{% block content %}
+<p class="label">{{ business }}</p>
+<h1>Deletion could not be confirmed.</h1>
+<p role="alert">Review the remaining records before trying again. If this continues, contact your local operator.</p>
+<a class="primary" href="/delete/">Review deletion</a>
+{% endblock %}

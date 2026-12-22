@@ -12,9 +12,17 @@ def asset(request, file):
     return FileResponse(file.open("rb"))
 
 
-urlpatterns = [
+shared = [
     path("login/", LoginView.as_view(template_name="login.html", redirect_authenticated_user=True)),
     path("logout/", LogoutView.as_view()),
+    path("example.csv", views.example, {"extension": "csv"}),
+    path("example.xlsx", views.example, {"extension": "xlsx"}),
+    path("mark.svg", asset, {"file": settings.ROOT / "web/mark.svg"}),
+    path("inter.woff2", asset, {"file": settings.ROOT / "web/inter.woff2"}),
+    path("pilot.css", asset, {"file": settings.ROOT / "pilot/pilot.css"}),
+]
+
+urlpatterns = shared + [
     path("", views.workspace),
     path("period/<int:pk>/", views.workspace),
     path("period/<int:pk>/brief/", views.brief),
@@ -22,9 +30,4 @@ urlpatterns = [
     path("preview/", views.preview),
     path("save/", views.save),
     path("delete/", views.delete),
-    path("example.csv", views.example, {"extension": "csv"}),
-    path("example.xlsx", views.example, {"extension": "xlsx"}),
-    path("mark.svg", asset, {"file": settings.ROOT / "web/mark.svg"}),
-    path("inter.woff2", asset, {"file": settings.ROOT / "web/inter.woff2"}),
-    path("pilot.css", asset, {"file": settings.ROOT / "pilot/pilot.css"}),
 ]

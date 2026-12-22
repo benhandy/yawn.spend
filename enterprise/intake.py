@@ -1,0 +1,100 @@
+"""Private intake. Browser forms hold signed references, never billing projections."""
+from pathlib import Path
+import secrets
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from django.shortcuts import redirect, render
+from django.views.decorators.http import require_GET, require_POST
+from pilot import finance, store
+from pilot.views import _owner, _context, _issue, _read
+from . import jobs, periods, reviews
+
+
+def authorize_upload(get_response):
+    def check(request):
+        if request.method == "POST" and request.path_info == "/preview/":
+            _owner(request)
+        return get_response(request)
+    return check
+
+
+def changed(request, member):
+    return render(request, "changed.html", _context(member, []), status=409)
+
+
+@login_required
+@require_POST
+def preview(request):
+    member = _owner(request)
+    try:
+        generation, _ = _read(request, member, "preview")
+        file = request.FILES.get("file")
+        if not file:
+            raise finance.Hold("Choose one billing export to preview.")
+        job = jobs.enqueue(member, generation, file.read(), Path(file.name).suffix[1:].lower())
+    except finance.Hold as error:
+        return reviews.show(request, member, error=str(error), status=422)
+    except store.Conflict:
+        return changed(request, member)
+    return redirect(f"/imports/{job.pk}/")
+
+
+@login_required
+@require_GET
+def status(request, pk):
+    member = _owner(request)
+    context = _context(member, [])
+    try:
+        job = jobs.lookup(member, pk)
+        context.update(job=job, pending=job.state in ("queued", "running"))
+        if job.state == "ready":
+            data = jobs.result(member, pk)
+            history = store.history(member)
+            matching = periods.validate(data, history)
+            others = [row.data for row in history if row != matching]
+            context.update(candidate=data, periods=[data], result=finance.review(data),
+                           others=others[:1], replacing=matching, recurring=True,
+                           duplicate=bool(matching and matching.data == data),
+                           token=_issue(request, member, "save", str(pk)))
+            return render(request, "preview.html", context)
+    except store.Conflict:
+        return changed(request, member)
+    except finance.Hold as error:
+        return reviews.show(request, member, error=str(error), status=422)
+    if context["pending"]:
+        context["nonce"] = secrets.token_urlsafe(24)
+    response = render(request, "progress.html", context)
+    if context["pending"]:
+        response.progress_nonce = context["nonce"]
+        response["X-Import-State"] = "pending"
+    return response
+
+
+@login_required
+@require_POST
+def cancel(request, pk):
+    member = _owner(request)
+    try:
+        jobs.cancel(member, pk)
+    except store.Conflict:
+        return changed(request, member)
+    messages.success(request, "Import canceled. Saved periods are unchanged.")
+    return redirect("/")
+
+
+@login_required
+@require_POST
+def save(request):
+    member = _owner(request)
+    if request.POST.get("scope") != "yes":
+        return reviews.show(request, member, error="Confirm ownership and billing scope before saving.",
+                            status=422)
+    try:
+        _, pk = _read(request, member, "save")
+        revision = jobs.accept(member, pk)
+    except store.Conflict:
+        return changed(request, member)
+    except finance.Hold as error:
+        return reviews.show(request, member, error=str(error), status=422)
+    messages.success(request, f"Saved {revision.start} to {revision.end} · Revision {revision.version}.")
+    return redirect("/")

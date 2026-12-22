@@ -1,0 +1,9 @@
+#compare {margin-top:32px;padding-top:24px;border-top:1px solid var(--line)}
+#compare h2 {font-size:22px}
+.pair {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:12px}
+.pair label {min-width:0;margin:0;font-size:14px}
+select {display:block;width:100%;font:inherit;color:inherit;background:transparent;min-height:46px;padding:8px;border:1px solid #74746f;border-radius:4px;margin-top:6px}
+select:focus-visible {outline:3px solid;outline-offset:3px}
+.recent {margin:24px 0}
+.recent a {display:inline-block;padding:4px 0;font-variant-numeric:tabular-nums}
+#history,#compare {scroll-margin-top:32px}

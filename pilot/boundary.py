@@ -19,8 +19,10 @@ def local(get_response):
         else:
             response = get_response(request)
         add_never_cache_headers(response)
+        nonce = getattr(response, "progress_nonce", None)
+        script = f"'nonce-{nonce}'" if nonce else "'none'"
         response["Content-Security-Policy"] = (
-            "default-src 'self'; script-src 'none'; object-src 'none'; "
+            f"default-src 'self'; script-src {script}; object-src 'none'; "
             "base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
         )
         return response

@@ -1,0 +1,97 @@
+"""Current snapshots only. Never silently substitute a different comparison."""
+from django.conf import settings
+from django.contrib.auth.decorators import login_required
+from django.contrib import messages
+from django.db import DatabaseError
+from django.http import FileResponse, Http404, HttpResponse
+from django.shortcuts import redirect, render
+from django.views.decorators.http import require_GET, require_http_methods
+
+from pilot import finance, store
+from pilot.report import render_brief
+from pilot.views import _context, _owner, _issue, _read, _revision_ids
+from . import jobs, periods
+
+
+def show(request, member, pk=None, *, error="", status=200):
+    history = store.history(member)
+    selected = periods.select(history, request.GET, pk) if not error else history[:2][::-1]
+    data = [row.data for row in selected]
+    context = _context(member, history)
+    owner = context["owner"]
+    context.update(
+        recurring=True, third=member.workspace.name != "Birch Works",
+        periods=data, result=finance.review(*data) if data else None,
+        earlier=selected[0] if len(selected) == 2 else None,
+        later=selected[-1] if selected else None,
+        error=error, brief_url=(f"/period/{pk}/brief/" if pk else
+                                f"/brief/?revisions={_revision_ids(selected)}"),
+        token=_issue(request, member, "preview") if owner else "",
+        imports=jobs.recent(member) if owner else [],
+    )
+    return render(request, "workspace.html", context, status=status)
+
+
+@login_required
+@require_GET
+def workspace(request, pk=None):
+    if pk is None and not request.session.get("workspace"):
+        return redirect("/choose/")
+    member = store.member(request.user, request.session)
+    try:
+        return show(request, member, pk)
+    except store.Conflict:
+        return render(request, "changed.html", _context(member, []), status=409)
+
+
+@login_required
+@require_GET
+def brief(request, pk=None):
+    member = store.member(request.user, request.session)
+    history = store.history(member)
+    if not history:
+        raise Http404
+    try:
+        if pk is None:
+            if len(request.GET.getlist("revisions")) != 1:
+                raise store.Conflict
+            selected = periods.resolve(history, request.GET["revisions"].split(","))
+        else:
+            selected = periods.select(history, request.GET, pk)
+            if "revisions" in request.GET and request.GET.getlist("revisions") != [str(pk)]:
+                raise store.Conflict
+    except store.Conflict:
+        return render(request, "changed.html", _context(member, []), status=409)
+    result = finance.review(*(row.data for row in selected))
+    dates = "-".join(row.data["start"] for row in selected)
+    return HttpResponse(render_brief(selected, result), content_type="text/plain; charset=utf-8",
+                        headers={"Content-Disposition": f'attachment; filename="review-{dates}.txt"'})
+
+
+@login_required
+@require_http_methods(["GET", "POST"])
+def delete(request):
+    member = _owner(request)
+    if request.method == "GET":
+        context = _context(member, store.history(member))
+        context.update(token=_issue(request, member, "delete"), recurring=True)
+        return render(request, "delete.html", context)
+    if request.POST.get("confirm") != "yes":
+        return show(request, member, error="Deletion was not confirmed.", status=422)
+    try:
+        generation, _ = _read(request, member, "delete")
+        store.erase(member, generation)
+    except store.Conflict:
+        return render(request, "changed.html", _context(member, []), status=409)
+    except (DatabaseError, RuntimeError):
+        return render(request, "purge_error.html", _context(member, []), status=503)
+    messages.success(request, "Billing history, evidence and pending imports deleted.")
+    return redirect("/")
+
+
+@login_required
+@require_GET
+def third(request):
+    store.member(request.user, request.session)
+    path = settings.ROOT / "examples/pilot/aster-third.csv"
+    return FileResponse(path.open("rb"), as_attachment=True, filename=path.name)

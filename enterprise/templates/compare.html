@@ -1,0 +1,17 @@
+<form id="compare" action="/" method="get">
+  <h2>Compare periods</h2>
+  <p class="note">Choose any two saved periods. The workspace opens on the latest two by date.</p>
+  <div class="pair">
+    <label>Earlier
+      <select name="earlier">
+        {% for r in history %}<option value="{{ r.pk }}" {% if r.pk == earlier.pk or not earlier and forloop.counter == 2 %}selected{% endif %}>{{ r.data.start }} · Rev {{ r.version }}</option>{% endfor %}
+      </select>
+    </label>
+    <label>Later
+      <select name="later">
+        {% for r in history %}<option value="{{ r.pk }}" {% if earlier and r.pk == later.pk or not earlier and forloop.first %}selected{% endif %}>{{ r.data.start }} · Rev {{ r.version }}</option>{% endfor %}
+      </select>
+    </label>
+  </div>
+  <div class="actions"><button class="primary">Compare <span aria-hidden="true">→</span></button><a href="#history">All {{ history|length }} periods</a></div>
+</form>

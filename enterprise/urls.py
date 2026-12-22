@@ -1,4 +1,19 @@
-from pilot.urls import urlpatterns as billing
+from django.conf import settings
+from django.urls import path
+from pilot.urls import shared, asset
 from .accounts import urlpatterns as identity
+from . import intake, reviews
 
-urlpatterns = identity + billing
+urlpatterns = identity + shared + [
+    path("", reviews.workspace),
+    path("period/<int:pk>/", reviews.workspace),
+    path("period/<int:pk>/brief/", reviews.brief),
+    path("brief/", reviews.brief),
+    path("preview/", intake.preview),
+    path("imports/<uuid:pk>/", intake.status),
+    path("imports/<uuid:pk>/cancel/", intake.cancel),
+    path("save/", intake.save),
+    path("delete/", reviews.delete),
+    path("third.csv", reviews.third),
+    path("history.css", asset, {"file": settings.ROOT / "enterprise/history.css"}),
+]
