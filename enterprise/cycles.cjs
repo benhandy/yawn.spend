@@ -19,19 +19,21 @@ async function trace(p,b,rows) {
     await d.locator('summary').click();
   }
 }
-async function sourceReply(p,r,b) {
+async function sourceReply(p,r,b,capture) {
   const held = p.url();
   assert.equal((await r.request.get(held)).status(),403);
   assert.equal(await r.locator('a[href^="/check/"]').count(),0);
   const request = await p.innerText('#source-request');
-  await inspect(p,'request');
+  await capture('request');
   await p.click('main a[href="/"]');
   assert.equal(await p.innerText('.drivers tfoot td'),money(b.before));
   assert.equal(await r.locator('.source-return').count(),0);
-  await inspect(p,'resume');
+  await capture('resume');
   const {respond} = require('./source_reply.cjs');
   assert.throws(()=>respond(request.replace('Rows 13','Rows 12')));
   assert.throws(()=>respond(request.replace('70.00','71.00')));
+  assert.throws(()=>respond(request.replace('Lark','Shore')));
+  assert.throws(()=>respond(request.replace('USD','EUR')));
   const reply = respond(request);
   assert.equal(reply.count,1);
   await p.getByRole('link',{name:/Resume CSV check/}).click();
@@ -45,13 +47,21 @@ async function sourceReply(p,r,b) {
   await p.keyboard.press('Enter');
   await p.waitForSelector('#import-result',{timeout:30000});
   assert.match(await p.innerText('.notice'),/source decision/);
-  await inspect(p,'reply');
+  await r.reload();
+  assert.equal(await r.innerText('.drivers tfoot td'),money(b.before));
+  assert.equal(await r.locator('a[href^="/check/"]').count(),0);
+  await capture('reply');
 }
 
 async function cycle(browser,b) {
   const p = await login(browser,b,'owner'), r = await login(browser,b,'reviewer');
   assert.equal(await r.innerText('.drivers tfoot td'),money(b.before));
-  const start = performance.now();
+  let start = performance.now();
+  async function capture(name) {
+    const pause = performance.now();
+    await inspect(p,name);
+    start += performance.now()-pause;
+  }
   await submit(p,b.hold || b.second);
   let hold = null, heldAt = null;
   if(b.hold || !b.eligible) {
@@ -62,7 +72,7 @@ async function cycle(browser,b) {
     await r.reload();
     assert.equal(await r.innerText('.drivers tfoot td'),money(b.before));
     if(responsive && b.id==='opal') {
-      await sourceReply(p,r,b);
+      await sourceReply(p,r,b,capture);
     } else if(!b.eligible || b.recovery==='unresolved') {
       assert.equal(await r.locator('a[href^="/check/"]').count(),0);
       const elapsed = Math.round(performance.now()-start);
@@ -72,7 +82,7 @@ async function cycle(browser,b) {
     } else {
       const request = await p.innerText('#source-request');
       assert.match(request,b.id==='lake'?/410.01.*410.00/:/2026-08-17/);
-      if(responsive) await inspect(p,b.id+'-request');
+      if(responsive) await capture(b.id+'-request');
       await p.click('a[href="/#upload"]');
       await submit(p,b.second);
     }

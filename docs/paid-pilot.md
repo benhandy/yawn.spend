@@ -24,6 +24,10 @@ The script checks the answer manifest and exports before opening ten local seats
 
 Elapsed times are milliseconds from second file selection with both seats already open. Matched runs stop on the match screen before the brief download. Held runs stop at verification of preserved history. The scripted paths include retries but no human deliberation or waiting for another month. Report human metrics separately.
 
+### What changes if billing responds?
+
+Use the [separate responsive-source protocol](responsive-source.md) to exercise the owner’s request, return, replacement and independent review. Never add its successful recovery to the original numerator.
+
 ### Check a brief by hand
 
 Select a saved pair and open **Cross-check the brief**. Independently sum each provider’s charges, subtract earlier from later, and identify the largest contribution in the direction of the net change. For Elm, Cinder moves from USD 150.25 to 220.75. Enter +70.50 and row 13 in each export. River offsets 15.00, leaving +55.50 overall. Verify both printed controls separately.
