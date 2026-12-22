@@ -18,3 +18,4 @@ select:focus-visible {outline:3px solid;outline-offset:3px}
 #followups a {display:inline-block;padding-block:6px}
 #programme + .note {margin-top:18px}
 #reviews form {padding:16px 0}
+a[href="#followups"] {display:inline-flex;min-height:44px;align-items:center}
