@@ -217,7 +217,8 @@ class _Grid:
                 require(rest[0] == self.fields['amount'], _LAYOUT)
             if role in ('subtotal','total','opening','paid','invoice_paid','due','closing'):
                 self.complete()
-                self.kind = ''
+                # Code-prefixed totals also leave the price schedule in force.
+                self.kind = 'controls' if self.kind and 'qty' in self.fields else ''
             self.single(role, loc(rest[0]), cells[rest[0]], label)
             return
         heading = _heading(cells)

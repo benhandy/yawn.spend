@@ -246,7 +246,7 @@ class DocumentMapping(unittest.TestCase):
                 ('Payment applied to this invoice', 10, 74, 64),
             ):
                 with self.subTest(role=role, column=column):
-                    rows = [f'Invoice total,,,{total}', f'Amount due,,,{due}']
+                    rows = [f'Invoice total,,,GBP {total}.00', f'Amount due,,,{due}']
                     sparse = f'{role}{column}{amount}'
                     if role in ('Invoice total', 'Amount due'):
                         rows[int(role == 'Amount due')] = sparse
