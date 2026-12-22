@@ -102,8 +102,9 @@ function summary(m) {
       one("due","closing") : ""}</div>`;
 }
 
-function excerpts(m) {
+function excerpts(m, receipts=false) {
   return m.rows.map(([role,loc,value,label],i) => {
+    if (m.stage==="receipt" && receipts!==(role==="receipt")) return "";
     const prompt = (role==="header" && m.stage==="charges") || (role==="receipt" && m.stage==="receipt");
     const used = m.stage==="checked" && (m.selected?.includes(i) || m.receipt===i);
     const name = esc(label || readings[role] || "Source");
@@ -197,6 +198,17 @@ function teachingRecord(m) {
       </table></details>`;
 }
 
+function sourceExcerpts(m,invoice) {
+  const title = label => `<div class="paperTitle"><strong>${label}</strong><span>${invoice?esc(invoice):"File 1"}</span></div>`;
+  const source = `<div id="mapSource" role="group" aria-label="Original evidence">${excerpts(m)}</div>`;
+  if (m.stage!=="receipt") return title("Source excerpts")+source;
+  // Let the page scroll the choices together. Keep all original positions
+  // and let a link from a calculated amount reopen the other source rows.
+  return `<div id="receiptChoices">${title("Receipts")}
+    <div id="mapReceipts" role="group" aria-label="Select a receipt for ${esc(invoice)}">${excerpts(m,true)}</div></div>
+    <details id="otherEvidence"><summary>Other source excerpts</summary>${source}</details>`;
+}
+
 export function renderMap(page,v,active,hints) {
   const m = v.mapping;
   const [title,detail] = story(m,v);
@@ -226,8 +238,7 @@ export function renderMap(page,v,active,hints) {
     : m.stage==="charges" ? button("whole",m.first===m.last?"Use this line":"Use all "+m.rows.filter(r=>r[0]==="item").length+" lines","primary") : "";
   const dispute = m.disputed ? '<p id="mapDispute" class="mapWarning">Dispute reported. Confirm its scope before paying.</p>' : "";
   const source = teaching ? lesson(m.lesson,hints) : table ? tables(m,hints) : `
-    <div class="paperTitle"><strong>Source excerpts</strong><span>${invoice?esc(invoice):"File 1"}</span></div>
-    <div id="mapSource" role="group" aria-label="Original evidence">${excerpts(m)}</div>
+    ${sourceExcerpts(m,invoice)}
     <div id="meaning" aria-live="polite"></div>
     <details id="mapOmissions"><summary>What did you leave out?</summary>
       <p>${checked?"All service rows are included.":"Nothing has entered analysis."} Headings, identifiers and notes add no money. Printed totals check the calculation. A receipt and its payment are never added together.</p>
@@ -345,7 +356,11 @@ export function bindMap(m,step,back,replace,hints) {
       node.toggleAttribute("data-ink", Number(node.dataset.row??node.dataset.link)===i);
     $("meaning").textContent = effect(m,i);
     const paper = $("mapSource");
-    paper.scrollTop += el.getBoundingClientRect().top-paper.getBoundingClientRect().top-(paper.clientHeight-el.offsetHeight)/2;
+    if (paper.contains(el)) {
+      const other = $("otherEvidence");
+      if (other) other.open = true;
+      paper.scrollTop += el.getBoundingClientRect().top-paper.getBoundingClientRect().top-(paper.clientHeight-el.offsetHeight)/2;
+    }
     if (focus) {
       el.focus({preventScroll:true});
       el.scrollIntoView({block:"nearest"});
@@ -364,7 +379,14 @@ export function bindMap(m,step,back,replace,hints) {
       grid.scrollLeft = Math.max(0,$("teachYes").getBoundingClientRect().right-grid.getBoundingClientRect().right);
     }
   } else if (m.stage==="table") m.tables.forEach((t,index) => bindTable(t,index,step,hints));
-  else {
+  else if (m.stage==="receipt") {
+    $("jumpReceipt").onclick = () => {
+      $("piece"+m.focus).focus({preventScroll:true});
+      const choices = $("receiptChoices");
+      if (choices.offsetHeight < innerHeight) choices.scrollIntoView({block:"nearest"});
+      else $("piece"+m.focus).scrollIntoView({block:"start"});
+    };
+  } else {
     const issue = m.stage==="hold" ? m.rows.findIndex(r => r[1] && m.reason.startsWith(r[1]+".")) : -1;
     point(issue>=0 ? issue : m.focus);
   }
@@ -374,11 +396,6 @@ export function bindMap(m,step,back,replace,hints) {
     else hints.set(m.shape,m.slot);
     $("hintMap").textContent = saved ? "Suggest this column next time" : "Forget this suggestion";
   };
-  if (m.stage==="receipt") {
-    $("piece"+m.focus).removeAttribute("data-ink");
-    $("jumpReceipt").onclick = () => $("piece"+m.focus).focus();
-    $("meaning").textContent = "Select a receipt to check its invoice reference.";
-  }
   if ($("retryReceipt")) $("retryReceipt").onclick = ()=>back(m.path.length-1);
   for (const el of document.querySelectorAll("[data-link]")) el.onclick = () => point(+el.dataset.link,true);
   for (const el of document.querySelectorAll("[data-row]")) el.onclick = () => {

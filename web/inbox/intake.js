@@ -176,9 +176,17 @@ function driver(v) {
   const d = v.driver;
   if (!d || v.operation || v.outcome) return "";
   const line = v.mapping?.rows.find(([r,loc])=>r==="item" && loc===d.source);
+  const others = line ? v.mapping.selected.filter(i=>v.mapping.rows[i]!==line) : [];
+  const entries = others.map(i=>{
+    const [,place,,name] = v.mapping.rows[i];
+    return `<div><dt><bdi>${esc(name)}</bdi><small>${esc(place)}</small></dt><dd>${esc(v.mapping.money[i])}</dd></div>`;
+  }).join("");
+  const additional = `<dl class="serviceLines">${entries}</dl>`;
   return `<section class="fileContext"><h2>Largest service line · ${esc(d.amount)}</h2>
     ${line?`<p class="privateLine">${esc(line[3])}</p>`:""}
     <p>${esc(d.reason)} ${esc(d.next)}</p>
+    ${!others.length ? "" : others.length<=2 ? `<div class="privateLine">${additional}</div>` :
+      `<details class="privateLine"><summary>Other service lines (${others.length})</summary>${additional}</details>`}
     ${v.trust.dispute === "disputed" ? "<p>Check the dispute separately. The largest charge may be unrelated.</p>" : ""}</section>`;
 }
 
