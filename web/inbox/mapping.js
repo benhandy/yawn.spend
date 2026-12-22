@@ -98,7 +98,7 @@ function summary(m) {
 function excerpts(m) {
   return m.rows.map(([role,loc,value,label],i) => {
     const prompt = (role==="header" && m.stage==="charges") || (role==="receipt" && m.stage==="receipt");
-    const used = m.selected?.includes(i) || (m.receipt===i && m.stage==="checked");
+    const used = m.stage==="checked" && (m.selected?.includes(i) || m.receipt===i);
     const name = esc(label || labels[role]);
     const text = role==="receipt" ? name.replace(/\b[\w-]{1,10}-[\w-]{1,10}\b/g,"<bdi>$&</bdi>") : name;
     return `<button type="button" id="piece${i}" data-row="${i}" class="piece ${prompt?"target":""}">
@@ -130,7 +130,8 @@ function sourceTable(t, index, hints) {
     const label = `<bdi>${esc(name)}</bdi>`;
     return o ? `<th scope="col"><button id="column${o.id}" aria-describedby="table${index} hint${index}${t.caption?" caption"+index:""}">
       ${label} <span aria-hidden="true">↓</span>${o===suggested?"<small>Used before</small>":""}</button></th>`
-      : `<th scope="col">${label}</th>`;
+      : t.options.length ? `<th scope="col">${label}</th>`
+      : `<th scope="col"><button class="askColumn" tabindex="-1" aria-describedby="hint${index}">${label}</button></th>`;
   }).join("");
   const rows = t.records.map((row,i) => `<tr>${row.map((cell,j) => {
     const value = `<bdi>${esc(cell)}</bdi>`;
@@ -138,7 +139,7 @@ function sourceTable(t, index, hints) {
     return `<td title="${esc(t.locations[i][j])}">${t.options.length ? value : inspect}</td>`;
   }).join("")}</tr>`).join("");
   const hint = suggested ? "You used this column position in a similar table. Check the heading again."
-    : t.options.length ? t.note : "Select a cell or use the arrow keys to see its source.";
+    : t.options.length ? t.note : "Select a cell or heading to see what to ask. Use arrows to move.";
   return `<section class="mapRegion">
     <div class="paperTitle" id="table${index}"><strong>${esc(t.title)}</strong><span>${count} ${count===1?"row":"rows"}</span></div>
     ${t.caption ? `<p class="mapWarning" id="caption${index}">Choose only if “<bdi>${esc(t.caption)}</bdi>” is a title with no payment terms.</p>` : ""}
@@ -216,7 +217,7 @@ export function renderMap(page,v,active,hints) {
 // Keep even a large read-only table to one Tab stop. Moving through the
 // source never submits an answer or assigns a role to an unknown amount.
 function inspectCells(grid,t,hint) {
-  const cells = grid.querySelector("tbody").rows;
+  const rows = grid.querySelector("table").rows;
   let current = grid.querySelector("td button");
   if (!current) return;
   current.tabIndex = 0;
@@ -226,9 +227,14 @@ function inspectCells(grid,t,hint) {
     current.tabIndex = -1;
     current = button;
     current.tabIndex = 0;
-    const cell = button.closest("td");
+    const cell = button.closest("td,th");
     const j = cell.cellIndex;
-    hint.textContent = (cell.title || "Empty cell")+" · "+t.columns[j]+" · Cost unconfirmed. Ask the issuer to identify the line amounts.";
+    for (const row of rows)
+      for (const el of row.cells) el.toggleAttribute("data-column",el.cellIndex===j);
+    const span = [t.locations[0][j], t.locations.at(-1)[j]];
+    const place = cell.title || [...new Set(span)].join(" to ");
+    hint.textContent = place+" · Ask the issuer “What does ‘"+t.columns[j]+
+      "’ represent, and which column gives the final cost per line?” Nothing has been added.";
   };
   grid.addEventListener("focusin",inspect);
   grid.onclick = inspect;
@@ -236,8 +242,8 @@ function inspectCells(grid,t,hint) {
     const offset = {ArrowUp:[-1,0],ArrowDown:[1,0],ArrowLeft:[0,-1],ArrowRight:[0,1]}[event.key];
     if (!offset || event.target!==current) return;
     event.preventDefault();
-    const cell = current.closest("td");
-    cells[cell.parentNode.sectionRowIndex+offset[0]]?.cells[cell.cellIndex+offset[1]]?.querySelector("button").focus();
+    const cell = current.closest("td,th");
+    rows[cell.parentNode.rowIndex+offset[0]]?.cells[cell.cellIndex+offset[1]]?.querySelector("button").focus();
   };
 }
 
@@ -303,7 +309,10 @@ export function bindMap(m,step,back,replace,hints) {
     }
   }
   if (m.stage==="table") m.tables.forEach((t,index) => bindTable(t,index,step,hints));
-  else point(m.focus);
+  else {
+    const issue = m.stage==="hold" ? m.rows.findIndex(r => r[1] && m.reason.startsWith(r[1]+".")) : -1;
+    point(issue>=0 ? issue : m.focus);
+  }
   if ($("hintMap")) $("hintMap").onclick = () => {
     const saved = hints.get(m.shape)===m.slot;
     if (saved) hints.delete(m.shape);

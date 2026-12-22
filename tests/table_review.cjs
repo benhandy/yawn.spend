@@ -79,6 +79,12 @@ Amount due,115`);
       }
       await wait("#hint0:has-text('Units')");
       assert.match(await page.innerText("#hint0"),/Record 4 · B/);
+      if (touch) await page.tap("th:nth-child(2) .askColumn");
+      else await page.keyboard.press("ArrowUp");
+      await wait("#hint0:has-text('Record 5 · B')");
+      assert.match(await page.innerText("#hint0"),/Nothing has been added/);
+      assert.equal(await page.locator("td[data-column]").count(),2);
+      assert.equal(await page.locator("#openBatch").count(),0);
       await act("#mapContext summary","#mapContext[open]");
       assert.match(await page.innerText("#mapContext"),/Invoice total/);
       await act("#cancelBatch","#choose");
