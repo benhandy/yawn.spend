@@ -35,3 +35,11 @@ A second pass inspected changes through `39de715` plus the staged PostgreSQL con
 - **V16.1.1, V16.2.5 and V16.3–4 — Partial operations evidence.** Four combined capacity and [monitoring tests](../enterprise/test_ops.py) passed. Sampled audit actions distinguished review access, queued imports, preview reads, brief generation and failed deletion. Local counters summarized request and queue latency, outcomes and purge errors without the sampled identifiers or amounts. The exercise included a simulated purge failure and unavailable counter storage. These results do not establish complete authentication and authorization event coverage, protected central retention, alert delivery or incident response staffing.
 
 **Disposition remains closed to customers.** Retain the signed approval record described above as a prerequisite. No production backup or hosted service was exercised.
+
+### Follow-up · 22 December 2026
+
+Reviewed `82fb96c`, `e1851d2` and the staged source-outage drill against the recorded outage, upgrade and unit results. **The pre-correction and source-offline rehearsal items are now demonstrated locally.** With the source PostgreSQL server stopped, [reconciliation](../enterprise/recovery.py) blocked the older financial state. Both corrected archives matched the encrypted checkpoint’s two accepted periods after applicable deletion replay. Verification took 1.283 and 1.630 seconds. Neither target was promoted. A separate upgrade retained a deletion receipt and the EUR 240 period.
+
+All 27 tests in the follow-up run passed. The [operator pause exercise](../enterprise/test_ops.py) stopped new submissions, canceled the in-flight result, blocked acceptance and kept the existing brief readable. Queued work resumed after the pause. Ten concurrent submissions reached p95 in 1.619 seconds.
+
+The source outage left local recovery controls available. Independent custody and freshness of the checkpoint, ledger and key, actual data-loss measurement, service cutover, current identity reconciliation and staffed escalation remain unverified. Customer admission stays closed.

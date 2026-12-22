@@ -1,5 +1,7 @@
 # A repeatable AI bill review
 
+[Private beta decision, backup rehearsal and incident runbook](private-beta.md) · Customer admission remains closed.
+
 A finance owner can bring a series of daily provider exports, correct an error, trace the largest movement and hand a brief to a second reader. Start with the [acceptance contract, role matrix and independent scoring procedure](../evaluation/README.md). All exercises use fiction. The team has no participant outcomes, assurance report or evidence of realized savings.
 
 ## Start on a trusted single-user machine
@@ -45,7 +47,7 @@ The dedicated local cluster uses a private temporary socket with trust authentic
 | Account, membership, invitation, activity | Operator and relevant account or owner. Accepted and cancelled invitations removed. Expired invitations, mail and identities need operator cleanup. Events retain actor, business, time and action including billing deletion. No bill values or filenames. |
 | Sessions and logs | Old sessions cleared on startup. App suppresses paths and exception bodies. Local PostgreSQL errors suppressed. No monitored production telemetry. |
 
-Deletion is logical. WAL, storage remnants and downloads require separate controls. No backup service runs. Before hosting, separate migration and runtime secrets, enforce edge rate limits and hosted worker isolation, instrument redacted failures and enforce retention for mail, sessions, logs and backups. Encrypt backups, restore to an isolated environment, replay deletion records before access and verify tenant counts and brief IDs. Agree recovery time and data-loss limits with owners. Rehearse with fiction before any real file. Never migrate local credentials, mail or pilot databases.
+Deletion is logical. WAL, storage remnants and downloads require separate controls. Manual encrypted snapshots and isolated verification are available. No scheduled backup service runs. Before hosting, separate migration and runtime secrets, enforce edge rate limits and hosted worker isolation, instrument redacted failures and enforce retention for mail, sessions, logs and backups. Encrypt backups, restore to an isolated environment, replay deletion records before access and verify tenant counts and brief IDs. Agree recovery time and data-loss limits with owners. Rehearse with fiction before any real file. Never migrate local credentials, mail or pilot databases.
 
 Run migrations via the launcher. For upgrades, take an isolated snapshot, migrate a copy first, check row policies and run the journey. Roll back application code only with a compatible schema. Stop traffic and restore a verified snapshot if schema reversal would remove evidence or disable a policy. Never serve a partially migrated schema.
 
@@ -53,5 +55,5 @@ Run migrations via the launcher. For upgrades, take an isolated snapshot, migrat
 
 - Run the [original gates](../CONTRIBUTING.md), then `bash enterprise/verify.sh` on a clean disposable checkout with both ports free and the same Playwright and axe versions as CI. Stop its cluster afterwards. Public budgets are under 320,000 transferred bytes, under 0.1 layout shift and no horizontal overflow at 320, 390, 768, 1280, 1440 and 1920 CSS pixels. Require zero tagged axe violations on scanned states. Manual screen-reader, zoom, browser diversity and participant comprehension remain separate gates.
 - Review [synthetic answer changes](../evaluation/panel.json) independently. Require two identical imports in separate businesses, denied reviewer writes, concurrent replacement with exactly one winner, stale download denial, removal, restart and deletion. Any incorrect confirmation or cross-business visibility blocks release.
-- **Phase 4 next.** Exercise isolated restores, operational limits, degraded service and incident response under independent review. See the [Phase 3 handoff](recurring.md).
+- **Phase 4.** Review the [local readiness evidence and open gates](private-beta.md) before authorizing another environment. See the [Phase 3 handoff](recurring.md).
 - **Before a paid pilot.** The project owner selects the partner profile, region, budget, retention terms, incident contact and hosting approver. Obtain explicit authorization for hosting, communications and customer data. Require managed authentication, support controls, monitoring, recovery exercises and an independent security review. Then measure first correct explanation and return usage over two cycles with consent. Defer provider connections, automated enforcement, pricing claims, estimated savings promotion and certifications.
