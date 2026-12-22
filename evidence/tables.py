@@ -581,6 +581,8 @@ def _sheet(archive, name, budget, shared, styles, mac, title):
                 _check(re.fullmatch(r'[0-9]{1,6}(?:\.[0-9]{1,20})?', size) and Decimal(size) > 0, VISIBLE)
         if node.tag == 'sheetFormatPr':
             _check(node.get('zeroHeight', '0') in ('0', 'false'), VISIBLE)
+        if parent == 'headerFooter':
+            _check(not (node.text or '').strip(), VALUES)
         if node.tag == 'mergeCell':
             _check(found and parent == 'mergeCells', MERGE)
             _merge(rows, merged, node.get('ref', ''))
@@ -637,6 +639,7 @@ def _workbook(archive):
         _check(name.casefold() not in names and item.orig_filename == name and
                not name.startswith('/') and '\\' not in name and '..' not in name.split('/'))
         names.add(name.casefold())
+        _check(not re.search(r'comment|drawing|media/|chart|pivot', name, re.I), VALUES)
         _check(not name.casefold().startswith(('xl/macrosheets/', 'xl/externallinks/',
                                               'xl/embeddings/', 'xl/activex/')), VALUES)
         _check(not item.flag_bits & 1 and item.compress_type in (0, 8), VALUES)

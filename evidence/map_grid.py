@@ -4,7 +4,6 @@ Consume whole records, including sparse sheets and all out-of-region fields.
 Only the application-side settlement check can accept a proposed meaning.
 """
 import csv
-import io
 import re
 import zipfile
 from datetime import date
@@ -418,15 +417,6 @@ def _delimited(text):
 
 def _sheets(raw, grid):
     sheets = tables.read(raw)
-    # Comments, pictures and drawings can contain uninspected qualifications.
-    with zipfile.ZipFile(io.BytesIO(raw)) as archive:
-        require(not any(re.search(r'comment|drawing|media/|chart|pivot', p, re.I)
-                        for p in archive.namelist()), tables.VALUES)
-        for name in archive.namelist():
-            if name.startswith('xl/worksheets/') and name.endswith('.xml'):
-                for _, node in tables._nodes(archive, name):
-                    if node.tag.endswith(('Header','Footer')):
-                        require(not (node.text or '').strip(), tables.VALUES)
     for number, rows in sheets:
         grid.section(number)
         title = _NAME(rows.tab_title)
