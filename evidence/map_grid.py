@@ -73,6 +73,10 @@ def _field(label):
 
 
 def _identifier(role, value):
+    if role in ('line_id', 'invoice', 'account') and re.search(
+            r'tbd|tba|missing|none|null|empty|dummy|unconfirmed|xx+|'
+            r'^(?:inv|invoice|ref|rcpt|receipt|id|r|acct|account|pay|payment|bill)?[-_]?0+$', value, re.I):
+        return False
     return (normalize._dimension(role, value)
             and not re.search(r'proforma|provisional|cancel|estimate|forecast|^unknown|draft', charges.key(value))
             and not re.fullmatch(r'[0-9]+[.,][0-9]+', value))
@@ -197,7 +201,7 @@ class _Grid:
             if re.match(r'[+($£€¥0-9.,-]', cells[index]):
                 if self.data(cells, loc):
                     return
-        if len(cells) == 2 and role in _SINGLE and _field(cells[rest[0]]) not in _SINGLE:
+        if len(cells) == 2 and role in _SINGLE and (role == 'status' or _field(cells[rest[0]]) not in _SINGLE):
             self.single(role, loc(rest[0]), cells[rest[0]], label)
             return
         heading = _heading(cells)
@@ -254,7 +258,7 @@ class _Grid:
         for field, i in fields.items():
             if field in _SCOPE or field == 'status':
                 self.single(field, loc(i), values[field], self.names[i], repeated=True)
-        self.add(role, location, values['amount'], label, ref)
+        self.add(role, location, values['amount'], label, ref if role == 'item' else '')
         return True
 
     def section(self, sheet):
