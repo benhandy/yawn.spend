@@ -10,7 +10,7 @@ import re
 
 from .map_terms import identifier, qualified
 
-from . import charges, meanings, normalize, tables, text_notices, text_review
+from . import charges, map_terms, meanings, normalize, tables, text_notices, text_review
 from .charges import require
 
 
@@ -23,7 +23,7 @@ _VALUE = (rf'(?:(?P<before>{_UNIT})[ ]*)?(?P<amount>{_NUMBER})'
 _END = re.compile(rf'(?<=[ \t:·|]){_VALUE}$')
 _ENTRY = re.compile(rf'(?P<label>[^(),]{{1,120}}) \({_VALUE}\)(?:, +|$)')
 _ID = r'[A-Za-z0-9][A-Za-z0-9_-]{0,79}'
-_SEP = r'(?: *[:#] *#? *| +| *\t *)'
+_SEP = r'(?: *[:#|—] *#? *| +| *\t *)'
 _METADATA = [
     re.compile(expression, re.I) for expression in (
         rf'(?:(?:subject: *)?(?:your )?(?:tax )?(?:invoice|statement|bill)'
@@ -47,7 +47,7 @@ _HEADER = re.compile(
     r'(?:product */ *service|description|activity|service(?: description)?|product|details?|'
     r'item(?: description)?|charge description|workload|particulars|resource|offering)'
     r'(?: +| *[|\t] *)(?P<header>(?:(?:line|billed|extended|net|invoiced|service|actual) )?'
-    r'(?:amount|charge|cost|total)|billed value|amount billed|charge amount|billed)'
+    r'(?:amount|charge|cost|total)|value|billed value|amount billed|charge amount|billed)'
     r'(?: +\(?(?P<currency>[a-z]{3})\)?)?', re.I)
 _ITEMS = re.compile(
     r'(?:(?:line |billable |invoiced )?items|services|service detail[s]?|itemized charges|'
@@ -80,7 +80,7 @@ _LABELS = {
     'invoice_paid': ('payment applied to this invoice', 'payments applied to this invoice',
                      'paid on this invoice', 'amount paid on this invoice'),
     'due': ('due', 'amount due', 'total amount due', 'balance due', 'total due', 'amount payable',
-            'remaining balance', 'amount due now', 'total payable', 'outstanding balance'),
+            'remaining balance', 'amount due now', 'due now', 'amount outstanding', 'outstanding amount', 'total payable', 'outstanding balance'),
     'closing': ('closing balance due', 'closing balance', 'ending balance', 'closing account balance'),
     'tax': ('tax', 'taxes', 'sales tax', 'vat', 'gst', 'invoice tax', 'total tax'),
     'credit': ('credit', 'invoice credit', 'service credit', 'credit applied', 'credits applied'),
@@ -100,12 +100,15 @@ _UNSAFE = re.compile(
     r'receipts?|reversal|reversed|pending|disput\w*|contested|duplicate|unpaid|debit|cancel\w*)\b', re.I)
 
 
-def _service(label, currency):
+def _service(label, currency, *, priced):
     # A second numeric field, status, expression, or scope cannot be hidden
     # inside the description. Retain Unicode names without transliterating.
     return (bool(label) and len(label) <= 120 and label[0].isalpha()
             and label[-1].isalpha() and not any(c.isdigit() for c in label)
-            and not qualified(label) and not _UNSAFE.search(label)
+            and not qualified(label)
+            and (not _UNSAFE.search(label) or (priced and re.fullmatch(
+                r'(?:api|metered|model|inference|storage|compute|network) usage|'
+                r'(?:compute|gpu|cpu|machine|instance) hours', label, re.I)))
             and not set(label.upper().split()) & charges.SUPPORTED
             and meanings.category(label, currency) == 'charge')
 
@@ -221,7 +224,8 @@ class _Statement:
         if not role:
             item_area = self.section == 'items' or (not self.section and explicit)
             ambiguous = plain in ('seats', 'licenses', 'calls') and 'header' not in self.recorded
-            if item_area and not ambiguous and _service(label, self.scope.get('currency')):
+            if item_area and not ambiguous and _service(label, self.scope.get('currency'),
+                    priced=bool(re.search(r'amount|cost|charge|billed',self.scope.get('header','')))):
                 role = 'item'
                 if numbered:
                     ref = numbered[1]
@@ -262,10 +266,14 @@ class _Statement:
         elif any(m := pattern.fullmatch(line) for pattern in _METADATA):
             self.metadata(m, index)
             return
-        elif _CLOSED.fullmatch(line) or text_notices.status_line(line) == 'undisputed':
+        elif match := map_terms.exclusion(line,self.scope.get('invoice'),self.scope.get('currency')):
+            self.section = 'summary'
+            self.emit('separate', index + match.start('amount'), match['amount'], line)
+            return
+        elif _CLOSED.fullmatch(line) or map_terms.status(line) == 'undisputed':
             pass
         elif (_OPEN.fullmatch(line) or
-              (re.search('disput|contest', line, re.I) and text_notices.status_line(line) == 'dispute')):
+              (re.search('disput|contest', line, re.I) and map_terms.status(line) == 'dispute')):
             self.emit('dispute', index, line)
             return
         elif prefix := _LIST.match(line):
@@ -286,10 +294,8 @@ class _Statement:
         else:
             # A leading company-like title is only context. Never assign a
             # provider, issuer or other ownership based on capital letters.
-            if not (not self.rows and self.next_title and len(line.split()) >= 2
-                    and all(word[0].isupper() for word in line.split())
-                    and text_review._identity('issuer', line) and not _UNSAFE.search(line)
-                    and not any(c.isdigit() for c in line)):
+            if not (not self.rows and self.next_title and map_terms.company_caption(line)
+                    and not _UNSAFE.search(line)):
                 self.emit('unknown', index, line)
                 if any(kind == 'dispute' for kind, _ in text_notices.signals(line)):
                     # Preserve a warning on an unsupported line without
@@ -303,7 +309,8 @@ class _Statement:
         fragment = next(parts, None)
         while fragment:
             after = next(parts, None)
-            self.next_title = after and _TITLE.fullmatch(after.text.strip())
+            self.next_title = after and (_TITLE.fullmatch(after.text.strip()) or
+                                          _METADATA[0].fullmatch(after.text.strip()))
             line = fragment.text
             require(len(line) <= tables.MAX_LENGTH and not tables.CONTROL.search(line), tables.SIZE)
             self.positions = _offsets(self.text, fragment)

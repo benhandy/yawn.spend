@@ -9,7 +9,7 @@ import re
 import zipfile
 from datetime import date
 
-from . import charges, meanings, normalize, tables
+from . import charges, map_terms, meanings, normalize, tables
 from .charges import Invalid, require
 from .map_terms import identifier as _identifier, qualified
 
@@ -30,7 +30,7 @@ for _role, _names in {
                'billingitem serviceitem activitydescription',
     'line_id': 'entry line entryid entrynumber',
     'amount': 'value amount amt cost charge billedamount billedcost billedvalue chargevalue extendedvalue '
-              'linevalue invoicedamount invoicedvalue servicecharge billedcharge costbilled '
+              'linevalue invoicedamount invoicedvalue servicecharge billedcharge netcharge costbilled '
               'billedtotal signedamount paymentamount receiptamount appliedamount',
     'total': 'totalinvoice newcharges currentcharges totalcharges totalbilled totalnewcharges '
              'totalcurrentcharges invoicetotalincludingadjustments currentperiodcharges '
@@ -39,10 +39,10 @@ for _role, _names in {
     'opening': 'previousbalancecarriedforward carriedover openingaccountbalance',
     'closing': 'closingbalance closingbalancedue closingaccountbalance accountbalance '
                'endingbalance remainingbalance outstandingbalance',
-    'due': 'totalpayable invoicedue balancedueonthisinvoice',
+    'due': 'totalpayable invoicedue balancedueonthisinvoice duenow amountoutstanding outstandingamount lefttopay',
     'credit': 'credit creditapplied creditsapplied servicecredit creditsdeducted promotionalcredit',
     'discount': 'discount discountapplied volumediscount subscriptiondiscount',
-    'tax': 'tax salestax vat gst hst totaltax taxamount',
+    'tax': 'tax salestax vat gst hst totaltax taxamount taxcharged',
     'paid': 'payment payments paymentsreceived paymentreceived paymentsapplied paymentapplied',
     'status': 'disputed isdisputed disputeflag invoicedisputestatus opendispute indispute billingdispute',
     'note': 'note notes disputenote',
@@ -77,7 +77,8 @@ def _status(text, flag):
             re.fullmatch(r'(?:(?:this |the )?(?:invoice|charge|item|line|service) (?:is )?)?'
                          r'(?:disputed|in dispute|under dispute|contested|open dispute|dispute (?:is )?open)', words)):
         return 'dispute'
-    return 'unknown'
+    status = map_terms.status(text)
+    return {'dispute':'dispute','undisputed':'context'}.get(status,'unknown')
 
 
 def _service(label, currency):
@@ -100,7 +101,8 @@ def _heading(cells):
             return 'receipt', fields
     elif {'service', 'amount'} <= fields.keys() <= _ITEM:
         name = _NAME(cells[fields['amount']])
-        if name == 'value' and not {'invoice', 'currency', 'line_id'} <= fields.keys():
+        if (name == 'value' and not {'invoice', 'currency', 'line_id'} <= fields.keys()
+                and _NAME(cells[fields['service']]) not in ('item','service','description')):
             return None
         if name not in ('paymentamount', 'receiptamount', 'appliedamount'):
             return 'item', fields
@@ -193,6 +195,11 @@ class _Grid:
                 require(role not in _SCOPE or not re.fullmatch(r'[+0-9.,-]+',cells[index]), _LAYOUT)
                 if self.data(cells, loc):
                     return
+        if (len(cells) == 2 and not role and _field(cells[rest[0]]) in _SINGLE
+                and not self.kind and re.fullmatch(r'[A-Z]{3}|[A-Za-z0-9_.-]*[0-9][A-Za-z0-9_.,-]*',label)):
+            # Mirrored summaries have the printed heading to the right.
+            self.single(_field(cells[rest[0]]),loc(first),label,cells[rest[0]])
+            return
         if (len(cells) == 2 and role in _SINGLE and
                 (role in ('note', 'status') or _field(cells[rest[0]]) not in _SINGLE)):
             if role in ('subtotal','total','opening','paid','invoice_paid','due','closing'):
@@ -205,6 +212,15 @@ class _Grid:
             self.start(*heading, cells, loc)
             return
         if not rest:
+            if not self.rows and map_terms.company_caption(label):
+                self.add('context',loc(first),label)
+                return
+            if match := map_terms.exclusion(label,self.scope.get('invoice',('',''))[1],
+                                             self.scope.get('currency',('',''))[1]):
+                self.complete()
+                self.kind = ''
+                self.add('separate',loc(first),match['amount'],label)
+                return
             if _NAME(label) in _TITLES:
                 self.complete()
                 self.kind = ''

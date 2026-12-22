@@ -7,7 +7,7 @@ from .charges import Invalid, SUPPORTED
 from .ingest import check
 from .map_check import verify
 
-MONEY = {'item','total','subtotal','tax','credit','discount','opening','invoice_paid','paid','due','closing','receipt'}
+MONEY = {'item','total','subtotal','tax','credit','discount','opening','invoice_paid','paid','due','closing','receipt','separate'}
 VERSION = b'yawn.mapping.1\0'
 
 

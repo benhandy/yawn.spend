@@ -153,3 +153,31 @@ class DocumentMapping(unittest.TestCase):
         self.assertNotIn('mapOffer',view)
         with self.assertRaises(ValueError):
             read(bad,mapping=dict(path=[],stamp='0'*64))
+
+    def test_amount_first_and_complete_statement_controls(self):
+        raw=b'Q-119,Invoice number\nUSD,Currency\nAmount,Description\n18,Storage\n23,Hosting\n41,Invoice total\n41,Due now\n'
+        m=start(raw)
+        self.assertEqual(m['rows'][m['first']][1],'Record 4 · A · line 4')
+        self.assertEqual(step(raw,m,[2])['due'],'41')
+        duplicate=raw+b'42,Invoice total\n'
+        self.assertEqual(start(duplicate)['stage'],'hold')
+
+    def test_explicitly_separate_payments_cannot_be_reassigned(self):
+        raw=example('may.csv')
+        note=b'Separate payment for invoice X-222: USD 420.00\n'
+        bill=raw+note
+        m=start(bill)
+        self.assertEqual(m['rows'][-1][0],'separate')
+        self.assertEqual(step(bill,m,[2])['due'],'420')
+        for bad in (note.replace(b'X-222',b'A-105'),note.replace(b'X-222',b'A105'),
+                    note.replace(b'USD',b'EUR'),note.replace(b'X-222',b'NA'),
+                    note.replace(b'Separate ',b''), note.rstrip()+b' reversed\n'):
+            self.assertEqual(start(raw+bad)['stage'],'hold')
+
+    def test_charge_headings_and_context(self):
+        raw = b'Blue River\nInvoice number: Z-21\nCurrency: EUR\nDescription   Line cost\nGPU hours  25.00\nInvoice total: 25.00\nAmount due: 25.00\n'
+        m=start(raw)
+        self.assertEqual(step(raw,m,[m['first'],m['last']])['total'],'25')
+        for bad in (raw.replace(b'Blue River',b'Under Investigation'),raw.replace(b'Line cost',b'Quantity')):
+            if 'mapOffer' in read(bad):
+                self.assertEqual(start(bad)['stage'],'hold')

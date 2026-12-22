@@ -15,6 +15,7 @@ _UNSAFE = re.compile(r'possible|offset|surcharge|unallocated|unapplied|withhold|
                      r'failed|returned|deposit|reversal|disallow|retention|estimate|'
                      r'provisional|unconfirmed|unauthorized|rounding|unverified|reversed')
 
+
 def qualified(label):
     text = meanings.service_text(label)
     return bool(_UNSAFE.search(charges.key(text)) or re.search(
@@ -47,3 +48,42 @@ def identifier(role, value):
     return (normalize._dimension('line_id' if role=='receipt' else role, value)
             and not re.search(r'proforma|provisional|cancel|estimate|forecast|^unknown|draft', label)
             and not re.fullmatch(r'[0-9]+[.,][0-9]+', value))
+
+
+def company_caption(text):
+    """An unnumbered first-line caption can supply context, never ownership."""
+    from .text_review import _identity
+    return (2 <= len(text.split()) <= 6 and all(w.isalpha() and w.istitle() for w in text.split())
+            and _identity('issuer', text) and not qualified(text)
+            and not re.search(r'payment|balance|subject|fee|receipt|withhold|suspend|refund|currency|unit|value|amount|scale|quantity|cost|rate|'
+                              r'void|unpaid|credit|tax|status|archive|protest|legal|hold|'
+                              r'charge|liabilit|notice|interest|debit|collection|surcharge|arrears',
+                              charges.key(text)))
+
+
+# Explicit exclusions must identify the other invoice and declare the scope
+# of the payment. No free-form memo or bare matching amount is sufficient.
+_EXCLUSION = re.compile(
+    r'(?:separate|unrelated) (?:receipt|payment) for invoice (?P<ref>[A-Za-z0-9_-]+)'
+    r'(?: only)?[.:,] +(?:payment (?:received|applied) )?(?P<code>[A-Z]{3}) '
+    r'(?P<amount>[0-9]+(?:[.,][0-9]+)?)', re.I)
+
+
+def exclusion(text, invoice, currency):
+    m = _EXCLUSION.fullmatch(text)
+    if (m and m['code'] == currency and identifier('invoice',m['ref']) and invoice
+            and charges.key(m['ref']) != charges.key(invoice)
+            and re.search('[1-9]',m['amount'])):
+        return m
+
+
+def status(text):
+    from .text_notices import status_line
+    state = status_line(text)
+    if state:
+        return state
+    line = ' '.join(text.lower().split()).rstrip('.')
+    if re.fullmatch(r'(?:(?:the )?customer disputes|we dispute|i dispute) (?:this invoice|these charges|this bill)',line):
+        return 'dispute'
+    if re.fullmatch(r'(?:there is )?no dispute(?: has been raised| about (?:these|the) charges)?',line):
+        return 'undisputed'

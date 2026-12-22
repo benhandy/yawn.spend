@@ -34,7 +34,7 @@ def _collect(rows, style):
         require(_LOCATION.fullmatch(loc) and loc not in seen, 'Check overlapping or unreadable source locations.')
         seen.add(loc)
         require(not ref or role in ('item', 'receipt'), f'{loc}. Check the invoice reference.')
-        if role in ('context', 'header'):
+        if role in ('context', 'header', 'separate'):
             continue
         if role == 'dispute':
             disputes.append(loc)
@@ -158,6 +158,7 @@ def verify(rows, style, disputed, *, confirmed_scale=False):
     require(isinstance(rows, (list, tuple)), 'Review the original invoice together with its itemized charges.')
     ledger, receipts, disputes = _collect(rows, style)
     doc, fields, values, excluded = _read(ledger, receipts, style)
+    excluded.extend(loc for role,loc,*_ in rows if role=='separate')
     with claims.capture() as amounts:
         try:
             checked = normalize._verify(ledger, style, doc, fields, values)
