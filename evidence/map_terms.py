@@ -1,0 +1,95 @@
+"""Shared rejection rules for candidate postings and printed identifiers."""
+import re
+
+from . import charges, meanings, normalize
+
+_UNSAFE = re.compile(r'possible|offset|surcharge|unallocated|unapplied|withhold|unresolved|'
+                     r'additionalfee|unidentified|unknown|overdue|levy|heldback|deduction|'
+                     r'unbilled|optional|refundable|unsettled|accrued|miscellaneous|'
+                     r'suspense|unrecognized|unclassified|subtotal|unrelated|adjustment|'
+                     r'priorperiod|chargeback|carryover|rebate|uncertain|unassigned|unallocable|'
+                     r'unlabel|unclassified|unspecified|incorrect|elsewhere|foreigncharge|'
+                     r'underprotest|holdback|rebill|additionalcharge|hidden|skipped|'
+                     r'openitem|contingenc|manualcharge|override|discretionary|toverify|'
+                     r'underreview|outofscope|notincluded|debit|liability|possiblefee|'
+                     r'failed|returned|deposit|reversal|disallow|retention|estimate|'
+                     r'provisional|unconfirmed|unauthorized|rounding|unverified|reversed')
+
+
+def qualified(label):
+    text = meanings.service_text(label)
+    if re.search(r'\b(?:counts?|number of|quantity|qty|consumed|used|units?|minutes?)\b',text):
+        return True
+    return bool(_UNSAFE.search(charges.key(text)) or re.search(
+        r'liabilit|withoutcharge|uncharged|unbilled|unpaid|pending|cancel|reversal|'
+        r'disallow|disput|noncharge|nonbill|void|freeofcharge|overcharg|'
+        r'investigat|approval|prepay|transfer|journal|deduct|withheld|error|erroneous|reference|proforma|ineligible|'
+        r'unapproved|exempt|waiv|unposted|unapplied|suspend|forinfo|provision|'
+        r'unclear|unexplained|unconfirmed|notvalid|unrecognised|contingent|'
+        r'pending|underquery|unresolved|estimate|disagree|cancel|writeoff|denied',
+        charges.key(text)))
+
+
+def identifier(role, value):
+    # A missing allocation may need a remittance. A placeholder must never
+    # become a match or an explicit foreign reference merely by comparison.
+    label = charges.key(value)
+    if role == 'receipt' and not re.fullmatch(r'(?=.*[1-9])[A-Za-z0-9_.-]+|[A-Z]{2,}-[A-Z]{1,8}', value):
+        return False
+    if role == 'invoice' and not re.search('[1-9]', value):
+        return False
+    if role in ('line_id','invoice','account','receipt') and re.search(
+            r'tbd|tba|missing|none|null|empty|dummy|unconfirmed|xx+|multiple|various|'
+            r'noinvoice|noreceipt|noref|unset|unverified|invalid|unavailable|notknown|pending|'
+            r'notprovided|notrecorded|notissued|notsupplied|tbc|unknown|unlinked|'
+            r'^(?:inv|invoice|id|r|ref|receipt|wire|rcpt)?(?:nil|unk|na|none|notset)[0-9]*$|'
+            r'unknown|unapplied|unassigned|unallocated|unresolved|proforma|provisional|cancel|'
+            r'notapplicable|notavailable|^na[0-9]*$|estimate|forecast|draft|^0+$|'
+            r'^(?:inv|invoice|ref|rcpt|receipt|id|r|acct|account|pay|payment|bill)(?:0+|na)$',label):
+        return False
+    return (normalize._dimension('line_id' if role=='receipt' else role, value)
+            and not re.search(r'proforma|provisional|cancel|estimate|forecast|^unknown|draft', label)
+            and not re.fullmatch(r'[0-9]+[.,][0-9]+', value))
+
+
+def company_caption(text):
+    """An unnumbered first-line caption can supply context, never ownership."""
+    from .text_review import _identity
+    return (re.fullmatch(r'(?:[A-Z][a-z]+ ){1,4}(?:Ltd|LLC|Inc|Corp|PLC|Limited|Corporation|'
+                         r'Systems|Solutions|Group|Studio|Networks|Technologies|Partners|Enterprises|Industries|Labs)', text)
+            and not re.search(r'\b(?:denominated|figures?|projection|binding|payable|prices?|yen|rupees?|francs?|euros?|dollars?|pounds?|pay|paid|owed|in|no|'
+                              r'with|without|withheld|based|journal|account|hundreds?|pence|pennies|cents?|remittance|unpaid|money|due)\b',text,re.I)
+            and not set(text.upper().split()) & charges.SUPPORTED
+            and _identity('issuer', text) and not qualified(text)
+            and not re.search(r'payment|balance|subject|fee|receipt|withhold|suspend|refund|currency|unit|value|amount|scale|quantity|cost|rate|'
+                              r'void|unpaid|credit|tax|status|archive|protest|legal|hold|'
+                              r'charge|liabilit|notice|interest|debit|collection|surcharge|arrears',
+                              charges.key(text)))
+
+
+# Explicit exclusions must identify the other invoice and declare the scope
+# of the payment. No free-form memo or bare matching amount is sufficient.
+_EXCLUSION = re.compile(
+    r'(?:separate|unrelated) (?:receipt|payment) for invoice (?P<ref>[A-Za-z0-9_-]+)'
+    r'(?: only)?[.:,] +(?:payment (?:received|applied) )?(?P<code>[A-Z]{3}) '
+    r'(?P<amount>[0-9]+(?:[.,][0-9]+)?)', re.I)
+
+
+def exclusion(text, invoice, currency):
+    m = _EXCLUSION.fullmatch(text)
+    if (m and m['code'] == currency and identifier('invoice',m['ref']) and invoice
+            and charges.key(m['ref']) != charges.key(invoice)
+            and re.search('[1-9]',m['amount'])):
+        return m
+
+
+def status(text):
+    from .text_notices import status_line
+    state = status_line(text)
+    if state:
+        return state
+    line = ' '.join(text.lower().split()).rstrip('.')
+    if re.fullmatch(r'(?:(?:the )?customer disputes|we dispute|i dispute) (?:this invoice|these charges|this bill)',line):
+        return 'dispute'
+    if re.fullmatch(r'(?:there is )?no dispute(?: has been raised| about (?:these|the) charges)?',line):
+        return 'undisputed'

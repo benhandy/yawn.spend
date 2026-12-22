@@ -1,0 +1,200 @@
+"""Short-lived source selections. Reparse the complete attachment on every move."""
+from hashlib import sha256
+import json
+
+from . import map_grid, map_text, settlement, tables
+from .charges import Invalid, SUPPORTED
+from .ingest import check
+from .map_check import verify
+
+MONEY = {'rate','item','total','subtotal','tax','credit','discount','opening','invoice_paid','paid','due','closing','receipt'}
+VERSION = b'yawn.mapping.3\0'
+
+
+def _source(raw):
+    if raw.lstrip().startswith(b'%PDF'):
+        return []
+    rows = map_grid.parse(raw)
+    if not rows and not raw.lstrip().startswith((b'PK', b'[', b'{')):
+        rows = map_text.parse(raw)
+    if not rows or len(rows) > 600 or sum(len(s) for row in rows for s in row) > 180_000:
+        return []
+    if any(tables.CONTROL.search(s) for row in rows for s in row):
+        return []
+    return rows
+
+
+def _styles(rows, code):
+    """Syntax only. No equations, rounding or totals may break a decimal tie."""
+    invoice = next(r[2] for r in rows if r[0]=='invoice')
+    # A payment for a different invoice cannot establish this bill's scale.
+    # Its number still has to be well-formed, but is never used or converted.
+    local = {}
+    for i,(role,_,value,_,ref) in enumerate(rows):
+        if role=='separate' or (role=='receipt' and ref!=invoice):
+            for style in ('dot','comma'):
+                try:
+                    if settlement._denominated(value,code,style)>0:
+                        break
+                except Invalid:
+                    continue
+            else:
+                return {}
+        elif role in MONEY or role=='qty':
+            local[i]=value
+    reads = {}
+    for style in ('dot', 'comma'):
+        try:
+            reads[style] = {i:settlement._denominated(value, code, style)
+                            for i,value in local.items()}
+        except Invalid:
+            continue
+    if len(reads) == 2 and reads['dot'] == reads['comma']:
+        del reads['comma']
+    return reads
+
+
+def _bind(raw, rows, path):
+    # Each decision names an index into this ordered source transcript. Include
+    # coordinates and inferred roles so a revised reader invalidates old answers.
+    data = json.dumps([rows,path],ensure_ascii=True,separators=(',',':')).encode()
+    return sha256(VERSION + sha256(raw).digest() + data).hexdigest()
+
+
+def _step(model, raw, rows, path, move, disputed):
+    def ids(role):
+        return [i for i,r in enumerate(rows) if r[0] == role]
+
+    def stop(reason, index=None):
+        model.update(stage='hold', reason=reason, focus=index)
+
+    def take(stage, valid):
+        model['stage'] = stage
+        if not actions:
+            return None
+        action = actions.pop(0)
+        check(type(action) is list and all(type(i) is int for i in action) and valid(action))
+        return action
+
+    actions = path.copy()
+    if move is not None:
+        actions.append(move)
+    def process():
+        items = ids('item')
+        headers = ids('header')
+        invoice = ids('invoice')
+        if len(invoice) != 1 or len(ids('currency')) != 1:
+            return stop('Get one invoice number and one currency for this statement.')
+        number = rows[invoice[0]][2]
+        code = rows[ids('currency')[0]][2]
+        if code not in SUPPORTED:
+            return stop('Request a supported three-letter billing currency.')
+        model.update(currency=code, first=items[0], last=items[-1], focus=(headers or items)[0])
+        unknown = ids('unknown')
+        if unknown:
+            return stop('This entry could change the bill. Request an itemized breakdown with its purpose and sign.',
+                        unknown[0])
+        if len(ids('total')) > 1:
+            return stop('More than one invoice total. Ask for a single final statement.',ids('total')[1])
+        # Keep printed tokens in the viewer. Strip a currency marker only on a
+        # verified copy and only if the billing currency independently agrees.
+        from .text_review import _SYMBOLS
+        for i,(role,location,value,label,ref) in enumerate(rows):
+            if role in MONEY and value[:1] in _SYMBOLS:
+                if code not in _SYMBOLS[value[0]]:
+                    return stop('This currency symbol conflicts with the bill. Request a single currency.',i)
+                rows[i] = [role,location,value[1:].strip(),label,ref]
+        reads = _styles(rows, code)
+        if not reads:
+            return stop(settlement.FORMAT)
+        if len(reads) == 2:
+            source = next(i for i,v in reads['dot'].items() if reads['comma'][i] != v)
+            if rows[source][0]=='qty':
+                from .ingest import display
+                options = [display(values[source])+' units' for values in reads.values()]
+            else:
+                options = [settlement._show(values[source],code) for values in reads.values()]
+            model.update(focus=source, decimal=source,
+                         options=options)
+            pick = take('decimal',lambda a:a in ([source,0],[source,1]))
+            if not pick:
+                return
+            style = list(reads)[pick[1]]
+            model.update(style=style,reading=options[pick[1]],focus=(headers or items)[0])
+        else:
+            style = next(iter(reads))
+        amounts = reads[style]
+        model['money'] = {i:settlement._show(n, code) for i,n in amounts.items() if rows[i][0]!='qty'}
+        group = take('charges', lambda a:(len(a)==1 and a[0] in headers) or
+                     (len(a)==2 and all(i in items for i in a) and a[0]<=a[1]))
+        if not group:
+            return
+        subset = items if len(group)==1 else [i for i in items if group[0]<=i<=group[1]]
+        model.update(selected=subset, sum=settlement._show(sum(amounts[i] for i in subset),code))
+        if items != subset:
+            missing = next(i for i in items if i not in subset)
+            return stop('Another service is outside your selection. Include every charge before checking the total.',missing)
+        receipts = ids('receipt')
+        if receipts:
+            model['focus'] = receipts[0]
+            if any(not rows[i][4] for i in receipts):
+                return stop('A receipt lacks an invoice number. Ask for a remittance record showing where it was applied.',
+                            next(i for i in receipts if not rows[i][4]))
+            selected = take('receipt',lambda a: len(a)==1 and a[0] in receipts)
+            if not selected:
+                return
+            model['receipt'] = model['focus'] = selected[0]
+            if rows[selected[0]][4] != number:
+                model['retryReceipt'] = True
+                return stop('This receipt names another invoice. A matching amount cannot link it to this bill.',
+                            selected[0])
+        try:
+            result = verify(rows, style, disputed, confirmed_scale=len(reads)==2)
+        except Invalid as exc:
+            return stop(str(exc))
+        check(result['trust']['checkedCharges'] and result['trust']['reviewable'])
+        if result['trust']['checkedBalance']:
+            due = amounts[(ids('due') or ids('closing'))[0]]
+            payment = ids('paid') or ids('invoice_paid') or ([model['receipt']] if receipts else [])
+            if payment:
+                model['beforePayment'] = settlement._show(due + amounts[payment[0]],code)
+            model['creditBalance'] = due < 0
+        model.update(stage='checked', focus=(ids('due') or ids('closing') or ids('total') or items)[0])
+        return result
+
+    # Bind the transcript as printed, including all currency symbols.
+    original = rows
+    rows = list(rows)
+    result = process()
+    check(not actions)
+    updated = path + ([] if move is None else [move])
+    model.update(path=updated,stamp=_bind(raw,original,updated))
+    return result
+
+
+def offer(view, raw, request=None):
+    """Ordinary decisions have priority. Excerpts appear only on explicit local inspection."""
+    eligible = (not view.get('ready') and view['trust']['state'] in ('unsupported','insufficient')
+                and all(w['kind']=='dispute' for w in view.get('warnings',()))
+                and not view['trust']['checkedCharges'] and len(raw) <= 512_000)
+    rows = []
+    if eligible:
+        try:
+            rows = _source(raw)
+        except (ValueError, RecursionError, ArithmeticError):
+            pass
+    roles = {r[0] for r in rows}
+    possible = 'item' in roles and bool(roles & {'subtotal','due','closing','total'})
+    disputed = view['trust']['dispute']=='disputed' or 'dispute' in roles or any(r[4]=='dispute' and r[0]=='unknown' for r in rows)
+    if request is None:
+        if possible:
+            view['mapOffer'] = dict(stamp=_bind(raw,rows,[]), disputed=disputed,
+                                    count=sum(r[0]=='item' for r in rows), held='unknown' in roles)
+        return view
+    check(possible and type(request) is dict and request.keys() <= {'path','stamp','move'})
+    path = request.get('path')
+    check(type(path) is list and len(path)<=3 and request.get('stamp')==_bind(raw,rows,path))
+    check('move' not in request or type(request['move']) is list)
+    model = dict(disputed=disputed,rows=[r[:4] for r in rows])
+    result = _step(model,raw,rows,path,request.get('move'),disputed)
+    return dict(result or view, mapping=model)

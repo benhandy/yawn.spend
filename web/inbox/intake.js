@@ -1,6 +1,7 @@
 // A draft contains local File references and explicit answers. The server owns
 // recognition, all quoted amounts, reconciliations and any decision evidence.
 import { $, button, esc } from "/decisions/ui.js";
+import { renderMap, bindMap } from "./mapping.js";
 import { lens, bindLens, why } from "./source.js";
 import { review, remember, remembered, forget, forgetAll, renderOutcome, wireOutcome } from "./ordinary.js";
 
@@ -124,7 +125,7 @@ function layoutTools(item, i, choice) {
 }
 
 function heading(v) {
-  if ("contested" in v) {
+  if ("contested" in v && (!v.mapping || v.trust.checkedBalance)) {
     const state = v.trust.dispute === "disputed" ? "Dispute open" : "Arithmetic checked";
     return `<span class="amount wide">${esc(v.title)}</span>
       <span class="unit">${v.invoice_only ? "invoice amount due" : "statement balance"}</span><span class="filePeriod">${state} · No payment authorized</span>`;
@@ -174,7 +175,9 @@ function actionLabel(v, active) {
 function driver(v) {
   const d = v.driver;
   if (!d || v.operation || v.outcome) return "";
+  const line = v.mapping?.rows.find(([r,loc])=>r==="item" && loc===d.source);
   return `<section class="fileContext"><h2>Largest service line · ${esc(d.amount)}</h2>
+    ${line?`<p class="privateLine">${esc(line[3])}</p>`:""}
     <p>${esc(d.reason)} ${esc(d.next)}</p>
     ${v.trust.dispute === "disputed" ? "<p>Check the dispute separately. The largest charge may be unrelated.</p>" : ""}</section>`;
 }
@@ -247,6 +250,19 @@ export function intake(files, {page, exit, change, commit, valid, clear, replaci
     draft = state;
     const {v, sources, log} = state;
     const opened = active === state;
+    const m = v.mapping;
+    const open = (request, trail=[]) => check({...state, request, trail}, "map");
+    if (m && !opened) {
+      renderMap(page,v,active);
+      bindDeck();
+      const here = {stamp:m.stamp,path:m.path};
+      bindMap(m, move => open({...here,move},[...state.trail,here]),
+        n => open(state.trail[n],state.trail.slice(0,n)),
+        file => check({sources:[source(file)],next:null,log:[]}, "replace"));
+      if ($("openBatch")) $("openBatch").onclick = () => check(state,"accept");
+      $("cancelBatch").onclick = cancel;
+      return;
+    }
     const stage = opened ? "Analysis" : active ? "Preview changes" : "Preview";
     const previous = !v.trust.reviewable && (active || prior?.state);
     const status = previous ? "Changes on hold" : stage;
@@ -261,10 +277,14 @@ export function intake(files, {page, exit, change, commit, valid, clear, replaci
           <button type="button" class="quiet" id="reviseAnswer">Change</button></div>` : "";
     // Preserve the first Tab stop for the first answer. Keep noninteractive
     // references beside the question and put source controls after its options.
-    const trace = lens(v, sources, index);
-    const inspect = confirmed + trace.context + (question ? "" : trace.disclosure);
+    const trace = m ? {context:"",disclosure:""} : lens(v, sources, index);
+    const offer = v.mapOffer;
+    const entry = offer ? button("beginMap",offer.held?"Inspect the bill →":"Show the charges →","primary")
+      : m ? quiet("beginMap","Review source & selections") : "";
+    const setting = m?.style ? `<small>Decimal ${m.style==="dot"?"point":"comma"} confirmed for this file only.</small>` : "";
+    const inspect = setting + entry + confirmed + trace.context + (question ? "" : trace.disclosure);
     const list = `<div class="fileSources">
-      <ol>${v.items.map((item, i) => attachment(item, i, sources)).join("")}</ol>
+      <ol>${v.items.map((item, i) => attachment(offer ? {...item,error:null} : item, i, sources)).join("")}</ol>
       <input type="file" accept="${formats}" hidden id="addFiles" multiple>
       <input type="file" accept="${formats}" hidden id="replaceFile">
       <div class="fileAdd">${quiet("addMore", "+ " + esc(add))}<small>or drop here</small></div>
@@ -306,17 +326,23 @@ export function intake(files, {page, exit, change, commit, valid, clear, replaci
       const unreadable = !previous && ["unsupported","invalid"].includes(v.trust.state);
       const separate = !previous && !v.trust.reviewable && sources.some(s=>s.answers.at(-1)?.value==="separate");
       const totalsDiffer = !previous && v.items.some(t=>t.error?.startsWith("Invoice total differs at "));
-      const headingText = separate ? {...lead,title:"No confirmed balance."}
+      const headingText = offer && !previous ? {title:offer.held?"One entry needs review.":"Check the charges.",
+        detail:"We found " + offer.count + (offer.count===1?" possible charge.":" possible charges.") +
+          (offer.held?" An unclassified entry could change the total.":" Point to the amounts to check this bill.") +
+          (offer.disputed?" A dispute is reported.":"")}
+        : separate ? {...lead,title:"No confirmed balance."}
         : totalsDiffer ? {...lead,title:"Invoice totals disagree."}
         : unreadable ? {...lead,title:"We need a clearer copy."} : lead;
       page(heading(headingText), body, status, false, {
-        lead: `${lead.detail ? `<p>${esc(lead.detail)}</p>` : ""}${previous && question ? "" : inspect}${unreadable ? '<small>Some charges or disputes may be missing. <a href="/charges.csv" download>Get a CSV template ↓</a></small>' : ""}${read}`,
+        lead: `${lead.detail || offer ? `<p>${esc(offer ? headingText.detail : lead.detail)}</p>` : ""}${previous && question ? "" : inspect}${unreadable ? '<small>Some charges or disputes may be missing. <a href="/charges.csv" download>Get a CSV template ↓</a></small>' : ""}${read}`,
         foot,
       });
     }
     bindDeck();
     bindSources(state, index);
-    bindLens(v, sources, index);
+    if (!m) bindLens(v, sources, index);
+    if ($("beginMap")) $("beginMap").onclick = () => m
+      ? open({stamp:m.stamp,path:m.path},state.trail) : open({stamp:offer.stamp,path:[]});
     if ($("reviseAnswer")) $("reviseAnswer").onclick = () => $("undo0").click();
     if ($("openBatch")) $("openBatch").onclick = () => check(state, "accept");
     if ($("restoreBatch")) $("restoreBatch").onclick = () => {
@@ -475,7 +501,8 @@ export function intake(files, {page, exit, change, commit, valid, clear, replaci
         if (answers.length) choices[i] = Object.fromEntries(answers.map(a => [a.key, a.value]));
       });
       const omitted = sources.map(s => s.omit).filter(Boolean);
-      v = await review(sources.map(s => s.file), choices, candidate.next, request.signal, omitted, bindings);
+      const requestMap = action==="map" || action==="accept" ? candidate.request : undefined;
+      v = await review(sources.map(s => s.file), choices, candidate.next, request.signal, omitted, bindings, requestMap);
       if (goal) {
         const unchanged = result => JSON.stringify({...result, outcome:undefined});
         if (!v.outcome || unchanged(v) !== unchanged(candidate.v))
@@ -500,7 +527,8 @@ export function intake(files, {page, exit, change, commit, valid, clear, replaci
     done();
     if (action !== "undo" && !active && draft?.v.trust.reviewable && !v.trust.reviewable) prior = {state:draft, position:before};
     if (v.trust.reviewable) prior = null;
-    const state = { ...candidate, v };
+    const state = { ...candidate, v, request:v.mapping ? {path:v.mapping.path,stamp:v.mapping.stamp} : undefined,
+      trail:v.mapping ? candidate.trail : undefined };
     if (action === "accept") {
       if (!v.trust.reviewable || JSON.stringify(v) !== JSON.stringify(candidate.v)) {
         draw(state);
@@ -519,7 +547,7 @@ export function intake(files, {page, exit, change, commit, valid, clear, replaci
         // Keep the disclosure open, but bring the newly requested finding
         // into view even on a phone with a long evidence list.
         if (headline.closest(".fileContext")) {
-          headline.closest(".fileContext").scrollIntoView({block:"center"});
+          headline.closest(".fileContext").scrollIntoView({block:v.mapping?"start":"center"});
         } else {
           headline.scrollIntoView({block:"nearest"});
         }
