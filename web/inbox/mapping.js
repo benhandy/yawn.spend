@@ -8,8 +8,14 @@ const labels = {
   separate:"Separate payment", receipt:"Receipt", invoice_paid:"Payment subtracted", opening:"Opening balance",
   due:"Amount due", closing:"Closing balance", dispute:"Dispute", unknown:"Needs review",
   context:"Context", invoice:"Invoice reference", currency:"Currency", period:"Period",
-  account:"Account", issuer:"Issuer", caption:"Title",
+  account:"Account", issuer:"Issuer", caption:"Title", title:"Title", description:"Description",
+  unit:"Unit", line_id:"Line number", list_price:"List price", allocation:"Allocation",
+  section:"Section", section_total:"Section total", reference:"Reference",
+  service:"Service", amount:"Line amount", sku:"Product code", status:"Status",
 };
+// Even on a checked bill a row may be a heading or belong to another invoice.
+const readings = {...labels, header:"Heading", tax:"Tax", credit:"Credit", discount:"Discount", paid:"Payment",
+  invoice_paid:"Payment", payment:"Payment", item:"Service amount", total:"Invoice total"};
 const quiet = (id, text) => button(id, text, "quiet");
 const valueHeading = text => text.replace(/[\s_-]+/g,"").toLowerCase()==="value";
 const firstOf = (m,...roles) => m.rows.findIndex(([role]) => roles.includes(role));
@@ -19,6 +25,7 @@ function story(m,v) {
   const invoice = m.rows[firstOf(m,"invoice")]?.[2];
   const header = firstOf(m,"header") >= 0;
   switch (m.stage) {
+    case "teach": return [m.lesson.title,m.lesson.detail];
     case "table": return m.tables.some(t => t.options.length)
       ? ["Which column shows each line’s cost?", "Select the heading for the full charge per service. We’ll check every row against the bill."]
       : ["Keep this on hold.", m.reason || "We can’t tell which amounts are final. Inspect the source before asking the issuer."];
@@ -32,14 +39,25 @@ function story(m,v) {
     }
     case "receipt": return ["Which receipt applies?", "Match the invoice number " + invoice + " on the receipt. The amount alone can’t tell us."];
     case "hold": {
+      if (m.unresolved) {
+        const ask = {
+          title:m.unresolved.section ? "Does this section list current service charges?" : "Is this just the supplier name, or does it change how the bill should be read?",
+          amount:"Does each value show the full charge for that service?",
+          payment:"Which invoice does this payment reduce?",
+          history:"Are these periods closed and excluded from the current bill?",
+          credit:"Does this credit reduce the invoice total?",
+        }[m.unresolved.role] || "How does this entry affect the bill?";
+        return ["Keep this on hold.",m.unresolved.source+" · Ask the issuer about “"+m.unresolved.label+"”. "+ask];
+      }
       const entry = m.rows[m.focus];
       const place = entry?.[0]==="unknown" ? entry[1] + " · " : "";
-      return ["Keep this on hold.",place+m.reason];
+      return ["Keep this on hold.",m.equation || place+m.reason];
     }
     default: return [m.creditBalance ? "A credit balance." : m.style ? "Check the scale." :
       v.trust.checkedBalance ? "Figures agree." : "Charges agree.",
       m.creditBalance ? "The balance is negative. Confirm how the issuer will apply the credit." : m.style ?
       "Both formats fit the printed digits. Confirm the price against your records before using this result." :
+      v.trust.checkedBalance && m.teaching ? "With your choices, the calculation matches the printed balance." :
       v.trust.checkedBalance ? "Review the amounts before opening analysis."
       : "The itemized charges agree. Get the final statement to check the balance."];
   }
@@ -47,6 +65,7 @@ function story(m,v) {
 
 function effect(m,i) {
   const [role,loc] = m.rows[i];
+  if (m.unresolved) return loc+" · Possible reading · "+(readings[role] || "Source")+". Nothing has been verified.";
   if (role==="header" && !m.selected && valueHeading(m.rows[i][2]))
     return "Possible cost column · "+loc+" — Check that these values are costs, not quantities.";
   const selected = m.selected?.includes(i);
@@ -95,11 +114,12 @@ function summary(m) {
       one("due","closing") : ""}</div>`;
 }
 
-function excerpts(m) {
+function excerpts(m, receipts=false) {
   return m.rows.map(([role,loc,value,label],i) => {
+    if (m.stage==="receipt" && receipts!==(role==="receipt")) return "";
     const prompt = (role==="header" && m.stage==="charges") || (role==="receipt" && m.stage==="receipt");
     const used = m.stage==="checked" && (m.selected?.includes(i) || m.receipt===i);
-    const name = esc(label || labels[role]);
+    const name = esc(label || readings[role] || "Source");
     const text = role==="receipt" ? name.replace(/\b[\w-]{1,10}-[\w-]{1,10}\b/g,"<bdi>$&</bdi>") : name;
     return `<button type="button" id="piece${i}" data-row="${i}" class="piece ${prompt?"target":""}">
       <span class="coord">${esc(loc)}</span>
@@ -122,21 +142,22 @@ function rangePicker(t, index) {
     </form></details>`;
 }
 
-function sourceTable(t, index, hints) {
+function sourceTable(t, index, hints, action) {
   const suggested = t.shape && t.options.find(o => o.column===hints?.get(t.shape));
   const count = t.records.length;
   const heads = t.columns.map((name,j) => {
     const o = t.options.find(o => o.column===j);
     const label = `<bdi>${esc(name)}</bdi>`;
-    return o ? `<th scope="col"><button id="column${o.id}" aria-describedby="table${index} hint${index}${t.caption?" caption"+index:""}">
-      ${label} <span aria-hidden="true">↓</span>${o===suggested?"<small>Used before</small>":""}</button></th>`
+    return o ? `<th scope="col"><button id="${action?"teachYes":"column"+o.id}" aria-describedby="table${index} hint${index}${t.caption?" caption"+index:""}">
+      ${label} <span aria-hidden="true">↓</span>${action?`<span class="teachAction">${esc(action)}</span>`:""}
+      ${o===suggested?"<small>Used before</small>":""}</button></th>`
       : t.options.length ? `<th scope="col">${label}</th>`
       : `<th scope="col"><button class="askColumn" tabindex="-1" aria-describedby="hint${index}">${label}</button></th>`;
   }).join("");
   const rows = t.records.map((row,i) => `<tr>${row.map((cell,j) => {
     const value = `<bdi>${esc(cell)}</bdi>`;
     const inspect = `<button id="cell${index}-${i}-${j}" tabindex="-1">${cell ? value : "—"}</button>`;
-    return `<td title="${esc(t.locations[i][j])}">${t.options.length ? value : inspect}</td>`;
+    return `<td ${action && j===t.slot?"data-column":""} title="${esc(t.locations[i][j])}">${t.options.length ? value : inspect}</td>`;
   }).join("")}</tr>`).join("");
   const hint = suggested ? "You used this column position in a similar table. Check the heading again."
     : t.options.length ? t.note : "Select a cell or heading to see what to ask. Use arrows to move.";
@@ -149,7 +170,7 @@ function sourceTable(t, index, hints) {
     ${!t.options.length && t.note ? `<small>${esc(t.note)}</small>` : ""}
     <small class="mapHint" id="hint${index}" aria-live="polite">${esc(hint || "")}</small>
     ${suggested ? quiet("forgetHint"+index,"Forget this suggestion") : ""}
-    ${rangePicker(t,index)}
+    ${action?"":rangePicker(t,index)}
   </section>`;
 }
 
@@ -158,6 +179,46 @@ function tables(m,hints) {
     <dl>${m.context.map(([loc,text]) => `<div><dt>${esc(loc)}</dt><dd><bdi>${esc(text)}</bdi></dd></div>`).join("")}</dl>
     </details>` : "";
   return m.tables.map((t,i) => sourceTable(t,i,hints)).join("") + context;
+}
+
+// Exactly one supported interpretation. The source itself is the answer.
+function lesson(t,hints) {
+  if (t.role==="amount") {
+    const table = {...t,title:t.source,options:[{column:t.slot}]};
+    return sourceTable(table,0,hints,t.action);
+  }
+  return `<div class="paperTitle" id="lessonSource"><strong>Printed on the bill</strong>${esc(t.source)}</div>
+    <button id="teachYes" class="pick" aria-describedby="lessonSource explain">
+      <span><bdi>${esc(t.label)}</bdi>${t.value?` · <bdi>${esc(t.value)}</bdi>`:""}
+      <small>${esc(t.action)}</small></span><span aria-hidden="true">→</span>
+    </button>`;
+}
+
+function teachingRecord(m) {
+  if (!m.teaching) return "";
+  const decisions = m.taught.map((choice,i) =>
+    `<button class="amend" data-amend="${i}"><span><bdi>${esc(choice.label)}</bdi>
+      <small>${esc(choice.source)} · ${esc(choice.action)}</small></span>Change</button>`).join("");
+  return `${decisions ? `<details id="teachAnswers"><summary>Your answers (${m.taught.length})</summary>
+      <p>Changing an answer reopens the checks that follow it.</p>${decisions}</details>` : ""}
+    <details id="teachSource"><summary>All source entries (${m.coverage.length})</summary>
+      <p>These are the original entries and our reading of each one. Your answers guide the calculation.</p>
+      <table aria-label="Original entries"><thead><tr><th scope="col">Source</th>
+        <th scope="col">Printed</th><th scope="col">Reading</th></tr></thead>
+        <tbody>${m.coverage.map(c=>`<tr><td>${esc(c.source)}</td><td><bdi>${esc(c.value)}</bdi></td>
+          <td>${esc(readings[c.role] || "Needs review")}</td></tr>`).join("")}</tbody>
+      </table></details>`;
+}
+
+function sourceExcerpts(m,invoice) {
+  const title = label => `<div class="paperTitle"><strong>${label}</strong><span>${invoice?esc(invoice):"File 1"}</span></div>`;
+  const source = `<div id="mapSource" role="group" aria-label="Original evidence">${excerpts(m)}</div>`;
+  if (m.stage!=="receipt") return title("Source excerpts")+source;
+  // Let the page scroll the choices together. Keep all original positions
+  // and let a link from a calculated amount reopen the other source rows.
+  return `<div id="receiptChoices">${title("Receipts")}
+    <div id="mapReceipts" role="group" aria-label="Select a receipt for ${esc(invoice)}">${excerpts(m,true)}</div></div>
+    <details id="otherEvidence"><summary>Other source excerpts</summary>${source}</details>`;
 }
 
 export function renderMap(page,v,active,hints) {
@@ -175,6 +236,8 @@ export function renderMap(page,v,active,hints) {
   });
   const checked = m.stage==="checked";
   const table = m.stage==="table";
+  const teaching = m.stage==="teach";
+  const change = m.teaching ? m.stage==="hold" && !m.retryReceipt : m.selected || m.tableLabel;
   const column = m.rows.find(([role,loc]) => role==="header" && loc===m.tableLabel);
   const remember = checked && m.shape && Number.isInteger(m.slot) && hints
     ? `<div class="mapRemember">${quiet("hintMap",hints.get(m.shape)===m.slot ? "Forget this suggestion" : "Suggest this column next time")}
@@ -185,10 +248,10 @@ export function renderMap(page,v,active,hints) {
   const actions = m.retryReceipt ? button("retryReceipt","Choose another receipt","primary") : checked ? button("openBatch",active?"Update analysis →":"Open analysis →","primary")
     : m.stage==="decimal" ? m.options.map((text,i)=>button("scale"+i,esc(text),"pick")).join("")
     : m.stage==="charges" ? button("whole",m.first===m.last?"Use this line":"Use all "+m.rows.filter(r=>r[0]==="item").length+" lines","primary") : "";
-  const dispute = m.disputed ? '<p class="mapWarning">Dispute reported. Confirm its scope before paying.</p>' : "";
-  const source = table ? tables(m,hints) : `
-    <div class="paperTitle"><strong>Source excerpts</strong><span>${invoice?esc(invoice):"File 1"}</span></div>
-    <div id="mapSource" role="group" aria-label="Original evidence">${excerpts(m)}</div>
+  const dispute = m.disputed ? '<p id="mapDispute" class="mapWarning">Dispute reported. Confirm its scope before paying.</p>' :
+    m.checkNotice ? '<p id="mapDispute" class="mapWarning">Check the dispute wording with the issuer. Its status is unclear.</p>' : "";
+  const source = teaching ? lesson(m.lesson,hints) : table ? tables(m,hints) : `
+    ${sourceExcerpts(m,invoice)}
     <div id="meaning" aria-live="polite"></div>
     <details id="mapOmissions"><summary>What did you leave out?</summary>
       <p>${checked?"All service rows are included.":"Nothing has entered analysis."} Headings, identifiers and notes add no money. Printed totals check the calculation. A receipt and its payment are never added together.</p>
@@ -196,7 +259,9 @@ export function renderMap(page,v,active,hints) {
   const html = `<div id="fileDeck" class="mapDeck">
     ${source}
     <div id="fileAlert" role="alert" tabindex="-1"></div>
-    ${checked?remember:`<details id="mapHelp"><summary>I’m not sure</summary><p>${help} Cancel to leave the file unchanged.</p></details>`}
+    ${teaching?quiet("teachNo","I’m not sure"):""}
+    ${teachingRecord(m)}
+    ${teaching?"":checked?remember:`<details id="mapHelp"><summary>I’m not sure</summary><p>${help} Cancel to leave the file unchanged.</p></details>`}
     <div class="tools">${m.path.length?quiet("undoMap","Undo")+quiet("resetMap","Start over"):""}
       ${quiet("replaceMap","Replace file")}${quiet("cancelBatch",active?"Cancel changes":"Cancel")}
       <input type="file" hidden id="newMap"></div>
@@ -209,7 +274,7 @@ export function renderMap(page,v,active,hints) {
       <div class="mapActions">${actions}</div>
       ${checked?'<small>Arithmetic only. No payment authorized.</small>':""}
       ${m.tableLabel?`<small>Cost column · ${column ? "<bdi>"+esc(column[2])+"</bdi> · " : ""}${esc(m.tableLabel)}</small>`:""}
-      ${m.selected || m.tableLabel ? quiet("changeMap","Change selection"):""}`,
+      ${change ? quiet("changeMap","Change selection"):""}`,
     foot:"<small>Local to this tab · Selections end on reload</small>",
   });
 }
@@ -274,14 +339,19 @@ function bindTable(t,index,step,hints) {
       step([+cost.value,+first.value,+last.value]);
     };
   }
+  bindForget(t,index,hints,message=>{idle=message;});
+}
+
+function bindForget(t,index,hints,update) {
   const forget = $("forgetHint"+index);
   if (forget) forget.onclick = () => {
     hints.delete(t.shape);
-    const badge = grid.querySelector("button small");
+    const badge = $("grid"+index).querySelector("button small");
     badge.closest("button").focus();
     badge.remove();
-    idle = "Suggestion forgotten.";
-    hint.textContent = idle;
+    const message = "Suggestion forgotten.";
+    $("hint"+index).textContent = message;
+    if (update) update(message);
     forget.remove();
   };
 }
@@ -289,7 +359,7 @@ function bindTable(t,index,step,hints) {
 export function bindMap(m,step,back,replace,hints) {
   const heading = document.querySelector(".desk h1");
   heading.tabIndex = -1;
-  heading.setAttribute("aria-describedby","explain");
+  heading.setAttribute("aria-describedby",m.disputed || m.checkNotice ? "explain mapDispute" : "explain");
   heading.focus({preventScroll:true});
   let start;
   function point(i,focus=false) {
@@ -299,7 +369,11 @@ export function bindMap(m,step,back,replace,hints) {
       node.toggleAttribute("data-ink", Number(node.dataset.row??node.dataset.link)===i);
     $("meaning").textContent = effect(m,i);
     const paper = $("mapSource");
-    paper.scrollTop += el.getBoundingClientRect().top-paper.getBoundingClientRect().top-(paper.clientHeight-el.offsetHeight)/2;
+    if (paper.contains(el)) {
+      const other = $("otherEvidence");
+      if (other) other.open = true;
+      paper.scrollTop += el.getBoundingClientRect().top-paper.getBoundingClientRect().top-(paper.clientHeight-el.offsetHeight)/2;
+    }
     if (focus) {
       el.focus({preventScroll:true});
       el.scrollIntoView({block:"nearest"});
@@ -308,10 +382,31 @@ export function bindMap(m,step,back,replace,hints) {
         $("meaning").scrollIntoView({block:"nearest"});
     }
   }
-  if (m.stage==="table") m.tables.forEach((t,index) => bindTable(t,index,step,hints));
-  else {
+  for (const el of document.querySelectorAll("[data-amend]")) el.onclick = () => back(+el.dataset.amend);
+  if (m.stage==="teach") {
+    $("teachYes").onclick = () => step([0]);
+    $("teachNo").onclick = () => step([1]);
+    if (m.lesson.role==="amount") {
+      bindForget(m.lesson,0,hints);
+      const grid = $("grid0");
+      grid.scrollLeft = Math.max(0,$("teachYes").getBoundingClientRect().right-grid.getBoundingClientRect().right);
+    }
+  } else if (m.stage==="table") m.tables.forEach((t,index) => bindTable(t,index,step,hints));
+  else if (m.stage==="receipt") {
+    $("jumpReceipt").onclick = () => {
+      $("piece"+m.focus).focus({preventScroll:true});
+      const choices = $("receiptChoices");
+      if (choices.offsetHeight < innerHeight) choices.scrollIntoView({block:"nearest"});
+      else $("piece"+m.focus).scrollIntoView({block:"start"});
+    };
+  } else {
     const issue = m.stage==="hold" ? m.rows.findIndex(r => r[1] && m.reason.startsWith(r[1]+".")) : -1;
-    point(issue>=0 ? issue : m.focus);
+    // The question may point at the heading next to a payment or credit.
+    // Highlight the amount only when its printed label and value agree.
+    const q = m.unresolved;
+    const entry = q?.value && m.rows.findIndex(([role,,value,label]) =>
+      (role==="credit" || role==="paid") && value===q.value && label===q.label);
+    point(issue>=0 ? issue : m.focus ?? (entry>=0 ? entry : null));
   }
   if ($("hintMap")) $("hintMap").onclick = () => {
     const saved = hints.get(m.shape)===m.slot;
@@ -319,11 +414,6 @@ export function bindMap(m,step,back,replace,hints) {
     else hints.set(m.shape,m.slot);
     $("hintMap").textContent = saved ? "Suggest this column next time" : "Forget this suggestion";
   };
-  if (m.stage==="receipt") {
-    $("piece"+m.focus).removeAttribute("data-ink");
-    $("jumpReceipt").onclick = () => $("piece"+m.focus).focus();
-    $("meaning").textContent = "Select a receipt to check its invoice reference.";
-  }
   if ($("retryReceipt")) $("retryReceipt").onclick = ()=>back(m.path.length-1);
   for (const el of document.querySelectorAll("[data-link]")) el.onclick = () => point(+el.dataset.link,true);
   for (const el of document.querySelectorAll("[data-row]")) el.onclick = () => {
@@ -342,9 +432,12 @@ export function bindMap(m,step,back,replace,hints) {
   if ($("whole")) $("whole").onclick = () => step([m.first,m.last]);
   if (m.stage==="decimal") m.options.forEach((_,i)=>$("scale"+i).onclick = ()=>step([m.decimal,i]));
   if ($("undoMap")) $("undoMap").onclick = ()=>back(m.path.length-1);
-  if ($("changeDecimal")) $("changeDecimal").onclick = ()=>back(m.tableLabel?1:0);
+  if ($("changeDecimal")) $("changeDecimal").onclick = ()=>back(m.teaching ? m.taught.length : m.tableLabel?1:0);
   if ($("resetMap")) $("resetMap").onclick = ()=>back(0);
-  if ($("changeMap")) $("changeMap").onclick = ()=>back(m.style && !m.tableLabel?1:0);
+  if ($("changeMap")) $("changeMap").onclick = () => {
+    if (m.teaching) return back(m.unresolved ? m.path.length-1 : 0);
+    back(m.style && !m.tableLabel ? 1 : 0);
+  };
   $("replaceMap").onclick = ()=>$("newMap").click();
   $("newMap").onchange = event=>{if(event.target.files.length) replace(event.target.files[0]);};
 }

@@ -176,9 +176,17 @@ function driver(v) {
   const d = v.driver;
   if (!d || v.operation || v.outcome) return "";
   const line = v.mapping?.rows.find(([r,loc])=>r==="item" && loc===d.source);
+  const others = line ? v.mapping.selected.filter(i=>v.mapping.rows[i]!==line) : [];
+  const entries = others.map(i=>{
+    const [,place,,name] = v.mapping.rows[i];
+    return `<div><dt><bdi>${esc(name)}</bdi><small>${esc(place)}</small></dt><dd>${esc(v.mapping.money[i])}</dd></div>`;
+  }).join("");
+  const additional = `<dl class="serviceLines">${entries}</dl>`;
   return `<section class="fileContext"><h2>Largest service line · ${esc(d.amount)}</h2>
     ${line?`<p class="privateLine">${esc(line[3])}</p>`:""}
     <p>${esc(d.reason)} ${esc(d.next)}</p>
+    ${!others.length ? "" : others.length<=2 ? `<div class="privateLine">${additional}</div>` :
+      `<details class="privateLine"><summary>Other service lines (${others.length})</summary>${additional}</details>`}
     ${v.trust.dispute === "disputed" ? "<p>Check the dispute separately. The largest charge may be unrelated.</p>" : ""}</section>`;
 }
 
@@ -279,7 +287,7 @@ export function intake(files, {page, exit, change, commit, valid, clear, replaci
     // references beside the question and put source controls after its options.
     const trace = m ? {context:"",disclosure:""} : lens(v, sources, index);
     const offer = v.mapOffer || v.inspectOffer;
-    const entry = offer ? button("beginMap", v.inspectOffer ? "Inspect source rows →" : offer.table ? "Choose cost column →"
+    const entry = offer ? button("beginMap", offer.teaching ? "Review the bill →" : v.inspectOffer ? "Inspect source rows →" : offer.table ? "Choose cost column →"
       : offer.held ? "Inspect the bill →" : "Show the charges →","primary")
       : m ? quiet("beginMap","Review source & selections") : "";
     const setting = m?.style ? `<small>Decimal ${m.style==="dot"?"point":"comma"} confirmed for this file only.</small>` : "";
@@ -327,16 +335,23 @@ export function intake(files, {page, exit, change, commit, valid, clear, replaci
       const unreadable = !offer?.table && !previous && ["unsupported","invalid"].includes(v.trust.state);
       const separate = !previous && !v.trust.reviewable && sources.some(s=>s.answers.at(-1)?.value==="separate");
       const totalsDiffer = !previous && v.items.some(t=>t.error?.startsWith("Invoice total differs at "));
-      const headingText = offer?.table ? {
+      const notice = offer?.disputed ? " A dispute is reported." :
+        offer?.checkNotice ? " Check the dispute wording with the issuer. Its status is unclear." : "";
+      const headingText = offer?.teaching ? {
+        title: "Help us read this bill.",
+        detail: "Tell us what the highlighted entries mean. We’ll check the figures against the bill."
+          + notice
+          + (previous ? " Your previous result is unchanged." : ""),
+      } : offer?.table ? {
         title: v.inspectOffer ? "Check the source." : "Where are the charges?",
         detail: (v.inspectOffer ? "We can show the original rows, but can’t safely identify a cost column."
           : "We found " + (offer.count === 1 ? "a table." : offer.count + " tables.") + " Choose the heading for the full cost of each service.")
-          + (offer.disputed ? " A dispute is reported." : "")
+          + notice
           + (previous ? " Your previous result is unchanged." : ""),
       } : offer && !previous ? {title:offer.held?"One entry needs review.":"Check the charges.",
         detail:"We found " + offer.count + (offer.count===1?" possible charge.":" possible charges.") +
           (offer.held?" An unclassified entry could change the total.":" Point to the amounts to check this bill.") +
-          (offer.disputed?" A dispute is reported.":"")}
+          notice}
         : separate ? {...lead,title:"No confirmed balance."}
         : totalsDiffer ? {...lead,title:"Invoice totals disagree."}
         : unreadable ? {...lead,title:"We need a clearer copy."} : lead;

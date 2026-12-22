@@ -180,12 +180,13 @@ def verify(rows, style, disputed, *, confirmed_scale=False):
         try:
             checked = normalize._verify(ledger, style, doc, fields, values)
         except settlement.Mismatch as exc:
-            # Settlement explanations may quote amounts. Failed mappings expose only locations.
+            # Keep financial details out of public reasons. The local source viewer
+            # can show the original equation alongside the printed line.
             if exc.kind=='product':
                 coordinate = _LOCATION.match(str(exc))
                 prefix = f'{coordinate[0]}. ' if coordinate else ''
                 raise Invalid(prefix + 'The quantity times the unit price differs from the printed amount. '
-                              'Check this line with the issuer.') from None
+                              'Check this line with the issuer.') from exc
             if exc.kind == 'paid':
                 location = ledger.receipts[0].source
                 raise Invalid(f'{location}. The payment and receipt differ. Request a matching remittance.') from None

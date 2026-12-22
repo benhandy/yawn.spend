@@ -428,7 +428,7 @@ def _sheets(raw, grid):
     for number, rows in sheets:
         grid.section(number)
         title = _NAME(rows.tab_title)
-        if title not in _TITLES and not re.fullmatch(r'sheet[0-9]+', title):
+        if getattr(grid, 'capture_titles', False) or (title not in _TITLES and not re.fullmatch(r'sheet[0-9]+', title)):
             grid.add('unknown', f'Sheet {number}', rows.tab_title)
         _scan(grid, rows, lambda row, i: f'Sheet {number} · {charges.letter(i)}{row}')
 

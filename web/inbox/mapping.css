@@ -98,3 +98,27 @@
 .mapGrid th[data-column] button.askColumn { border-color: currentColor }
 /* Arrow navigation can otherwise leave focus hidden behind the heading. */
 .mapGrid th:has(.askColumn) { position: static }
+
+.desk .mapGrid th button small { color: inherit; font-weight: 560 }
+.teachAction { display: block; font-size: 14px; margin-top: 4px }
+#teachYes.pick { border-top: 1px solid var(--line); padding: 18px 6px }
+#teachYes.pick small { color: var(--ink); text-decoration: underline; text-underline-offset: 4px }
+#teachNo { margin-bottom: 8px; text-decoration: underline; text-underline-offset: 4px }
+#teachSource table { white-space: normal; table-layout: fixed; font-size: 14px }
+#teachSource :is(th,td) { text-align: left; padding: 9px 4px; vertical-align: top }
+#teachSource td:nth-child(2) { white-space: pre-wrap }
+.mapDeck .amend {
+  width: 100%; text-align: left; border: 0; border-radius: 0; padding: 12px 4px;
+  display: flex; align-items: center; justify-content: space-between; gap: 12px
+}
+.mapDeck .amend small { margin: 1px 0 0 }
+
+.mapDeck #receiptChoices { scroll-margin-bottom: 14px }
+.mapDeck:has(#mapReceipts) #meaning:empty { display: none }
+.fileContext .serviceLines { margin: 14px 0 0; font-size: 16px; font-variant-numeric: tabular-nums }
+.serviceLines > div {
+  display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline;
+  gap: 2px 10px; padding-block: 10px; border-top: 1px solid var(--line)
+}
+.serviceLines dd { margin: 0 0 0 auto; font-weight: 550 }
+.serviceLines dt small { margin: 1px 0 0 }
