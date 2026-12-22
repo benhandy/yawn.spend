@@ -124,8 +124,14 @@ def _offsets(original, fragment):
     visible, positions = [], []
     last = 0
     for tag in re.finditer(r'<[^<>]*>|&(?:#\d+|#x[0-9a-fA-F]+|\w+);|\Z', raw):
-        visible.append(raw[last:tag.start()])
-        positions.extend(range(fragment.start + last, fragment.start + tag.start()))
+        chunk = raw[last:tag.start()]
+        if chunk.isspace() and raw[last-1:last] == '>' and tag[0].startswith('<'):
+            # The static reader collapses whitespace between adjacent tags.
+            visible.append(' ')
+            positions.append(fragment.start + last)
+        else:
+            visible.append(chunk)
+            positions.extend(range(fragment.start + last, fragment.start + tag.start()))
         token = tag[0]
         replacement = (unescape(token) if token.startswith('&') else
                        '\t' if token.lower() in ('</td>', '</th>') else '')
@@ -256,7 +262,8 @@ class _Statement:
             return
         elif _CLOSED.fullmatch(line) or text_notices.status_line(line) == 'undisputed':
             pass
-        elif _OPEN.fullmatch(line) or text_notices.status_line(line) == 'dispute':
+        elif (_OPEN.fullmatch(line) or
+              (re.search('disput|contest', line, re.I) and text_notices.status_line(line) == 'dispute')):
             self.emit('dispute', index, line)
             return
         elif prefix := _LIST.match(line):
