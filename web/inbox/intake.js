@@ -279,7 +279,7 @@ export function intake(files, {page, exit, change, commit, valid, clear, replaci
     // references beside the question and put source controls after its options.
     const trace = m ? {context:"",disclosure:""} : lens(v, sources, index);
     const offer = v.mapOffer || v.inspectOffer;
-    const entry = offer ? button("beginMap", v.inspectOffer ? "Inspect source rows →" : offer.table ? "Choose cost column →"
+    const entry = offer ? button("beginMap", offer.teaching ? "Review the bill →" : v.inspectOffer ? "Inspect source rows →" : offer.table ? "Choose cost column →"
       : offer.held ? "Inspect the bill →" : "Show the charges →","primary")
       : m ? quiet("beginMap","Review source & selections") : "";
     const setting = m?.style ? `<small>Decimal ${m.style==="dot"?"point":"comma"} confirmed for this file only.</small>` : "";
@@ -327,7 +327,12 @@ export function intake(files, {page, exit, change, commit, valid, clear, replaci
       const unreadable = !offer?.table && !previous && ["unsupported","invalid"].includes(v.trust.state);
       const separate = !previous && !v.trust.reviewable && sources.some(s=>s.answers.at(-1)?.value==="separate");
       const totalsDiffer = !previous && v.items.some(t=>t.error?.startsWith("Invoice total differs at "));
-      const headingText = offer?.table ? {
+      const headingText = offer?.teaching ? {
+        title: "Help us read this bill.",
+        detail: "Tell us what the highlighted entries mean. We’ll check the figures against the bill."
+          + (offer.disputed ? " A dispute is reported." : "")
+          + (previous ? " Your previous result is unchanged." : ""),
+      } : offer?.table ? {
         title: v.inspectOffer ? "Check the source." : "Where are the charges?",
         detail: (v.inspectOffer ? "We can show the original rows, but can’t safely identify a cost column."
           : "We found " + (offer.count === 1 ? "a table." : offer.count + " tables.") + " Choose the heading for the full cost of each service.")
