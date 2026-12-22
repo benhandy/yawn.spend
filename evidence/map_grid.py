@@ -17,37 +17,48 @@ from .map_terms import identifier as _identifier, qualified
 _SCOPE = {'invoice', 'account', 'currency', 'issuer', 'period', 'bill_to'}
 _CONTROL = {'total', 'subtotal', 'opening', 'paid', 'invoice_paid', 'due', 'closing', 'tax', 'credit', 'discount'}
 _SINGLE = _SCOPE | _CONTROL | {'status', 'note', 'date'}
-_ITEM = _SCOPE | {'service', 'amount', 'line_id', 'status', 'kind', 'qty', 'rate'}
+_ITEM = _SCOPE | {'service', 'amount', 'line_id', 'status', 'kind', 'qty', 'rate', 'sku'}
 _RECEIPT = {'receipt', 'invoice', 'currency', 'receipt_date', 'amount', 'paid'}
 _FIELDS = {name: role for name, role in meanings._LOOKUP.items()
            if role in _SINGLE | _ITEM and name != 'provider'}
 for _role, _names in {
-    'invoice': 'billnumber billreference billid',
+    'invoice': 'billnumber billreference billid billno invoicecode taxinvoicenumber taxinvoiceno taxinvoiceid',
+    'issuer': 'suppliername vendorname issuername',
     'account': 'subscriber customerid customernumber',
-    'period': 'month billingcycle invoicemonth',
+    'period': 'month billingcycle invoicemonth invoiceperiod usageperiod usagemonth',
     'date': 'invoicedate issuedate',
     'service': 'activity narrative productorservice detail details servicelabel work workload '
-               'billingitem serviceitem activitydescription',
-    'qty': 'qty quantity units billedunits',
+               'billingitem serviceitem activitydescription lineitem workperformed workdescription '
+               'serviceprovided servicesprovided usagecategory particulars itemname',
+    'sku': 'sku',
+    'qty': 'qty quantity units billedunits unitsbilled billableunits billablequantity hours',
     'rate': 'unitprice unitrate rate priceperunit',
     'line_id': 'entry line entryid entrynumber',
     'amount': 'value amount amt cost charge billedamount billedcost billedvalue chargevalue extendedvalue '
               'linevalue invoicedamount invoicedvalue servicecharge billedcharge netcharge extendedprice costbilled '
-              'billedtotal signedamount paymentamount receiptamount appliedamount',
+              'billedtotal signedamount paymentamount receiptamount appliedamount '
+              'amountbilled charges netamount netcost fee lineitemcost lineitemcharge serviceamount',
     'total': 'totalinvoice newcharges currentcharges totalcharges totalbilled totalnewcharges '
              'totalcurrentcharges invoicetotalincludingadjustments currentperiodcharges '
-             'totalthisperiod totalforthisperiod currentchargestotal statementtotal',
-    'subtotal': 'subtotal chargessubtotal servicesubtotal servicessubtotal itemssubtotal',
+             'totalthisperiod totalforthisperiod currentchargestotal statementtotal '
+             'total grandtotal invoiceamount totalforinvoice totalforthisinvoice totalincludingtax '
+             'totalincltax totalchargesaftercreditsandtax',
+    'subtotal': 'subtotal chargessubtotal servicesubtotal servicessubtotal itemssubtotal linesubtotal',
     'opening': 'previousbalancecarriedforward carriedover openingaccountbalance',
     'closing': 'closingbalance closingbalancedue closingaccountbalance accountbalance '
                'endingbalance remainingbalance outstandingbalance',
-    'due': 'totalpayable invoicedue balancedueonthisinvoice duenow amountoutstanding outstandingamount lefttopay',
-    'credit': 'credit creditapplied creditsapplied servicecredit creditsdeducted promotionalcredit',
+    'due': 'totalpayable invoicedue balancedueonthisinvoice duenow amountoutstanding outstandingamount lefttopay '
+           'balancepayable paymentdue pleasepay remainingdue amountduenow',
+    'credit': 'credit creditapplied creditsapplied servicecredit creditsdeducted promotionalcredit '
+              'credits accountcredit accountcreditapplied appliedcredit lesscredit lesscreditapplied',
     'discount': 'discount discountapplied volumediscount subscriptiondiscount',
-    'tax': 'tax salestax vat gst hst totaltax taxamount taxcharged',
-    'paid': 'payment payments paymentsreceived paymentreceived paymentsapplied paymentapplied',
-    'status': 'disputed isdisputed disputeflag invoicedisputestatus opendispute indispute billingdispute',
-    'note': 'note notes disputenote',
+    'tax': 'tax taxes salestax vat gst hst totaltax taxamount taxcharged',
+    'paid': 'payment payments paymentsreceived paymentreceived paymentsapplied paymentapplied '
+            'appliedpayment lesspayment paidtodate',
+    'invoice_paid': 'receivedagainstinvoice paymentreceivedforthisinvoice',
+    'status': 'disputed isdisputed disputeflag invoicedisputestatus opendispute indispute billingdispute '
+              'dispute disputedflag invoicedisputed',
+    'note': 'note notes disputenote disputenotice invoicenote',
     'receipt': 'receiptid paymentid receiptnumber receiptno',
     'receipt_date': 'paymentdate receiptdate',
 }.items():
@@ -60,7 +71,13 @@ _TITLES = set(('invoice monthlystatement statement customerstatement billingstat
                'invoicelines billingsummary chargedetail chargedetails totals notes').split())
 _LAYOUT = 'Keep the statement, itemized charges and receipt references in identifiable sections.'
 _ID = 'Check for missing, placeholder or duplicate line and receipt identifiers.'
-_NAME = meanings._name
+_PUNCTUATED = {'tax invoice no.': 'taxinvoicenumber', 'tax invoice #': 'taxinvoicenumber',
+               'bill no.': 'billnumber', 'total incl. tax': 'totalincltax',
+               'product/service': 'productorservice', 'product / service': 'productorservice'}
+
+
+def _NAME(label):
+    return _PUNCTUATED.get(label.strip().lower()) or meanings._name(label)
 
 
 def _field(label):
@@ -71,7 +88,7 @@ def _status(text, flag):
     words = ' '.join(text.lower().split()).rstrip('.')
     if flag and words in ('yes', 'true', 'open', 'active', 'disputed', 'contested', 'in dispute'):
         return 'dispute'
-    if flag and words in ('no', 'false', 'closed', 'resolved', 'undisputed', 'not disclosed', 'unknown'):
+    if flag and words in ('no', 'false', 'none', 'closed', 'resolved', 'undisputed', 'not disclosed', 'unknown'):
         return 'context'
     if re.fullmatch(r'(?:no (?:open |current )?disputes?|not disputed|dispute (?:is )?(?:resolved|closed))', words):
         return 'context'
@@ -101,7 +118,14 @@ def _heading(cells):
                  ('amount', 'paymentamount', 'receiptamount', 'appliedamount'))):
             fields['amount'] = fields.pop(money.pop())
             return 'receipt', fields
-    elif {'service', 'amount'} <= fields.keys() <= _ITEM:
+    elif 'service' in fields:
+        # A bare Total can be a line extension only in a priced schedule.
+        if ({'qty', 'rate', 'total'} <= fields.keys() and 'amount' not in fields
+                and _NAME(cells[fields['total']]) == 'total'
+                and _NAME(cells[fields['rate']]) in ('unitprice', 'unitcost', 'unitrate')):
+            fields['amount'] = fields.pop('total')
+        if 'amount' not in fields or not fields.keys() <= _ITEM:
+            return None
         if ('qty' in fields) != ('rate' in fields):
             return None
         name = _NAME(cells[fields['amount']])
@@ -118,6 +142,8 @@ def _heading(cells):
 
 
 class _Grid:
+    heading = staticmethod(_heading)
+
     def __init__(self):
         self.rows = []
         self.scope = {}
@@ -221,14 +247,18 @@ class _Grid:
                 self.kind = 'controls' if self.kind and 'qty' in self.fields else ''
             self.single(role, loc(rest[0]), cells[rest[0]], label)
             return
-        heading = _heading(cells)
+        heading = self.heading(cells)
         if heading:
             self.start(*heading, cells, loc)
             return
         if not rest:
-            if all(r[0] in ('invoice','currency','account') for r in self.rows) and map_terms.company_caption(label):
-                self.add('context',loc(first),label)
-                return
+            if not self.kind and all(r[0] in ('invoice','currency','account') for r in self.rows):
+                if map_terms.company_caption(label):
+                    self.add('context', loc(first), label)
+                    return
+                if not role and _NAME(label) not in _TITLES and map_terms.bare_caption(label):
+                    self.add('caption', loc(first), label)
+                    return
             if match := map_terms.exclusion(label,self.scope.get('invoice',('',''))[1],
                                              self.scope.get('currency',('',''))[1]):
                 self.complete()
@@ -288,12 +318,24 @@ class _Grid:
                 raise Invalid('Check the units and unit price on the adjustment.')
         if 'kind' in values and not (role == 'item' and _NAME(values['kind']) in ('charge', 'service')):
             return False
+        if 'sku' in fields:
+            if role == 'item' and not map_terms.sku(values['sku']):
+                return False
+            if role != 'item' and values['sku']:
+                return False
         if ref:
             require((re.fullmatch(r'0|[1-9][0-9]{0,95}', ref) or _identifier('line_id', ref)) and ref.casefold() not in self.lines, _ID)
             self.lines.add(ref.casefold())
         elif 'line_id' in fields and role == 'item':
             return False
+        if 'sku' in fields and role == 'item':
+            index = fields['sku']
+            self.add('context', loc(index), values['sku'], self.names[index])
         for field, i in fields.items():
+            # A summary row below a schedule can omit its service month.
+            # Every item still needs the same printed period.
+            if field == 'period' and role in _CONTROL and not values[field]:
+                continue
             if field in _SCOPE or field == 'status':
                 self.single(field, loc(i), values[field], self.names[i], repeated=True)
         if 'qty' in fields and role=='item':
@@ -391,10 +433,11 @@ def _sheets(raw, grid):
         _scan(grid, rows, lambda row, i: f'Sheet {number} · {charges.letter(i)}{row}')
 
 
-def parse(raw: bytes) -> list[list[str]]:
+def parse(raw: bytes, *, grid=None) -> list[list[str]]:
     """No source text may cross the public error boundary."""
     require(isinstance(raw, bytes) and 0 < len(raw) <= tables.MAX_BYTES, tables.SIZE)
-    grid = _Grid()
+    if grid is None:
+        grid = _Grid()
     grid.section(1)
     try:
         if raw.startswith(b'PK'):
@@ -441,7 +484,7 @@ def _json(text, grid):
                 continue
             if not names:
                 names = keys
-                heading = _heading(keys)
+                heading = grid.heading(keys)
                 require(heading and heading[0] in ('item', 'receipt') and
                         (not kind or kind == heading[0]), tables.FLAT)
                 grid.start(*heading, keys, lambda i: f'{path} · Key {i+1}')

@@ -52,19 +52,55 @@ def identifier(role, value):
             and not re.fullmatch(r'[0-9]+[.,][0-9]+', value))
 
 
-def company_caption(text):
-    """An unnumbered first-line caption can supply context, never ownership."""
+def _caption_safe(text):
     from .text_review import _identity
-    return (re.fullmatch(r'(?:[A-Z][a-z]+ ){1,4}(?:Ltd|LLC|Inc|Corp|PLC|Limited|Corporation|'
-                         r'Systems|Solutions|Group|Studio|Networks|Technologies|Partners|Enterprises|Industries|Labs)', text)
-            and not re.search(r'\b(?:denominated|figures?|projection|binding|payable|prices?|yen|rupees?|francs?|euros?|dollars?|pounds?|pay|paid|owed|in|no|'
+    return (not re.search(r'\b(?:denominated|figures?|projection|binding|payable|prices?|yen|rupees?|francs?|euros?|dollars?|pounds?|pay|paid|owed|in|no|'
                               r'with|without|withheld|based|journal|account|hundreds?|pence|pennies|cents?|remittance|unpaid|money|due)\b',text,re.I)
             and not set(text.upper().split()) & charges.SUPPORTED
             and _identity('issuer', text) and not qualified(text)
             and not re.search(r'payment|balance|subject|fee|receipt|withhold|suspend|refund|currency|unit|value|amount|scale|quantity|cost|rate|'
                               r'void|unpaid|credit|tax|status|archive|protest|legal|hold|'
-                              r'charge|liabilit|notice|interest|debit|collection|surcharge|arrears',
+                              r'charge|liabilit|notice|interest|debit|collection|surcharge|arrears|'
+                              r'obligat|payable|outstanding|waiver|exempt|forgiv|require|remit|debt|'
+                              r'moratorium|delinquent|overdue|default|writtenoff|pric|denominat|'
+                              r'penalt|prohibit|overrid|offset|uncollectible|insolv|bankrupt|'
+                              r'invoice|statement|billing|compensat|confirm|await|'
+                              r'release|statute|barred|receivable|multipl|waiv|reject|postpone|'
+                              r'convert|exchang|remunera|denied|expense|defer|garnish|impound',
                               charges.key(text)))
+
+
+def company_caption(text):
+    """An unnumbered first-line caption can supply context, never ownership."""
+    return (re.fullmatch(r'(?:[A-Z][a-z]+ ){1,4}(?:Ltd|LLC|Inc|Corp|PLC|Limited|Corporation|'
+                         r'Systems|Solutions|Group|Studio|Networks|Technologies|Partners|Enterprises|Industries|Labs)', text)
+            and _caption_safe(text))
+
+
+def bare_caption(text):
+    """Only flag short name-like titles for review. Do not assign an issuer."""
+    return (re.fullmatch(r'[A-Z][a-z]+(?: (?:[A-Z][a-z]+|AI|ML|IT|LLC|PLC)){1,4}', text)
+            and _caption_safe(text)
+            and not re.search(
+                r'\b(?:all|any|as|at|by|for|from|of|on|or|to|under|over|and|the|until|after|before|'
+                r'non|not|never|none|must|shall|may|can|cannot|stop|cancel|suspend|delay|refuse|'
+                r'open|closed|active|urgent|past|future|late|early|cash|bank|wire|expressed|'
+                r'order|terms|signed|signature|proof|memo|warning|error|disclaimer|'
+                r'information(?:al)?|summary|details?|notes?|lines?|period|month|date|'
+                r'free|trial|per|plus|minus|less|now|hours?|days?|weeks?|years?|counts?|'
+                r'liable|contract|claims?|sue|litigation|proceedings|judgment|enforceable|'
+                r'issuer|supplier|provider|vendor|customer|client|sender|recipient|payer|'
+                r'creditor|debtor|waiver|zero|net|gross|minor|units?|micro|yuan|pesos?|rand|'
+                r'won|paise|reais|kroner|krona|dinars?|dirhams?|rubles?)\b', text, re.I)
+            and not meanings._HOLD.search(text.lower()))
+
+
+def sku(text):
+    """Keep a printed stock code as context, never as a unique posting ID."""
+    match = re.fullmatch(r'([A-Za-z]{1,5})-?[0-9]{1,16}', text)
+    return (match and match[1].upper() not in charges.SUPPORTED
+            and identifier('line_id', text) and not qualified(text)
+            and not re.search(r'tax|fee|total|price|due|cost|paid|owe|hold|vat|gst|free|pay|rate|debt', text, re.I))
 
 
 # Explicit exclusions must identify the other invoice and declare the scope
@@ -92,4 +128,14 @@ def status(text):
     if re.fullmatch(r'(?:(?:the )?customer disputes|we dispute|i dispute) (?:this invoice|these charges|this bill)',line):
         return 'dispute'
     if re.fullmatch(r'(?:there is )?no dispute(?: has been raised| about (?:these|the) charges)?',line):
+        return 'undisputed'
+    if re.fullmatch(
+            r'(?:(?:a )?(?:part|portion) of (?:this|the) invoice is (?:in dispute|disputed)|'
+            r'disputed charge on this invoice|(?:the )?customer (?:has disputed|disputes) '
+            r'(?:the amount due|this invoice|the service charges)(?:\. review pending)?)', line):
+        return 'dispute'
+    if re.fullmatch(
+            r'(?:no disputes? on this invoice|no charges are disputed|'
+            r'(?:the )?customer has not disputed (?:this invoice|any charge)|'
+            r'(?:the )?customer confirms this (?:bill|invoice) is not disputed)', line):
         return 'undisputed'
