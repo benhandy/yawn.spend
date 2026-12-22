@@ -55,6 +55,10 @@ def _read(raw, extension):
     if len(sheet) > MAX_ROWS + 2:
         raise Hold(LIMIT)
     for expected, (number, values) in enumerate(sheet, 1):
+        # When date is the last column, XLSX writers may omit the blank
+        # control date. Only the explicit final Total can pass with a blank.
+        if expected == len(sheet) and expected > 1 and len(values) == 3:
+            values.append('')
         if number != expected or len(values) != 4:
             raise Hold(f'Check row {expected}. Remove blank rows and use exactly four columns.')
     return sheet[0][1], [cells for _, cells in sheet[1:]]
@@ -193,6 +197,7 @@ def review(period, other=None):
     # Start with the largest contributor in the direction of the net change.
     # When spend is flat, show the largest increase and retain every offset.
     falling = net.startswith('-')
+
     def importance(row):
         delta = _delta(row)
         direction = -delta if falling else delta

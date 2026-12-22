@@ -15,7 +15,7 @@ def csv_period(records):
     return parse((HEADER + records).encode(), 'csv')
 
 
-def workbook(*, title='Charges', formula='', second=False):
+def workbook(*, title='Charges', formula='', second=False, date_last=False):
     out = BytesIO()
     xml = '<workbook xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
     sheets = f'<sheet name="{title}" r:id="a"/>'
@@ -25,8 +25,12 @@ def workbook(*, title='Charges', formula='', second=False):
         return '<row>' + ''.join(f'<c t="str"><v>{v}</v></c>' if isinstance(v, str)
                                  else f'<c>{formula}<v>{v}</v></c>' for v in values) + '</row>'
 
-    rows = row('Currency', 'Date', 'Amount', 'Provider')
-    rows += row('USD', '2025-01-01', 100, 'Quartz') + row('USD', '', 100, 'Total')
+    if date_last:
+        rows = row('Currency', 'Amount', 'Provider', 'Date')
+        rows += row('USD', 100, 'Quartz', '2025-01-01') + row('USD', 100, 'Total')
+    else:
+        rows = row('Currency', 'Date', 'Amount', 'Provider')
+        rows += row('USD', '2025-01-01', 100, 'Quartz') + row('USD', '', 100, 'Total')
     with ZipFile(out, 'w') as target:
         if second:
             sheets += '<sheet name="Other" r:id="b"/>'
@@ -49,6 +53,7 @@ class Intake(unittest.TestCase):
 
     def test_checked_worksheet(self):
         result = parse(workbook(), 'xlsx')
+        self.assertEqual(result, parse(workbook(date_last=True), 'xlsx'))
         self.assertEqual((result['format'], result['control'], result['total']), ('XLSX', 3, '100.00'))
         self.assertEqual(result['rows'], [dict(date='2025-01-01', provider='Quartz', amount='100.00', number=2)])
 
