@@ -296,11 +296,7 @@ class _Statement:
             # A leading company-like title is only context. Never assign a
             # provider, issuer or other ownership based on capital letters.
             if not (not self.rows and self.next_title and not _UNSAFE.search(line)
-                    and (map_terms.company_caption(line) or (self.title_next and len(line.split()) >= 2
-                         and all(word[0].isupper() for word in line.split())
-                         and not re.search(r'prices?|figures?|hundreds?|pence|pennies|money|owed|'
-                                           r'dollars?|euros?|binding|projection|remittance',line,re.I)
-                         and text_review._identity('issuer', line) and not any(c.isdigit() for c in line)))):
+                    and map_terms.company_caption(line)):
                 self.emit('unknown', index, line)
                 if any(kind == 'dispute' for kind, _ in text_notices.signals(line)):
                     # Preserve a warning on an unsupported line without
@@ -314,8 +310,7 @@ class _Statement:
         fragment = next(parts, None)
         while fragment:
             after = next(parts, None)
-            self.title_next = after and _TITLE.fullmatch(after.text.strip())
-            self.next_title = after and (self.title_next or
+            self.next_title = after and (_TITLE.fullmatch(after.text.strip()) or
                                           _METADATA[0].fullmatch(after.text.strip()))
             line = fragment.text
             require(len(line) <= tables.MAX_LENGTH and not tables.CONTROL.search(line), tables.SIZE)

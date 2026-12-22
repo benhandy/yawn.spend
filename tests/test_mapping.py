@@ -203,3 +203,10 @@ class DocumentMapping(unittest.TestCase):
             bill=raw.replace(b'Activity,Billed value',b'Item,Value').replace(b'Chat inference',description)
             if 'mapOffer' in read(bill):
                 self.assertEqual(start(bill)['stage'],'hold')
+
+    def test_qualifications_above_a_standalone_title(self):
+        body = b'Invoice\nInvoice number: U-81\nCurrency: USD\nDescription  Line cost\nHosting  100\nInvoice total: 100\nAmount outstanding: 100\n'
+        for note in (b'In Pounds',b'In EUR',b'Without Charge',b'Non Payable',b'GBP Denominated'):
+            bill = note+b'\n'+body
+            if 'mapOffer' in read(bill):
+                self.assertEqual(start(bill)['stage'],'hold')
