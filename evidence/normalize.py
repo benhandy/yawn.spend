@@ -662,6 +662,11 @@ def review(raw, sheets, choices, item):
             retain()
             if isinstance(packet, list):
                 return _selection(packet, raw, choices, item)
+            if not structured and sum(bool(rows) for _, rows in sheets) > 1:
+                # Old indexed packets carry a stable identity on every line.
+                # Unindexed sections need the source-backed worksheet review.
+                require(all({'invoice', 'line_id'} <= line.keys() for line in packet.lines),
+                        'Check the printed invoice number and currency on each worksheet.')
             return _finish(packet, raw, choices, item)
     try:
         blocks = shapes.read(raw,sheets)

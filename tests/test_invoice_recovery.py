@@ -181,12 +181,10 @@ class InvoiceEvidenceRecovery(unittest.TestCase):
             'xl/worksheets/sheet2.xml': f'<worksheet><sheetData>{xml_rows(charges)}</sheetData></worksheet>'
         })
         out = begin(raw)
-        while out['mapping']['stage'] == 'teach' and not out['mapping'].get('remittance', {}).get('enter'):
-            out = request(raw, out, move=[0])
-        self.assertTrue(out['mapping']['remittance']['enter'])
-        held = request(raw, out, move=[2], proof=REGISTER)
-        self.assertFalse(held['trust']['checkedBalance'])
-        self.assertIn('single invoice sheet', held['mapping']['reason'])
+        self.assertEqual(out['mapping']['stage'], 'hold')
+        self.assertFalse(out['trust']['checkedBalance'])
+        self.assertNotIn('remittance', out['mapping'])
+        self.assertIn('invoice number and currency on this worksheet', out['mapping']['reason'])
 
     def test_recovered_credit_preserves_the_printed_sign(self):
         for credit in (b'5', b'-5'):

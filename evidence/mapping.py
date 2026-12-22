@@ -117,7 +117,7 @@ def _normalize_signed_payment(model, rows, amounts, payment, currency):
 def _attach_receipt(model, rows, amounts, payment, target, attachment, choice, binding):
     """Supply one verified witness to the existing allocator. Never replace a printed payment."""
     missing = 'Add a remittance that names this invoice and the amount applied to it.'
-    evidence = dict(status='needed', detail=missing, invoice=target.view())
+    evidence = dict(status='needed', detail=missing, invoice=target.view(), deduction=amounts[payment] < 0)
     evidence['invoice']['amount'] = model['rows'][payment][2]
     if attachment is None:
         model['remittance'] = evidence
@@ -181,10 +181,10 @@ def _step(model, raw, rows, path, move, disputed, plan=None, *,
                 model['linkedSheets'] = workbook_scope.witnesses
             for lesson in plan.lessons:
                 can_attach = lesson['role'] == 'payment' and plan.reference is not None
-                required = bool(lesson.get('requiresRemittance'))
+                required = bool(lesson.get('requiresRemittance') or workbook_scope and lesson.get('deduction'))
                 answer = take('teach', lambda a: a == [1] or a == [0] and not required or can_attach and a == [2])
                 if not answer:
-                    model['lesson']=lesson
+                    model['lesson']=dict(lesson, requiresRemittance=required)
                     if can_attach:
                         target = _payment_target(rows, ids('paid')[0], ids('invoice')[0], ids('currency')[0],
                                                  'dot', plan.reference)
@@ -536,11 +536,19 @@ def offer(view, raw, request=None, attachment=None):
             possible=True
             region=None
     review = None
-    multiple_sheets = raw.startswith(b'PK') and sum(bool(page) for page in pages) > 1
-    if pages and not plan and (multiple_sheets or not region or not regions[0]['options']):
+    multiple_sheets = raw.startswith(b'PK') and sum(len(page) > 1 for page in pages) > 1
+    if multiple_sheets:
+        from . import sheet_scope
+        if not sheet_scope.legacy_account_statement(pages):
+            from .progressive import Review
+            candidate = Review(pages, check_sheets=True)
+            if not candidate.questions and not candidate.scope_error:
+                candidate.scope_error = 'Ask for a clearly labelled service table and final invoice summary.'
+            return _progressive(view, raw, request, candidate, disputed, uncertain_notice, attachment)
+    if pages and not plan and (not region or not regions[0]['options']):
         from .progressive import Review
-        candidate = Review(pages, check_sheets=multiple_sheets)
-        if candidate.questions and (not region or not regions[0]['options'] or candidate.workbook_scope):
+        candidate = Review(pages)
+        if candidate.questions:
             review = candidate
     if request is None:
         if plan:

@@ -122,7 +122,7 @@ class WorkbookScope(TestCase):
             ([RECEIPT_HEADER[:3] + ('Receipt Amount',), RECEIPT], 'amount applied'),
             ([RECEIPT_HEADER, RECEIPT, ('R-482', 'QN-482', 'USD', '7.00')], 'More than one receipt'),
             ([RECEIPT_HEADER, (), RECEIPT], 'complete applied allocation'),
-            ([RECEIPT_HEADER + ('Payment status',), RECEIPT + ('Pending',)], 'receipt row'),
+            ([RECEIPT_HEADER + ('Payment status',), RECEIPT + ('Pending',)], 'marked pending'),
             ([RECEIPT_HEADER, ('R-481', 'QN-483', 'USD', '7.00')], 'different invoice numbers'),
             ([RECEIPT_HEADER, ('R-481', 'QN-482', 'CAD', '7.00')], 'different currencies'),
         ):
@@ -157,6 +157,60 @@ class WorkbookScope(TestCase):
             result = answer_roles(raw)
             self.assertFalse(result['trust']['checkedBalance'])
             self.assertIn(reason, result['mapping']['reason'])
+
+    def test_unscoped_controls_have_no_older_offer_or_checked_balance(self):
+        for item_table in (CHARGES, [('Invoice number', 'Service', 'Line amount'), ('QN-482', 'Compute', '24')]):
+            raw = workbook(('Charges', IDENTITY + item_table), ('Summary', SUMMARY))
+            offer = view(raw)
+            self.assertFalse(offer['trust']['checkedBalance'])
+            self.assertNotIn('mapOffer', offer)
+            self.assertIn('invoice number and currency', answer_roles(raw)['mapping']['reason'])
+        raw = workbook(('Charges', IDENTITY + CHARGES + [('Invoice total', '24'), ('Amount due', '17')]),
+                       ('Receipts', [RECEIPT_HEADER[:3] + ('Payment Amount',), RECEIPT]))
+        self.assertFalse(view(raw)['trust']['checkedBalance'])
+        self.assertIn('amount applied', answer_roles(raw)['mapping']['reason'])
+
+    def test_final_invoice_and_narrow_status_and_remittance_headings(self):
+        charges = ('Usage detail', IDENTITY + [('Invoice status', 'Issued')] + CHARGES)
+        summary = ('Invoice Summary', IDENTITY + [('Document status', 'Final'), ('Invoice total', '24.00'),
+                   ('Receipt reference', 'R-481'), ('Payment received', '(7.00)'), ('Amount due', '17.00')])
+        register = ('Payment advice', [
+            ('Remittance reference', 'Invoice number', 'Payment currency', 'Amount allocated', 'Payment status'),
+            ('R-481', 'QN-482', 'USD', '7,00', 'Posted'),
+        ])
+        raw = workbook(charges, summary, register)
+        view_at_receipt = answer_roles(raw)['mapping']
+        receipt = next(i for i, row in enumerate(view_at_receipt['rows']) if row[0] == 'receipt')
+        self.assertEqual(view(raw, view_at_receipt, [receipt])['due'], '17')
+        for label, word in (('Invoice status', 'Draft'), ('Dispute status', 'Not  disclosed.')):
+            raw = workbook(charges, (summary[0], summary[1][:2] + [(label, word)] + summary[1][3:]), register)
+            self.assertFalse(answer_roles(raw)['trust']['checkedBalance'])
+
+    def test_existing_receipt_id_alias_still_requires_evidence_for_new_sheet_link(self):
+        raw = workbook(('Charges', IDENTITY + CHARGES), ('Summary', IDENTITY + [
+            ('Invoice total','24'), ('Receipt ID','R-481'), ('Payment received','(7.00)'), ('Amount due','17')]))
+        result = answer_roles(raw)
+        self.assertTrue(result['mapping']['lesson']['requiresRemittance'])
+        with self.assertRaises(ValueError):
+            view(raw, result['mapping'], [0])
+
+    def test_workbook_display_layers_cannot_hide_a_qualification(self):
+        raw = workbook(('Charges', IDENTITY + CHARGES), ('Summary', IDENTITY + SUMMARY))
+        for added_part in ('header', 'comments'):
+            mutated = BytesIO()
+            with ZipFile(BytesIO(raw)) as original, ZipFile(mutated, 'w') as output:
+                for name in original.namelist():
+                    xml = original.read(name)
+                    if added_part == 'header' and name == 'xl/worksheets/sheet2.xml':
+                        xml = xml.replace(b'</worksheet>',
+                            b'<headerFooter><oddFooter>Invoice void</oddFooter></headerFooter></worksheet>')
+                    output.writestr(name, xml)
+                if added_part == 'comments':
+                    output.writestr('xl/comments1.xml', '<comments/>')
+            with self.subTest(added_part=added_part):
+                outcome = view(mutated.getvalue())
+                self.assertFalse(outcome['trust']['checkedBalance'])
+                self.assertNotIn('inspectOffer', outcome)
 
     def test_in_workbook_receipt_corroborates_the_one_signed_deduction(self):
         charges = ('Charges', IDENTITY + CHARGES)
