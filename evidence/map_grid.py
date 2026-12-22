@@ -101,8 +101,7 @@ def _heading(cells):
             return 'receipt', fields
     elif {'service', 'amount'} <= fields.keys() <= _ITEM:
         name = _NAME(cells[fields['amount']])
-        if (name == 'value' and not {'invoice', 'currency', 'line_id'} <= fields.keys()
-                and _NAME(cells[fields['service']]) not in ('item','service','description')):
+        if name == 'value' and not {'invoice', 'currency', 'line_id'} <= fields.keys():
             return None
         if name not in ('paymentamount', 'receiptamount', 'appliedamount'):
             return 'item', fields
@@ -255,6 +254,9 @@ class _Grid:
                      ' · '.join(f'{self.names[i]} {v}' for i, v in cells.items() if i != fields['amount']), target)
             return True
         label = values['service']
+        if _NAME(self.names[fields['amount']])=='value' and re.search(
+                r'\b(?:hours?|bytes?|tokens?|units?|seats?|licenses?|requests?|calls?)\b$', label, re.I):
+            return False
         role = _field(label)
         ref = values.get('line_id', '')
         if role in _SCOPE or role in ('note', 'status'):

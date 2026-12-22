@@ -175,10 +175,10 @@ class DocumentMapping(unittest.TestCase):
             self.assertEqual(start(raw+bad)['stage'],'hold')
 
     def test_charge_headings_and_context(self):
-        raw = b'Blue River\nInvoice number: Z-21\nCurrency: EUR\nDescription   Line cost\nGPU hours  25.00\nInvoice total: 25.00\nAmount due: 25.00\n'
+        raw = b'Blue River Ltd\nInvoice number: Z-21\nCurrency: EUR\nDescription   Line cost\nGPU hours  25.00\nInvoice total: 25.00\nAmount due: 25.00\n'
         m=start(raw)
         self.assertEqual(step(raw,m,[m['first'],m['last']])['total'],'25')
-        for bad in (raw.replace(b'Blue River',b'Under Investigation'),raw.replace(b'Line cost',b'Quantity')):
+        for bad in (raw.replace(b'Blue River Ltd',b'Under Investigation'),raw.replace(b'Line cost',b'Quantity')):
             if 'mapOffer' in read(bad):
                 self.assertEqual(start(bad)['stage'],'hold')
 
@@ -191,3 +191,15 @@ class DocumentMapping(unittest.TestCase):
                     m=start(raw+suffix)
                     self.assertEqual(m['stage'],'decimal')
                     self.assertEqual(m['options'],['KWD 1.200','KWD 1,200.000'])
+
+    def test_captions_and_counts_cannot_override_currency_or_cost(self):
+        raw=example('may.csv')
+        for heading in (b'No Money Owed', b'No Remittance Required', b'All Prices In Euros',
+                        b'Canadian Dollars', b'In Hundreds', b'In Pence'):
+            bill=heading+b'\n'+raw
+            if 'mapOffer' in read(bill):
+                self.assertEqual(start(bill)['stage'],'hold')
+        for description in (b'Number of seats',b'Token count',b'GPU hours'):
+            bill=raw.replace(b'Activity,Billed value',b'Item,Value').replace(b'Chat inference',description)
+            if 'mapOffer' in read(bill):
+                self.assertEqual(start(bill)['stage'],'hold')

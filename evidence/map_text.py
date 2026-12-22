@@ -47,7 +47,7 @@ _HEADER = re.compile(
     r'(?:product */ *service|description|activity|service(?: description)?|product|details?|'
     r'item(?: description)?|charge description|workload|particulars|resource|offering)'
     r'(?: +| *[|\t] *)(?P<header>(?:(?:line|billed|extended|net|invoiced|service|actual) )?'
-    r'(?:amount|charge|cost|total)|value|billed value|amount billed|charge amount|billed)'
+    r'(?:amount|charge|cost|total)|billed value|amount billed|charge amount|billed)'
     r'(?: +\(?(?P<currency>[a-z]{3})\)?)?', re.I)
 _ITEMS = re.compile(
     r'(?:(?:line |billable |invoiced )?items|services|service detail[s]?|itemized charges|'
@@ -225,7 +225,7 @@ class _Statement:
             item_area = self.section == 'items' or (not self.section and explicit)
             ambiguous = plain in ('seats', 'licenses', 'calls') and 'header' not in self.recorded
             if item_area and not ambiguous and _service(label, self.scope.get('currency'),
-                    priced=bool(re.search(r'amount|cost|charge|billed',self.scope.get('header','')))):
+                    priced=bool(re.search(r'amount|cost|charge|billed',self.scope.get('amount_heading','')))):
                 role = 'item'
                 if numbered:
                     ref = numbered[1]
@@ -255,6 +255,7 @@ class _Statement:
             self.emit('header' if 'header' not in self.recorded else 'context',
                       index + header.start('header'), header['header'], line)
             self.recorded.add('header')
+            self.scope['amount_heading'] = header['header'].casefold()
             if code := header['currency']:
                 self.units.add(code)
                 if 'currency' not in self.recorded:
@@ -294,8 +295,12 @@ class _Statement:
         else:
             # A leading company-like title is only context. Never assign a
             # provider, issuer or other ownership based on capital letters.
-            if not (not self.rows and self.next_title and map_terms.company_caption(line)
-                    and not _UNSAFE.search(line)):
+            if not (not self.rows and self.next_title and not _UNSAFE.search(line)
+                    and (map_terms.company_caption(line) or (self.title_next and len(line.split()) >= 2
+                         and all(word[0].isupper() for word in line.split())
+                         and not re.search(r'prices?|figures?|hundreds?|pence|pennies|money|owed|'
+                                           r'dollars?|euros?|binding|projection|remittance',line,re.I)
+                         and text_review._identity('issuer', line) and not any(c.isdigit() for c in line)))):
                 self.emit('unknown', index, line)
                 if any(kind == 'dispute' for kind, _ in text_notices.signals(line)):
                     # Preserve a warning on an unsupported line without
@@ -309,7 +314,8 @@ class _Statement:
         fragment = next(parts, None)
         while fragment:
             after = next(parts, None)
-            self.next_title = after and (_TITLE.fullmatch(after.text.strip()) or
+            self.title_next = after and _TITLE.fullmatch(after.text.strip())
+            self.next_title = after and (self.title_next or
                                           _METADATA[0].fullmatch(after.text.strip()))
             line = fragment.text
             require(len(line) <= tables.MAX_LENGTH and not tables.CONTROL.search(line), tables.SIZE)

@@ -43,6 +43,8 @@ function story(m,v) {
 
 function effect(m,i) {
   const [role,loc] = m.rows[i];
+  if (role==="header" && !m.selected && m.rows[i][2].toLowerCase()==="value")
+    return "Possible cost column · "+loc+" — Check that these values are costs, not quantities.";
   const selected = m.selected?.includes(i);
   const payment = m.beforePayment ? "Reduces the balance from " + m.beforePayment + " to " +
     m.money[firstOf(m,"due","closing")] + ". This isn’t a saving." : "Only a linked payment reduces the balance.";

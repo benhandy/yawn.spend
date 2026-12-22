@@ -18,6 +18,8 @@ _UNSAFE = re.compile(r'possible|offset|surcharge|unallocated|unapplied|withhold|
 
 def qualified(label):
     text = meanings.service_text(label)
+    if re.search(r'\b(?:counts?|number of|quantity|qty|consumed|used|units?|minutes?)\b',text):
+        return True
     return bool(_UNSAFE.search(charges.key(text)) or re.search(
         r'liabilit|withoutcharge|uncharged|unbilled|unpaid|pending|cancel|reversal|'
         r'disallow|disput|noncharge|nonbill|void|freeofcharge|overcharg|'
@@ -53,7 +55,9 @@ def identifier(role, value):
 def company_caption(text):
     """An unnumbered first-line caption can supply context, never ownership."""
     from .text_review import _identity
-    return (2 <= len(text.split()) <= 6 and all(w.isalpha() and w.istitle() for w in text.split())
+    return (re.fullmatch(r'(?:[A-Z][a-z]+ ){1,4}(?:Ltd|LLC|Inc|Corp|PLC|Limited|Corporation)', text)
+            and not re.search(r'\b(?:figures?|projection|binding|prices?|euros?|dollars?|pounds?|pay|paid|owed|in|no|'
+                              r'hundreds?|pence|pennies|cents?|remittance|unpaid|money|due)\b',text,re.I)
             and _identity('issuer', text) and not qualified(text)
             and not re.search(r'payment|balance|subject|fee|receipt|withhold|suspend|refund|currency|unit|value|amount|scale|quantity|cost|rate|'
                               r'void|unpaid|credit|tax|status|archive|protest|legal|hold|'
