@@ -6,7 +6,7 @@
     <p class="label">{{ business }} · Import held</p>
     <h1>{% if case.groups %}How many charges?{% else %}One charge or two?{% endif %}</h1>
     <p class="lead" role="alert">{{ job.message }}</p>
-    <p>Saved periods are unchanged. Matching amounts cannot tell you how many charges were billed.</p>
+    <p>Saved periods are unchanged. Keep this bill on hold until the ledger confirms the count.</p>
     {% include "request.html" %}
     <div class="actions"><a href="/">Leave unresolved →</a></div>
     <p class="note">Waiting for records? Reopen this check from Recent imports before {{ expires|date:"d M, H:i:s" }} UTC. After that, upload the original file again, then check the replacement here.</p>

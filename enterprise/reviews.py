@@ -24,7 +24,10 @@ def show(request, member, pk=None, *, error="", status=200):
     data = [row.data for row in selected]
     context = _context(member, history)
     owner = context["owner"]
+    imports = jobs.recent(member) if owner else []
     context.update(
+        source_checks=[item for item in imports if item.repairable],
+        comparison_days=(history[0].end - history[0].start).days + 1 if history else None,
         export_blocked=not governance.may_export(member),
         review_due=owner and member.workspace.review_due and member.workspace.review_due <= timezone.now().date(),
         investigations=followup.records(history),
@@ -35,7 +38,7 @@ def show(request, member, pk=None, *, error="", status=200):
         error=error, brief_url=(f"/period/{pk}/brief/" if pk else
                                 f"/brief/?revisions={_revision_ids(selected)}"),
         token=_issue(request, member, "preview", str(uuid4())) if owner else "",
-        imports=jobs.recent(member) if owner else [],
+        imports=imports,
     )
     ops.audit(member, "review.read")
     return render(request, "workspace.html", context, status=status)

@@ -40,10 +40,6 @@ def main():
         else:
             folder = "cycles" if mode == "responsive" else mode
             panel = json.loads((root / f"evaluation/{folder}/panel.json").read_text())
-            if folder == "cycles":
-                # The scorer has already verified the archive. Remove the withheld
-                # clean export before either journey can open it.
-                (root / "evaluation/cycles/opal-2.csv").unlink()
         if mode == "duplicates":
             panel = [{"id": b["id"], "name": b["id"].title() + " Studio"} for b in panel["cases"]]
         fixtures.provision([(b["id"], b["name"]) for b in panel])

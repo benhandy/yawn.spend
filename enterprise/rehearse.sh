@@ -29,6 +29,10 @@ if [ "${1:-}" = responsive ] || [ "${1:-}" = cycles ] || [ "${1:-}" = duplicates
   else
     python -m unittest "evaluation.$1.test_answers"
   fi
+  if [ "$1" = cycles ] || [ "$1" = responsive ]; then
+    # Only in the verified temporary archive. Withhold the clean file from both journeys.
+    rm -- "$source_dir/evaluation/cycles/opal-2.csv"
+  fi
   python -m enterprise worker &
   worker=$!
   python -m enterprise.cycles "$1"

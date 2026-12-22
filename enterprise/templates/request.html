@@ -13,8 +13,8 @@
         <li>Rows {{ case.first }} and {{ case.second }} · {{ case.day }} · {{ case.provider }} · {{ case.currency }} {{ case.amount }} each</li>
       {% endif %}
     </ul>
-    <p>How many distinct postings do the original references confirm for each group? If uncertain, flag the group. Keep identifiers in the ledger.</p>
-    <p>Please regenerate the full export with one line per confirmed group, combining separate charges in that group. Preserve every other charge and include the source’s printed Total.</p>
+    <p>How many distinct postings do the original references confirm{% if case.groups %} for each group{% endif %}? Flag any uncertainty. Keep identifiers in the ledger.</p>
+    <p>Please regenerate the full export.{% if case.groups %} Use one line per confirmed group, combining separate charges in that group.{% else %} List a repeated posting once. If both charges are genuine, combine them on one line.{% endif %} Preserve every other charge and include the source’s printed Total.</p>
     {% else %}
     <p>{{ job.message }}</p>
     {% if missing_day %}

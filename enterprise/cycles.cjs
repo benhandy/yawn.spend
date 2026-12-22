@@ -27,13 +27,14 @@ async function sourceReply(p,r,b) {
   await inspect(p,'request');
   await p.click('main a[href="/"]');
   assert.equal(await p.innerText('.drivers tfoot td'),money(b.before));
+  assert.equal(await r.locator('.source-return').count(),0);
+  await inspect(p,'resume');
   const {respond} = require('./source_reply.cjs');
   assert.throws(()=>respond(request.replace('Rows 13','Rows 12')));
   assert.throws(()=>respond(request.replace('70.00','71.00')));
   const reply = respond(request);
   assert.equal(reply.count,1);
-  await p.click('.recent summary');
-  await p.getByRole('link',{name:/Review hold/}).click();
+  await p.getByRole('link',{name:/Resume CSV check/}).click();
   assert.equal(p.url(),held);
   assert.equal(await p.innerText('#source-request'),request);
   assert.equal(await p.inputValue('[name=decision]'),'');
@@ -78,6 +79,7 @@ async function cycle(browser,b) {
     assert.equal(await p.locator('[name=scope]').count(),1);
   }
   await save(p);
+  if(b.id==='opal') assert.equal(await p.locator('.source-return').count(),0);
   await r.reload();
   const delta = b.after-b.before;
   assert.deepEqual(await r.locator('.drivers tfoot td').allInnerTexts(),

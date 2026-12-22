@@ -31,6 +31,18 @@ class Correction(Rehearsal):
         jobs.work_once()
         return jobs.lookup(self.member, child.pk)
 
+    def test_resume_is_current_scoped_and_temporary(self):
+        page = self.client.get("/")
+        self.assertContains(page, "USD · 3 complete days")
+        self.assertContains(page, "Resume CSV check")
+        self.assertContains(self.client.get(self.url), "What to ask billing")
+        self.assertNotContains(self.signed_in(self.owner("Other")).get("/"), "Resume CSV check")
+        item = jobs.recent(self.member)[0]
+        self.assertIn("payload", item.get_deferred_fields())
+        self.assertTrue(item.repairable)
+        jobs.accept(self.member, self.attempt("single", raw("corrected")).pk)
+        self.assertNotContains(self.client.get("/"), "Resume CSV check")
+
     def test_decisions_cannot_override_checked_data(self):
         self.assertContains(self.client.get(self.url), "One charge or two?")
         held = jobs.lookup(self.member, self.source.pk)

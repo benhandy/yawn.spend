@@ -10,8 +10,19 @@
   {% if recurring or history|length < 2 %}
     <h2>{% if recurring and history %}Add or correct a period{% elif history %}Compare another period{% else %}Choose a billing export{% endif %}</h2>
   {% endif %}
-  {% if history %}
-    <p>{% if recurring or history|length < 2 %}Choose an earlier or later period of the same length and currency with no overlapping dates. {% endif %}To correct an export, use the exact dates of the saved period.</p>
+  {% if source_checks %}
+    <aside class="source-return" aria-label="Matching charges">
+      <strong>Heard back from billing?</strong>
+      <p>Open the original check to keep your decision with the replacement.</p>
+      {% for item in source_checks %}
+        <a href="/imports/{{ item.pk }}/">Resume {{ item.extension|upper }} check · {{ item.created|date:"H:i:s" }} UTC →</a>
+      {% endfor %}
+    </aside>
+  {% endif %}
+  {% if recurring and history %}
+    <p>For a new comparison, use <strong>{{ history.0.data.currency }} · {{ comparison_days }} complete day{{ comparison_days|pluralize }}</strong> with the same accounts and no overlap. For a correction, match the saved dates exactly.</p>
+  {% elif history %}
+    <p>{% if history|length < 2 %}Choose an earlier or later period of the same length and currency with no overlapping dates. {% endif %}To correct an export, use the exact dates of the saved period.</p>
   {% endif %}
   <label for="file">Billing export</label>
   <input id="file" type="file" name="file" required accept=".csv,.xlsx" aria-describedby="limits">
