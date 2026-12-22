@@ -1,4 +1,4 @@
-<form action="/preview/" method="post" enctype="multipart/form-data">
+<form id="upload" action="/preview/" method="post" enctype="multipart/form-data">
   {% csrf_token %}
   <input type="hidden" name="token" value="{{ token }}">
   {% if history|length < 2 %}

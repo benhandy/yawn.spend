@@ -10,8 +10,8 @@
   </thead>
   <tbody>
     {% for driver in result.drivers %}
-      <tr>
-        <th scope="row">{{ driver.provider }}</th>
+      <tr{% if driver.before == "Absent" or driver.after == "Absent" %} class="absent"{% endif %}>
+        <th scope="row">{% if brief_url %}<span class="number">{{ forloop.counter }}.</span> {% endif %}{{ driver.provider }}</th>
         {% if periods|length == 2 %}<td>{{ driver.before }}</td>{% endif %}
         <td>{{ driver.after }}</td>
         {% if periods|length == 2 %}<td>{{ driver.change }}</td>{% endif %}
@@ -27,5 +27,5 @@
   </tfoot>
 </table>
 {% if periods|length == 2 %}
-  <p class="note">“Absent” means no matching record. It does not establish zero spend.</p>
+  <p class="note absence">“Absent” means no matching record. It does not establish zero spend.</p>
 {% endif %}

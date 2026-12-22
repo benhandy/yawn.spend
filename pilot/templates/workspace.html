@@ -7,13 +7,18 @@
         <h1>{{ result.finding }}</h1>
         <p class="lead">{{ result.next_step }}</p>
         <div class="actions">
-          <a class="primary" href="{{ brief_url }}" download>Download brief <span aria-hidden="true">↓</span></a>
+          {% if owner and history|length == 1 %}
+            <a class="primary" href="#upload">Compare periods <span aria-hidden="true">↓</span></a>
+            <a href="{{ brief_url }}" download>Download brief</a>
+          {% else %}
+            <a class="primary" href="{{ brief_url }}" download>Download brief <span aria-hidden="true">↓</span></a>
+          {% endif %}
           <a href="#evidence">Trace the figures</a>
         </div>
       {% elif owner %}
         <h1>Start with one bill.</h1>
         <p class="lead">See which providers account for the most spend. Save the first period, then add a second to see what changed.</p>
-        <p class="note">Preview before saving. Only the checked fields and source row references stay on this machine until you replace or delete them. The original file stays with you.</p>
+        <p class="note">Preview before saving. The pilot keeps only the fields you save and their row references until you replace or delete them.</p>
       {% else %}
         <h1>No saved periods yet.</h1>
         <p class="lead">Ask your workspace owner to save the first export. Then return here to review charges and download a brief.</p>
@@ -26,6 +31,7 @@
           {% include "status.html" %}
         {% endfor %}
         {% include "drivers.html" %}
+        <p class="note">The brief uses provider numbers to keep aliases private.</p>
         {% if periods|length == 1 %}
           <p class="note">One period cannot show what changed.{% if history|length == 2 %} <a href="/">Compare both periods</a>{% endif %}</p>
         {% endif %}

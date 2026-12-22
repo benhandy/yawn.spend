@@ -189,3 +189,6 @@ table + .note { margin-top: 10px }
 @media (max-width: 365px) {
   table, .source, thead { font-size: 13px }
 }
+#upload, #evidence { scroll-margin-top: 24px }
+.number { font-size: .88em; color: var(--muted) }
+.drivers:not(:has(.absent)) + .absence { display: none }

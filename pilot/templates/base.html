@@ -23,7 +23,11 @@
   </header>
   <main id="main">
     {% for message in messages %}<p role="status" class="notice">{{ message }}</p>{% endfor %}
-    {% if error %}<p role="alert" class="notice">{{ error }}</p>{% endif %}
+    {% if error %}
+      <p role="alert" class="notice"><strong>Request held.</strong> {{ error }}
+        {% if history %}The saved review is shown below. <a href="#upload">Try another export</a>{% endif %}
+      </p>
+    {% endif %}
     {% block content %}{% endblock %}
   </main>
   <footer>
