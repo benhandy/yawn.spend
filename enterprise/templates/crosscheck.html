@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block title %}Cross-check the brief{% endblock %}
+{% block content %}
+<div class="spread">
+  <div>
+    <p class="label">{{ business }} · {{ periods.0.currency }}</p>
+    <h1>{% if matched %}Figures match.{% else %}Cross-check the brief.{% endif %}</h1>
+    {% if matched %}
+      <p class="lead">{{ matched.finding }}</p>
+      <p>{{ answer.provider }} · Row {{ answer.earlier }} in the earlier export and row {{ answer.later }} in the later export both cite this provider.</p>
+      <p>{{ matched.next_step }}</p>
+      <p class="note">The change uses all charges for this provider. Matching rows cannot establish cause or savings. No sign-off was recorded.</p>
+    {% elif leaders %}
+      <p class="lead">Which provider contributed most to the rise or fall? Check your own totals against the saved exports.</p>
+      <p>Use all charges for that provider. Cite one example row from each export. Either leader counts in a tie.</p>
+      <a href="#evidence">Inspect source rows ↓</a>
+    {% else %}
+      <p class="lead">Review this pair manually. A two-sided check needs a nonzero overall change and a leading provider in both exports.</p>
+      <p>Absence from one file cannot confirm zero activity.</p>
+    {% endif %}
+    <div class="actions">
+      {% if matched %}<a class="primary" href="/brief/?revisions={{ pair.0.pk }},{{ pair.1.pk }}">Download brief ↓</a>{% endif %}
+      <a href="/?earlier={{ pair.0.pk }}&amp;later={{ pair.1.pk }}">Back to comparison</a>
+    </div>
+  </div>
+  <div class="sheet">
+    {% for r in pair %}
+      <p class="label">{% if forloop.first %}Earlier{% else %}Later{% endif %} · Rev {{ r.version }}</p>
+      <p class="dates">{{ r.data.start }} to {{ r.data.end }} · {{ r.data.currency }} {{ r.data.total }}</p>
+      {% include "status.html" with p=r.data %}
+    {% endfor %}
+    {% if leaders and not matched %}
+      <form method="post" autocomplete="off">
+        {% csrf_token %}
+        <label>Leading provider<select name="provider" required>
+          <option value="">Choose a provider</option>
+          {% for name in names %}<option {% if answer.provider == name %}selected{% endif %}>{{ name }}</option>{% endfor %}
+        </select></label>
+        <label>Provider change in {{ periods.0.currency }} (later minus earlier)
+          <input name="amount" maxlength="38" required value="{{ answer.amount }}">
+        </label>
+        <div class="pair">
+          <label>Earlier row<input name="earlier" inputmode="numeric" required maxlength="5" value="{{ answer.earlier }}"></label>
+          <label>Later row<input name="later" inputmode="numeric" required maxlength="5" value="{{ answer.later }}"></label>
+        </div>
+        <div class="actions"><button class="primary">Check figures →</button></div>
+        <p class="note">Your answers are checked once and discarded. This does not approve or change a bill.</p>
+      </form>
+    {% endif %}
+  </div>
+</div>
+{% include "evidence.html" %}
+{% endblock %}
