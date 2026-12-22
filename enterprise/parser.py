@@ -48,6 +48,9 @@ def parse(raw, extension):
         result = json.loads(output)
     except ValueError:
         raise RuntimeError("Unreadable parser response") from None
+    if "repeat" in result:
+        from .duplicates import Repeated
+        raise Repeated(result["repeat"])
     if "hold" in result:
         raise finance.Hold(result["hold"])
     return result["data"]

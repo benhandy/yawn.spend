@@ -32,11 +32,16 @@ def main():
         retention.check()
         if fixtures.User.objects.exists():
             raise SystemExit("Expected a fresh cluster.")
-        panel = json.loads((root / "evaluation/cycles/panel.json").read_text())
+        mode = sys.argv[1] if len(sys.argv) > 1 else "cycles"
+        if mode not in ("cycles", "duplicates"):
+            raise SystemExit("Unknown panel")
+        panel = json.loads((root / f"evaluation/{mode}/panel.json").read_text())
+        if mode == "duplicates":
+            panel = [{"id": b["id"], "name": b["id"].title() + " Studio"} for b in panel["cases"]]
         fixtures.provision([(b["id"], b["name"]) for b in panel])
         threading.Thread(target=server.serve_forever, daemon=True).start()
         try:
-            subprocess.run(["node", "enterprise/cycles.cjs", str(server.server_port)], check=True)
+            subprocess.run(["node", f"enterprise/{mode}.cjs", str(server.server_port)], check=True)
         finally:
             server.shutdown()
         if server.failed:

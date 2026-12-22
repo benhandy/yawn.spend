@@ -28,8 +28,8 @@ def run():
             os.environ.get("YAWN_DISPOSABLE") == str(settings.ROOT)
             and not Workspace.objects.exists() and not User.objects.exists(),
             "An empty disposable rehearsal checkout is required")
-    provision()
-    a, b = Membership.objects.filter(role="owner").order_by("pk")
+    provision((("aster", "Aster Studio"), ("birch", "Birch Works"), ("pine", "Pine Studio")))
+    a, b, c = Membership.objects.filter(role="owner").order_by("pk")
     reader = Membership.objects.get(workspace=b.workspace, role="reviewer")
     files = settings.ROOT / "examples/pilot"
 
@@ -41,6 +41,14 @@ def run():
     for owner, name in ((a, "aster"), (b, "birch")):
         for i, ext in enumerate(("csv", "xlsx")):
             import_file(owner, i, (files / f"{name}.{ext}").read_bytes(), ext)
+    decision_files = settings.ROOT / "evaluation/duplicates"
+    import_file(c, 0, (decision_files / "baseline.csv").read_bytes(), "csv")
+    original = jobs.enqueue(c, 1, (decision_files / "ambiguous.csv").read_bytes(), "csv")
+    require(jobs.work_once(), "Missing held source")
+    replacement = jobs.enqueue(c, 1, (decision_files / "consolidated.csv").read_bytes(), "csv",
+                               repair=(original.pk, "separate"))
+    require(jobs.work_once(), "Missing replacement")
+    jobs.accept(c, replacement.pk)
     old = store.history(b)[0]
     prior = snapshot()
     raw = (files / "birch.csv").read_text()
@@ -49,10 +57,13 @@ def run():
     expected = import_file(b, 2, corrected.encode(), "csv")
     require(expected.version == 2, "Correction not applied")
 
-    def brief():
-        pair = store.history(b)[::-1]
+    def brief(owner=b):
+        pair = store.history(owner)[::-1]
         return render_brief(pair, finance.review(*(r.data for r in pair)))
 
+    source_text = brief(c)
+    require("two separate charges combined" in source_text and "USD +4.50" in source_text,
+            "Source decision control failed")
     text = brief()
     require("241.00" in text and "-31.00" in text, "Independent EUR control failed")
     # Deliberately snapshot with transient records present.
@@ -73,6 +84,7 @@ def run():
         require(not any(user.has_usable_password() for user in User.objects.all()),
                 "Recovered local passwords are usable")
         require(not jobs.recent(a), "Queued import returned")
+        require(brief(c) == source_text and not jobs.recent(c), "Decision or transient state mismatch")
         require(brief() == text, "Corrected review is not byte-identical")
         require(store.get(b, expected.pk).version == 2, "Wrong revision after recovery")
         require(Audit.objects.filter(workspace=a.workspace, action="Billing data deleted").exists(),
@@ -110,7 +122,7 @@ def run():
         pg(socket, "pg_ctl", "-D", source, "-l", os.devnull, "-o",
            f"-k {socket} -h '' -p 5432 -c log_min_error_statement=panic -c log_min_messages=panic",
            "-w", "start")
-    require(brief() == text and not store.history(a), "Source changed during recovery")
+    require(brief(c) == source_text and brief() == text and not store.history(a), "Source changed during recovery")
     require(Invitation.objects.exists() and User.objects.filter(is_active=True).exists(),
             "Source access changed during rehearsal")
     # A transport error must stop before a restore is attempted.
@@ -122,6 +134,7 @@ def run():
         print("PASS · incomplete archive rejected before PostgreSQL restore")
     else:
         raise RuntimeError("Incomplete archive accepted")
+    print("PASS · source decision and brief preserved byte for byte without temporary jobs")
     print("PASS · two isolated restores, correction preserved, deletion replayed once, "
           "access reset and source unchanged")
 

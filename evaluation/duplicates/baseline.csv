@@ -1,0 +1,5 @@
+date,provider,amount,currency
+2025-01-01,Bay,10.00,USD
+2025-01-02,Pine,20.00,USD
+2025-01-03,Bay,10.00,USD
+,Total,40.00,USD

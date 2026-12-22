@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}Check matching charges{% endblock %}
+{% block content %}
+<div class="spread" id="import-result">
+  <div>
+    <p class="label">{{ business }} · Import held</p>
+    <h1>One charge or two?</h1>
+    <p class="lead" role="alert">{{ job.message }}</p>
+    <p>Compare the posting references in the original ledger. Matching dates and amounts alone cannot settle this.</p>
+    <p><strong>One posting repeated?</strong> Request a corrected export that lists it once.</p>
+    <p><strong>Two separate charges?</strong> Request a fresh export with both charges combined into one daily amount for this provider.</p>
+    <div class="actions"><a href="/">Leave unresolved →</a></div>
+    <p class="note">No records to check? Keep the hold. Saved periods are unchanged. Reopen this check from Recent imports within 15 minutes of the original upload.</p>
+  </div>
+  <div class="sheet">
+    <p class="label">{{ case.format }} · Rows {{ case.first }} and {{ case.second }} · {{ case.day }}</p>
+    <h2>{{ case.provider }} · {{ case.currency }} {{ case.amount }} each</h2>
+    {% if paused %}<p>Imports paused. Check with the local operator.</p>{% else %}
+    <p>Use the new export’s printed Total. Keep every other charge unchanged. Never edit a total to make it match.</p>
+    <form id="repair" action="/preview/" method="post" enctype="multipart/form-data">
+      {% csrf_token %}
+      <input type="hidden" name="token" value="{{ token }}">
+      <label>What do the original records show?
+        <select name="decision" required>
+          <option value="">Choose after checking</option>
+          <option value="single">One posting repeated</option>
+          <option value="separate">Two separate charges</option>
+        </select>
+      </label>
+      <label>Fresh export with printed Total
+        <input type="file" name="file" accept=".csv,.xlsx" required>
+      </label>
+      <p class="note">Fictional data only · Up to 1 MB · Keep posting references out of the file.</p>
+      <label class="check"><input type="checkbox" name="confirmed" value="yes" required>
+        <span>I checked the original posting references. Include my decision in the saved review and brief.</span></label>
+      <div class="actions"><button class="primary">Check new export →</button></div>
+    </form>
+    <p class="note">Preview before saving. The local check compares charges and arithmetic. It cannot verify posting identities.</p>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

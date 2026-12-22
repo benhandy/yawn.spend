@@ -1,6 +1,7 @@
 """Private intake. Browser forms hold signed references, never billing projections."""
 from pathlib import Path
 import secrets
+from uuid import uuid4
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import redirect, render
@@ -27,15 +28,26 @@ def changed(request, member):
 @require_POST
 def preview(request):
     member = _owner(request)
+    parent = None
     try:
         generation, request_id = _read(request, member, "preview")
+        repair = None
+        if isinstance(request_id, list):
+            request_id, parent = request_id
+            if request.POST.getlist("confirmed") != ["yes"] or len(request.POST.getlist("decision")) != 1:
+                raise finance.Hold("Confirm the source records before checking a replacement.")
+            repair = parent, request.POST["decision"]
         file = request.FILES.get("file")
-        if not file:
+        if not file or len(request.FILES.getlist("file")) != 1:
             raise finance.Hold("Choose one billing export to preview.")
         job = jobs.enqueue(member, generation, file.read(), Path(file.name).suffix[1:].lower(),
-                           request_id=request_id)
+                           request_id=request_id, repair=repair)
     except finance.Hold as error:
         ops.observe("preview_rejected")
+        if parent:
+            context = _context(member, [])
+            context.update(error=str(error), parent=parent)
+            return render(request, "retry.html", context, status=503 if str(error) == jobs.PAUSED else 422)
         return reviews.show(request, member, error=str(error),
                             status=503 if str(error) == jobs.PAUSED else 422)
     except store.Conflict:
@@ -58,6 +70,15 @@ def status(request, pk):
                 context["superseded"] = True
         if ops.paused() and job.state in jobs.ACTIVE:
             return reviews.show(request, member, error=jobs.PAUSED, status=503)
+        if job.state in ("held", "failed") and job.source_job:
+            context["retry"] = (job.generation == member.workspace.generation
+                                and jobs.retry_case(member, job))
+        if job.state == "held":
+            case = jobs.repeat_case(job, member.workspace.generation)
+            if case:
+                context.update(case=case, paused=ops.paused(),
+                               token=_issue(request, member, "preview", [str(uuid4()), str(pk)]))
+                return render(request, "repeat.html", context)
         if job.state == "ready":
             data = jobs.result(member, pk)
             history = store.history(member)

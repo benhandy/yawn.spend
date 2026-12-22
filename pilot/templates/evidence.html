@@ -1,6 +1,12 @@
 <section id="evidence">
   <h2>Source evidence</h2>
   {% for p in periods %}
+    {% if p.resolution %}
+      <p class="note"><strong>{{ p.start }} · Owner’s source check</strong><br>
+        Earlier {{ p.resolution.format }} rows {{ p.resolution.first }} and {{ p.resolution.second }} matched.
+        {% if p.resolution.choice == "single" %}The owner reported one posting repeated in the export.{% else %}The owner reported two separate charges combined at source.{% endif %}
+        See {{ p.format }} row {{ p.resolution.row }} below. Posting identities were not independently verified.</p>
+    {% endif %}
     <details>
       <summary>
         {{ p.start }}{% if p.end != p.start %} to {{ p.end }}{% endif %} · {{ p.format }} · {{ p.rows|length }} charge{{ p.rows|length|pluralize }}

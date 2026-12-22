@@ -70,6 +70,9 @@ class ImportJob(models.Model):
     message = models.TextField(blank=True)
     payload = models.BinaryField()
     revision_id = models.PositiveBigIntegerField(null=True)
+    # The earlier attempt can expire independently. Always resolve under the active seat.
+    source_job = models.UUIDField(null=True)
+    source_choice = models.CharField(max_length=8, null=True)
 
     class Meta:
         indexes = [models.Index(fields=["workspace", "created"], name="job_history")]
