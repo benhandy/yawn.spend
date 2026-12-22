@@ -1,0 +1,28 @@
+<section class="source-note" aria-labelledby="request-heading">
+  <p class="label">Unsent · Fictional data only</p>
+  <h2 id="request-heading">What to ask billing</h2>
+  <div id="source-request">
+    {% if case %}
+    <p>Please check the original ledger for these {{ case.format }} lines.</p>
+    <ul>
+      {% if case.groups %}
+        {% for group in case.groups %}
+        <li>Rows {{ group.numbers|join:", " }} · {{ group.day }} · {{ group.provider }} · {{ case.currency }} {{ group.amount }} each</li>
+        {% endfor %}
+      {% else %}
+        <li>Rows {{ case.first }} and {{ case.second }} · {{ case.day }} · {{ case.provider }} · {{ case.currency }} {{ case.amount }} each</li>
+      {% endif %}
+    </ul>
+    <p>How many distinct postings do the original references confirm{% if case.groups %} for each group{% endif %}? Flag any uncertainty. Keep identifiers in the ledger.</p>
+    <p>Please regenerate the full export.{% if case.groups %} Use one line per confirmed group, combining separate charges in that group.{% else %} List a repeated posting once. If both charges are genuine, combine them on one line.{% endif %} Preserve every other charge and include the source’s printed Total.</p>
+    {% else %}
+    <p>{{ job.message }}</p>
+    {% if missing_day %}
+    <p>Please regenerate the entire period from the ledger, including the missing day. Only report zero if the source confirms it.</p>
+    {% else %}
+    <p>Please reconcile the individual charges against the statement and regenerate the full export with its printed Total. Leave the mismatch open if it cannot be explained.</p>
+    {% endif %}
+    {% endif %}
+  </div>
+  <p class="note">No message sent. Keep this draft inside the local rehearsal.</p>
+</section>

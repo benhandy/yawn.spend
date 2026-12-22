@@ -20,3 +20,12 @@ select:focus-visible {outline:3px solid;outline-offset:3px}
 #reviews form {padding:16px 0}
 a[href="#followups"] {display:inline-flex;min-height:44px;align-items:center}
 .actions a, .actions button {display:inline-flex;align-items:center;gap:6px;min-height:44px}
+.source-note {margin:26px 0 18px;border-block:1px solid var(--line);padding:20px 0 6px;overflow-wrap:anywhere}
+.source-note h2 {font-size:24px;letter-spacing:-.04em;margin:8px 0 16px}
+#source-request {font-size:16px;line-height:1.45;font-variant-numeric:tabular-nums}
+#source-request ul {padding-left:1.3em}
+#source-request li {margin:6px 0}
+.sheet .source-note {border:0;padding:0;margin-top:0}
+.source-return {padding:16px 0;margin:20px 0;border-block:1px solid var(--line)}
+.source-return p {margin:6px 0}
+.source-return a {display:flex;align-items:center;min-height:44px;font-variant-numeric:tabular-nums}

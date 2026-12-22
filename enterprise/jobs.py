@@ -10,7 +10,7 @@ from cryptography.fernet import Fernet, InvalidToken
 from django.conf import settings
 from django.core.exceptions import PermissionDenied
 from django.db import OperationalError, close_old_connections, transaction
-from django.db.models import Case, When
+from django.db.models import Case, Q, When
 from django.utils import timezone
 from django.http import Http404
 
@@ -128,7 +128,13 @@ def lookup(member, pk):
 @transaction.atomic
 def recent(member):
     active_first = Case(When(state__in=ACTIVE, then=0), default=1)
-    return list(_scoped(member)[1].defer("payload").order_by(active_first, "-created")[:10])
+    workspace, mine = _scoped(member)
+    # A repairable hold has a sealed case. Do not load it into the workspace.
+    repairable = Case(When(state="held", generation=workspace.generation,
+                           source_choice__isnull=True, source_job__isnull=True,
+                           then=~Q(payload=b"")), default=False)
+    return list(mine.defer("payload").annotate(repairable=repairable)
+                .order_by(active_first, "-repairable", "-created")[:10])
 
 
 def repeat_case(job, generation):
