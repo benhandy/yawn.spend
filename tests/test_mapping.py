@@ -181,3 +181,13 @@ class DocumentMapping(unittest.TestCase):
         for bad in (raw.replace(b'Blue River',b'Under Investigation'),raw.replace(b'Line cost',b'Quantity')):
             if 'mapOffer' in read(bad):
                 self.assertEqual(start(bad)['stage'],'hold')
+
+    def test_foreign_receipts_cannot_resolve_local_decimal_ambiguity(self):
+        raw = example('scale.csv')
+        for n in (b'10.25',b'10,25'):
+            for suffix in (b'"Separate payment for invoice X-222: KWD '+n+b'"\n',
+                           b'Receipt ID,Invoice number,Payment applied\nR-1,X-222,"'+n+b'"\n'):
+                with self.subTest(suffix=suffix):
+                    m=start(raw+suffix)
+                    self.assertEqual(m['stage'],'decimal')
+                    self.assertEqual(m['options'],['KWD 1.200','KWD 1,200.000'])

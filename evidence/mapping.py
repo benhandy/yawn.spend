@@ -7,8 +7,8 @@ from .charges import Invalid, SUPPORTED
 from .ingest import check
 from .map_check import verify
 
-MONEY = {'item','total','subtotal','tax','credit','discount','opening','invoice_paid','paid','due','closing','receipt','separate'}
-VERSION = b'yawn.mapping.1\0'
+MONEY = {'item','total','subtotal','tax','credit','discount','opening','invoice_paid','paid','due','closing','receipt'}
+VERSION = b'yawn.mapping.2\0'
 
 
 def _source(raw):
@@ -26,11 +26,27 @@ def _source(raw):
 
 def _styles(rows, code):
     """Syntax only. No equations, rounding or totals may break a decimal tie."""
+    invoice = next(r[2] for r in rows if r[0]=='invoice')
+    # A payment for a different invoice cannot establish this bill's scale.
+    # Its number still has to be well-formed, but is never used or converted.
+    local = {}
+    for i,(role,_,value,_,ref) in enumerate(rows):
+        if role=='separate' or (role=='receipt' and ref!=invoice):
+            for style in ('dot','comma'):
+                try:
+                    if settlement._denominated(value,code,style)>0:
+                        break
+                except Invalid:
+                    continue
+            else:
+                return {}
+        elif role in MONEY:
+            local[i]=value
     reads = {}
     for style in ('dot', 'comma'):
         try:
             reads[style] = {i:settlement._denominated(value, code, style)
-                            for i,(role,_,value,_,_) in enumerate(rows) if role in MONEY}
+                            for i,value in local.items()}
         except Invalid:
             continue
     if len(reads) == 2 and reads['dot'] == reads['comma']:
