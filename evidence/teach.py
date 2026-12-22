@@ -596,7 +596,8 @@ class Statement:
                 match=re.fullmatch(r'(.+), +(lot|batch|visit) +([1-9][0-9]{0,5})',name,re.I)
                 if match and match[1] in names:
                     name=self.lots[source]=match[1]
-                require(grid._service(self.service_description(source, name), self.scope['currency']),_STOP)
+                require(grid._service(self.service_description(source, name), self.scope['currency']),
+                        f'{source}. Ask the issuer if this line is a current service, a payment or an adjustment.')
     def coverage(self):
         return [dict(role=self.covered[key],source=key,value=c.text) for key,c in self.cells.items()]
 

@@ -199,6 +199,55 @@ class InvoiceEvidenceRecovery(unittest.TestCase):
             self.assertEqual(out['due'], '65')
             self.assertEqual(out['normalized']['credit'], '5')
 
+    def test_scoped_digital_transfer_charge_does_not_admit_financial_transfers(self):
+        raw = BILL.replace(b'Model inference', b'Cross-region data transfer egress')
+        proposal = attach(raw)
+        out = request(raw, proposal, proof=REGISTER, match=proposal['mapping']['remittance']['token'])
+        self.assertEqual(out['due'], '75')
+        self.assertIn('Cross-region data transfer egress', str(out['mapping']['rows']))
+        for qualifier in (b'Bank transfer', b'Balance transfer', b'Prior data transfer',
+                          b'Data transfer in cents', b'Data transfer waived', b'Data transfer pending'):
+            alternate = BILL.replace(b'Model inference', qualifier)
+            with self.subTest(qualifier=qualifier):
+                out = attach(alternate)
+                self.assertFalse(out['ready'])
+                self.assertNotIn('remittance', out['mapping'])
+
+    def test_explicit_local_tax_credit_and_subtotal_descriptions_are_reviewable(self):
+        for original, replacement, change in (
+            (b'Tax on this invoice,5', b'Local tax charged,5', b''),
+            (b'Tax on this invoice,5', b'Promotional credit deducted,5', b'credit'),
+            (b'Tax on this invoice,5', b'Service items subtotal,100\nLocal tax charged,5', b''),
+        ):
+            raw = BILL.replace(original, replacement)
+            if change:
+                raw = raw.replace(b',105', b',95').replace(b',75', b',65')
+            entry = choose_row(raw)
+            while entry['mapping']['stage'] == 'progress':
+                q = entry['mapping']['question']
+                entry = request(raw, entry, move=[q['id'], 0])
+            proposed = request(raw, entry, proof=REGISTER)
+            out = request(raw, proposed, proof=REGISTER, match=proposed['mapping']['remittance']['token'])
+            self.assertEqual(out['due'], '65' if change else '75')
+
+    def test_signed_explicit_payment_is_corroborated_as_a_deduction(self):
+        for token in (b'-30', b'(30)'):
+            raw = BILL.replace(b'Payment applied,30', b'Payment applied,'+token)
+            with self.subTest(token=token):
+                proposal = attach(raw)
+                self.assertEqual(proposal['mapping']['remittance']['invoice']['amount'], token.decode())
+                out = request(raw, proposal, proof=REGISTER, match=proposal['mapping']['remittance']['token'])
+                self.assertEqual(out['due'], '75')
+                self.assertEqual(out['normalized']['payment'], '30')
+                self.assertIn(token.decode(), [row[2] for row in out['mapping']['rows'] if row[0]=='paid'])
+        for label in (b'Amount paid', b'Payment reversed', b'Financial transfer'):
+            raw = BILL.replace(b'Payment applied,30', label+b',-30')
+            with self.subTest(label=label):
+                preview = request(raw)
+                held = attach(raw) if preview.get('mapOffer') or preview.get('inspectOffer') else preview
+                self.assertFalse(held['ready'])
+                self.assertFalse(held['trust']['checkedBalance'])
+
     def test_proof_cannot_be_used_without_active_invoice_source(self):
         with self.assertRaises(ValueError):
             request(BILL, proof=REGISTER)

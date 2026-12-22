@@ -4,7 +4,7 @@ import csv
 import json
 import re
 
-from . import map_grid, map_text, settlement, tables
+from . import map_grid, map_text, remittance, settlement, tables
 from .charges import Invalid, SUPPORTED
 from .ingest import check
 from .map_check import verify
@@ -96,21 +96,21 @@ def _match_choice(request):
     return match
 
 
-def _payment_target(rows, payment, invoice, currency, style, receipt=None):
-    from .remittance import PaymentTarget
-
+def _payment_target(rows, payment, invoice, currency, style, receipt=None, applied=None):
     number, code, paid = rows[invoice], rows[currency], rows[payment]
-    return PaymentTarget(invoice=number[2], invoice_source=number[1], currency=code[2],
-                         currency_source=code[1], amount=paid[2], amount_source=paid[1], style=style,
+    return remittance.PaymentTarget(invoice=number[2], invoice_source=number[1], currency=code[2],
+                         currency_source=code[1], amount=paid[2] if applied is None else applied,
+                         amount_source=paid[1], style=style,
                          receipt=receipt.text if receipt else '', receipt_source=receipt.source if receipt else '')
 
 
 def _attach_receipt(model, rows, amounts, payment, target, attachment, choice, binding):
     """Supply one verified witness to the existing allocator. Never replace a printed payment."""
-    from . import remittance
+    from .ingest import display
 
     missing = 'Add a remittance that names this invoice and the amount applied to it.'
     evidence = dict(status='needed', detail=missing, invoice=target.view())
+    evidence['invoice']['amount'] = model['rows'][payment][2]
     if attachment is None:
         model['remittance'] = evidence
         return missing
@@ -133,6 +133,13 @@ def _attach_receipt(model, rows, amounts, payment, target, attachment, choice, b
     source = 'Remittance · ' + candidate['amountSource']
     location = len(rows)
     label = f"Invoice {target.invoice} · Receipt {candidate['receipt']}"
+    if amounts[payment] < 0:
+        # The signed invoice deduction and the positive remitted amount
+        # refer to the same posting. Keep the printed sign in the viewer.
+        amounts[payment] = -amounts[payment]
+        role, witness, _, heading, ref = rows[payment]
+        rows[payment] = [role, witness, tables.Numeric(display(amounts[payment])), heading, ref]
+        model['money'][payment] = settlement._show(amounts[payment], target.currency)
     rows.append(['receipt', source, normalized, label, target.invoice])
     model['rows'].append(['receipt', source, candidate['amount'], label])
     amounts[location] = settlement._denominated(normalized, target.currency, target.style)
@@ -167,7 +174,7 @@ def _step(model, raw, rows, path, move, disputed, plan=None, *,
         if plan:
             model.update(teaching=True, taught=[], coverage=plan.coverage())
             for lesson in plan.lessons:
-                can_attach = lesson['role'] == 'payment' and plan.reference is not None and not plan.signed_payment
+                can_attach = lesson['role'] == 'payment' and plan.reference is not None
                 answer = take('teach', lambda a: a in ([0], [1]) or can_attach and a == [2])
                 if not answer:
                     model['lesson']=lesson
@@ -277,12 +284,11 @@ def _step(model, raw, rows, path, move, disputed, plan=None, *,
                 return stop('This receipt names another invoice. A matching amount cannot link it to this bill.',
                             selected[0])
         payments = ids('paid')
-        external = (not receipts and not ids('opening') and not ids('invoice_paid') and
-                    len(payments) == 1 and amounts[payments[0]] > 0 and len(ids('total')) == 1 and
-                    len(ids('due')) == 1 and
-                    ((plan and (detached_reference or getattr(plan, 'pending_payment', None) == rows[payments[0]][1])) or
-                     (not plan and map_grid._NAME(rows[payments[0]][3]) in
-                      {'paymentapplied', 'paymentsapplied', 'amountpaid', 'paidamount'})))
+        eligible_payment = len(payments) == 1 and amounts[payments[0]] != 0 and remittance.supports_payment_label(
+            rows[payments[0]][3], signed=amounts[payments[0]] < 0)
+        external = (eligible_payment and not receipts and not ids('opening') and not ids('invoice_paid')
+                    and len(ids('total')) == 1 and len(ids('due')) == 1
+                    and (not plan or detached_reference or getattr(plan, 'pending_payment', None) == rows[payments[0]][1]))
         if external:
             sheet_rows = {r[1].split(' · ', 1)[0] for r in rows
                           if r[0] in MONEY | {'invoice', 'currency', 'qty'} and r[1].startswith('Sheet ')}
@@ -291,12 +297,14 @@ def _step(model, raw, rows, path, move, disputed, plan=None, *,
             if len(sheet_rows) > 1:
                 return stop('Get a single invoice sheet with its invoice number, currency, charges and payment shown together.',
                             payments[0])
-            target = _payment_target(rows, payments[0], invoice[0], ids('currency')[0], style, detached_reference)
+            from .ingest import display
+            applied = tables.Numeric(display(abs(amounts[payments[0]])))
+            target = _payment_target(rows, payments[0], invoice[0], ids('currency')[0], style, detached_reference, applied)
             reason = _attach_receipt(model, rows, amounts, payments[0], target, attachment, match, binding)
             if reason:
                 return stop(reason, payments[0])
         elif detached_reference is not None:
-            return stop('Get one positive invoice payment with a final invoice total and amount due.')
+            return stop('Get one explicit applied payment with a final invoice total and amount due.')
         elif attachment is not None:
             return stop('Remove the separate remittance to continue with the payment evidence on this bill.')
         try:

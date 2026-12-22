@@ -2,13 +2,18 @@
 import re
 
 
+_TAX_LABEL = r'(?:(?:local|municipal|state|provincial|regional|federal|sales|service) tax|tax|vat|gst|hst)'
+_DOCUMENT = r'(?:this|the current) (?:invoice|bill)'
 _ROLES = {
-    'tax': (r'(?:tax|sales tax|vat|gst|hst)(?: charged| collected)? (?:on|for) '
-            r'(?:this|the current) (?:invoice|bill)|tax charged for (?:current services|this period)'),
-    'credit': (r'(?:service |invoice )?(?:credit|allowance) (?:applied to|deducted from|against) '
-               r'(?:this|the current) (?:invoice|bill)|(?:service |invoice )?credit deducted from current charges'),
+    'tax': (fr'{_TAX_LABEL}(?: charged| collected)? (?:on|for) {_DOCUMENT}|'
+            fr'{_TAX_LABEL} charged(?: for (?:current services|this period))?'),
+    'credit': (fr'(?:(?:service|invoice|promotional|subscription|contract|volume|usage) )?'
+               fr'credits? (?:applied to|deducted(?: from)?|against) {_DOCUMENT}|'
+               r'(?:service|invoice|promotional|subscription|contract|volume|usage) credits? deducted'
+               r'(?: from current charges)?|(?:service |invoice )?allowance deducted from current charges'),
     'subtotal': (r'(?:services|service charges|charges|total) before (?:both )?'
-                 r'(?:tax and (?:credits|adjustments)|adjustments and tax|credits and tax)'),
+                 r'(?:tax and (?:credits|adjustments)|adjustments and tax|credits and tax)|'
+                 r'service (?:items|lines|charges) subtotal|subtotal for current services'),
     'opening': (r'(?:balance|amount) (?:brought|carried) forward from '
                 r'(?:the )?(?:previous|prior|last) (?:invoice|bill|period|statement|cycle)'),
 }

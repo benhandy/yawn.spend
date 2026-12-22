@@ -190,6 +190,16 @@ _REVERSED_STATUS = re.compile(r'\b(?:revers\w*|void\w*|refund\w*|return\w*|charg
 _PENDING_STATUS = re.compile(r'\b(?:pending|processing|scheduled|initiated|awaiting|queued|on hold)\b')
 
 
+_EXPLICIT_PAYMENT_LABELS = {'payment applied', 'payments applied', 'applied payment',
+                            'payment received', 'payments received'}
+
+
+def supports_payment_label(label, *, signed=False):
+    """A negative number can be a deduction only on an explicit posting label."""
+    words = ' '.join(label.casefold().split())
+    return words in _EXPLICIT_PAYMENT_LABELS or (not signed and words in {'amount paid', 'paid amount'})
+
+
 @dataclass(frozen=True)
 class PaymentTarget:
     """Invoice coordinates and values already resolved by the invoice reader."""

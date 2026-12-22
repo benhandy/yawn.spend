@@ -159,7 +159,7 @@ def _read(ledger, receipts, style, service_description=None):
                 f'{amount.source}. Ask whether this service belongs to the current invoice.')
         if service_description:
             description = service_description(amount.source, description)
-        require(key(description) == 'creditreversal' or
+        require(key(description) == 'creditreversal' or map_terms.digital_transfer(description) or
                 meanings.category(description, fields['currency'][0], service_schedule=True) == 'charge',
                 f'{service.source}. Separate adjustments and controls from service charges.')
         line = dict(description=(description, service.source), amount=(amount.text, amount.source),

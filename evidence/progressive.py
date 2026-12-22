@@ -2,7 +2,7 @@
 from dataclasses import dataclass
 import re
 
-from . import charges, map_grid as grid, map_terms, row_recovery, teach, teach_columns, teach_source
+from . import charges, map_grid as grid, map_terms, remittance, row_recovery, teach, teach_columns, teach_source
 from .charges import require
 from .ingest import check
 from .teach_source import Cell
@@ -262,9 +262,7 @@ class Statement(teach.Statement):
             self.currency_pages.add(self.tab)
 
     def defer_unreferenced_payment(self, heading, value):
-        if charges.key(heading.text) not in ('paymentapplied', 'paymentsapplied', 'amountpaid', 'paidamount'):
-            return False
-        if value.text.startswith(('-', '(')):
+        if not remittance.supports_payment_label(heading.text, signed='-' in value.text or '(' in value.text):
             return False
         self.pending_payment = value.source
         return True
@@ -486,10 +484,6 @@ class Review:
             return statement, None, None
         except charges.Invalid as exc:
             missing = next((c for c in statement.cells.values() if c.source not in statement.covered), None)
-            unlinked = next((c for _, c, role in self.controls if role == 'paid' and re.search('[1-9]', c.text)), None)
-            if (str(exc) == teach._STOP and missing is None and unlinked
-                    and not statement.reference and not any(row[0] in ('opening', 'receipt') for row in statement.rows)):
-                return statement, 'Ask for a remittance record that names this invoice and shows where the payment was applied.', unlinked
             return statement, str(exc), missing
 
     def apply(self, decisions, entry):
