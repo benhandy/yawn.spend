@@ -14,7 +14,7 @@ const labels = {
   service:"Service", amount:"Line amount", sku:"Product code", status:"Status",
 };
 // Even on a checked bill a row may be a heading or belong to another invoice.
-const readings = {...labels, tax:"Tax", credit:"Credit", discount:"Discount", paid:"Payment",
+const readings = {...labels, header:"Heading", tax:"Tax", credit:"Credit", discount:"Discount", paid:"Payment",
   invoice_paid:"Payment", payment:"Payment", item:"Service amount", total:"Invoice total"};
 const quiet = (id, text) => button(id, text, "quiet");
 const valueHeading = text => text.replace(/[\s_-]+/g,"").toLowerCase()==="value";
@@ -39,6 +39,15 @@ function story(m,v) {
     }
     case "receipt": return ["Which receipt applies?", "Match the invoice number " + invoice + " on the receipt. The amount alone can’t tell us."];
     case "hold": {
+      if (m.unresolved) {
+        const ask = {
+          title:"Is this just the supplier name, or does it change how the bill should be read?",
+          amount:"Does each value show the full charge for that service?",
+          payment:"Which invoice does this payment reduce?",
+          credit:"Does this credit reduce the invoice total?",
+        }[m.unresolved.role];
+        return ["Keep this on hold.",m.unresolved.source+" · Ask the issuer about “"+m.unresolved.label+"”. "+ask];
+      }
       const entry = m.rows[m.focus];
       const place = entry?.[0]==="unknown" ? entry[1] + " · " : "";
       return ["Keep this on hold.",place+m.reason];
@@ -47,6 +56,7 @@ function story(m,v) {
       v.trust.checkedBalance ? "Figures agree." : "Charges agree.",
       m.creditBalance ? "The balance is negative. Confirm how the issuer will apply the credit." : m.style ?
       "Both formats fit the printed digits. Confirm the price against your records before using this result." :
+      v.trust.checkedBalance && m.teaching ? "With your choices, the calculation matches the printed balance." :
       v.trust.checkedBalance ? "Review the amounts before opening analysis."
       : "The itemized charges agree. Get the final statement to check the balance."];
   }
@@ -54,6 +64,7 @@ function story(m,v) {
 
 function effect(m,i) {
   const [role,loc] = m.rows[i];
+  if (m.unresolved) return loc+" · Possible reading · "+(readings[role] || "Source")+". Nothing has been verified.";
   if (role==="header" && !m.selected && valueHeading(m.rows[i][2]))
     return "Possible cost column · "+loc+" — Check that these values are costs, not quantities.";
   const selected = m.selected?.includes(i);
@@ -225,7 +236,7 @@ export function renderMap(page,v,active,hints) {
   const checked = m.stage==="checked";
   const table = m.stage==="table";
   const teaching = m.stage==="teach";
-  const change = m.teaching ? m.stage==="hold" : m.selected || m.tableLabel;
+  const change = m.teaching ? m.stage==="hold" && !m.retryReceipt : m.selected || m.tableLabel;
   const column = m.rows.find(([role,loc]) => role==="header" && loc===m.tableLabel);
   const remember = checked && m.shape && Number.isInteger(m.slot) && hints
     ? `<div class="mapRemember">${quiet("hintMap",hints.get(m.shape)===m.slot ? "Forget this suggestion" : "Suggest this column next time")}
@@ -388,7 +399,12 @@ export function bindMap(m,step,back,replace,hints) {
     };
   } else {
     const issue = m.stage==="hold" ? m.rows.findIndex(r => r[1] && m.reason.startsWith(r[1]+".")) : -1;
-    point(issue>=0 ? issue : m.focus);
+    // The question may point at the heading next to a payment or credit.
+    // Highlight the amount only when its printed label and value agree.
+    const q = m.unresolved;
+    const entry = q?.value && m.rows.findIndex(([role,,value,label]) =>
+      (role==="credit" || role==="paid") && value===q.value && label===q.label);
+    point(issue>=0 ? issue : m.focus ?? (entry>=0 ? entry : null));
   }
   if ($("hintMap")) $("hintMap").onclick = () => {
     const saved = hints.get(m.shape)===m.slot;
@@ -416,7 +432,10 @@ export function bindMap(m,step,back,replace,hints) {
   if ($("undoMap")) $("undoMap").onclick = ()=>back(m.path.length-1);
   if ($("changeDecimal")) $("changeDecimal").onclick = ()=>back(m.teaching ? m.taught.length : m.tableLabel?1:0);
   if ($("resetMap")) $("resetMap").onclick = ()=>back(0);
-  if ($("changeMap")) $("changeMap").onclick = ()=>back(m.restart ?? (m.style && !m.tableLabel?1:0));
+  if ($("changeMap")) $("changeMap").onclick = () => {
+    if (m.teaching) return back(m.unresolved ? m.path.length-1 : 0);
+    back(m.style && !m.tableLabel ? 1 : 0);
+  };
   $("replaceMap").onclick = ()=>$("newMap").click();
   $("newMap").onchange = event=>{if(event.target.files.length) replace(event.target.files[0]);};
 }
