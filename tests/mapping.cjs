@@ -60,8 +60,14 @@ const file = name => "examples/mapping/" + name;
       await act("#changeMap","#whole");
       await page.setInputFiles("#newMap",file("extra.xlsx"));
       await wait("#beginMap");
-      await act("#beginMap","#mapSource");
-      assert.match(await main(),/Keep this on hold/);
+      await act("#beginMap","#progressiveQuestion");
+      for (let i=0; i<2; i++) {
+        await act("#interpretationOption0","text=Which column shows the full line charge?");
+        await act("#interpretationOption0",i===0 ? "text=What does this section contain?" :
+          "text=Does this balance come from earlier bills?");
+      }
+      await act("#interpretationOption0","text=This bill is on hold.");
+      assert.match(await main(),/This bill is on hold/);
       assert.doesNotMatch(await main(),/Open analysis/);
       await act("#cancelBatch","#change");
       assert.match(await main(),/660\.00/);
