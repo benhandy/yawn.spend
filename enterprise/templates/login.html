@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Sign in{% endblock %}
+{% block content %}
+  <div class="spread welcome">
+    <div>
+      <p class="label">AI Spend Intelligence</p>
+      <h1>What’s driving your AI bill?</h1>
+      <p class="lead">Bring one billing export to see where the money went. Add a second to trace the change to providers and dates.</p>
+    </div>
+    <form action="/login/" method="post" class="sheet">
+      {% csrf_token %}
+      <h2>Sign in to your workspace</h2>
+      {% if form.errors %}
+        <p role="alert" class="notice">Sign-in failed. Check your email address and password and try again.</p>
+      {% endif %}
+      <label for="username">Fictional email address</label>
+      <input id="username" name="username" autocomplete="username" autocapitalize="none" required>
+      <label for="password">Password</label>
+      <input type="password" id="password" name="password" autocomplete="current-password" required>
+      <div class="actions"><button class="primary">Sign in <span aria-hidden="true">→</span></button></div>
+      <div class="actions"><a href="/signup/">Create an account</a><a href="/reset/">Recover access</a></div>
+      <details>
+        <summary>Where are my sign-in details?</summary>
+        <p class="note">Use the owner or reviewer account for one fictional business. The local app creates these on first start in <code>private/enterprise/credentials.json</code> by default. Keep the file on this machine.</p>
+      </details>
+    </form>
+  </div>
+{% endblock %}

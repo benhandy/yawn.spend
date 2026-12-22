@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block title %}Team and access{% endblock %}
+{% block content %}
+<p class="label">{{ business }} · Workspace {{ workspace.pk }}</p>
+<h1>Team and access</h1>
+<div class="spread">
+  <div>
+    <h2>{{ user.username }}</h2>
+    <p>Owner · <a href="/password/">Change password and sign out other sessions</a></p>
+    {% for member in reviewers %}
+      <details>
+        <summary>{{ member.user.username }} · Reviewer</summary>
+        <form method="post">
+          {% csrf_token %}
+          <input type="hidden" name="workspace" value="{{ workspace.pk }}">
+          <input type="hidden" name="membership" value="{{ member.pk }}">
+          <button name="action" value="remove">Remove access</button>
+        </form>
+        <form method="post">
+          {% csrf_token %}
+          <input type="hidden" name="workspace" value="{{ workspace.pk }}">
+          <input type="hidden" name="membership" value="{{ member.pk }}">
+          <label class="check"><input type="checkbox" required name="confirm" value="yes">I understand I’ll become a reviewer and this person can delete billing data and remove my access.</label>
+          <button name="action" value="transfer">Transfer ownership</button>
+        </form>
+      </details>
+    {% endfor %}
+    <details>
+      <summary>Recent activity · Last 50 events</summary>
+      {% for event in events %}<p>{{ event.created|date:"Y-m-d H:i T" }} · {{ event.actor|default:"System" }} · {{ event.action }}</p>{% endfor %}
+    </details>
+  </div>
+  <div class="sheet">
+    <h2>Invite a reviewer</h2>
+    <p>Reviewers can see saved evidence and download briefs. They cannot change billing data or manage access.</p>
+    <p>The invitation appears in Workspaces for the matching verified account for seven days. No message is sent.</p>
+    <form method="post">
+      {% csrf_token %}
+      <input type="hidden" name="workspace" value="{{ workspace.pk }}">
+      {{ form.as_div }}
+      <div class="actions"><button class="primary" name="action" value="invite">Invite reviewer</button></div>
+    </form>
+    {% for invitation in pending %}
+      <form method="post" class="actions">
+        {% csrf_token %}
+        <input type="hidden" name="workspace" value="{{ workspace.pk }}">
+        <input type="hidden" name="invitation" value="{{ invitation.pk }}">
+        {{ invitation.email }} <button name="action" value="cancel">Cancel invitation</button>
+      </form>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

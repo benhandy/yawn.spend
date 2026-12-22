@@ -1,0 +1,56 @@
+# A repeatable AI bill review
+
+A finance owner can bring two daily provider exports, correct an error, trace the largest movement and hand a brief to a second reader. Start with the [acceptance contract, role matrix and independent scoring procedure](../evaluation/README.md). All exercises use fiction. The team has no participant outcomes, assurance report or evidence of realized savings.
+
+## Start on a trusted single-user machine
+
+Use a non-root POSIX account, Python 3.13 and PostgreSQL server utilities on PATH. Use a supported PostgreSQL version for new installations. The initial Mac exercise used existing 14.16 in an isolated cluster. Do not point the launcher at a shared server.
+
+```sh
+python3 -m venv .venv
+. .venv/bin/activate
+python -m pip install --only-binary=:all: -r enterprise/requirements.txt
+bash enterprise/start.sh
+```
+
+Open [the public site](http://localhost:8770/) and choose **See a sample review**. Expand South. Compare the Tuesday rows. Ask IT for usage and rates before assigning a cause. Use **Sign in** to enter [the separate workspace](http://127.0.0.1:8771/login/). Keep these hostnames distinct. Browser cookies span ports.
+
+1. Read the generated `private/enterprise/credentials.json` on this machine only. Use owner@aster.test and open Aster Studio. A new business starts without charges. Use the sample links, or [the disputed CSV](../examples/pilot/disputed.csv) first. The one-cent difference must stop the save.
+2. Preview [January](../examples/pilot/aster.csv), check ownership and save. Sign out, return and open the evidence. Add [February](../examples/pilot/aster.xlsx). Confirm scope only if both exports cover the same accounts, terms, filters and aliases. Expect 522 → 602 USD and South +100, including +89.75 on matched Tuesdays.
+3. Download the comparison. Verify the source row numbers while both periods are still current. Sign in as reviewer@aster.test to inspect the same evidence without editing it. To invite another reviewer, enter a new fictional .test address under Team. Sign out and register that address. Use the link in the matching local file in `private/enterprise/mail/` and accept the invitation on the workspace list.
+4. Repeat as owner@birch.test with the Birch pair. Expect 240 → 210 EUR with the first amount reported only. Clear Aster after reviewing the name, number and dates. Check Birch remains intact.
+
+Ctrl+C stops the previews. Stop the private cluster separately with `pg_ctl -D private/enterprise/db stop`. The same start command reuses it. Restart invalidates sessions and preview signatures. Keep credentials, mail, socket path and database private. Use a fresh checkout to rehearse from scratch. Do not reuse this state for hosting. The [SQLite pilot](pilot.md), local dashboard and CLI retain their original commands.
+
+## Decisions and boundaries
+
+**01 · Separate static site.** Run `python -m public.build` to assemble reports/site. The server serves only named files and never accepts an upload. Fictional exports feed the existing finance engine at build time. The artifact contains the review and alias-free brief. Sign-in is a link only. Production URLs, social metadata and a real enquiry channel require separate approval.
+
+**02 · One business per workspace.** A Django user can hold multiple seats. A unique user/workspace pair and partial unique owner constraint prevent duplicate seats and competing owners. Creation and transfer are atomic. Owners administer invitations and have the only write role. Reviewers may export. Support has no application route. The selector stores a workspace ID in the server session. Billing requests re-read active membership, including after parsing. Writes lock the workspace first, recheck the role and advance the generation. Transfer also advances it. Stale previews cannot overwrite or resurrect evidence. Same-name businesses have distinct numbers.
+
+**03 · Evidence lives in PostgreSQL.** The workspace is the organization and the serialization boundary. Each Revision is both the current period and its normalized source evidence. It includes source format, dates, provider aliases, exact amounts, currency, charge and control row numbers and control state. Up to two comparable periods survive. Corrections replace the projection with a fresh ID. Analysis and briefs are regenerated on demand. No file storage, result cache or separate financial database. A single-period URL identifies one revision. Comparison links bind the ordered IDs. ReviewTask exercises deferred reauthorization and generation checks without running a queue.
+
+The dedicated local cluster uses a private temporary socket with trust authentication and no TCP listener. Anyone controlling the local account is trusted. The HTTP role reader_writer cannot own tables. workspace migrates and evaluator creates test databases. The [PostgreSQL policy](../enterprise/migrations/0002_evidence_policy.py) forces transaction-local business and actor scope on revisions. Django enforces roles and scopes identity, team and event queries. Other tables do not have RLS. This design guards against missing evidence filters, not arbitrary SQL or a compromised server. See [PostgreSQL row security](https://www.postgresql.org/docs/current/ddl-rowsecurity.html).
+
+**04 · Local identity only.** Django stores usernames, fictional email, password hashes, sessions, last login and activation flags. Session cookies are host-only, HTTP-only and SameSite Strict. One hour or browser close, subject to browser restoration. Sign-out closes the current session. Password change invalidates others. Registration links last 15 minutes, reset links 30 minutes and invitations seven days. Recovery and verification go to local files. Operator access to those files grants account access. No standing cloud credentials. [Future profile and adapter tests](../enterprise/boundaries.py) require explicit secrets, TLS and MFA-aware identity resolution. No hosted launcher, live federation, email delivery or MFA verification. Follow the [Django checklist](https://docs.djangoproject.com/en/5.2/howto/deployment/checklist/) before connecting any external service.
+
+## Data lifecycle and operations
+
+| Data | Access and expiry |
+|---|---|
+| Original upload and filename | Owner request only. In-memory parsing. 1.5 MB envelope, 1 MB file, 500 charges. No original retained. |
+| Signed preview | Browser-readable for 15 minutes of save eligibility. Bound to session, business, user and generation. |
+| Accepted rows and calculated results | Current members until replacement or reviewed deletion. Copies already viewed or downloaded remain outside recall. |
+| Account, membership, invitation, activity | Operator and relevant account or owner. Accepted and cancelled invitations removed. Expired invitations, mail and identities need operator cleanup. Events retain actor, business, time and action including billing deletion. No bill values or filenames. |
+| Sessions and logs | Old sessions cleared on startup. App suppresses paths and exception bodies. Local PostgreSQL errors suppressed. No monitored production telemetry. |
+
+Deletion is logical. WAL, storage remnants and downloads require separate controls. No backup service runs. Before hosting, separate migration and runtime secrets, introduce bounded rate limits and isolated parsing, instrument redacted failures and enforce retention for mail, sessions, logs and backups. Encrypt backups, restore to an isolated environment, replay deletion records before access and verify tenant counts and brief IDs. Agree recovery time and data-loss limits with owners. Rehearse with fiction before any real file. Never migrate local credentials, mail or pilot databases.
+
+Run migrations via the launcher. For upgrades, take an isolated snapshot, migrate a copy first, check row policies and run the journey. Roll back application code only with a compatible schema. Stop traffic and restore a verified snapshot if schema reversal would remove evidence or disable a policy. Never serve a partially migrated schema.
+
+## Release and next decisions
+
+- Run the [original gates](../CONTRIBUTING.md), then `bash enterprise/verify.sh` on a clean disposable checkout with both ports free and the same Playwright and axe versions as CI. Stop its cluster afterwards. Public budgets are under 320,000 transferred bytes, under 0.1 layout shift and no horizontal overflow at 320, 390, 768, 1280, 1440 and 1920 CSS pixels. Require zero tagged axe violations on scanned states. Manual screen-reader, zoom, browser diversity and participant comprehension remain separate gates.
+- Review [synthetic answer changes](../evaluation/panel.json) independently. Require two identical imports in separate businesses, denied reviewer writes, concurrent replacement with exactly one winner, stale download denial, removal, restart and deletion. Any incorrect confirmation or cross-business visibility blocks release.
+- **Phase 3 first.** Extend history beyond two periods with explicit pair selection, coverage and scope metadata, immutable revision references and deletion watermarks. Preserve current holds. Then isolate processing with per-business quotas, timeouts, cancellation, status and retry. Revalidate access at result delivery. Rehearse restore and deletion against delayed work. Prove return review on a third bill.
+- **Before a paid pilot.** The project owner selects the partner profile, region, budget, retention terms, incident contact and hosting approver. Obtain explicit authorization for hosting, communications and customer data. Require managed authentication, support controls, monitoring, recovery exercises and an independent security review. Then measure first correct explanation and return usage over two cycles with consent. Defer provider connections, automated enforcement, pricing claims, estimated savings promotion and certifications.

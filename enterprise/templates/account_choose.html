@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}Your workspaces{% endblock %}
+{% block content %}
+<div class="spread">
+  <div>
+    <p class="label">{{ user.username }}</p>
+    <h1>Your workspaces</h1>
+    {% for invitation in invitations %}
+      <form method="post" class="sheet">
+        {% csrf_token %}
+        <input type="hidden" name="token" value="{{ invitation.token }}">
+        <p>Invitation · Read-only access to saved evidence and briefs</p>
+        <button name="action" value="join">Join {{ invitation.workspace.name }} · Workspace {{ invitation.workspace_id }} →</button>
+      </form>
+    {% endfor %}
+    {% for item in memberships %}
+      <form class="sheet" method="post">
+        {% csrf_token %}
+        <input type="hidden" name="membership" value="{{ item.pk }}">
+        <p class="label">{{ item.role|capfirst }} · Workspace {{ item.workspace_id }}</p>
+        <button name="action" value="open">Open {{ item.workspace.name }} →</button>
+      </form>
+    {% empty %}
+      {% if not invitations %}<p class="lead">Start with a business name. You’ll preview your first export before saving any figures.</p>{% endif %}
+    {% endfor %}
+    <div class="actions">
+      <a href="/password/">Change password and sign out other sessions</a>
+      <form method="post" action="/logout/">{% csrf_token %}<button>Sign out</button></form>
+    </div>
+  </div>
+  <form class="sheet" method="post">
+    {% csrf_token %}
+    <h2>Create a workspace</h2>
+    <p>Each business starts empty. Only you can see its bills until you invite a reviewer.</p>
+    {{ form.as_div }}
+    <div class="actions"><button class="primary" name="action" value="create">Create workspace</button></div>
+  </form>
+</div>
+{% endblock %}

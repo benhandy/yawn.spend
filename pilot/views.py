@@ -16,7 +16,7 @@ from .report import render_brief
 
 
 def _owner(request):
-    member = store.member(request.user)
+    member = store.member(request.user, request.session)
     if member.role != "owner":
         raise PermissionDenied
     return member
@@ -45,7 +45,10 @@ def _read(request, member, purpose):
 
 
 def _context(member, history):
-    return dict(business=member.workspace.name, owner=member.role == "owner",
+    business = member.workspace.name
+    if store.BUSINESSES:
+        business += f" · Workspace {member.workspace_id}"
+    return dict(business=business, owner=member.role == "owner",
                 history=history, sample_csv="/example.csv", sample_xlsx="/example.xlsx")
 
 
@@ -74,7 +77,9 @@ def _workspace(request, member, pk=None, *, error="", status=200):
 @login_required
 @require_GET
 def workspace(request, pk=None):
-    return _workspace(request, store.member(request.user), pk)
+    if store.BUSINESSES and pk is None and not request.session.get("workspace"):
+        return redirect("/choose/")
+    return _workspace(request, store.member(request.user, request.session), pk)
 
 
 def _conflict(request):
@@ -158,13 +163,15 @@ def delete(request):
 @login_required
 @require_GET
 def brief(request, pk=None):
-    member = store.member(request.user)
+    member = store.member(request.user, request.session)
     selected = _selection(member, store.history(member), pk)
     if not selected:
         raise Http404
     # A correction creates a fresh ID. Compare the very same records that will
     # be exported, so a change between page load and download cannot go unnoticed.
-    if "revisions" in request.GET and request.GET["revisions"] != _revision_ids(selected):
+    if ("revisions" in request.GET or (store.BUSINESSES and pk is None)) and (
+        request.GET.get("revisions") != _revision_ids(selected)
+    ):
         return HttpResponse("The saved periods changed. Reload the workspace before downloading.",
                             status=409, content_type="text/plain")
     result = finance.review(*(revision.data for revision in selected))
@@ -175,8 +182,10 @@ def brief(request, pk=None):
 @login_required
 @require_GET
 def example(request, extension):
-    member = store.member(request.user)
+    member = store.member(request.user, request.session)
     slug = {"Aster Studio": "aster", "Birch Works": "birch"}.get(member.workspace.name)
+    if store.BUSINESSES:
+        slug = slug or "aster"
     if not slug:
         raise Http404
     file = settings.ROOT / "examples" / "pilot" / f"{slug}.{extension}"
