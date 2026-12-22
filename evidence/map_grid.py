@@ -72,6 +72,8 @@ _LAYOUT = 'Keep the statement, itemized charges and receipt references in identi
 _ID = 'Check for missing, placeholder or duplicate line and receipt identifiers.'
 _PUNCTUATED = {'tax invoice no.': 'taxinvoicenumber', 'tax invoice #': 'taxinvoicenumber',
                'bill no.': 'billnumber', 'total incl. tax': 'totalincltax',
+               'receipt no.': 'receiptno', 'receipt ref.': 'receiptreference',
+               'payment ref.': 'paymentref', 'remittance ref.': 'remittanceref',
                'product/service': 'productorservice', 'product / service': 'productorservice'}
 
 

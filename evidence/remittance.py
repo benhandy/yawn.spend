@@ -382,7 +382,7 @@ class DetachedRegister:
 
 def detached(raw):
     """Read the complete table before any of its rows can become evidence."""
-    from .map_grid import _delimited
+    from .map_grid import _delimited, _NAME
 
     require(isinstance(raw, bytes) and 0 < len(raw) <= MAX_DETACHED_BYTES,
             'Use a remittance CSV or TSV of 128 kB or less.')
@@ -399,7 +399,7 @@ def detached(raw):
             rows.pop(0)
     require(2 <= len(rows) <= _DETACHED_ROWS + 1, 'Use one remittance table with 1 to 200 payment rows.')
     printed_headings = rows[0][1]
-    headings = [meanings._name(label) for label in printed_headings]
+    headings = [_NAME(label) for label in printed_headings]
     roles = [_DETACHED_HEADINGS.get(heading) for heading in headings]
     require(None not in roles and len(set(roles)) == len(roles) and {'receipt', 'reference', 'currency'} <= set(roles)
             and (('amount' in roles) != ('allocated' in roles)), _DETACHED_FIELDS)
