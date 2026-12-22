@@ -669,9 +669,12 @@ def _workbook(archive):
             _check(parent == 'sheets')
             _check(node.get('state', 'visible') == 'visible', VISIBLE)
             name = _literal(node.get('name', '')).casefold()
-            _check(not re.search(r'(?<![a-z])(?:(?:usd?[ _-]*)?cents?|micros?|minor[ _-]*units?|thousands?|millions?|'
+            _check(not re.search(r'(?<![a-z])(?:(?:usd?[ _-]*)?cents?|micros?|minor[ _-]*units?|hundreds?|thousands?|millions?|'
                                  r'budget|forecast|projected|estimates?|list[ _-]*prices?|planned|draft|'
                                  r'unbilled|excluded?|disputed?|non[ _-]*billable|unpaid|ignore|unapplied|written[ _-]*off|'
+                                 r'paid[ _-]+in[ _-]+full|no[ _-]+payment[ _-]+due|on[ _-]+hold|do[ _-]+not[ _-]+pay|'
+                                 r'debt[ _-]+forgiven|duplicate[ _-]+charges|charges?[ _-]+waived|reversed|refunded|'
+                                 r'preliminary|fictitious|'
                                  r'provisional|unapproved|void(?:ed)?|cancell?ed|pro[ _-]*forma)(?![a-z])|[¢%]', name),
                    'A sheet title may change the scale or basis. Put explicit units and terms in the table.')
             key = node.get('{http://schemas.openxmlformats.org/officeDocument/2006/relationships}id')
