@@ -25,10 +25,6 @@ _STATUS = {
     'prior dispute settled in full': 'context', 'invoice disputed': 'dispute',
     'open dispute': 'dispute',
 }
-_WORKSHEET_TITLE = re.compile(
-    r'(?:billing|invoice|service|usage|charge|cost|line|work) (?:detail|details|summary|items|lines|charges)|'
-    r'(?:payment|receipt|remittance|allocation) (?:advice|detail|details|register|records|allocations)|'
-    r'allocations|remittances?', re.I)
 
 
 def _first(row):
@@ -408,7 +404,7 @@ class Statement(teach.Statement):
                 reference = receipt['invoice'].value
                 identifier = receipt['receipt'].value
                 return self.emit(receipt['amount'].cell, 'receipt', f'Invoice {reference} · Receipt {identifier}', reference)
-            if re.fullmatch(r'Sheet [1-9][0-9]*', first.source) and _WORKSHEET_TITLE.fullmatch(first.text):
+            if len(row) == 1 and re.fullmatch(r'Sheet [1-9][0-9]*', first.source):
                 return self.mark(first, 'section')
         if choice := self.recovered.get(first.source):
             require(len(row) == 2 and not self.service_title and self.register is None, teach._STOP)

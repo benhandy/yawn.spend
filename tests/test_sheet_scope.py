@@ -130,8 +130,8 @@ class WorkbookScope(TestCase):
                 SheetScope([charges, summary, tab(3, 'Payment register', rows)], Statement.field)
 
     def test_check_duplicate_total_once_and_withdraw_when_sheet_link_changes(self):
-        charges = ('Charges', IDENTITY + CHARGES + SUMMARY[:1])
-        summary = ('Summary', IDENTITY + SUMMARY)
+        charges = ('Operations ledger', IDENTITY + CHARGES + SUMMARY[:1])
+        summary = ('Accounting register', IDENTITY + SUMMARY)
         for ordered in ((charges, summary), (summary, charges)):
             raw = workbook(*ordered)
             result = answer_roles(raw)
@@ -146,6 +146,14 @@ class WorkbookScope(TestCase):
             self.assertFalse(declined['trust']['checkedBalance'])
             self.assertEqual({answer['role'] for answer in declined['mapping']['taught'] if not answer['deferred']},
                              {'section', 'amount'})
+        for title in ('Draft Charges', 'Previous period', 'Amounts in cents'):
+            raw = workbook((title, charges[1]), summary)
+            value = view(raw)
+            self.assertFalse(value['trust']['checkedBalance'])
+            if 'inspectOffer' in value:
+                self.assertIn('worksheet name limits', answer_roles(raw)['mapping']['reason'])
+            else:
+                self.assertIn('sheet title', value['items'][0]['error'])
 
     def test_conflicting_control_and_unmapped_charge_remain_held(self):
         charges = ('Charges', IDENTITY + CHARGES + SUMMARY[:1])
