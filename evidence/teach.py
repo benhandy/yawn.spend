@@ -1,0 +1,394 @@
+"""Build a bounded, fully covered interpretation for a previously stalled statement.
+
+No chosen cells are sent by value. Every question and its covered cells must
+be reconstructed, in order, from the attachment before settlement can run.
+"""
+from datetime import date
+from hashlib import sha256
+import re
+
+from . import charges, map_grid as grid, map_terms, tables, teach_columns, teach_source
+from .charges import require
+
+_STOP = 'Ask for an itemized, final statement with a single invoice number and currency.'
+_LABEL = re.compile(r'[A-Z][A-Za-z]{1,30}(?: (?:&|[A-Z][A-Za-z]{0,30})){1,5}')
+_QUALIFIER = re.compile(
+    r'free|unbill|pending|suppress|tentative|estimate|reversal|debit|rebate|discount|gross|net|'
+    r'account|excluded|prelim|subject|adjust|proforma|draft|unpaid|cancel|review|test|'
+    r'disput|withhold|claim|reject|refus|owed|balance|bill|postpon|prepay|future|prior|'
+    r'previous|credit|pay|transfer|prepaid|charge|withheld|price|commercial|zero|scale|'
+    r'example|sample|quote|proposal|demo|pending|projected|doNot|partial|defer|supersed',re.I)
+# A numeric reconciliation cannot make a qualification into a service or a title.
+_RESTRICTION = re.compile(
+    r'terminat|litigat|collect(?:ed|ion|ab)|arbitrat|resciss|rescind|revok|protest|'
+    r'forgiv|annul|expir|withdraw|withdrawn|nullif|replac|estimat|binding|jurisdic|'
+    r'court|debt|educational|fictional|simulat|training(?:copy|exercise)|duplicate|'
+    r'cleared|repeated|twice|doublebill|rounded|decimal|ignored|outofperiod|exclusion|'
+    r'alternativecost|disclaim|remitt|billed|billable|nocost|nocharge|donot|onhold|'
+    r'thousands?|millions?|uncollect|negotiat|uncertain|supersed|prohibit|unsettled|'
+    r'tentative|retract|overrid|withdraw|prelim|proposed|illustrat|waiv|revers')
+_BILINGUAL = {'subtotal / subtotal':'subtotal','impuesto / tax':'tax','abono / credit':'credit',
+              'total factura / invoice total':'total','pago / payment':'paid',
+              'saldo pendiente / balance due':'due'}
+_SECTION = re.compile(
+    r'(?:service|usage|billing|charge|invoice|cost|payment|credit|tax|account|order|transaction)'
+    r'(?:s| (?:summary|details?|items?|lines?|activity|charges|schedule|register))|'
+    r'base work|extras|(?:site )?visit [1-9][0-9]?|settlement|remittance|totals?|line items|'
+    r'itemi[sz]ed (?:charges|services)|statement|summary|receipts|activity|monthly statement',re.I)
+_FIELD = {'accountno':'account','accountnumber':'account','invoiceref':'invoice',
+          'totaldue':'due','currentinvoicetotal':'total','amountpayable':'due',
+          'paymentamountreceived':'paid','servicestotal':'subtotal','sectionsubtotal':'section_total',
+          'receiptref':'receipt','remittancereference':'receipt','paymentreference':'receipt',
+          'orderreference':'reference','purchaseorder':'reference','purchaseordernumber':'reference',
+          'ponumber':'reference','writtendispute':'status','disputestatus':'status',
+          'paymentreceived':'paid','invoicedispute':'status','taxinvoice':'invoice'}
+
+
+def field(text):
+    if text.lower() in ('account no.', 'account #'):
+        return 'account'
+    if text.lower() in _BILINGUAL:
+        return _BILINGUAL[text.lower()]
+    return _FIELD.get(grid._NAME(text)) or grid._field(text)
+
+
+def caption(text):
+    return (_LABEL.fullmatch(text) and not _QUALIFIER.search(charges.key(text))
+            and map_terms._caption_safe(text) and not _RESTRICTION.search(charges.key(text))
+            and not re.search(r'\b(?:no|not|for|in|on|before|after|over|under|minor|major|net|'
+                              r'payment|from|by|off|if|only|or|never|missing|late|owed|round|'
+                              r'outstanding|today|waived|hold|terms|minimum|maximum|total|'
+                              r'paid|to|due|millions?|thousands?|hundreds?)\b', text,re.I))
+
+
+def warning(text):
+    value = text.casefold().strip(' .')
+    if field(text)=='status' and grid._status(text,False)!='dispute':
+        return False
+    return (bool(re.search(r'\b(?:disputed|disputes?|contests?|contested|under protest)\b',value))
+            and not re.search(r'\b(?:not disputed|no (?:open |active )?dispute|dispute policy|'
+                              r'dispute (?:closed|resolved)|how to dispute)\b',value))
+
+
+def _dispute(text, invoice):
+    # A reference in a narrative must agree, character for character.
+    ref = re.escape(invoice)
+    return re.fullmatch(
+        rf'(?:[Oo]pen dispute: )?(?:[Cc]ustomer (?:currently )?contests charges on invoice {ref}|'
+        rf'[Ii]nvoice {ref} is disputed(?: in writing)?|[Tt]his invoice is disputed)'
+        r'(?:\. (?:Payment on hold|This dispute remains open))?\.?', text)
+
+
+class Statement:
+    def __init__(self,pages):
+        self.pages = pages
+        self.cells = {c.source:c for page in pages for row in page for c in row.values()}
+        require(len(self.cells)==sum(len(row) for page in pages for row in page),_STOP)
+        self.covered = {}
+        self.rows = []
+        self.lessons = []
+        self.scope = {}
+        self.schedules = []
+        self.reference = None
+        self.payments = []
+        self.credits = []
+        self.sections = []
+        self.status = []
+        self.active = None
+        self.register = None
+        self.title = None
+        self.tab = 0
+        self.receipt_ids = set()
+
+    def mark(self,c,role):
+        require(c.source not in self.covered,_STOP)
+        self.covered[c.source] = role
+
+    def emit(self,c,role,label='',ref=''):
+        if role in grid._CONTROL | {'qty','rate','receipt','list_price','item','section_total'}:
+            require(re.search('[0-9]',c.text),_STOP)
+        self.mark(c,role)
+        self.rows.append([role,c.source,c.text,label,ref])
+
+    def ask(self,role,c,title,detail,action,**extras):
+        self.lessons.append(dict(role=role,label=c.text,source=c.source,title=title,
+                                 detail=detail,action=action,**extras))
+
+    def identity(self,role,c,label,repeat=False):
+        if role=='currency':
+            require(c.text in charges.SUPPORTED,_STOP)
+        elif role=='date':
+            require(date.fromisoformat(c.text).isoformat()==c.text,_STOP)
+        elif role=='period':
+            require(re.fullmatch(r'[12]\d{3}-(?:0[1-9]|1[0-2])',c.text),_STOP)
+        else:
+            require(map_terms.identifier(role,c.text) and not _RESTRICTION.search(charges.key(c.text))
+                    and not map_terms.qualified(c.text),_STOP)
+        if role in self.scope:
+            require(repeat and self.scope[role]==c.text,_STOP)
+            return self.emit(c,'context',label)
+        self.scope[role]=c.text
+        self.emit(c,'context' if role in ('bill_to','date','reference') else role,label)
+
+    def finish_section(self):
+        if self.active:
+            require(self.active['records'],_STOP)
+        self.active = None
+        if self.register is not None:
+            require(self.register[1],_STOP)
+            self.register = None
+
+    def pair(self,k,v,role):
+        self.mark(k,'header')
+        if role=='section_total':
+            require(self.active and self.active['records'],_STOP)
+            self.sections.append((v.source,self.active['items']))
+        self.finish_section()
+        if role in grid._SCOPE or role in ('date','reference'):
+            if role=='reference':
+                require(re.fullmatch(r'[A-Za-z]{1,8}[-_]?[0-9]{1,20}',v.text),_STOP)
+                require('reference' not in self.scope,_STOP)
+                self.scope['reference']=v.text
+                return self.emit(v,'context',k.text)
+            return self.identity(role,v,k.text)
+        if role=='receipt':
+            require(self.reference is None and map_terms.identifier('receipt',v.text),_STOP)
+            self.reference=v
+            return self.emit(v,'context',k.text)
+        if role in ('note','status'):
+            return self.note(v,k.text,role=='status')
+        if role=='credit':
+            self.credits.append((k,v))
+        if role=='paid':
+            self.payments.append((k,v))
+        require(role in grid._CONTROL or role=='section_total',_STOP)
+        self.emit(v,role,k.text)
+
+    def note(self,c,label='',flag=False):
+        if not flag and c.text.casefold().strip(' .') in ('thank you','thank you for your business'):
+            return self.emit(c,'context',label)
+        role=grid._status(c.text,flag)
+        if role=='unknown':
+            self.status.append(c)
+            role='dispute'
+        self.emit(c,role,label)
+
+    def begin(self,row,fields):
+        header=tuple((j,c.text) for j,c in row.items())
+        if self.active and self.active['header']==header:
+            require(self.active['records'] and not self.active.get('repeat'),_STOP)
+            self.active['repeat']=True
+            for c in row.values():
+                self.emit(c,'context','Repeated heading')
+            return
+        self.finish_section()
+        require(len(self.schedules)<6,_STOP)
+        c=row[fields['amount']]
+        for j,cell in row.items():
+            self.emit(cell,'header' if j==fields['amount'] else 'context','Service schedule')
+        self.active=dict(header=header,fields=fields,records=[],locations=[],items=[],sheet=self.tab)
+        self.schedules.append(self.active)
+        self.ask('amount',c,'Which column shows each line’s cost?',
+                 'Choose the full charge per service. Every row in this section will count.',
+                 'Use this column', columns=[v.text for v in row.values()],slot=list(row).index(fields['amount']),
+                 records=self.active['records'],locations=self.active['locations'])
+
+    def service(self,row):
+        t=self.active
+        fields=t['fields']
+        require(row.keys()==set(fields.values()),_STOP)
+        values={role:row[j] for role,j in fields.items()}
+        name=values['service'].text
+        require(not field(name) or field(name)=='service',_STOP)
+        require(not re.search(r'\b(?:unpaid|gratis|waived|complimentary|canceled|optional|pending|'
+                              r'unbilled|nonbillable|excluded|declined|unbillable|disputed|free)\b',name,re.I),_STOP)
+        require(not _RESTRICTION.search(charges.key(name)),_STOP)
+        self.mark(values['service'],'description')
+        for role,c in values.items():
+            if role in ('service','qty','rate','amount'):
+                continue
+            if role in ('invoice','currency'):
+                self.identity(role,c,role,True)
+            elif role=='status':
+                self.note(c,'Dispute status',True)
+            elif role=='list_price':
+                self.emit(c,'list_price','List price only')
+            else:
+                if role=='unit':
+                    require(c.text.lower() in ('each','hour','hours','day','seat','unit','job','request','token'),_STOP)
+                elif role=='sku':
+                    require(map_terms.sku(c.text),_STOP)
+                elif role=='allocation':
+                    require(re.fullmatch(r'[A-Za-z]+(?:[ -][A-Za-z]+){0,4}',c.text)
+                            and map_terms._caption_safe(c.text) and not _RESTRICTION.search(charges.key(c.text))
+                            and not _QUALIFIER.search(charges.key(c.text))
+                            and not re.search(r'\b(?:closed|yes|no|open|settled|thank|unpaid|paid)\b',c.text,re.I),_STOP)
+                else:
+                    require(role=='line_id' and (map_terms.identifier(role,c.text)
+                            or re.fullmatch(r'0|[1-9][0-9]{0,30}',c.text)),_STOP)
+                self.mark(c,role)
+        if 'qty' in fields:
+            self.emit(values['qty'],'qty','Quantity')
+            self.emit(values['rate'],'rate','Unit price')
+        self.emit(values['amount'],'item',name,values['line_id'].text if 'line_id' in values else '')
+        t['items'].append(values['amount'].source)
+        t['records'].append([c.text for c in row.values()])
+        t['locations'].append([c.source for c in row.values()])
+        t['repeat']=False
+
+    def consume(self,row):
+        first,*rest=row.values()
+        label=first.text
+        names={j:c.text for j,c in row.items()}
+        role=field(label)
+        if self.register is not None and set(row)==set(self.register[0].values()):
+            fields,entries=self.register
+            if map_terms.identifier('receipt',row[fields['receipt']].text):
+                ident=row[fields['receipt']]
+                target=row[fields['invoice']]
+                require(map_terms.identifier('invoice',target.text) and ident.text.casefold() not in entries,_STOP)
+                key=charges.key(ident.text)
+                require(key not in self.receipt_ids and not map_terms.qualified(ident.text)
+                        and not map_terms.qualified(target.text),_STOP)
+                self.receipt_ids.add(key)
+                entries.add(ident.text.casefold())
+                for name,j in fields.items():
+                    if name=='currency':
+                        self.identity('currency',row[j],'Currency',True)
+                    elif name!='amount':
+                        self.mark(row[j],'reference')
+                self.emit(row[fields['amount']],'receipt',f'Invoice {target.text} · Receipt {ident.text}',target.text)
+                return
+        header=grid._heading(names)
+        if header and header[0]=='receipt':
+            self.finish_section()
+            require({'invoice','receipt','amount'}<=header[1].keys()<=
+                    {'invoice','receipt','amount','currency'},_STOP)
+            self.register=header[1],set()
+            for c in row.values():
+                self.emit(c,'context','Receipt register')
+            return
+        if fields := teach_columns.heading(names):
+            return self.begin(row,fields)
+        if len(rest)==1 and role in (grid._SINGLE | {'receipt','reference','section_total'}):
+            require(not self.active or role not in grid._SCOPE,_STOP)
+            if self.active and role in grid._CONTROL and 'qty' in self.active['fields']:
+                # A control printed under a unit rate cannot become a line amount.
+                index=list(row)[1]
+                if index in (self.active['fields']['qty'],self.active['fields']['rate']):
+                    require(self.active['records'] and self._detached(first),_STOP)
+            return self.pair(first,rest[0],role)
+        if not rest and (grid._NAME(label) in grid._TITLES or _SECTION.fullmatch(label)
+                         or re.fullmatch(r'Sheet [0-9]+',first.source) and
+                         re.fullmatch(r'(?:cover|detail|line detail|billing|ledger|service lines|'
+                                      r'items|summary|remittance|charges|work|account|bill)',label,re.I)):
+            self.finish_section()
+            self.mark(first,'section')
+            return
+        if not rest and (warning(label) or grid._status(label,False)!='unknown'):
+            return self.note(first)
+        if not rest and (match:=re.fullmatch(r'([A-Za-z .#_-]{2,40}): *([A-Za-z0-9_.-]{1,96})',label)):
+            kind=field(match[1])
+            if kind in ('invoice','currency','account','date','period'):
+                self.finish_section()
+                return self.identity(kind,teach_source.Cell(match[2],first.source),match[1])
+        if (not self.title and not self.active and 'invoice' not in self.scope and
+                (not rest or len(rest)==1 and rest[0].text.lower() in ('invoice','tax invoice','bill')) and
+                caption(label)):
+            self.title=first
+            self.emit(first,'context','Opening title')
+            if rest:
+                self.emit(rest[0],'context','Document type')
+            self.ask('title',first,'Is this the supplier’s name?',
+                     'Confirm only if this is a name. Stop if it describes a price, scale or payment condition.',
+                     'Yes, supplier name')
+            return
+        require(self.active is not None,_STOP)
+        self.service(row)
+
+    def _detached(self,first):
+        """A separate summary must start after a physical break, not in a priced row."""
+        def line(loc):
+            digits=re.findall(r'[0-9]+',loc)
+            return int(digits[0] if loc.startswith('Line') else digits[-1])
+        return line(first.source)>line(self.active['items'][-1])+1
+
+    def build(self):
+        for tab,page in enumerate(self.pages):
+            self.tab=tab
+            for side,part in enumerate(teach_source.sections(page)):
+                if side and part:
+                    for cell in part[0].values():
+                        self.emit(cell,'context','Summary heading')
+                    part=part[1:]
+                    require(part and all(len(r)==2 and field(next(iter(r.values())).text) in
+                            grid._CONTROL | {'status','receipt'} for r in part),_STOP)
+                for row in part:
+                    tables.checkpoint()
+                    self.consume(row)
+                self.finish_section()
+        require(self.schedules and self.covered.keys()==self.cells.keys(),_STOP)
+        require(len(self.rows)<=600 and {'currency','invoice'}<=self.scope.keys(),_STOP)
+        ids=[r[0] for r in self.rows]
+        require(ids.count('total')==1 and ids.count('due')+ids.count('closing')==1,_STOP)
+        require(all(ids.count(k)<=1 for k in grid._CONTROL),_STOP)
+        require(all(_dispute(c.text,self.scope['invoice']) for c in self.status),_STOP)
+        require(all(not t.get('repeat') for t in self.schedules),_STOP)
+        require(all(grid._service(r[3],self.scope['currency']) for r in self.rows if r[0]=='item'),_STOP)
+        line_ids=[charges.key(r[4]) for r in self.rows if r[0]=='item' and r[4]]
+        require(len(line_ids)==len(set(line_ids)),_STOP)
+        descriptions=[charges.key(r[3]) for r in self.rows if r[0]=='item']
+        require(len(set(descriptions))==len(descriptions) or len(line_ids)==len(descriptions),_STOP)
+        number=self.scope['invoice']
+        references=[r[4] for r in self.rows if r[0]=='receipt']
+        require(references.count(number)<=1 and all(
+            ref==number or charges.key(ref)!=charges.key(number) for ref in references),_STOP)
+        # Different sheets can only be joined when their common invoice scope is explicit.
+        for t in self.schedules:
+            if len({s['sheet'] for s in self.schedules})>1:
+                require('invoice' in t['fields'],_STOP)
+        for k,v in self.credits:
+            if charges.key(k.text) in ('abonocredit','credit','credits','accountcredit','servicecredit') and re.search('[1-9]',v.text) and not v.text.startswith(('-','(')):
+                self.ask('credit',k,'Does this credit reduce the bill?',
+                         'Confirm only if the issuer identifies this as a deduction. We’ll check the printed total.',
+                         'Yes, deduct it',value=v.text)
+        if self.reference:
+            require(len(self.payments)==1 and 'receipt' not in ids,_STOP)
+        for k,v in self.payments:
+            if 'opening' not in ids and 'receipt' not in ids:
+                require('invoice_paid' not in ids,_STOP)
+                if re.search('[1-9]',v.text):
+                    require(self.reference and not v.text.startswith(('-','(')),_STOP)
+                    self.ask('payment',k,'Does this payment apply to this invoice?',
+                             f'Confirm receipt {self.reference.text} against invoice {self.scope["invoice"]} using your remittance record.',
+                             'Yes, this invoice',value=v.text)
+        require(len(self.lessons)<=10,_STOP)
+        slots=[l for l in self.lessons if l['role']=='amount']
+        if len(slots)==1:
+            # Role layout only. Never hash user titles, identifiers or amounts for reuse.
+            shape=[sorted(self.schedules[0]['fields'].items()),list(dict.fromkeys(ids)),len(self.pages),
+                   [q['role'] for q in self.lessons],len(references),len(self.sections),
+                   [self.covered[c.source] for p in self.pages for row in p for c in row.values()
+                    if self.covered[c.source] in ('section','header','reference')]]
+            slots[0]['shape']=sha256(repr(shape).encode()).hexdigest()
+        return self
+
+    def coverage(self):
+        return [dict(role=self.covered[key],source=key,value=c.text) for key,c in self.cells.items()]
+
+    def prepare(self,rows,amounts):
+        """Resolve confirmed roles only on the settlement copy, preserving the original transcript."""
+        values={r[1]:amounts[i] for i,r in enumerate(rows) if i in amounts}
+        for key,items in self.sections:
+            require(sum(values[s] for s in items)==values[key],f'{key}. This section subtotal does not add up.')
+        for i,(role,loc,raw,label,ref) in enumerate(rows):
+            if role=='list_price':
+                require(amounts[i]>=0,_STOP)
+            if role in ('section_total','list_price'):
+                rows[i]=['context',loc,raw,label,ref]
+            if role=='credit' and any(q['role']=='credit' for q in self.lessons):
+                require(amounts[i]>0,_STOP)
+                rows[i]=[role,loc,raw,'Credit applied',ref]
+            if role=='paid' and not any(r[0] in ('opening','receipt') for r in rows):
+                require(amounts[i]>=0 and (not amounts[i] or self.reference),_STOP)
+                rows[i]=['invoice_paid',loc,raw,label,ref]

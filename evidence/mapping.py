@@ -1,5 +1,6 @@
 """Short-lived source selections. Reparse the complete attachment on every move."""
 from hashlib import sha256
+import csv
 import json
 import re
 
@@ -9,7 +10,8 @@ from .ingest import check
 from .map_check import verify
 
 MONEY = {'rate','item','total','subtotal','tax','credit','discount','opening','invoice_paid','paid','due','closing','receipt'}
-VERSION = b'yawn.mapping.4\0'
+MONEY.update({'section_total','list_price'})
+VERSION = b'yawn.mapping.5\0'
 
 
 def _source(raw):
@@ -87,7 +89,7 @@ def _bind(raw, rows, path):
     return sha256(VERSION + sha256(raw).digest() + data).hexdigest()
 
 
-def _step(model, raw, rows, path, move, disputed):
+def _step(model, raw, rows, path, move, disputed, plan=None):
     def ids(role):
         return [i for i,r in enumerate(rows) if r[0] == role]
 
@@ -107,6 +109,21 @@ def _step(model, raw, rows, path, move, disputed):
         actions.append(move)
     def process():
         group = None
+        if plan:
+            model.update(teaching=True, taught=[], coverage=plan.coverage())
+            for lesson in plan.lessons:
+                answer=take('teach',lambda a:a in ([0],[1]))
+                if not answer:
+                    model['lesson']=lesson
+                    return
+                if answer==[1]:
+                    model["unresolved"]=lesson
+                    return stop('Ask the issuer to clarify this entry before including it. No figures were released.',
+                                next((i for i,r in enumerate(rows) if r[1]==lesson['source']),None))
+                model['taught'].append({k:lesson[k] for k in ('label','action','source','role')})
+                if lesson.get('shape'):
+                    model.update(slot=lesson['slot'],shape=lesson['shape'])
+            group=[ids('item')[0],ids('item')[-1]]
         if 'tables' in model:
             pick = take('table', lambda a:len(a) in (1,3) and a[0]==0 and bool(model['tables'][0]['options']))
             if not pick:
@@ -194,9 +211,18 @@ def _step(model, raw, rows, path, move, disputed):
                 return stop('This receipt names another invoice. A matching amount cannot link it to this bill.',
                             selected[0])
         try:
+            if plan:
+                plan.prepare(rows,amounts)
             result = verify(rows, style, disputed, confirmed_scale=len(reads)==2)
         except Invalid as exc:
             return stop(str(exc))
+        if plan:
+            for n,q in enumerate(model['taught'],1):
+                result['evidence']['confirmations'].append(q['role']+' interpretation')
+                result['evidence']['locations'][f'choice {n}']=q['source']
+            result['facts'].append('You identified the financial roles. Only the printed arithmetic was checked.')
+            if any(q['role']=='payment' for q in model['taught']):
+                result['facts'].append('You linked the payment. Confirm allocation against the remittance before paying.')
         if model.get('tableLabel'):
             if any(r[0]=='caption' for r in original):
                 result['evidence']['confirmations'].append('unlabelled title')
@@ -253,7 +279,6 @@ def offer(view, raw, request=None):
             pass
         if not region and not possible:
             from . import map_inspect
-            import csv
             try:
                 region = map_inspect.inspect(raw)
             except (ValueError, ArithmeticError, RecursionError, csv.Error):
@@ -264,8 +289,27 @@ def offer(view, raw, request=None):
         elif 'caption' in roles:
             possible = False
     disputed = disputed or has_dispute(rows)
+    plan = None
+    if eligible and (not possible or any(r[0]=='unknown' for r in rows)
+                     or (region and not regions[0]['options'])):
+        from . import teach, teach_source
+        try:
+            pages=teach_source.capture(raw)
+            disputed |= any(teach.warning(c.text) for page in pages for row in page for c in row.values())
+            if pages:
+                plan=teach.Statement(pages).build()
+        except (ValueError, ArithmeticError, RecursionError, csv.Error):
+            pass
+        if plan:
+            rows=plan.rows
+            disputed |= has_dispute(rows)
+            possible=True
+            region=None
     if request is None:
-        if region:
+        if plan:
+            view['mapOffer']=dict(stamp=_bind(raw,rows,[]),disputed=disputed,table=True,
+                                  teaching=True,count=len(plan.schedules),held=False)
+        elif region:
             key = 'mapOffer' if regions[0]['options'] else 'inspectOffer'
             view[key] = dict(stamp=_bind(raw,rows,[]),disputed=disputed,table=True,
                              count=len(regions),held=key=='inspectOffer')
@@ -275,10 +319,10 @@ def offer(view, raw, request=None):
         return view
     check(possible and type(request) is dict and request.keys() <= {'path','stamp','move'})
     path = request.get('path')
-    check(type(path) is list and len(path)<=3 and request.get('stamp')==_bind(raw,rows,path))
+    check(type(path) is list and len(path)<=(12 if plan else 3) and request.get('stamp')==_bind(raw,rows,path))
     check('move' not in request or type(request['move']) is list)
     model = dict(disputed=disputed,rows=[r[:4] for r in rows])
     if region:
         model.update(tables=regions,context=context)
-    result = _step(model,raw,rows,path,request.get('move'),disputed)
+    result = _step(model,raw,rows,path,request.get('move'),disputed,plan)
     return dict(result or view, mapping=model)

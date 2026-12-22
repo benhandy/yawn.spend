@@ -17,7 +17,6 @@ _EXTRA = {
     'rate': 'unitfee unitcharge hourlyrate effectiverate',
     'qty': 'quantitybilled billedquantity usagequantity unitsconsumed',
     'allocation': 'allocation department project costcenter costcentre team workspace',
-    'status': 'status billingstatus',
 }
 _ALIASES = {name: role for role, names in _EXTRA.items() for name in names.split()}
 # Do not discard either half of a bilingual heading. The translation must
