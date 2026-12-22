@@ -41,7 +41,7 @@ function story(m,v) {
     case "hold": {
       if (m.unresolved) {
         const ask = {
-          title:"Is this just the supplier name, or does it change how the bill should be read?",
+          title:m.unresolved.section ? "Does this section list current service charges?" : "Is this just the supplier name, or does it change how the bill should be read?",
           amount:"Does each value show the full charge for that service?",
           payment:"Which invoice does this payment reduce?",
           history:"Are these periods closed and excluded from the current bill?",

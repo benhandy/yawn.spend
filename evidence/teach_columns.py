@@ -5,7 +5,7 @@ extension, including those whose headings need a priced schedule for context.
 """
 import re
 
-from . import map_grid, map_regions
+from . import map_grid, map_regions, map_terms
 
 
 _ROLES = {'service', 'amount', 'qty', 'rate', 'line_id', 'list_price', 'unit',
@@ -15,8 +15,8 @@ _EXTRA = {
     'service': 'resourcename servicename partdescription productname',
     'unit': 'unit uom unitofmeasure',
     'list_price': 'listprice listrate listunitprice listunitrate',
-    'rate': 'unitfee unitcharge hourlyrate effectiverate',
-    'qty': 'quantitybilled billedquantity usagequantity unitsconsumed',
+    'rate': 'unitfee unitcharge hourlyrate effectiverate dailyprice dailyrate dayrate weeklyrate monthlyrate',
+    'qty': 'quantitybilled billedquantity usagequantity unitsconsumed days weeks months',
     'allocation': 'allocation department project costcenter costcentre team workspace',
 }
 _ALIASES = {name: role for role, names in _EXTRA.items() for name in names.split()}
@@ -72,6 +72,12 @@ def _role(label):
         translated = _TRANSLATIONS.get(left)
         return translated if translated and translated == _role(right) else None
     words = label.replace('_', ' ').replace('-', ' ')
+    if re.fullmatch(r'[a-z]{3,20} (?:service|operation|job|activity|location|description|task)',words):
+        prefix=words.split()[0]
+        if (prefix not in ('unit','tax','credit','rate','payment','total','net','other','gross','balance','list',
+                           'paid','prior','past','future','old','optional','next','projected','deferred','unperformed')
+                and map_terms._caption_safe(words) and not map_grid.qualified(words)):
+            return 'service'
     if _DESCRIPTION.fullmatch(words):
         return 'service'
     if _PRICED.fullmatch(words):
@@ -89,10 +95,26 @@ def heading(cells):
         return None
     fields = {}
     needs_pricing = False
+    # A repeated unit stem can link the count to its per-unit rate. Both
+    # columns and an independently named line amount must still be present.
+    linked={}
+    if len(cells)==4:
+        for j,label in cells.items():
+            match=re.fullmatch(r'([a-z]{3,16})s',label.lower())
+            if not match:
+                continue
+            unit=match[1]
+            if unit not in ('token','request','record','call','minute','hour','day','month','week','seat',
+                            'node','session','job','batch','page','shift','visit','order','license',
+                            'reader','user','device','machine','message','query','project','task','run'):
+                continue
+            for k,other in cells.items():
+                if other.lower() in (unit+' rate',unit+' fee','per '+unit,'price per '+unit):
+                    linked.update({j:'qty',k:'rate'})
     for index, label in cells.items():
         if len(label) > 64:
             return None
-        role = _role(' '.join(label.lower().split()))
+        role = linked.get(index) or _role(' '.join(label.lower().split()))
         if role == 'priced':
             needs_pricing = True
             role = 'amount'

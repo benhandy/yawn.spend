@@ -41,6 +41,8 @@ _SECTION = re.compile(
     r'billing|base work|extras|(?:site )?visit [1-9][0-9]?|settlement|remittance|totals?|line items|'
     r'itemi[sz]ed (?:charges|services)|statement|summary|receipts|activity|monthly statement',re.I)
 _FIELD = {'accountno':'account','accountnumber':'account','invoiceref':'invoice',
+          'worksubtotal':'subtotal','currentservicesubtotal':'subtotal','grossservices':'subtotal',
+          'chargesbeforetaxandcredit':'subtotal','totalinvoiced':'total','invoicevalue':'total',
           'totaldue':'due','currentinvoicetotal':'total','amountpayable':'due',
           'paymentamountreceived':'paid','servicestotal':'subtotal','sectionsubtotal':'section_total',
           'receiptref':'receipt','remittancereference':'receipt','paymentreference':'receipt',
@@ -77,11 +79,26 @@ def caption(text):
 def notice(text):
     """Resolve only complete statements. A denial cannot cancel a later clause."""
     value = ' '.join(text.casefold().split()).rstrip('.')
+    # Require an entire closed-state clause. Dates, conditions, exceptions,
+    # a second clause or any amount leave the notice for investigation.
+    subject = r'(?:(?:this|the) )?(?:bill|invoice|statement|charges?|items?|lines?)'
+    dispute = rf'(?:(?:the|a|previous|former|billing|prior|original) )?disputes?(?: (?:on|over|about|for) {subject})?'
+    closed = r'(?:closed|withdrawn|settled|dismissed|resolved)'
+    if re.fullmatch(rf'(?:billing |invoice )?dispute(?: status)? *[:=-] *(?:none|no|{closed})',value):
+        return 'context'
+    if re.fullmatch(rf'(?:no (?:active |open |current |outstanding )?{dispute}|'
+                    rf'{dispute}(?: (?:was|were|is|are|has been|have been))? {closed}(?: and {closed})?(?: in full)?)',value):
+        return 'context'
     if re.fullmatch(r'no (?:items?|charges?|services?|lines?)(?: (?:on|in) (?:this|the) '
                     r'(?:invoice|bill|statement))? (?:is|are) (?:in dispute|contested|disputed)|'
                     r'(?:this|the) (?:invoice|bill) is not (?:in dispute|disputed|contested)|'
                     r'no (?:active |open |current )?disputes?', value):
         return 'context'
+    if re.fullmatch(rf'(?:an? |the )?(?:open|active|pending|unresolved) {dispute}|'
+                    rf'(?:these|the) (?:items|charges|lines) (?:are|remain) in dispute|'
+                    rf'(?:invoice |billing )?dispute (?:pending|under) review|'
+                    rf'customer disputes (?:the )?charges on {subject}',value):
+        return 'dispute'
     return grid._status(text,False)
 
 
@@ -123,6 +140,7 @@ class Statement:
         self.status = []
         self.active = None
         self.register = None
+        self.service_title = False
         self.expect = None
         self.title = None
         self.tab = 0
@@ -220,6 +238,7 @@ class Statement:
         c=row[fields['amount']]
         for j,cell in row.items():
             self.emit(cell,'header' if j==fields['amount'] else 'context','Service schedule')
+        self.service_title=False
         self.active=dict(horizontal=isinstance(row,teach_source.Horizontal),header=header,fields=fields,records=[],locations=[],items=[],names=[],sheet=self.tab)
         self.schedules.append(self.active)
         self.ask('amount',c,'Which column shows each line’s cost?',
@@ -284,6 +303,10 @@ class Statement:
         label=first.text
         names={j:c.text for j,c in row.items()}
         role=field(label)
+        if self.service_title:
+            fields=teach_columns.heading(names)
+            require(fields,_STOP)
+            return self.begin(row,fields)
         if self.register is not None and set(row)==set(self.register[0].values()):
             fields,entries=self.register
             if receipt_id(row[fields['receipt']].text):
@@ -303,6 +326,21 @@ class Statement:
                         self.mark(row[j],'reference')
                 self.emit(row[fields['amount']],'receipt',f'Invoice {target.text} · Receipt {ident.text}',target.text)
                 return
+        if len(rest)==1 and (pair:=re.fullmatch(
+                r'(?i:receipt) ([A-Z]{1,5}-[A-Z0-9]{4,16}) (?i:for invoice) ([A-Za-z0-9._-]+)',label)):
+            ident,target=pair.groups()
+            key=charges.key(ident)
+            require(re.search(r'[0-9]',ident) and not re.search('[A-Z]{5}',ident.split('-')[1])
+                    and map_terms.identifier('receipt',ident) and map_terms.identifier('invoice',target)
+                    and key not in self.receipt_ids and not _RESTRICTION.search(key)
+                    and not map_terms.qualified(ident) and not map_terms.qualified(target)
+                    and not _RESTRICTION.search(charges.key(target))
+                    and not re.search('nsf|stop|chargedback|bounc|revok|refund|unsuccessful',key),_STOP)
+            self.finish_section()
+            self.receipt_ids.add(key)
+            self.mark(first,'reference')
+            self.emit(rest[0],'receipt',f'Invoice {target} · Receipt {ident}',target)
+            return
         header=grid._heading(names)
         if self.expect:
             kind='receipt' if header and header[0]=='receipt' else role
@@ -363,6 +401,25 @@ class Statement:
                      'Confirm only if this is a name. Stop if it describes a price, scale or payment condition.',
                      'Yes, supplier name')
             return
+        # Only a nonfinancial section name directly above a complete service
+        # schedule can be confirmed. Never skip arbitrary orphaned text.
+        if (not rest and 'invoice' in self.scope and not self.expect and
+                not re.fullmatch(r'Sheet [0-9]+',first.source) and
+                re.fullmatch(rf'(?:{teach_columns._DOMAIN}|cloud|software|network|data|technical|model|'
+                             r'compute|inference|professional|training|instrument|contractor|field|office|'
+                             r'transcription|database|api|media|platform|hardware|subscription) '
+                             r'(?:work|services|support|visits|rentals|'
+                             r'operations|usage|sessions|maintenance|activity|deliveries|production|'
+                             r'items|equipment|repairs)(?: [-/] (?:east|west|north|south))?',label,re.I)
+                and not _QUALIFIER.search(charges.key(label)) and not _RESTRICTION.search(charges.key(label))
+                and map_terms._caption_safe(label)):
+            self.finish_section()
+            self.service_title=True
+            self.mark(first,'section')
+            self.ask('title',first,'Does this section list services on this bill?',
+                     'Confirm only if the next table contains current service charges.',
+                     'Yes, current services',section=True)
+            return
         require(self.active is not None,_STOP)
         self.service(row)
 
@@ -420,7 +477,7 @@ class Statement:
                     tables.checkpoint()
                     self.consume(row)
                 self.finish_section()
-                require(not self.expect,_STOP)
+                require(not self.expect and not self.service_title,_STOP)
         require(self.schedules and self.covered.keys()==self.cells.keys(),_STOP)
         require(len(self.rows)<=600 and {'currency','invoice'}<=self.scope.keys(),_STOP)
         ids=[r[0] for r in self.rows]

@@ -155,6 +155,35 @@ class Teaching(unittest.TestCase):
         self.blocked(raw.replace(b'40,2025-03-02',b'40,2025-03-01'))
         self.blocked(raw.replace(b'to 2025-03-28',b'to 2025-02-28'))
 
+    def test_section_name_must_immediately_precede_the_charge_table(self):
+        raw = SIMPLE.replace(b'Task,Work value',b'Compute usage - North\nTask,Work value')
+        self.assertEqual(int(teach(raw)['due']),50)
+        for text in (b'Past services',b'Estimated usage',b'Credit activity',b'Compute usage\nUnknown'):
+            self.blocked(raw.replace(b'Compute usage - North',text))
+
+    def test_labeled_receipt_and_unit_pair(self):
+        raw = SIMPLE.replace(b'Task,Work value\nCompute,40\nStorage,10',
+                             b'Task,Nodes,Price per node,Work value\nCompute,2,20,40\nStorage,2,5,10\n')
+        self.assertEqual(int(teach(raw)['due']),50)
+        self.blocked(raw.replace(b'per node',b'per minute'))
+        self.blocked(raw.replace(b'2,5,10',b'2,6,10'))
+        raw = raw.replace(b'Amount due,50',b'Receipt RC-X375 for invoice RM-32,10\nAmount due,40')
+        m = teach(raw)['mapping']
+        i = next(i for i,row in enumerate(m['rows']) if row[0]=='receipt')
+        self.assertEqual(int(view(raw,m,[i])['due']),40)
+        wrong = raw.replace(b'for invoice RM-32',b'for invoice RM-23')
+        self.assertEqual(view(wrong,teach(wrong)['mapping'],[i])['mapping']['stage'],'hold')
+
+    def test_closed_notices_and_mixed_clauses(self):
+        for text in (b'Dispute status: resolved', b'Previous dispute withdrawn',
+                     b'The dispute over this statement was closed.', b'No outstanding disputes.'):
+            raw = SIMPLE+b'\n'+text
+            result=teach(raw)
+            self.assertFalse(result['mapping']['disputed'])
+            mixed=teach(raw+b' New dispute pending.')
+            self.assertFalse(mixed['trust']['checkedBalance'])
+            self.assertTrue(mixed.get('mapping',mixed.get('inspectOffer',{}))['disputed'])
+
     def test_layout_is_a_hint_only(self):
         a,b = [teach((EXAMPLES/name).read_bytes())['mapping'] for name in ('bridge.csv','changed.csv')]
         self.assertEqual(a['shape'],b['shape'])
