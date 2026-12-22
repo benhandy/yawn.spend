@@ -1,0 +1,23 @@
+"""Reject large envelopes before parsing multipart forms."""
+
+from django.conf import settings
+from django.http import HttpResponse
+from django.utils.cache import add_never_cache_headers
+
+
+def local(get_response):
+    def respond(request):
+        try:
+            size = int(request.META.get("CONTENT_LENGTH") or 0)
+        except ValueError:
+            size = -1
+        if request.META.get("REMOTE_ADDR") != "127.0.0.1" or size < 0:
+            response = HttpResponse(status=400)
+        elif size > settings.DATA_UPLOAD_MAX_MEMORY_SIZE:
+            response = HttpResponse("Use a file no larger than 1 MB.", status=413)
+        else:
+            response = get_response(request)
+        add_never_cache_headers(response)
+        return response
+
+    return respond
