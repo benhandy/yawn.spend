@@ -7,7 +7,7 @@ from datetime import date
 from hashlib import sha256
 import re
 
-from . import charges, map_grid as grid, map_terms, normalize, tables, teach_columns, teach_source
+from . import charges, map_grid as grid, map_terms, normalize, remittance, tables, teach_columns, teach_source
 from .charges import require
 
 _STOP = 'Ask for an itemized, final statement with a single invoice number and currency.'
@@ -56,7 +56,10 @@ def field(text):
         return 'account'
     if text.lower() in _BILINGUAL:
         return _BILINGUAL[text.lower()]
-    return _FIELD.get(grid._NAME(text)) or grid._field(text)
+    name = grid._NAME(text)
+    if name in remittance.RECEIPT_REFERENCE_VARIANTS:
+        return 'receipt'
+    return _FIELD.get(name) or grid._field(text)
 
 
 def receipt_id(text):
@@ -171,6 +174,7 @@ class Statement:
         self.scope = {}
         self.schedules = []
         self.reference = None
+        self.reference_requires_remittance = False
         self.payments = []
         self.credits = []
         self.sections = []
@@ -239,9 +243,7 @@ class Statement:
                 return self.emit(v,'context',k.text)
             return self.identity(role,v,k.text)
         if role=='receipt':
-            require(self.reference is None and receipt_id(v.text),_STOP)
-            self.reference=v
-            return self.emit(v,'context',k.text)
+            return self.payment_reference(k.text,v)
         if role in ('note','status'):
             return self.note(v,k.text,role=='status')
         if role=='credit':
@@ -250,6 +252,13 @@ class Statement:
             self.payments.append((k,v))
         require(role in grid._CONTROL or role=='section_total',_STOP)
         self.emit(v,role,k.text)
+
+    def payment_reference(self, heading, cell, *, inline=False):
+        require(self.reference is None and receipt_id(cell.text),
+                f'{cell.source}. Ask for one exact receipt reference for this payment.')
+        self.reference = cell
+        self.reference_requires_remittance = inline or grid._NAME(heading) in remittance.RECEIPT_REFERENCE_VARIANTS
+        return self.emit(cell,'context',heading)
 
     def note(self,c,label='',flag=False):
         if not flag and c.text.casefold().strip(' .') in ('thank you','thank you for your business'):
@@ -345,6 +354,9 @@ class Statement:
         label=first.text
         names={j:c.text for j,c in row.items()}
         role=self.field(label)
+        if len(rest)==1 and not role:
+            issue = remittance.invoice_posting_issue(label, rest[0].text)
+            require(not issue, f'{rest[0].source}. {issue}')
         if self.service_title:
             fields=self.heading(row)
             require(fields,_STOP)
@@ -407,13 +419,14 @@ class Statement:
                 if not self.active['horizontal'] and index in (self.active['fields']['qty'],self.active['fields']['rate']):
                     require(self.active['records'] and self._detached(first),_STOP)
             return self.pair(first,rest[0],role)
+        tab_title = bool(re.fullmatch(r'Sheet [0-9]+',first.source))
         if not rest and (grid._NAME(label) in grid._TITLES or _SECTION.fullmatch(label)
-                         or re.fullmatch(r'Sheet [0-9]+',first.source) and
+                         or tab_title and
                          re.fullmatch(r'(?:sheet ?[0-9]+|cover|detail|line detail|billing|ledger|service lines|'
-                                      r'items|summary|remittance|charges|work|account|bill)',label,re.I)):
+                                      r'items|summary|remittance|charges|work|account|bill|invoice records)',label,re.I)):
             self.finish_section()
             name=charges.key(label)
-            if name.startswith(('payment','receipt','remittanc')):
+            if name.startswith(('payment','receipt','remittanc')) and not (tab_title and name=='remittance'):
                 self.expect={'receipt','paid','invoice_paid'}
             elif name.startswith('credit'):
                 self.expect={'credit'}
@@ -431,6 +444,8 @@ class Statement:
             if kind in ('invoice','currency','account','date','period'):
                 self.finish_section()
                 return self.identity(kind,teach_source.Cell(match[2],first.source),match[1])
+            if kind=='receipt':
+                return self.payment_reference(match[1],teach_source.Cell(match[2],first.source),inline=True)
         if (not first.source.startswith('Sheet ') or ' · ' in first.source) and (not self.title and not self.active and 'invoice' not in self.scope and
                 (not rest or len(rest)==1 and rest[0].text.lower() in ('invoice','tax invoice','bill')) and
                 caption(label)):
@@ -507,6 +522,12 @@ class Statement:
     def defer_unreferenced_payment(self, heading, value):
         return False
 
+    def has_schedule_scope(self, schedule):
+        return 'invoice' in schedule['fields']
+
+    def reference_receipts_compatible(self):
+        return False
+
     def build(self):
         for tab,page in enumerate(self.pages):
             self.tab=tab
@@ -550,14 +571,15 @@ class Statement:
         # Different sheets can only be joined when their common invoice scope is explicit.
         for t in self.schedules:
             if len({s['sheet'] for s in self.schedules})>1:
-                require('invoice' in t['fields'],_STOP)
+                require(self.has_schedule_scope(t),_STOP)
         for k,v in self.credits:
             if charges.key(k.text) in ('abonocredit','credit','credits','accountcredit','servicecredit') and re.search('[1-9]',v.text) and not v.text.startswith(('-','(')):
                 self.ask('credit',k,'Does this credit reduce the bill?',
                          'Confirm only if the issuer identifies this as a deduction. We’ll check the printed total.',
                          'Yes, deduct it',value=v.text)
         if self.reference:
-            require('opening' not in ids and len(self.payments)==1 and 'receipt' not in ids,_STOP)
+            require('opening' not in ids and len(self.payments)==1 and
+                    ('receipt' not in ids or self.reference_receipts_compatible()),_STOP)
         for k,v in self.payments:
             if 'opening' not in ids and 'receipt' not in ids:
                 require('invoice_paid' not in ids,_STOP)
@@ -566,12 +588,17 @@ class Statement:
                         continue
                     require(self.reference,_STOP)
                     self.signed_payment=v.text.startswith(('-', '('))
+                    requires_remittance = False
                     if self.signed_payment:
-                        require(charges.key(k.text)=='paymentreceived' and
-                                re.fullmatch(r'(?:-[0-9][0-9,.]*|\([0-9][0-9,.]*\))',v.text),_STOP)
+                        require(remittance.supports_payment_label(k.text,signed=True) and
+                                re.fullmatch(r'(?:-[0-9][0-9,.]*|\([0-9][0-9,.]*\))',v.text),
+                                f'{v.source}. Ask the issuer whether this payment is a deduction and how its sign is printed.')
+                        requires_remittance = (charges.key(k.text) != 'paymentreceived' or
+                                               self.reference_requires_remittance)
                     self.ask('payment',k,'Does this payment apply to this invoice?',
                              f'Confirm receipt {self.reference.text} against invoice {self.scope["invoice"]} using your remittance record.',
-                             'Yes, deduct this receipt' if self.signed_payment else 'Yes, this invoice',value=v.text)
+                             'Yes, deduct this receipt' if self.signed_payment else 'Yes, this invoice',value=v.text,
+                             deduction=self.signed_payment,requiresRemittance=requires_remittance)
         require(len(self.lessons)<=10,_STOP)
         slots=[l for l in self.lessons if l['role']=='amount']
         if len(slots)==1:

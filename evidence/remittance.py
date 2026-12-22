@@ -169,9 +169,11 @@ _DETACHED_FIELDS = 'Include receipt ID, invoice number, currency and applied amo
 _DETACHED_TITLES = {'remittance', 'remittances', 'remittanceadvice', 'remittanceregister',
                     'receipts', 'receiptregister', 'paymentregister', 'paymentallocations'}
 _ALLOCATION_REFERENCES = {'appliedtoinvoice', 'allocatedtoinvoice', 'invoiceappliedto', 'invoiceallocatedto'}
+RECEIPT_REFERENCE_VARIANTS = {'receiptreference', 'paymentref', 'remittanceref'}
 _DETACHED_COLUMNS = {
-    'receipt': {'receipt', 'receiptid', 'receiptnumber', 'receiptno', 'receiptreference',
-                'paymentid', 'paymentnumber', 'paymentreference', 'remittanceid', 'remittancereference'},
+    'receipt': {'receipt', 'receiptid', 'receiptnumber', 'receiptno',
+                'receiptref', 'paymentid', 'paymentnumber', 'paymentreference', 'remittanceid',
+                'remittancereference'} | RECEIPT_REFERENCE_VARIANTS,
     'reference': _ALLOCATION_REFERENCES | {'invoice', 'invoiceid', 'invoicenumber', 'invoiceno', 'invoiceref',
                                            'invoicereference', 'billnumber', 'billreference'},
     'currency': {'currency', 'currencycode', 'paymentcurrency', 'ccy'},
@@ -185,7 +187,7 @@ _DETACHED_COLUMNS = {
 _DETACHED_HEADINGS = {heading: role for role, headings in _DETACHED_COLUMNS.items() for heading in headings}
 _ALLOCATED = {'applied', 'allocated', 'applied to invoice', 'allocated to invoice'}
 _POSITIVE_STATUS = _ALLOCATED | {'posted', 'paid', 'completed', 'settled', 'cleared', 'received'}
-_REVERSED_STATUS = re.compile(r'\b(?:revers\w*|void\w*|refund\w*|return\w*|chargeback\w*|cancel\w*|'
+_REVERSED_STATUS = re.compile(r'\b(?:revers\w*|void\w*|return\w*|chargeback\w*|cancel\w*|'
                               r'declin\w*|reject\w*|fail\w*|bounc\w*|recall\w*)\b')
 _PENDING_STATUS = re.compile(r'\b(?:pending|processing|scheduled|initiated|awaiting|queued|on hold)\b')
 
@@ -213,6 +215,7 @@ class PaymentTarget:
     style: str
     receipt: str = ''
     receipt_source: str = ''
+    payment_label: str = ''
 
     def view(self):
         return dict(reference=self.invoice, referenceSource=self.invoice_source,
@@ -260,6 +263,8 @@ def _detached_values(value, currency):
 
 def _detached_status(status, allocated):
     status = ' '.join(status.casefold().split())
+    if re.search(r'\brefund\w*\b', status):
+        return 'This payment is marked as a refund. Request a current allocation.'
     if _REVERSED_STATUS.search(status):
         return 'This payment is marked reversed, returned, canceled or failed. Request a current allocation.'
     if _PENDING_STATUS.search(status):
@@ -268,6 +273,20 @@ def _detached_status(status, allocated):
         return 'The payment status does not establish an active allocation. Request a posted allocation.'
     if not allocated:
         return 'This row shows a receipt amount. Request the amount explicitly applied to the invoice.'
+    return ''
+
+
+def invoice_posting_issue(label, value):
+    """Keep expressly inactive invoice postings out of the deduction workflow."""
+    words = ' '.join(label.casefold().split())
+    if words in ('payment status', 'receipt status', 'allocation status', 'remittance status'):
+        return _detached_status(value, True)
+    adverse = r'pending|reversed|refunded|refund|reversal|voided|returned|canceled'
+    qualified = re.fullmatch(rf'(?:payment|receipt|remittance)(?: received| applied)? '
+                             rf'(?:({adverse})|\(({adverse})\))|'
+                             rf'({adverse})(?: payment| receipt| remittance)?', words)
+    if qualified:
+        return _detached_status(next(status for status in qualified.groups() if status), True)
     return ''
 
 
@@ -342,11 +361,17 @@ class DetachedRegister:
             return hold('The remittance number format is ambiguous. Request ungrouped decimal amounts.', row)
         value = checked[row.source][next(iter(styles))]
         try:
-            invoice_value = settlement._number(target.amount, target.style)
+            invoice_value = settlement._denominated(target.amount, target.currency, target.style)
         except tables.Invalid:
             return hold('Check the amount and sign printed on the invoice payment row.')
-        if value <= 0 or invoice_value <= 0:
-            return hold('Check the payment sign. This review needs a positive applied payment on both sources.', row)
+        if value <= 0:
+            return hold('Check the payment sign in the remittance. Request a positive applied amount.', row)
+        if invoice_value < 0:
+            if not supports_payment_label(target.payment_label, signed=True):
+                return hold('Ask the issuer to clarify the payment sign and identify the invoice deduction.')
+            invoice_value = -invoice_value
+        if not invoice_value:
+            return hold('The printed payment must show a nonzero amount applied to this invoice.')
         if value != invoice_value:
             return hold('The applied amount differs from the printed invoice payment. Request the matching allocation.', row)
         candidate = dict(row.view(), checkedAmount=tables.Numeric(display(value)))
