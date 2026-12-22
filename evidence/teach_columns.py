@@ -12,6 +12,7 @@ _ROLES = {'service', 'amount', 'qty', 'rate', 'line_id', 'list_price', 'unit',
           'sku', 'allocation', 'currency', 'invoice', 'status', 'period', 'work_date'}
 _EXTRA = {
     'line_id': 'ticket ticketid ticketnumber rowid jobid',
+    'service': 'resourcename servicename partdescription productname',
     'unit': 'unit uom unitofmeasure',
     'list_price': 'listprice listrate listunitprice listunitrate',
     'rate': 'unitfee unitcharge hourlyrate effectiverate',
@@ -43,7 +44,7 @@ _COST = re.compile(rf'(?:{_DOMAIN}|billable|extended|line|item|actual|metered) '
                    r'(?:amount|value|cost|fees?|charges?|extension)')
 # These headings alone are insufficient evidence of a monetary posting.
 _PRICED = re.compile(
-    rf'value|extension|total price|(?:{_DOMAIN}|agreed|additional|contract|net|supplement) '
+    rf'value|extended|extension|total price|(?:{_DOMAIN}|agreed|additional|contract|net|supplement) '
     r'(?:yield|draw|consideration|accrual|earned|billed)|'
     r'(?:fees?|spend|charges?|cost|revenue|wharfage|freight|rent|earnings) (?:carried|booked|raised|earned)|'
     r'billed for (?:run|work|service|job|visit|usage)|(?:other|additional) fees')

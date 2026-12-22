@@ -7,7 +7,7 @@ from datetime import date
 from hashlib import sha256
 import re
 
-from . import charges, map_grid as grid, map_terms, tables, teach_columns, teach_source
+from . import charges, map_grid as grid, map_terms, normalize, tables, teach_columns, teach_source
 from .charges import require
 
 _STOP = 'Ask for an itemized, final statement with a single invoice number and currency.'
@@ -36,6 +36,8 @@ _BILINGUAL = {'subtotal / subtotal':'subtotal','impuesto / tax':'tax','abono / c
 _SECTION = re.compile(
     r'(?:service|usage|billing|charge|invoice|cost|payment|credit|tax|account|order|transaction)'
     r'(?:s| (?:summary|details?|items?|lines?|activity|charges|schedule|register))|'
+    r'(?:professional|consulting|cloud|technical|network|managed|hosting|software) services|'
+    r'(?:items|services|goods) supplied|(?:new|current) charges|receipts? register|'
     r'billing|base work|extras|(?:site )?visit [1-9][0-9]?|settlement|remittance|totals?|line items|'
     r'itemi[sz]ed (?:charges|services)|statement|summary|receipts|activity|monthly statement',re.I)
 _FIELD = {'accountno':'account','accountnumber':'account','invoiceref':'invoice',
@@ -57,7 +59,7 @@ def field(text):
 
 def receipt_id(text):
     # Accept a simple numbered reference, never a narrative or status suffix.
-    return (re.fullmatch(r'(?:[A-Za-z]{1,8}[-_.]?)?[0-9]{1,32}',text)
+    return (re.fullmatch(r'(?:[A-Za-z]{1,8}[-_.]?[A-Za-z]?)?[0-9]{1,32}',text)
             and map_terms.identifier('receipt',text)
             and not map_terms.qualified(text) and not _RESTRICTION.search(charges.key(text))
             and not re.match(r'(?:nsf|stop|failed|reject|return|bounc|revok|invalid|refund)',text,re.I))
@@ -72,13 +74,27 @@ def caption(text):
                               r'paid|to|due|millions?|thousands?|hundreds?)\b', text,re.I))
 
 
+def notice(text):
+    """Resolve only complete statements. A denial cannot cancel a later clause."""
+    value = ' '.join(text.casefold().split()).rstrip('.')
+    if re.fullmatch(r'no (?:items?|charges?|services?|lines?)(?: (?:on|in) (?:this|the) '
+                    r'(?:invoice|bill|statement))? (?:is|are) (?:in dispute|contested|disputed)|'
+                    r'(?:this|the) (?:invoice|bill) is not (?:in dispute|disputed|contested)|'
+                    r'no (?:active |open |current )?disputes?', value):
+        return 'context'
+    return grid._status(text,False)
+
+
 def warning(text):
     value = text.casefold().strip(' .')
+    if not re.search(r'\b(?:disputed|disputes?|contests?|contested|under protest)\b',value):
+        return False
     if field(text)=='status' and grid._status(text,False)!='dispute':
         return False
-    return (bool(re.search(r'\b(?:disputed|disputes?|contests?|contested|under protest)\b',value))
-            and not re.search(r'\b(?:not disputed|no (?:open |active )?dispute|dispute policy|'
-                              r'dispute (?:closed|resolved)|how to dispute)\b',value))
+    if re.fullmatch(r'dispute policy(?:: contact (?:accounts|billing) within '
+                    r'[1-9][0-9]? days of issue)?|how to dispute',value):
+        return False
+    return notice(text)!='context'
 
 
 def _dispute(text, invoice):
@@ -113,7 +129,7 @@ class Statement:
         self.receipt_ids = set()
         self.lots = {}
         self.history = []
-        self.service_months = set()
+        self.service_dates = set()
         self.signed_payment = False
 
     def mark(self,c,role):
@@ -136,7 +152,7 @@ class Statement:
         elif role=='date':
             require(date.fromisoformat(c.text).isoformat()==c.text,_STOP)
         elif role=='period':
-            require(re.fullmatch(r'[12]\d{3}-(?:0[1-9]|1[0-2])',c.text),_STOP)
+            normalize._period({'period':normalize.Cell(c.text,c.source,'period')})
         else:
             require(map_terms.identifier(role,c.text) and not _RESTRICTION.search(charges.key(c.text))
                     and not map_terms.qualified(c.text),_STOP)
@@ -185,7 +201,7 @@ class Statement:
             return self.emit(c,'context',label)
         if flag:
             require(c.text.casefold() not in ('unknown','not disclosed'),_STOP)
-        role=grid._status(c.text,flag)
+        role=grid._status(c.text,True) if flag else notice(c.text)
         if role=='unknown':
             self.status.append(c)
             role='dispute'
@@ -230,7 +246,7 @@ class Statement:
                 self.identity(role,c,role,True)
             elif role=='work_date':
                 require(date.fromisoformat(c.text).isoformat()==c.text,_STOP)
-                self.service_months.add(c.text[:7])
+                self.service_dates.add(c.text)
                 self.emit(c,'context','Service date')
             elif role=='period':
                 self.identity(role,c,role,True)
@@ -329,7 +345,7 @@ class Statement:
         if not rest and re.fullmatch(r'dispute policy: contact (?:accounts|billing) within '
                                      r'[1-9][0-9]? days of issue\.?',label,re.I):
             return self.emit(first,'context','Dispute instructions')
-        if not rest and (warning(label) or grid._status(label,False)!='unknown'):
+        if not rest and (warning(label) or notice(label)!='unknown'):
             return self.note(first)
         if not rest and (match:=re.fullmatch(r'([A-Za-z .#_-]{2,40}): *([A-Za-z0-9_.-]{1,96})',label)):
             kind=field(match[1])
@@ -409,13 +425,16 @@ class Statement:
         require(len(self.rows)<=600 and {'currency','invoice'}<=self.scope.keys(),_STOP)
         ids=[r[0] for r in self.rows]
         require(ids.count('total')==1 and ids.count('due')+ids.count('closing')==1,_STOP)
-        if self.service_months and 'period' in self.scope:
-            require(self.service_months=={self.scope['period']},_STOP)
+        period=self.scope.get('period','')
+        if period and self.service_dates:
+            bounds=normalize._period({'period':normalize.Cell(period,'','period')}).split(' to ')
+            for day in self.service_dates:
+                require(day[:7]==period if len(bounds)==1 else bounds[0]<=day<=bounds[1],_STOP)
         if self.history:
-            period=self.scope.get('period') or self.scope.get('date','')[:7]
-            require(period and 'opening' not in ids,_STOP)
-            for month in self.service_months | {period}:
-                require(self.history[-1]<tuple(map(int,month.split('-'))),_STOP)
+            start=period or self.scope.get('date')
+            require(start and 'opening' not in ids,_STOP)
+            for day in self.service_dates | {start}:
+                require(self.history[-1]<tuple(map(int,day[:7].split('-'))),_STOP)
         require(all(ids.count(k)<=1 for k in grid._CONTROL),_STOP)
         require(all(_dispute(c.text,self.scope['invoice']) for c in self.status),_STOP)
         # A trailing lot or batch number is a reference only when the same

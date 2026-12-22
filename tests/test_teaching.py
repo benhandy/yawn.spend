@@ -137,6 +137,24 @@ class Teaching(unittest.TestCase):
         for section in (b'Credit items',b'Payments',b'Receipts',b'Tax details'):
             self.blocked(SIMPLE.replace(b'Task',section+b'\nTask'))
 
+    def test_denials_apply_only_to_whole_notices(self):
+        for text in (b'No items on this bill are disputed.', b'This invoice is not in dispute.',
+                     b'No charges are contested.'):
+            v = teach(SIMPLE+b'\n'+text)
+            self.assertTrue(v['trust']['checkedBalance'])
+            self.assertFalse(v['mapping']['disputed'])
+        for text in (b'This bill is disputed.',b'No dispute. The customer contests this charge.'):
+            v = teach(SIMPLE+b'\n'+text)
+            self.assertTrue(v.get('mapping',v.get('inspectOffer',{}))['disputed'])
+            self.assertFalse(v['trust']['paymentAuthorized'])
+
+    def test_inclusive_service_period(self):
+        raw = SIMPLE.replace(b'Task,Work value',b'Billing period,2025-03-02 to 2025-03-28\nTask,Work value,Service date').replace(
+            b'40',b'40,2025-03-02').replace(b'10',b'10,2025-03-28')
+        self.assertEqual(int(teach(raw)['due']),50)
+        self.blocked(raw.replace(b'40,2025-03-02',b'40,2025-03-01'))
+        self.blocked(raw.replace(b'to 2025-03-28',b'to 2025-02-28'))
+
     def test_layout_is_a_hint_only(self):
         a,b = [teach((EXAMPLES/name).read_bytes())['mapping'] for name in ('bridge.csv','changed.csv')]
         self.assertEqual(a['shape'],b['shape'])
