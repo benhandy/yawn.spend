@@ -8,6 +8,26 @@ The proposed pilot helps a finance owner answer one recurring question. Which pr
 
 Use the [five-business fixture guide](../evaluation/cycles/README.md) in a disposable [local workspace setup](business.md). Give each business its own owner and read-only reviewer. Start each first cycle empty. For cycle two, submit the designated hold file first, if present. Follow the assigned recovery path. Keep the clean Opal file out of the owner’s hands and preserve the failed attempt. Use the [answer key](../evaluation/cycles/panel.json) only for scoring. Confirm that deleting one workspace’s bills leaves the others intact.
 
+### Run the local gate
+
+From a committed checkout, follow [local setup](business.md) for Python and PostgreSQL. Install the Chromium tools pinned in [offline verification](../.github/workflows/offline.yml). With the virtual environment active, run the following.
+
+```sh
+bash enterprise/rehearse.sh cycles
+```
+
+For optional evidence set `CYCLE_OUTPUT` to an absolute path to a fresh private directory before running. It receives synthetic screenshots and scores.json. The harness uses the committed archive, its own temporary PostgreSQL socket and cluster, a worker and a random loopback port. It removes the temporary state on normal exit. Use the default `bash enterprise/rehearse.sh` separately for encrypted recovery.
+
+The script checks the answer manifest and exports before opening ten local seats. All five owners save the first bill, sign out and have a reviewer reopen it. All five then return in new sessions. The assisted path prints a scripted prompt. No person provides assistance. The browser reads the sealed answers directly, checks both citations, totals, offsets and redacted briefs, then tests cross-business access and deletion. The missing answer in Opal remains a failed eligible review. Vale stays visible as excluded. The expected gate result is **3/4**, below 80%. CI passes when it reproduces the exact outcomes, including both stops. Changing a target or skipping a failed review cannot turn the result into customer evidence.
+
+Elapsed times are milliseconds from second file selection with both seats already open. Matched runs stop on the match screen before the brief download. Held runs stop at verification of preserved history. The scripted paths include retries but no human deliberation or waiting for another month. Report human metrics separately.
+
+### Check a brief by hand
+
+Select a saved pair and open **Cross-check the brief**. Independently sum each provider’s charges, subtract earlier from later, and identify the largest contribution in the direction of the net change. For Elm, Cinder moves from USD 150.25 to 220.75. Enter +70.50 and row 13 in each export. River offsets 15.00, leaving +55.50 overall. Verify both printed controls separately.
+
+The worksheet reads the two current revision IDs under the active membership. It compares exact decimals and checks that both cited rows belong to the chosen provider. A citation is an example, never proof of the entire calculation. Flat movements or leaders without two-sided evidence need manual review. Answers are transient, and activity records only the usual review read. A match is neither approval nor an explanation of usage. Corrections require reopening the current pair. There is no migration. Revert the feature commits in reverse order to remove this UI and harness without changing stored evidence.
+
 ## Before offering a pilot
 
 Use this as an internal decision sheet. Each row needs an accountable person, dated evidence and approval before the relevant activity. Blank terms remain open.
