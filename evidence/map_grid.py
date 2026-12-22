@@ -212,6 +212,9 @@ class _Grid:
             return
         if (len(cells) == 2 and role in _SINGLE and
                 (role in ('note', 'status') or _field(cells[rest[0]]) not in _SINGLE)):
+            # A sparse control row cannot repurpose a quantity or rate as money.
+            if role in _CONTROL and self.kind and 'qty' in self.fields:
+                require(rest[0] == self.fields['amount'], _LAYOUT)
             if role in ('subtotal','total','opening','paid','invoice_paid','due','closing'):
                 self.complete()
                 self.kind = ''

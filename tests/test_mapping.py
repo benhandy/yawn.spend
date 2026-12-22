@@ -236,6 +236,30 @@ class DocumentMapping(unittest.TestCase):
                     v=step(raw,m,[m['first'],m['last']])
             self.assertFalse(v['trust']['checkedCharges'])
 
+    def test_sparse_controls_cannot_borrow_units_or_price(self):
+        prefix = example('rates.csv').decode().split('Invoice total')[0]
+        for column in (',', ',,'):
+            for role, amount, total, due in (
+                ('Tax', 10, 84, 84), ('Credit applied', 10, 64, 64),
+                ('Invoice credit', 10, 64, 64), ('Discount', 10, 64, 64),
+                ('Invoice total', 74, 74, 74), ('Amount due', 74, 74, 74),
+                ('Payment applied to this invoice', 10, 74, 64),
+            ):
+                with self.subTest(role=role, column=column):
+                    rows = [f'Invoice total,,,{total}', f'Amount due,,,{due}']
+                    sparse = f'{role}{column}{amount}'
+                    if role in ('Invoice total', 'Amount due'):
+                        rows[int(role == 'Amount due')] = sparse
+                    else:
+                        rows.insert(int(role.startswith('Payment')), sparse)
+                    raw = (prefix + '\n'.join(rows)).encode()
+                    v = read(raw)
+                    if v.get('mapOffer'):
+                        m = start(raw)
+                        if m['stage'] == 'charges':
+                            v = step(raw, m, [2])
+                    self.assertFalse(v['trust']['checkedCharges'])
+
     def test_native_extensions_need_all_three_tokens(self):
         raw='Invoice number: P-217\nCurrency: GBP\nActivity  Units  Unit rate  Extended price\nCloud hosting  2  £6.50  £13.00\nStorage  3  £1.00  £3.00\nInvoice total: £16.00\nAmount due: £16.00'.encode()
         m=start(raw)
