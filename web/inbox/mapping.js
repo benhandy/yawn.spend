@@ -3,7 +3,7 @@
 import { $, esc, button } from "/decisions/ui.js";
 
 const labels = {
-  item:"Service", header:"Cost column", subtotal:"Service subtotal", total:"New charges",
+  qty:"Quantity", rate:"Unit price", item:"Service", header:"Cost column", subtotal:"Service subtotal", total:"New charges",
   tax:"Tax added", credit:"Credit deducted", discount:"Discount deducted", paid:"Payments subtracted",
   separate:"Separate payment", receipt:"Receipt", invoice_paid:"Payment subtracted", opening:"Opening balance",
   due:"Amount due", closing:"Closing balance", dispute:"Dispute", unknown:"Needs review",
@@ -19,7 +19,7 @@ function story(m,v) {
   const invoice = m.rows[firstOf(m,"invoice")]?.[2];
   const header = firstOf(m,"header") >= 0;
   switch (m.stage) {
-    case "decimal": return ["How is this price written?", "Compare the printed amount with a price you know. This choice applies to the whole bill."];
+    case "decimal": return ["How is this number written?", "Compare the printed amount with a value you know. This choice applies to the whole bill."];
     case "charges": {
       if (header && valueHeading(m.rows[firstOf(m,"header")][2]))
         return ["Is this the cost?", "Choose Value only if it shows the amount charged for each line in "+m.currency+". If it counts units, ask for line costs."];
@@ -50,6 +50,8 @@ function effect(m,i) {
   const payment = m.beforePayment ? "Reduces the balance from " + m.beforePayment + " to " +
     m.money[firstOf(m,"due","closing")] + ". This isn’t a saving." : "Only a linked payment reduces the balance.";
   const explain = {
+    qty:"Multiplied by the unit price to check the line. Units are never added as money.",
+    rate:"Multiplied by the quantity. Only the extended line cost enters the sum.",
     header: "This heading identifies the cost of each service. Repeated headings add nothing.",
     item: selected ? "Included once in the service sum." : "A possible service cost, before credits and tax.",
     total: "The printed invoice total checks new charges. It isn’t added again.",
@@ -82,9 +84,10 @@ function summary(m) {
   };
   if (!m.sum) return "";
   const ok = m.stage==="checked";
+  const prices = ok && firstOf(m,"qty")>=0 ? "<small>Each quantity × unit price matches the printed line.</small>" : "";
   const services = link(m.selected[0],m.selected.length + (m.selected.length===1 ? " line" : " lines"),m.sum);
   return `<div class="mapMath"><small>${ok ? "Checked arithmetic · Select a figure for its source" : "Selected lines only · Not verified"}</small>
-    ${services}${ok ? one("discount")+one("credit")+one("tax")+one("total")+one("opening")+
+    ${prices}${services}${ok ? one("discount")+one("credit")+one("tax")+one("total")+one("opening")+
       (m.receipt!=null ? link(m.receipt,"Payments subtracted",m.money[m.receipt]) : one("paid","invoice_paid"))+
       one("due","closing") : ""}</div>`;
 }
@@ -115,7 +118,7 @@ export function renderMap(page,v,active) {
   });
   const checked = m.stage==="checked";
   const convention = m.style ? `<div class="mapConvention">Decimal ${m.style==="dot"?"point":"comma"} ·
-    ${esc(m.rows[m.decimal][2])} means ${esc(m.money[m.decimal])}
+    ${esc(m.rows[m.decimal][2])} means ${esc(m.reading)}
     ${quiet("changeDecimal","Change decimal mark")}</div>` : "";
   const actions = m.retryReceipt ? button("retryReceipt","Choose another receipt","primary") : checked ? button("openBatch",active?"Update analysis →":"Open analysis →","primary")
     : m.stage==="decimal" ? m.options.map((text,i)=>button("scale"+i,esc(text),"pick")).join("")

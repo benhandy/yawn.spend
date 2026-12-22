@@ -9,6 +9,8 @@ Run `python3 dashboard.py --demo` and open Workspace on the local address shown 
 
 Also try the [short CSV](../examples/mapping/may.csv), [ambiguous prices](../examples/mapping/scale.csv) and [unclassified adjustment](../examples/mapping/extra.xlsx). In the price example a period could separate three decimal places or a group of thousands. Either convention balances. Use a known price or ask the issuer. The example does not establish which price is real.
 
+For a separate test, compare [British pound rates](../examples/mapping/rates.csv) with [a rate error](../examples/mapping/rate-error.csv). Both have a printed total of GBP 74. The first passes. The second shows three units at GBP 9 with a GBP 24 line amount. A matching invoice total cannot clear a failed line extension. A supplier caption is only context, never a claim of ownership.
+
 ## What is checked
 
 The normal reader and existing questions take priority. In the local Workspace, the optional review covers a single small unresolved attachment with recognizable service amounts and a printed control. Supported patterns include CSV and TSV records, values-only XLSX, bounded text, simple email and static HTML statements, and some structured JSON and JSONL. The viewer shows excerpts and coordinates, not a facsimile. Text positions count Unicode code points after the optional BOM. Delimited records report both logical row and starting line. JSON locations use ordinal fields and items. Worksheet locations use tab order and original cell addresses.

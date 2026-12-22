@@ -101,6 +101,15 @@ const file = name => "examples/mapping/" + name;
       await act("#piece3","[aria-pressed=true]");
       await act("#piece4","#openBatch");
       assert.match(await main(),/420\.00/);
+      await open("rates.csv");
+      await act("#whole","#openBatch");
+      assert.match(await main(),/quantity × unit price/);
+      assert.match(await main(),/GBP 74.00/);
+      await act("#piece3","#meaning:has-text('Units are never added')");
+      await act("#piece4","#meaning:has-text('extended line cost')");
+      await open("rate-error.csv");
+      await act("#whole","text=Keep this on hold.");
+      assert.equal(await page.locator("#openBatch").count(),0);
       assert.deepEqual(errors,[]);
       await context.close();
     }
