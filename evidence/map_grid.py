@@ -227,7 +227,7 @@ class _Grid:
             return
         elif self.kind and self.fields['amount'] in cells:
             index = self.fields['amount']
-            if re.match(r'[+($£€¥0-9.,-]', cells[index]):
+            if re.match(r'[+($£€¥0-9.,-]|(?:[A-Z]{3} |[A-Z]{1,2}\$)[0-9]', cells[index]):
                 require(role not in _SCOPE or not re.fullmatch(r'[+0-9.,-]+',cells[index]), _LAYOUT)
                 if self.data(cells, loc):
                     return

@@ -1,6 +1,7 @@
 """Short-lived source selections. Reparse the complete attachment on every move."""
 from hashlib import sha256
 import json
+import re
 
 from . import map_grid, map_text, settlement, tables
 from .charges import Invalid, SUPPORTED
@@ -22,6 +23,29 @@ def _source(raw):
     if any(tables.CONTROL.search(s) for row in rows for s in row):
         return []
     return rows
+
+
+_LOCALIZED = re.compile(
+    r'(?P<sign>-|\()?(?P<mark>[A-Z]{3} |(?:US|CA?|AU?|NZ|HK|SG)?\$|[£€¥])?'
+    r' *(?P<amount>[0-9][0-9.,]*)(?P<end>\))?')
+_DOLLARS = {'A$':'AUD','AU$':'AUD','C$':'CAD','CA$':'CAD','US$':'USD',
+            'NZ$':'NZD','HK$':'HKD','SG$':'SGD'}
+
+
+def _printed_money(token, code):
+    """Strip a corroborating marker on a copy. Never discard a sign or scale."""
+    from .text_review import _SYMBOLS
+    if isinstance(token, tables.Numeric):
+        return token
+    value = _LOCALIZED.fullmatch(token)
+    if not value or not (value['mark'] or value['sign']=='('):
+        return token
+    if bool(value['end']) != (value['sign']=='('):
+        raise Invalid('Check the sign and parentheses on this amount.')
+    mark = value['mark']
+    if mark and code not in _SYMBOLS.get(mark, {_DOLLARS.get(mark, mark.strip())}):
+        raise Invalid('This currency symbol conflicts with the bill. Request a single currency.')
+    return ('-' if value['sign'] else '') + value['amount']
 
 
 def _styles(rows, code):
@@ -117,12 +141,12 @@ def _step(model, raw, rows, path, move, disputed):
             return stop('More than one invoice total. Ask for a single final statement.',ids('total')[1])
         # Keep printed tokens in the viewer. Strip a currency marker only on a
         # verified copy and only if the billing currency independently agrees.
-        from .text_review import _SYMBOLS
         for i,(role,location,value,label,ref) in enumerate(rows):
-            if role in MONEY and value[:1] in _SYMBOLS:
-                if code not in _SYMBOLS[value[0]]:
-                    return stop('This currency symbol conflicts with the bill. Request a single currency.',i)
-                rows[i] = [role,location,value[1:].strip(),label,ref]
+            if role in MONEY:
+                try:
+                    rows[i] = [role,location,_printed_money(value,code),label,ref]
+                except Invalid as exc:
+                    return stop(str(exc),i)
         reads = _styles(rows, code)
         if not reads:
             return stop(settlement.FORMAT)

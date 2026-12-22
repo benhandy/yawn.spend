@@ -91,3 +91,16 @@ class VisualReview(unittest.TestCase):
             bad=raw.replace(b'Forest Hosting',unsafe)
             if 'mapOffer' in view(bad):
                 self.assertEqual(view(bad,view(bad)['mapOffer'])['mapping']['stage'],'hold')
+
+    def test_currency_markers_and_parentheses(self):
+        raw=BILL.replace(b'USD',b'CAD').replace(b',12',b',C$12').replace(b',3',b',CAD 3').replace(
+            b'Invoice total,15',b'Account credit,(C$1)\nInvoice total,CA$14').replace(b'Amount due,15',b'Amount due,14')
+        v=view(raw,open_table(raw),[0])
+        self.assertEqual(v['due'],'14')
+        self.assertIn('(C$1)',str(v['mapping']['rows']))
+        for bad in (b'(A$1)',b'(C$1',b'(-C$1)',b'USD 1',b'-$-1',b'(C$1))'):
+            bill=raw.replace(b'(C$1)',bad)
+            result=view(bill)
+            if 'mapOffer' in result:
+                result=view(bill,open_table(bill),[0])
+            self.assertFalse(result['trust']['checkedBalance'])
