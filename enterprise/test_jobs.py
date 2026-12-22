@@ -129,3 +129,37 @@ class ImportTests(TransactionTestCase):
         with self.assertRaises(store.Conflict):
             jobs.accept(self.a, held.pk)
         self.assertEqual(store.history(self.a), [original])
+
+    def test_duplicates_release_quarantine_and_capacity(self):
+        saved = store.save(self.a, 0, self.data)
+        for _ in range(4):
+            duplicate = jobs.enqueue(self.a, 1, self.raw, "csv")
+            claim = jobs._claim(self.a)
+            jobs._publish(self.a, claim, self.data, "")
+            result = jobs.lookup(self.a, duplicate.pk)
+            self.assertEqual(result.state, "duplicate")
+            self.assertFalse(result.payload)
+            self.assertEqual(result.revision_id, saved.pk)
+        self.assertEqual(store.history(self.a), [saved])
+
+    def test_restore_gate_and_replay(self):
+        from . import retention
+        from .models import Audit
+
+        store.save(self.a, 0, self.data)
+        unaffected = store.save(self.b, 0, self.data)
+        retention.erase(self.a, 1)
+        retention.check()
+        # Simulate the pre-delete contents of a restored database.
+        Audit.objects.filter(workspace=self.a.workspace).delete()
+        store.save(self.a, 2, self.data)
+        jobs.enqueue(self.a, 3, self.raw, "csv")
+        with self.assertRaises(RuntimeError):
+            retention.check()
+        retention.check(replay=True)
+        self.assertEqual(store.history(self.a), [])
+        self.assertEqual(jobs.recent(self.a), [])
+        self.assertEqual(store.history(self.b), [unaffected])
+        fresh = store.save(self.a, 4, self.data)
+        retention.check(replay=True)
+        self.assertEqual(store.history(self.a), [fresh])

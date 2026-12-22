@@ -4,6 +4,7 @@ import secrets
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import redirect, render
+from django.http import Http404
 from django.views.decorators.http import require_GET, require_POST
 from pilot import finance, store
 from pilot.views import _owner, _context, _issue, _read
@@ -47,6 +48,11 @@ def status(request, pk):
     try:
         job = jobs.lookup(member, pk)
         context.update(job=job, pending=job.state in ("queued", "running"))
+        if job.state in ("duplicate", "accepted"):
+            try:
+                store.get(member, job.revision_id)
+            except Http404:
+                context["superseded"] = True
         if job.state == "ready":
             data = jobs.result(member, pk)
             history = store.history(member)

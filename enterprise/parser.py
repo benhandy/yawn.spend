@@ -3,6 +3,7 @@ import json
 import subprocess
 import sys
 from pathlib import Path
+from concurrent.futures import ThreadPoolExecutor, wait
 from time import monotonic
 
 import psutil
@@ -26,22 +27,21 @@ def parse(raw, extension):
     deadline = monotonic() + SECONDS
     with subprocess.Popen(command, env={}, cwd=ROOT, stdin=subprocess.PIPE,
                           stdout=subprocess.PIPE, stderr=subprocess.DEVNULL) as child:
-        try:
-            process = psutil.Process(child.pid)
-            while True:
-                try:
-                    output, _ = child.communicate(raw, timeout=0.05)
-                    break
-                except subprocess.TimeoutExpired:
-                    raw = None  # communicate continues the original pipe write
+        # One continuous pipe transfer. Restarting communicate after a timeout
+        # can strand a partially written CSV larger than the OS pipe buffer.
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            transfer = pool.submit(child.communicate, raw)
+            try:
+                process = psutil.Process(child.pid)
+                while not wait([transfer], timeout=0.05).done:
                     if monotonic() >= deadline or process.memory_info().rss > MEMORY:
-                        raise finance.Hold("The file exceeded the processing limit. Export fewer rows.")
-        except psutil.NoSuchProcess:
-            raise RuntimeError("Parser stopped") from None
-        finally:
-            if child.poll() is None:
-                child.kill()
-                child.wait()
+                        raise finance.Hold("Processing limit exceeded. Export fewer rows.")
+            except psutil.NoSuchProcess:
+                pass  # The transfer thread reaped the child between samples.
+            finally:
+                if not transfer.done() and child.poll() is None:
+                    child.kill()
+            output, _ = transfer.result()
     if child.returncode != 0 or len(output) > 2_000_000:
         raise RuntimeError("Parser unavailable")
     try:

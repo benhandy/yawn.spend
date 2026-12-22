@@ -22,8 +22,11 @@
         }
         setTimeout(check, 650);
       </script>
-    {% elif job.state == 'accepted' %}
-      <h1>Period saved.</h1>
+    {% elif superseded %}
+      <h1>This period was corrected.</h1>
+      <a href="/#history">Review the current revision</a>
+    {% elif job.state == 'accepted' or job.state == 'duplicate' %}
+      <h1>{% if job.state == 'duplicate' %}This export is already saved.{% else %}Period saved.{% endif %}</h1>
       <p><a href="/period/{{ job.revision_id }}/">Open the saved revision</a></p>
     {% else %}
       <h1>{% if job.state == 'held' %}Check the source.{% elif job.state == 'canceled' %}Import canceled.{% else %}Import stopped.{% endif %}</h1>

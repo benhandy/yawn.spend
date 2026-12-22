@@ -1,17 +1,16 @@
 """Tenant-scoped access to the last accepted version of billing periods.
 
-Only pass a validated server preview to save. Parsing, signing and comparison
-take place outside the transaction. SQLite starts each transaction IMMEDIATE,
-so the generation check, current membership check and write are serialized.
+Only pass a validated server preview to save. Parsing happens before
+commit. PostgreSQL locks the workspace while rechecking all comparable pairs.
+The two-slot SQLite pilot uses IMMEDIATE transactions.
 """
 
 from datetime import date
 
+from django.apps import apps
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.http import Http404
-
-from django.apps import apps
 
 BUSINESSES = apps.is_installed("enterprise")
 if BUSINESSES:

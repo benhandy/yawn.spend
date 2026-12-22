@@ -12,6 +12,7 @@ from django.core.exceptions import PermissionDenied
 from django.db import OperationalError, close_old_connections, transaction
 from django.db.models import Case, When
 from django.utils import timezone
+from django.http import Http404
 
 from pilot import finance, store
 from .models import ImportJob, Membership
@@ -124,7 +125,6 @@ def _finish(job, state, message="", payload=b""):
 def accept(member, pk):
     job = lookup(member, pk)
     if job.state == "accepted":
-        from django.http import Http404
         try:
             return store.get(member, job.revision_id)
         except Http404:
@@ -182,7 +182,11 @@ def _publish(member, claim, data, hold):
             _finish(job, "failed", FAILED)
     else:
         try:
-            validate(data, store.history(member))
+            match = validate(data, store.history(member))
+            if match and match.data == data:
+                job.revision_id = match.pk
+                _finish(job, "duplicate")
+                return
         except finance.Hold as error:
             _finish(job, "held", str(error))
             return
@@ -196,7 +200,6 @@ def _parse(claim):
 
 
 def work_once():
-
     # Only read the membership directory without a scope. The worker cannot
     # read any payload before rechecking the owner inside the transaction.
     worked = False

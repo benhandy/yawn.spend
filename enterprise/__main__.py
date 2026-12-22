@@ -9,9 +9,13 @@ from pilot.__main__ import LocalServer, QuietHandler
 def main():
     os.umask(0o077)
     os.environ["DJANGO_SETTINGS_MODULE"] = "enterprise.settings"
-    if sys.argv[1:] == ["worker"]:
+    if sys.argv[1:] in (["worker"], ["replay_deletions"]):
         import django
         django.setup()
+        from . import retention
+        retention.check(replay=sys.argv[1] == "replay_deletions")
+        if sys.argv[1] == "replay_deletions":
+            return
         from .jobs import run
         run()
         return
@@ -21,6 +25,8 @@ def main():
     with LocalServer(("127.0.0.1", 8771), QuietHandler) as server:
         server.set_app(get_wsgi_application())
         from .fixtures import provision
+        from . import retention
+        retention.check()
         provision()
         print("Fictional businesses · http://127.0.0.1:8771/", flush=True)
         server.serve_forever()

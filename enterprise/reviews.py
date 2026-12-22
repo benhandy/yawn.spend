@@ -1,4 +1,5 @@
 """Current snapshots only. Never silently substitute a different comparison."""
+import sqlite3
 from django.conf import settings
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
@@ -10,7 +11,7 @@ from django.views.decorators.http import require_GET, require_http_methods
 from pilot import finance, store
 from pilot.report import render_brief
 from pilot.views import _context, _owner, _issue, _read, _revision_ids
-from . import jobs, periods
+from . import jobs, periods, retention
 
 
 def show(request, member, pk=None, *, error="", status=200):
@@ -80,10 +81,10 @@ def delete(request):
         return show(request, member, error="Deletion was not confirmed.", status=422)
     try:
         generation, _ = _read(request, member, "delete")
-        store.erase(member, generation)
+        retention.erase(member, generation)
     except store.Conflict:
         return render(request, "changed.html", _context(member, []), status=409)
-    except (DatabaseError, RuntimeError):
+    except (DatabaseError, RuntimeError, sqlite3.Error, OSError):
         return render(request, "purge_error.html", _context(member, []), status=503)
     messages.success(request, "Billing history, evidence and pending imports deleted.")
     return redirect("/")
