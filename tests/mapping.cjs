@@ -36,6 +36,12 @@ const file = name => "examples/mapping/" + name;
       assert.equal(await page.locator("#openBatch").count(),0);
       await act("#undoMap","#whole");
       await act("#piece10","text=Which receipt applies?");
+      if (!touch) {
+        await page.keyboard.press("Tab");
+        await wait("#jumpReceipt:focus");
+        await page.keyboard.press("Enter");
+        await wait("#piece15:focus");
+      }
       await act("#piece15","#retryReceipt");
       assert.match(await main(),/another invoice/);
       await act("#retryReceipt","text=Which receipt applies?");

@@ -29,9 +29,11 @@
   .desk:has(.mapDeck) .lead p { margin: 9px 0; font-size:16px }
   .mapDeck .piece { grid-template-columns: 1.45fr 1fr; padding:8px 10px }
   .mapDeck .coord { grid-column:1/-1 }
-  #mapSource { max-height:37svh }
+  #mapSource { min-height:min(170px,85svh); max-height:37svh }
 }
-@media(forced-colors:active){ [data-ink] { border:3px solid Highlight!important } }
+@media(forced-colors:active){
+  :is(.mapDeck,.mapMath) button[data-ink] { border:3px solid Highlight; color:ButtonText; background:ButtonFace }
+}
 @media print { .mapDeck,.mapActions,.desk:has(.mapDeck) .lead { display:none } }
 @media print { .privateLine { display:none } }
 .mapDeck .piece[data-ink]:hover, .mapMath button[data-ink]:hover { background:var(--ink) }
@@ -41,3 +43,4 @@
 .desk:has(.mapDeck) .lead p { margin-block:12px }
 .desk .mapMath button { min-height:44px; padding-block:7px }
 .mapConvention { font-size: 15px; line-height: 1.45; font-variant-numeric: tabular-nums } .mapConvention button { margin-left: 6px; text-decoration: underline; text-underline-offset: 4px }
+.jumpReceipt:not(:focus) { position:absolute; width:1px; height:1px; clip-path:inset(50%); overflow:hidden }

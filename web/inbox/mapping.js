@@ -129,6 +129,7 @@ export function renderMap(page,v,active) {
   page(esc(title),html,"Document review · Preview",false,{
     lead:`<p id="explain">${esc(detail)}</p>${dispute}
       ${m.stage==="decimal"?`<strong>Printed · ${esc(m.rows[m.decimal][2])}</strong>`:""}
+      ${m.stage==="receipt"?'<button class="jumpReceipt" id="jumpReceipt">Jump to receipts</button>':""}
       ${convention}${summary(m)}
       <div class="mapActions">${actions}</div>
       ${checked?'<small>Arithmetic only. No payment authorized.</small>':""}
@@ -159,6 +160,7 @@ export function bindMap(m,step,back,replace) {
   point(m.focus);
   if (m.stage==="receipt") {
     $("piece"+m.focus).removeAttribute("data-ink");
+    $("jumpReceipt").onclick = () => $("piece"+m.focus).focus();
     $("meaning").textContent = "Select a receipt to check its invoice reference.";
   }
   if ($("retryReceipt")) $("retryReceipt").onclick = ()=>back(m.path.length-1);

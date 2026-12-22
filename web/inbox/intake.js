@@ -547,7 +547,7 @@ export function intake(files, {page, exit, change, commit, valid, clear, replaci
         // Keep the disclosure open, but bring the newly requested finding
         // into view even on a phone with a long evidence list.
         if (headline.closest(".fileContext")) {
-          headline.closest(".fileContext").scrollIntoView({block:"center"});
+          headline.closest(".fileContext").scrollIntoView({block:v.mapping?"start":"center"});
         } else {
           headline.scrollIntoView({block:"nearest"});
         }
