@@ -7,9 +7,22 @@ const mail = 'private/enterprise/mail/';
 const id = Date.now(), pass = require('node:crypto').randomBytes(24).toString('hex');
 const address = role => role + id + '@journey.test';
 
+// The clean verification harness owns its child server. Interactive runs leave
+// the operator's server untouched.
+let server;
+async function start() {
+  server = require('node:child_process').spawn('python',['-m','enterprise']);
+  server.stderr.pipe(process.stderr);
+  await new Promise((resolve,reject)=>{
+    server.stdout.once('data',resolve);
+    server.once('exit',()=>reject(Error('Workspace failed to start')));
+  });
+}
+
 (async () => {
   const browser = await chromium.launch();
   try {
+    if (process.env.OWN_WORKSPACE_SERVER) await start();
     const page = await browser.newPage({viewport:{width:1440,height:900}, reducedMotion:'reduce'});
     page.setDefaultTimeout(5000);
     await page.addInitScript({path:require.resolve('axe-core/axe.min.js')});
@@ -89,7 +102,15 @@ const address = role => role + id + '@journey.test';
     console.log('Corrected preview ms',Date.now()-start);
     await check('preview');
     await save();
-    await logout();
+    if (server) {
+      const stopped = require('node:events').once(server,'exit');
+      server.kill();
+      await stopped;
+      await start();
+      await goto('');
+      assert.match(page.url(),/login/);
+      console.log('Restart invalidated session');
+    } else await logout();
     await open('owner');
     await click('#evidence summary');
     assert.match(await page.innerText('#evidence'),/100.00/);
@@ -146,5 +167,5 @@ const address = role => role + id + '@journey.test';
     await click('button.primary');
     await logout();
     console.log('Journey passed');
-  } finally {await browser.close();}
+  } finally {server?.kill(); await browser.close();}
 })();

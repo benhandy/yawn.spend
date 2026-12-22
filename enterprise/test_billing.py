@@ -87,3 +87,36 @@ class Isolation(TransactionTestCase):
         reviewer.delete()
         for path in ("/", url, "/example.csv"):
             self.assertEqual(self.client.get(path).status_code, 403)
+
+    def test_deferred_review_and_identity_boundary(self):
+        from unittest.mock import Mock
+        from .boundaries import ReviewTask, managed_member
+
+        provider = Mock()
+        provider.verified_user_id.return_value = self.a.user_id
+        seat = managed_member(provider, "fixture", self.a.workspace_id)
+        provider.verified_user_id.assert_called_once_with("fixture", require_mfa=True)
+        with self.assertRaises(PermissionDenied):
+            managed_member(provider, "fixture", self.b.workspace_id)
+        row = store.save(seat, 0, self.data)
+        task = ReviewTask(seat.user_id, seat.pk, seat.workspace_id, 1, (row.pk,))
+        self.assertEqual(task.run(), finance.review(self.data))
+        store.erase(seat, 1)
+        with self.assertRaises(store.Conflict):
+            task.run()
+        seat.delete()
+        with self.assertRaises(PermissionDenied):
+            task.run()
+
+    def test_hosted_options_require_explicit_secrets(self):
+        from django.core.exceptions import ImproperlyConfigured
+        from .boundaries import hosted_options
+
+        with self.assertRaises(ImproperlyConfigured):
+            hosted_options({})
+        profile = hosted_options(dict(SPEND_HOST="app.example.test", SPEND_SECRET="x"*60,
+            PGHOST="db.example.test", PGUSER="runtime", PGPASSWORD="fiction",
+            PGDATABASE="fixture", PGSSLROOTCERT="/test/ca"))
+        self.assertTrue(profile["SESSION_COOKIE_SECURE"])
+        self.assertEqual(profile["AUTHENTICATION_BACKENDS"], [])
+        self.assertEqual(profile["DATABASES"]["default"]["OPTIONS"]["sslmode"], "verify-full")
