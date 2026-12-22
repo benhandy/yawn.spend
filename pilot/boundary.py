@@ -18,6 +18,10 @@ def local(get_response):
         else:
             response = get_response(request)
         add_never_cache_headers(response)
+        response["Content-Security-Policy"] = (
+            "default-src 'self'; script-src 'none'; object-src 'none'; "
+            "base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+        )
         return response
 
     return respond

@@ -106,3 +106,20 @@ class WorkspaceTest(TestCase):
         with self.assertRaises(Http404):
             store.get(self.owner, old.pk)
         self.assertEqual(store.history(self.other), [independent])
+
+
+class LocalBoundaryTest(TestCase):
+    def test_host_origin_and_browser_policy(self):
+        from django.test import Client
+
+        browser = Client(enforce_csrf_checks=True)
+        self.assertEqual(browser.get("/login/", HTTP_HOST="example.org").status_code, 400)
+        page = browser.get("/login/", HTTP_HOST="127.0.0.1:8766")
+        self.assertEqual(page.status_code, 200)
+        self.assertIn("script-src 'none'", page["Content-Security-Policy"])
+        self.assertIn("no-store", page["Cache-Control"])
+        cross_origin = browser.post(
+            "/login/", {"csrfmiddlewaretoken": str(page.context["csrf_token"])},
+            HTTP_HOST="127.0.0.1:8766", HTTP_ORIGIN="http://127.0.0.1:8765",
+        )
+        self.assertEqual(cross_origin.status_code, 403)
