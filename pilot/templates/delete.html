@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Review deletion{% endblock %}
+{% block content %}
+  <div class="spread">
+    <div>
+      <p class="label">{{ business }} · Owner</p>
+      <h1>Delete workspace data?</h1>
+      <p class="lead">This permanently removes saved periods, source evidence and comparisons from this workspace. Older previews can no longer be saved.</p>
+      <p>Accounts remain. Close other tabs and remove any local files or downloaded briefs separately.</p>
+    </div>
+    <form action="/delete/" method="post" class="sheet">
+      {% csrf_token %}
+      <input type="hidden" name="token" value="{{ token }}">
+      <h2>Review what will be deleted</h2>
+      <ul class="periods">
+        {% for item in history %}
+          <li><span>{{ item.data.start }} to {{ item.data.end }} · Rev {{ item.version }}</span>
+            <span>{{ item.data.currency }} {{ item.data.total }}</span></li>
+        {% empty %}
+          <li>No saved periods. Pending previews will expire.</li>
+        {% endfor %}
+      </ul>
+      <label class="check">
+        <input type="checkbox" name="confirm" value="yes" required>
+        <span>Delete all billing data for {{ business }}. I understand this cannot be undone.</span>
+      </label>
+      <div class="actions">
+        <button class="primary">Delete workspace data</button>
+        <a href="/">Cancel</a>
+      </div>
+    </form>
+  </div>
+{% endblock %}

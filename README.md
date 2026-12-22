@@ -14,6 +14,8 @@ cd yawn.spend
 python3 dashboard.py --demo
 ```
 
+**Try the private workspace locally.** [Run the optional pilot](docs/pilot.md) to sign in, save two fictional billing exports, reopen source rows, and download a finance brief. Two businesses each have an owner and a read-only reviewer. This separate loopback app uses Python 3.11+ on macOS or Linux and Django. Keep it offline with fictional data. [Test results and online beta blockers](docs/pilot-readiness.md).
+
 **Two receipts show $200. Which one counts?** Open [the fictional July workbook](examples/mapping/july.xlsx) in Workspace. Choose **Review the bill**, identify the supplier title and point to **Work value**. Match the receipt by invoice number. See why $819 in new charges leaves $660 due and why the dispute still matters. [Try the walkthrough and inspect the checks](docs/mapping.md#teach-the-reader-what-the-bill-means).
 
 **Start with a section you recognize.** Upload a [fictional two-section invoice](examples/mapping/harbor-progressive.csv). Confirm one section, continue to the other, then reopen your first answer to see what stays confirmed. [Try progressive review](docs/mapping.md#start-with-one-section).

@@ -1,0 +1,30 @@
+<form id="upload" action="/preview/" method="post" enctype="multipart/form-data">
+  {% csrf_token %}
+  <input type="hidden" name="token" value="{{ token }}">
+  {% if history|length < 2 %}
+    <h2>{% if history %}Compare another period{% else %}Choose a billing export{% endif %}</h2>
+  {% endif %}
+  {% if history %}
+    <p>{% if history|length < 2 %}Choose an earlier or later period of the same length and currency with no overlapping dates. {% endif %}To correct an export, use the exact dates of the saved period.</p>
+  {% endif %}
+  <label for="file">Billing export</label>
+  <input id="file" type="file" name="file" required accept=".csv,.xlsx" aria-describedby="limits">
+  <p id="limits" class="note">Fictional data only · CSV or values-only XLSX · Up to 1 MB and 500 charges</p>
+  <div class="actions"><button class="primary">Preview export <span aria-hidden="true">→</span></button></div>
+</form>
+<details>
+  <summary>How to prepare a file</summary>
+  <p class="note">Use UTF-8 CSV or a single Excel sheet named Charges. Start with the headings below, then add daily charges in one currency. Give providers short, nonpersonal aliases.</p>
+  <code class="example">date,provider,amount,currency<br>2026-02-02,North,48.25,USD<br>,Total,48.25,USD</code>
+  <p class="note">Include every completed day, with zero only for confirmed zero spend. Leave out formulas, payments, credits, taxes and subtotals. Include the final Total row only if the export supplies one.</p>
+</details>
+{% if sample_csv and sample_xlsx %}
+  <div class="samples">
+    <p class="label">Try fictional exports for {{ business }}</p>
+    <p class="note">Download the pair, then upload one file at a time.</p>
+    <div class="actions">
+      <a href="{{ sample_csv }}" download>Earlier CSV ↓</a>
+      <a href="{{ sample_xlsx }}" download>Later XLSX ↓</a>
+    </div>
+  </div>
+{% endif %}

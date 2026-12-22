@@ -33,3 +33,7 @@ jobs:
           REQUIREMENTS
       - name: Verify a clean source archive
         run: bash scripts/verify.sh
+      - name: Verify the isolated pilot workspace
+        run: |
+          python3 -m pip install --only-binary=:all: --require-hashes -r pilot/requirements.txt
+          bash scripts/verify_pilot.sh
