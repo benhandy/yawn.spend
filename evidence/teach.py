@@ -55,6 +55,14 @@ def field(text):
     return _FIELD.get(grid._NAME(text)) or grid._field(text)
 
 
+def receipt_id(text):
+    # Accept a simple numbered reference, never a narrative or status suffix.
+    return (re.fullmatch(r'(?:[A-Za-z]{1,8}[-_.]?)?[0-9]{1,32}',text)
+            and map_terms.identifier('receipt',text)
+            and not map_terms.qualified(text) and not _RESTRICTION.search(charges.key(text))
+            and not re.match(r'(?:nsf|stop|failed|reject|return|bounc|revok|invalid|refund)',text,re.I))
+
+
 def caption(text):
     return (_LABEL.fullmatch(text) and not _QUALIFIER.search(charges.key(text))
             and map_terms._caption_safe(text) and not _RESTRICTION.search(charges.key(text))
@@ -160,8 +168,7 @@ class Statement:
                 return self.emit(v,'context',k.text)
             return self.identity(role,v,k.text)
         if role=='receipt':
-            require(self.reference is None and map_terms.identifier('receipt',v.text)
-                    and not map_terms.qualified(v.text) and not _RESTRICTION.search(charges.key(v.text)),_STOP)
+            require(self.reference is None and receipt_id(v.text),_STOP)
             self.reference=v
             return self.emit(v,'context',k.text)
         if role in ('note','status'):
@@ -263,7 +270,7 @@ class Statement:
         role=field(label)
         if self.register is not None and set(row)==set(self.register[0].values()):
             fields,entries=self.register
-            if map_terms.identifier('receipt',row[fields['receipt']].text):
+            if receipt_id(row[fields['receipt']].text):
                 ident=row[fields['receipt']]
                 target=row[fields['invoice']]
                 require(map_terms.identifier('invoice',target.text) and ident.text.casefold() not in entries,_STOP)
@@ -307,7 +314,7 @@ class Statement:
             return self.pair(first,rest[0],role)
         if not rest and (grid._NAME(label) in grid._TITLES or _SECTION.fullmatch(label)
                          or re.fullmatch(r'Sheet [0-9]+',first.source) and
-                         re.fullmatch(r'(?:cover|detail|line detail|billing|ledger|service lines|'
+                         re.fullmatch(r'(?:sheet ?[0-9]+|cover|detail|line detail|billing|ledger|service lines|'
                                       r'items|summary|remittance|charges|work|account|bill)',label,re.I)):
             self.finish_section()
             name=charges.key(label)
@@ -329,7 +336,7 @@ class Statement:
             if kind in ('invoice','currency','account','date','period'):
                 self.finish_section()
                 return self.identity(kind,teach_source.Cell(match[2],first.source),match[1])
-        if (not self.title and not self.active and 'invoice' not in self.scope and
+        if (not first.source.startswith('Sheet ') or ' · ' in first.source) and (not self.title and not self.active and 'invoice' not in self.scope and
                 (not rest or len(rest)==1 and rest[0].text.lower() in ('invoice','tax invoice','bill')) and
                 caption(label)):
             self.title=first
@@ -406,7 +413,9 @@ class Statement:
             require(self.service_months=={self.scope['period']},_STOP)
         if self.history:
             period=self.scope.get('period') or self.scope.get('date','')[:7]
-            require(period and 'opening' not in ids and self.history[-1]<tuple(map(int,period.split('-'))),_STOP)
+            require(period and 'opening' not in ids,_STOP)
+            for month in self.service_months | {period}:
+                require(self.history[-1]<tuple(map(int,month.split('-'))),_STOP)
         require(all(ids.count(k)<=1 for k in grid._CONTROL),_STOP)
         require(all(_dispute(c.text,self.scope['invoice']) for c in self.status),_STOP)
         # A trailing lot or batch number is a reference only when the same

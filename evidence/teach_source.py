@@ -16,6 +16,7 @@ class Capture:
     """Collect typed values, original addresses and sheet boundaries before assigning roles."""
     kind = ''
     found = True
+    capture_titles = True
 
     def __init__(self):
         self.pages = []
@@ -25,7 +26,7 @@ class Capture:
         self.pages.append([])
 
     def add(self, role, location, value):
-        # Unknown tab titles stay in scope, even on otherwise empty sheets.
+        # Even conventional tab titles stay in scope, even on otherwise empty sheets.
         self.row({0: value}, lambda _: location)
 
     def row(self, values, locate):

@@ -40,6 +40,18 @@ class Teaching(unittest.TestCase):
         self.assertEqual(v['trust']['dispute'], 'disputed')
         self.assertFalse(v['trust']['paymentAuthorized'])
 
+    def test_tab_name_can_contradict_service_roles(self):
+        from io import BytesIO
+        from zipfile import ZipFile
+        dest = BytesIO()
+        with ZipFile(EXAMPLES / 'july.xlsx') as src, ZipFile(dest, 'w') as out:
+            for name in src.namelist():
+                data = src.read(name)
+                if name == 'xl/workbook.xml':
+                    data = data.replace(b'Activity', b'Payments')
+                out.writestr(name, data)
+        self.assertNotIn('mapOffer',view(dest.getvalue()))
+
     def test_no_partial_or_stale_confirmation(self):
         m = view(SIMPLE, view(SIMPLE)['mapOffer'])['mapping']
         self.assertEqual(view(SIMPLE, m, [1])['mapping']['stage'], 'hold')
@@ -55,6 +67,8 @@ class Teaching(unittest.TestCase):
             self.assertEqual(int(v['due']),40)
             self.assertEqual(v['mapping']['taught'][-1]['role'], 'payment')
             self.assertFalse(v['trust']['paymentAuthorized'])
+        for ref in (b'R-721-CHARGEDBACK', b'R-721-NSF', b'STOPPED-721', b'R-721-UNSUCCESSFUL'):
+            self.blocked(PAID.replace(b'R-721',ref))
         self.blocked(PAID.replace(b'Receipt ID,R-721\n', b''))
         self.blocked(PAID.replace(b'Payment received', b'Payment'))
         self.blocked(PAID.replace(b'Amount due,40', b'Amount due,60'))
@@ -99,6 +113,9 @@ class Teaching(unittest.TestCase):
                b'Period,Amount,Outstanding\n2025 Q2,70,0\nInvoice date,2026-01-12\n'+SIMPLE)
         self.assertEqual(teach(raw)['mapping']['taught'][0]['role'],'history')
         self.assertEqual(int(teach(raw)['due']),50)
+        overlap = raw.replace(b'Work value',b'Work value,Service date').replace(
+            b'Compute,40', b'Compute,40,2025-04-01').replace(b'Storage,10', b'Storage,10,2025-04-03')
+        self.blocked(overlap)
         self.blocked(raw.replace(b'70,0',b'70,5'))
         self.blocked(raw.replace(b'2025',b'2026'))
 

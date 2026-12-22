@@ -44,8 +44,9 @@ function story(m,v) {
           title:"Is this just the supplier name, or does it change how the bill should be read?",
           amount:"Does each value show the full charge for that service?",
           payment:"Which invoice does this payment reduce?",
+          history:"Are these periods closed and excluded from the current bill?",
           credit:"Does this credit reduce the invoice total?",
-        }[m.unresolved.role];
+        }[m.unresolved.role] || "How does this entry affect the bill?";
         return ["Keep this on hold.",m.unresolved.source+" · Ask the issuer about “"+m.unresolved.label+"”. "+ask];
       }
       const entry = m.rows[m.focus];
