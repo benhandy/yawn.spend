@@ -191,7 +191,8 @@ class ProgressiveReview(unittest.TestCase):
             with self.subTest(title=label):
                 self.assertFalse(confirm(BILL.replace(b'Harbor Branch', label))['ready'])
         for label in (b'Historical compute', b'Compute from last billing period', b'Compute from preceding month',
-                      b'Compute from last billing cycle', b'Compute from preceding invoice quarter'):
+                      b'Compute from last billing cycle', b'Compute from preceding invoice quarter',
+                      b'Cumulative compute', b'Compute quarter-to-date', b'Compute carried forward'):
             with self.subTest(service=label):
                 self.assertFalse(confirm(BILL.replace(b'Compute,65', label+b',65'))['ready'])
 

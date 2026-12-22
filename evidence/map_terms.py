@@ -21,7 +21,9 @@ def noncurrent(label):
     return bool(re.search(r'\b(?:archived|closed|historical|historic|history|past|earlier|prior|previous|'
                           r'draft|superseded|future|planned|planning|estimated|estimate|former|old|'
                           r'(?:last|preceding) +(?:(?:billing|invoice|service|account) +)?'
-                          r'(?:month|year|period|quarter|cycle))\b',
+                          r'(?:month|year|period|quarter|cycle)|'
+                          r'cumulative|ytd|qtd|mtd|(?:year|quarter|month|period) +to +date|'
+                          r'(?:brought|carried) +forward)\b',
                           label.replace('_', ' ').replace('-', ' '), re.I))
 
 
