@@ -75,12 +75,14 @@ class DetachedRemittanceTest(unittest.TestCase):
         self.assertHeld(proposal(b'R-11,FJ-80,USD,(30),Reversed\n'), 'reversed')
         self.assertEqual(proposal(OTHER.replace(b'Posted', b'Reversed') + MATCH)['status'], 'match')
 
-    def test_amount_heading_or_status_must_name_an_allocation(self):
+    def test_status_and_reference_cannot_make_a_gross_amount_an_allocation(self):
         generic = HEADER.replace(b'Applied Amount', b'Payment Amount')
         self.assertHeld(proposal(MATCH, header=generic), 'shows a receipt amount')
-        self.assertEqual(proposal(MATCH.replace(b'Posted', b'Applied'), header=generic)['status'], 'match')
+        self.assertHeld(proposal(MATCH.replace(b'Posted', b'Applied'), header=generic), 'shows a receipt amount')
         explicit = generic.replace(b'Invoice Reference', b'Applied to Invoice')
-        self.assertEqual(proposal(MATCH, header=explicit)['status'], 'match')
+        self.assertHeld(proposal(MATCH, header=explicit), 'shows a receipt amount')
+        self.assertEqual(proposal(MATCH, header=HEADER.replace(b'Invoice Reference', b'Applied to Invoice'))['status'],
+                         'match')
         no_status_header = HEADER.replace(b',Payment Status', b'')
         no_status_row = MATCH.replace(b',Posted', b'')
         result = proposal(no_status_row, header=no_status_header)

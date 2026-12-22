@@ -326,7 +326,7 @@ def _step(model, raw, rows, path, move, disputed, plan=None, *,
     rows = list(rows)
     result = process()
     check(not actions)
-    model.update(path=updated,stamp=_bind(raw,original,updated) if review_stamp else binding)
+    model.update(path=updated,stamp=binding)
     return result
 
 

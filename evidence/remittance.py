@@ -255,7 +255,7 @@ def _detached_status(status, allocated):
         return 'This payment is marked pending. Request a posted allocation.'
     if status and status not in _POSITIVE_STATUS:
         return 'The payment status does not establish an active allocation. Request a posted allocation.'
-    if not allocated and status not in _ALLOCATED:
+    if not allocated:
         return 'This row shows a receipt amount. Request the amount explicitly applied to the invoice.'
     return ''
 
@@ -365,7 +365,7 @@ def detached(raw):
     roles = [_DETACHED_HEADINGS.get(heading) for heading in headings]
     require(None not in roles and len(set(roles)) == len(roles) and {'receipt', 'reference', 'currency'} <= set(roles)
             and (('amount' in roles) != ('allocated' in roles)), _DETACHED_FIELDS)
-    allocated = 'allocated' in roles or bool(_ALLOCATION_REFERENCES.intersection(headings))
+    allocated = 'allocated' in roles
     records = []
     for (record, line), values in rows[1:]:
         require(len(values) <= len(roles), f'Record {record}. Check the remittance row for an extra field.')
