@@ -1,7 +1,9 @@
 """Progressive decisions through the same request boundary as Workspace."""
 import unittest
+from xml.sax.saxutils import escape
 
 from test_table_review import view
+from test_tables import workbook
 
 
 BILL = b"""Invoice number,XY-68
@@ -39,6 +41,15 @@ def enter(raw):
 def choose(raw, current, option=0):
     model = current['mapping']
     return view(raw, model, [model['question']['id'], option])
+
+
+def xml_rows(raw):
+    rows = []
+    for index, row in enumerate(raw.decode().splitlines(), 1):
+        cells = [f'<c r="{chr(65+j)}{index}" t="inlineStr"><is><t>{escape(value)}</t></is></c>'
+                 for j, value in enumerate(row.split(',')) if value]
+        rows.append(f'<row r="{index}">' + ''.join(cells) + '</row>')
+    return ''.join(rows)
 
 
 def confirm(raw):
@@ -146,6 +157,28 @@ class ProgressiveReview(unittest.TestCase):
         self.assertEqual(result['mapping']['stage'], 'hold')
         detached = raw.replace(b'\nInvoice total,,100', b'\n\nInvoice total,,100')
         self.assertEqual(confirm(detached)['due'], '100')
+
+    def test_other_sheet_cannot_supply_unscoped_controls(self):
+        main, controls = BILL.split(b'Invoice total')
+        file = workbook(xml_rows(b'Invoice total'+controls), extra={
+            'xl/worksheets/sheet2.xml': f'<worksheet><sheetData>{xml_rows(main)}</sheetData></worksheet>'
+        })
+        result = confirm(file)
+        self.assertFalse(result['trust']['checkedBalance'])
+        self.assertIn('invoice number and currency on this worksheet', result['mapping']['reason'])
+
+    def test_historical_and_draft_descriptions_stay_on_hold(self):
+        for label in (b'Previous Services', b'Historical Services', b'Draft Services', b'Closed Services'):
+            with self.subTest(title=label):
+                self.assertFalse(confirm(BILL.replace(b'Harbor Branch', label))['ready'])
+        self.assertFalse(confirm(BILL.replace(b'Compute,65', b'Historical compute,65'))['ready'])
+
+    def test_matching_units_cannot_turn_deposit_column_into_line_cost(self):
+        raw = BILL.replace(b'Service,Line amount\nCompute,65', b'Service,Quantity,Unit price,Deposit\nCompute,1,65,65')
+        raw = raw.replace(b'Invoice total,100', b'Service subtotal,100\nInvoice total,100')
+        for header in (b'Deposit', b'Refundable', b'Unallocated', b'Paid by buyer', b'Unposted'):
+            with self.subTest(header=header):
+                self.assertFalse(confirm(raw.replace(b'Deposit', header))['ready'])
 
     def test_choices_are_bound_and_server_generated(self):
         current = enter(BILL)

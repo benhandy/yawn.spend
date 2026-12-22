@@ -17,6 +17,9 @@ _UNSAFE_HEADER = re.compile(r'budget|projected|forecast|estimat|optional|earlier
                             r'reference|original|proforma|unbill|free|prepay|discount|adjust|tax|credit|'
                             r'receipt|payment|outstand|balance|quantity|count|unit|price|rate|%',
                             re.I)
+_CUSTOM_AMOUNT = re.compile(r'(?:agreed|actual|agreed line|current work|invoiced work|posted|'
+                            r'billed work|billable|extended|service|line|work|net|metered) '
+                            r'(?:cost|charge|amount|fee|value|extension)', re.I)
 _STATUS = {
     'invoice not disputed': 'context', 'no dispute reported': 'context',
     'prior dispute settled in full': 'context', 'invoice disputed': 'dispute',
@@ -68,7 +71,7 @@ def _column_choices(row, records):
             if role in roles:
                 return None
             roles[role] = column
-        elif is_value and _LABEL.fullmatch(label) and not _UNSAFE_HEADER.search(label):
+        elif is_value and _CUSTOM_AMOUNT.fullmatch(label) and not map_terms.qualified(label):
             if teach._RESTRICTION.search(charges.key(label)) or teach.field(label):
                 return None
             amounts.append(column)
@@ -154,6 +157,8 @@ def _sections(pages):
                 preceding = part[index-1] if index else {}
                 caption = _first(preceding) if len(preceding) == 1 else None
                 if not (caption and _BRANCH.fullmatch(caption.text)
+                        and not map_terms.noncurrent(caption.text)
+                        and not teach._QUALIFIER.search(charges.key(caption.text))
                         and not teach._RESTRICTION.search(charges.key(caption.text))
                         and not map_terms.qualified(caption.text)
                         and not re.fullmatch(r'Sheet [0-9]+', caption.source)):
@@ -199,6 +204,8 @@ class Statement(teach.Statement):
         self.selected_headings = {}
         self.selected_captions = set()
         self.confirmed_costs = set()
+        self.invoice_pages = set()
+        self.currency_pages = set()
         self.sequence_names = {}
         self.confirmed_credits = {q['source']: q['valueSource'] for q in questions.values()
                                   if q['role'] == 'credit' and decisions[q['id']] == 0}
@@ -208,6 +215,33 @@ class Statement(teach.Statement):
             self.confirmed_costs.add(section.heading[section.amounts[choice]].source)
             if section.caption:
                 self.selected_captions.add(section.caption.source)
+
+    def identity(self, role, cell, label, repeat=False):
+        super().identity(role, cell, label, repeat)
+        if role == 'invoice':
+            self.invoice_pages.add(self.tab)
+        elif role == 'currency':
+            self.currency_pages.add(self.tab)
+
+    def service(self, row):
+        column = self.active['fields']['service']
+        if column in row:
+            require(not map_terms.noncurrent(row[column].text),
+                    f'{row[column].source}. Ask whether this line belongs to the current invoice.')
+        return super().service(row)
+
+    def check_source_scope(self):
+        """A section heading cannot attach an unrelated worksheet to this invoice."""
+        pages = {cell.source: index for index, page in enumerate(self.pages)
+                 for row in page for cell in row.values()}
+        inline_controls = grid._CONTROL | {'section_total', 'item', 'list_price', 'qty', 'rate'}
+        for role, source, _, _, reference in self.rows:
+            if role in inline_controls:
+                require(pages[source] in self.invoice_pages & self.currency_pages,
+                        f'{source}. Ask for the invoice number and currency on this worksheet.')
+            if role == 'receipt' and pages[source] not in self.invoice_pages & self.currency_pages:
+                require(reference == self.scope['invoice'] and pages[source] in self.currency_pages,
+                        f'{source}. Confirm this worksheet names the invoice and the receipt currency.')
 
     def heading(self, row):
         return self.selected_headings.get(_first(row).source) or super().heading(row)
@@ -353,12 +387,7 @@ class Review:
                     require(any(role == 'subtotal' for _, _, role in self.controls),
                             f'{section.source}. Request a printed service subtotal to confirm the unfamiliar amount column.')
             statement.build()
-            invoice_source = next(row[1] for row in statement.rows if row[0] == 'invoice')
-            invoice_page = next(index for index, page in enumerate(self.pages)
-                                if any(cell.source == invoice_source for row in page for cell in row.values()))
-            for schedule in statement.schedules:
-                require(schedule['sheet'] == invoice_page or 'invoice' in schedule['fields'],
-                        'A service schedule is on another sheet. Ask for the invoice number beside those lines.')
+            statement.check_source_scope()
             return statement, None, None
         except charges.Invalid as exc:
             missing = next((c for c in statement.cells.values() if c.source not in statement.covered), None)

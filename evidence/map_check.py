@@ -1,7 +1,7 @@
 """Settle the entire server-read mapping. Selections cannot supply or remove facts."""
 import re
 
-from . import claims, meanings, normalize, settlement, tables
+from . import claims, map_terms, meanings, normalize, settlement, tables
 from .charges import Invalid, SUPPORTED, require
 from .folio import Document, key
 from .ingest import display
@@ -153,6 +153,8 @@ def _read(ledger, receipts, style, service_description=None):
             tables.checkpoint()
         service, amount = row['service'], row['amount']
         description = re.sub(r'^[0-9]{1,8}\. +', '', service.text)
+        require(not map_terms.noncurrent(description),
+                f'{amount.source}. Ask whether this service belongs to the current invoice.')
         if service_description:
             description = service_description(amount.source, description)
         require(key(description) == 'creditreversal' or

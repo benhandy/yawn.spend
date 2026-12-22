@@ -16,6 +16,13 @@ _UNSAFE = re.compile(r'possible|offset|surcharge|unallocated|unapplied|withhold|
                      r'provisional|unconfirmed|unauthorized|rounding|unverified|reversed')
 
 
+def noncurrent(label):
+    """Explicitly historical, future, draft or archived labels need their own scope."""
+    return bool(re.search(r'\b(?:archived|closed|historical|historic|history|past|earlier|prior|previous|'
+                          r'draft|superseded|future|planned|planning|estimated|estimate)\b',
+                          label.replace('_', ' ').replace('-', ' '), re.I))
+
+
 def qualified(label):
     text = meanings.service_text(label)
     if re.search(r'\b(?:budget\w*|gratis|free|complimentary|hypothetical|mock|dummy|synthetic|fictitious|'
@@ -55,7 +62,7 @@ def identifier(role, value):
 
 def _caption_safe(text):
     from .text_review import _identity
-    return (not re.search(r'\b(?:decimals?|shift|forecast|budget|funds|cleared|spend|what|projected|denominated|figures?|projection|binding|payable|prices?|yen|rupees?|francs?|euros?|dollars?|pounds?|pay|paid|owed|in|no|'
+    return (not noncurrent(text) and not re.search(r'\b(?:decimals?|shift|forecast|budget|funds|cleared|spend|what|projected|denominated|figures?|projection|binding|payable|prices?|yen|rupees?|francs?|euros?|dollars?|pounds?|pay|paid|owed|in|no|'
                               r'with|without|withheld|based|journal|account|hundreds?|pence|pennies|cents?|remittance|unpaid|money|due)\b',text,re.I)
             and not set(text.upper().split()) & charges.SUPPORTED
             and _identity('issuer', text) and not qualified(text)
