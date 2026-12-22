@@ -11,6 +11,7 @@ const labels = {
   account:"Account", issuer:"Issuer",
 };
 const quiet = (id, text) => button(id, text, "quiet");
+const valueHeading = text => text.replace(/[\s_-]+/g,"").toLowerCase()==="value";
 const firstOf = (m,...roles) => m.rows.findIndex(([role]) => roles.includes(role));
 
 function story(m,v) {
@@ -20,7 +21,7 @@ function story(m,v) {
   switch (m.stage) {
     case "decimal": return ["How is this price written?", "Compare the printed amount with a price you know. This choice applies to the whole bill."];
     case "charges": {
-      if (header && m.rows[firstOf(m,"header")][2].toLowerCase()==="value")
+      if (header && valueHeading(m.rows[firstOf(m,"header")][2]))
         return ["Is this the cost?", "Choose Value only if it shows the amount charged for each line in "+m.currency+". If it counts units, ask for line costs."];
       return ["Where are the charges?", header
       ? "Choose the cost heading to include all service rows. Or select the first and last charges."
@@ -43,7 +44,7 @@ function story(m,v) {
 
 function effect(m,i) {
   const [role,loc] = m.rows[i];
-  if (role==="header" && !m.selected && m.rows[i][2].toLowerCase()==="value")
+  if (role==="header" && !m.selected && valueHeading(m.rows[i][2]))
     return "Possible cost column · "+loc+" — Check that these values are costs, not quantities.";
   const selected = m.selected?.includes(i);
   const payment = m.beforePayment ? "Reduces the balance from " + m.beforePayment + " to " +
