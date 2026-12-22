@@ -43,6 +43,13 @@ _METADATA = [
 _RECEIPT = re.compile(
     rf'(?:payment )?receipt(?: (?:id|number))?{_SEP}(?P<receipt>{_ID})'
     rf'(?: (?:applied to|allocated to|for) invoice{_SEP}(?P<ref>{_ID}))?', re.I)
+_PRICED = re.compile(
+    r'(?:service|description|activity|item) +(?P<qty>qty|quantity|units) +'
+    r'(?P<rate>unit price|unit rate|rate) +(?P<cost>amount|line (?:cost|amount|total)|'
+    r'extended (?:amount|price)|billed value)',re.I)
+_EXTENSION = re.compile(
+    rf'(?P<label>[^0-9]{{1,120}}?) +(?P<qty>{_NUMBER}) +'
+    rf'(?P<rate>{_UNIT}?{_NUMBER}) +(?P<cost>{_UNIT}?{_NUMBER})')
 _HEADER = re.compile(
     r'(?:product */ *service|description|activity|service(?: description)?|product|details?|'
     r'item(?: description)?|charge description|workload|particulars|resource|offering)'
@@ -158,6 +165,7 @@ class _Statement:
         self.recorded = set()
         self.receipts = set()
         self.units = set()
+        self.extension = None
         self.section = ''
         self.statement = False
         self.title = False
@@ -224,7 +232,7 @@ class _Statement:
         if not role:
             item_area = self.section == 'items' or (not self.section and explicit)
             ambiguous = plain in ('seats', 'licenses', 'calls') and 'header' not in self.recorded
-            if item_area and not ambiguous and _service(label, self.scope.get('currency'),
+            if not self.extension and item_area and not ambiguous and _service(label, self.scope.get('currency'),
                     priced=bool(re.search(r'amount|cost|charge|billed',self.scope.get('amount_heading','')))):
                 role = 'item'
                 if numbered:
@@ -247,6 +255,15 @@ class _Statement:
             self.title = True
         elif _OTHER.fullmatch(line):
             pass
+        elif prices := _PRICED.fullmatch(line):
+            columns = ' '.join(line.casefold().split())
+            require(self.scope.setdefault('header',columns)==columns, _SCOPE)
+            self.extension = prices.groupdict()
+            self.section = 'items'
+            self.emit('header' if 'header' not in self.recorded else 'context',
+                      index + prices.start('cost'),prices['cost'],line)
+            self.recorded.add('header')
+            return
         elif header := _HEADER.fullmatch(line):
             self.section = 'items'
             columns = ' '.join(line.casefold().split())
@@ -277,6 +294,15 @@ class _Statement:
               (re.search('disput|contest', line, re.I) and map_terms.status(line) == 'dispute')):
             self.emit('dispute', index, line)
             return
+        elif self.extension and self.section=='items' and (entry := _EXTENSION.fullmatch(line)):
+            label = entry['label'].strip()
+            if not _service(label,self.scope.get('currency'),priced=True):
+                self.emit('unknown',index,line)
+                return
+            for name in ('qty','rate','cost'):
+                self.emit('item' if name=='cost' else name,index+entry.start(name),
+                          entry[name],label if name=='cost' else self.extension[name])
+            return
         elif prefix := _LIST.match(line):
             pos = prefix.end()
             while pos < len(line):
@@ -295,8 +321,9 @@ class _Statement:
         else:
             # A leading company-like title is only context. Never assign a
             # provider, issuer or other ownership based on capital letters.
-            if not (not self.rows and self.next_title and not _UNSAFE.search(line)
-                    and map_terms.company_caption(line)):
+            if not ((self.next_title or self.rows) and all(
+                    r[0] in ('invoice','currency','account') for r in self.rows)
+                    and not _UNSAFE.search(line) and map_terms.company_caption(line)):
                 self.emit('unknown', index, line)
                 if any(kind == 'dispute' for kind, _ in text_notices.signals(line)):
                     # Preserve a warning on an unsupported line without

@@ -210,3 +210,41 @@ class DocumentMapping(unittest.TestCase):
             bill = note+b'\n'+body
             if 'mapOffer' in read(bill):
                 self.assertEqual(start(bill)['stage'],'hold')
+
+    def test_quantity_and_price_extensions(self):
+        for name,expected in (('rates.csv','checked'),('rate-error.csv','hold')):
+            raw=example(name)
+            m=start(raw)
+            self.assertEqual(m['rows'][3][:3],['qty','Record 4 · B · line 4','2'])
+            self.assertEqual(m['rows'][4][:3],['rate','Record 4 · C · line 4','£25.00'])
+            v=step(raw,m,[2])
+            self.assertEqual(v['mapping']['stage'],expected)
+            if expected=='checked':
+                self.assertEqual(v['total'],'74')
+                self.assertEqual(v['driver']['amount'],'GBP 50.00')
+                self.assertEqual(v,step(raw,v['mapping']))
+            else:
+                self.assertNotIn('total',v)
+        for original,replacement in [('£8.00','$8.00'),('3,£8.00','-3,£8.00'),
+                                     ('3,£8.00','0,£8.00'),('3,£8.00','3,£8.01'),
+                                     ('3,£8.00','3,'),('3,£8.00',',£8.00')]:
+            raw=example('rates.csv').replace(original.encode(),replacement.encode())
+            v=read(raw)
+            if v.get('mapOffer'):
+                m=start(raw)
+                if m['stage']=='charges':
+                    v=step(raw,m,[m['first'],m['last']])
+            self.assertFalse(v['trust']['checkedCharges'])
+
+    def test_native_extensions_need_all_three_tokens(self):
+        raw='Invoice number: P-217\nCurrency: GBP\nActivity  Units  Unit rate  Extended price\nCloud hosting  2  £6.50  £13.00\nStorage  3  £1.00  £3.00\nInvoice total: £16.00\nAmount due: £16.00'.encode()
+        m=start(raw)
+        self.assertEqual(step(raw,m,[2])['due'],'16')
+        for change in ('3  £2.00','3','£1.00'):
+            bill=raw.replace('3  £1.00'.encode(),change.encode())
+            if 'mapOffer' in read(bill):
+                model=start(bill)
+                if model['stage']=='charges':
+                    self.assertFalse(step(bill,model,[2])['trust']['checkedCharges'])
+                else:
+                    self.assertEqual(model['stage'],'hold')

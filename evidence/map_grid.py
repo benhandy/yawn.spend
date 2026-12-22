@@ -17,7 +17,7 @@ from .map_terms import identifier as _identifier, qualified
 _SCOPE = {'invoice', 'account', 'currency', 'issuer', 'period', 'bill_to'}
 _CONTROL = {'total', 'subtotal', 'opening', 'paid', 'invoice_paid', 'due', 'closing', 'tax', 'credit', 'discount'}
 _SINGLE = _SCOPE | _CONTROL | {'status', 'note', 'date'}
-_ITEM = _SCOPE | {'service', 'amount', 'line_id', 'status', 'kind'}
+_ITEM = _SCOPE | {'service', 'amount', 'line_id', 'status', 'kind', 'qty', 'rate'}
 _RECEIPT = {'receipt', 'invoice', 'currency', 'receipt_date', 'amount', 'paid'}
 _FIELDS = {name: role for name, role in meanings._LOOKUP.items()
            if role in _SINGLE | _ITEM and name != 'provider'}
@@ -28,9 +28,11 @@ for _role, _names in {
     'date': 'invoicedate issuedate',
     'service': 'activity narrative productorservice detail details servicelabel work workload '
                'billingitem serviceitem activitydescription',
+    'qty': 'qty quantity units billedunits',
+    'rate': 'unitprice unitrate rate priceperunit',
     'line_id': 'entry line entryid entrynumber',
     'amount': 'value amount amt cost charge billedamount billedcost billedvalue chargevalue extendedvalue '
-              'linevalue invoicedamount invoicedvalue servicecharge billedcharge netcharge costbilled '
+              'linevalue invoicedamount invoicedvalue servicecharge billedcharge netcharge extendedprice costbilled '
               'billedtotal signedamount paymentamount receiptamount appliedamount',
     'total': 'totalinvoice newcharges currentcharges totalcharges totalbilled totalnewcharges '
              'totalcurrentcharges invoicetotalincludingadjustments currentperiodcharges '
@@ -100,7 +102,11 @@ def _heading(cells):
             fields['amount'] = fields.pop(money.pop())
             return 'receipt', fields
     elif {'service', 'amount'} <= fields.keys() <= _ITEM:
+        if ('qty' in fields) != ('rate' in fields):
+            return None
         name = _NAME(cells[fields['amount']])
+        if 'qty' in fields and name in ('value','price','unitcost','unitprice'):
+            return None
         if name == 'value' and not {'invoice', 'currency', 'line_id'} <= fields.keys():
             return None
         if name not in ('paymentamount', 'receiptamount', 'appliedamount'):
@@ -182,6 +188,11 @@ class _Grid:
         first, *rest = cells
         label = cells[first]
         role = _field(label)
+        if not rest and not self.kind:
+            meta = re.fullmatch(r'([A-Za-z .#_-]{2,40}):[ ]*([A-Za-z0-9_.-]{1,96})',label)
+            if meta and _field(meta[1]) in ('invoice','currency','account','date','period'):
+                self.single(_field(meta[1]),loc(first),meta[2],meta[1])
+                return
         if self.kind == 'summary':
             self.kind = ''
             require(cells.keys() == self.names.keys(), _LAYOUT)
@@ -211,7 +222,7 @@ class _Grid:
             self.start(*heading, cells, loc)
             return
         if not rest:
-            if not self.rows and map_terms.company_caption(label):
+            if all(r[0] in ('invoice','currency','account') for r in self.rows) and map_terms.company_caption(label):
                 self.add('context',loc(first),label)
                 return
             if match := map_terms.exclusion(label,self.scope.get('invoice',('',''))[1],
@@ -265,6 +276,12 @@ class _Grid:
             if self.kind == 'controls' or not label:
                 return False
             role = 'item'
+        if 'qty' in fields:
+            if role == 'item':
+                if not values['qty'] or not values['rate']:
+                    return False
+            elif values['qty'] or values['rate']:
+                raise Invalid('Check the units and unit price on the adjustment.')
         if 'kind' in values and not (role == 'item' and _NAME(values['kind']) in ('charge', 'service')):
             return False
         if ref:
@@ -275,6 +292,9 @@ class _Grid:
         for field, i in fields.items():
             if field in _SCOPE or field == 'status':
                 self.single(field, loc(i), values[field], self.names[i], repeated=True)
+        if 'qty' in fields and role=='item':
+            for name in ('qty','rate'):
+                self.add(name,loc(fields[name]),values[name],self.names[fields[name]])
         self.add(role, location, values['amount'], label, ref if role == 'item' else '')
         if role in ('subtotal','total','opening','paid','invoice_paid','due','closing'):
             self.kind = 'controls'

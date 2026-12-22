@@ -25,6 +25,7 @@ def _collect(rows, style):
     ledger = Ledger()
     seen, lines = set(), set()
     receipts, disputes = [], []
+    extension = {}
     for i, row in enumerate(rows):
         if not i % 128:
             tables.checkpoint()
@@ -34,6 +35,15 @@ def _collect(rows, style):
         require(_LOCATION.fullmatch(loc) and loc not in seen, 'Check overlapping or unreadable source locations.')
         seen.add(loc)
         require(not ref or role in ('item', 'receipt'), f'{loc}. Check the invoice reference.')
+        require(not extension or role == ('rate' if len(extension)==1 else 'item'),
+                'Keep the quantity and unit price with their printed line amount.')
+        if role in ('qty','rate'):
+            require(role=='qty' or 'qty' in extension, 'Supply units with each unit rate.')
+            number = settlement._number(raw,style)
+            require(number > 0 if role=='qty' else number >= 0,
+                    f'{loc}. Use positive units and a non-negative unit price.')
+            extension[role] = Cell(raw,loc,role)
+            continue
         if role in ('context', 'header', 'separate'):
             continue
         if role == 'dispute':
@@ -54,6 +64,8 @@ def _collect(rows, style):
                 lines.add(ref.casefold())
                 entry['line_id'] = Cell(ref, loc, 'line')
                 ledger.record(entry, normalize._dimension)
+            entry.update(extension)
+            extension.clear()
             ledger.lines.append(entry)
         elif role == 'receipt':
             receipts.append((Cell(raw, loc, role), ref))
@@ -74,6 +86,8 @@ def _collect(rows, style):
             ledger.controls[field].append(Cell(raw, loc, role))
         else:
             raise Invalid(f'{loc}. This entry could affect the bill. Ask for its purpose, amount and sign.')
+    require(not extension and len({'qty' in row for row in ledger.lines})<=1,
+            'Keep quantities, unit prices and line amounts together on every service row.')
     require('invoice' in ledger.scope, 'Request the invoice number for this set of items.')
     require('currency' in ledger.scope and ledger.scope['currency'].text in SUPPORTED,
             'Request one supported billing currency.')
@@ -144,6 +158,9 @@ def _read(ledger, receipts, style):
                 f'{service.source}. Separate adjustments and controls from service charges.')
         line = dict(description=(description, service.source), amount=(amount.text, amount.source),
                     kind=('charge', amount.source))
+        for name in ('qty','rate'):
+            if name in row:
+                line[name] = row[name].text, row[name].source
         if 'line_id' in row:
             cell = row['line_id']
             line['line'] = cell.text, cell.source
@@ -164,6 +181,8 @@ def verify(rows, style, disputed, *, confirmed_scale=False):
             checked = normalize._verify(ledger, style, doc, fields, values)
         except settlement.Mismatch as exc:
             # Settlement explanations may quote amounts. Failed mappings expose only locations.
+            if exc.kind=='product':
+                raise Invalid('A quantity times its unit price does not match the printed amount. Request corrected extensions.') from None
             if exc.kind == 'paid':
                 location = ledger.receipts[0].source
                 raise Invalid(f'{location}. The payment and receipt differ. Request a matching remittance.') from None
@@ -210,7 +229,8 @@ def _present(ledger, doc, fields, values, notes, facts, normalized, confirmed_sc
     result = dict(ready=True, currency=code, total=display(total), normalized=normalized, contested=contested,
                   reconciled=due is not None, items=[dict(role='Invoice', notes=notes)], evidence=evidence,
                   facts=['Payment is not authorized. No external records were checked.',
-                         'Only printed amounts were checked. Confirm usage and unit prices separately.'],
+                         'Printed quantities times unit prices agree. Check actual usage and contract rates separately.'
+                         if 'qty' in doc.lines[0] else 'Only printed amounts were checked. Confirm usage and unit prices separately.'],
                   _evidence=facts)
     if not contested:
         result['facts'].append('Dispute status is unconfirmed.')

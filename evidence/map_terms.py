@@ -55,9 +55,10 @@ def identifier(role, value):
 def company_caption(text):
     """An unnumbered first-line caption can supply context, never ownership."""
     from .text_review import _identity
-    return (re.fullmatch(r'(?:[A-Z][a-z]+ ){1,4}(?:Ltd|LLC|Inc|Corp|PLC|Limited|Corporation)', text)
+    return (re.fullmatch(r'(?:[A-Z][a-z]+ ){1,4}(?:Ltd|LLC|Inc|Corp|PLC|Limited|Corporation|'
+                         r'Systems|Solutions|Group|Studio|Networks|Technologies|Partners|Enterprises|Industries|Labs)', text)
             and not re.search(r'\b(?:denominated|figures?|projection|binding|payable|prices?|yen|rupees?|francs?|euros?|dollars?|pounds?|pay|paid|owed|in|no|'
-                              r'hundreds?|pence|pennies|cents?|remittance|unpaid|money|due)\b',text,re.I)
+                              r'with|without|withheld|based|journal|account|hundreds?|pence|pennies|cents?|remittance|unpaid|money|due)\b',text,re.I)
             and not set(text.upper().split()) & charges.SUPPORTED
             and _identity('issuer', text) and not qualified(text)
             and not re.search(r'payment|balance|subject|fee|receipt|withhold|suspend|refund|currency|unit|value|amount|scale|quantity|cost|rate|'

@@ -7,8 +7,8 @@ from .charges import Invalid, SUPPORTED
 from .ingest import check
 from .map_check import verify
 
-MONEY = {'item','total','subtotal','tax','credit','discount','opening','invoice_paid','paid','due','closing','receipt'}
-VERSION = b'yawn.mapping.2\0'
+MONEY = {'rate','item','total','subtotal','tax','credit','discount','opening','invoice_paid','paid','due','closing','receipt'}
+VERSION = b'yawn.mapping.3\0'
 
 
 def _source(raw):
@@ -40,7 +40,7 @@ def _styles(rows, code):
                     continue
             else:
                 return {}
-        elif role in MONEY:
+        elif role in MONEY or role=='qty':
             local[i]=value
     reads = {}
     for style in ('dot', 'comma'):
@@ -96,22 +96,35 @@ def _step(model, raw, rows, path, move, disputed):
                         unknown[0])
         if len(ids('total')) > 1:
             return stop('More than one invoice total. Ask for a single final statement.',ids('total')[1])
+        # Keep printed tokens in the viewer. Strip a currency marker only on a
+        # verified copy and only if the billing currency independently agrees.
+        from .text_review import _SYMBOLS
+        for i,(role,location,value,label,ref) in enumerate(rows):
+            if role in MONEY and value[:1] in _SYMBOLS:
+                if code not in _SYMBOLS[value[0]]:
+                    return stop('This currency symbol conflicts with the bill. Request a single currency.',i)
+                rows[i] = [role,location,value[1:].strip(),label,ref]
         reads = _styles(rows, code)
         if not reads:
             return stop(settlement.FORMAT)
         if len(reads) == 2:
             source = next(i for i,v in reads['dot'].items() if reads['comma'][i] != v)
+            if rows[source][0]=='qty':
+                from .ingest import display
+                options = [display(values[source])+' units' for values in reads.values()]
+            else:
+                options = [settlement._show(values[source],code) for values in reads.values()]
             model.update(focus=source, decimal=source,
-                         options=[settlement._show(values[source],code) for values in reads.values()])
+                         options=options)
             pick = take('decimal',lambda a:a in ([source,0],[source,1]))
             if not pick:
                 return
             style = list(reads)[pick[1]]
-            model.update(style=style,focus=(headers or items)[0])
+            model.update(style=style,reading=options[pick[1]],focus=(headers or items)[0])
         else:
             style = next(iter(reads))
         amounts = reads[style]
-        model['money'] = {i:settlement._show(n, code) for i,n in amounts.items()}
+        model['money'] = {i:settlement._show(n, code) for i,n in amounts.items() if rows[i][0]!='qty'}
         group = take('charges', lambda a:(len(a)==1 and a[0] in headers) or
                      (len(a)==2 and all(i in items for i in a) and a[0]<=a[1]))
         if not group:
@@ -149,10 +162,13 @@ def _step(model, raw, rows, path, move, disputed):
         model.update(stage='checked', focus=(ids('due') or ids('closing') or ids('total') or items)[0])
         return result
 
+    # Bind the transcript as printed, including all currency symbols.
+    original = rows
+    rows = list(rows)
     result = process()
     check(not actions)
     updated = path + ([] if move is None else [move])
-    model.update(path=updated,stamp=_bind(raw,rows,updated))
+    model.update(path=updated,stamp=_bind(raw,original,updated))
     return result
 
 
