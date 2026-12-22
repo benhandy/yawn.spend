@@ -1,5 +1,8 @@
 """Fictional daily exports with independently calculated totals and offsets."""
+from datetime import date, timedelta
+from decimal import Decimal
 from io import BytesIO
+from random import Random
 import unittest
 from zipfile import ZipFile
 
@@ -159,3 +162,32 @@ class Reviews(unittest.TestCase):
         ]:
             with self.subTest(reason=reason), self.assertRaisesRegex(Hold, reason):
                 review(prior, other)
+
+    def test_two_hundred_shuffled_pairs_against_independent_decimal_ledgers(self):
+        rng = Random(696)
+
+        def period(length, offset):
+            rows, ledger = [], {}
+            for day_number in range(length):
+                stamp = date(2024, 1, 1) + timedelta(days=offset + day_number)
+                for name in rng.sample('ABCDE', rng.randint(1, 4)):
+                    amount = Decimal(rng.randint(0, 10**17)) / Decimal(10**12)
+                    ledger[name] = ledger.get(name, 0) + amount
+                    rows.append(f'{stamp},{name},{amount:.12f},USD\n')
+            rng.shuffle(rows)
+            total = sum(ledger.values())
+            result = csv_period(''.join(rows) + f',Total,{total:.12f},USD\n')
+            self.assertEqual(Decimal(result['total']), total)
+            return result, ledger
+
+        for index in range(200):
+            with self.subTest(pair=index):
+                length = rng.randint(1, 25)
+                earlier, before = period(length, 0)
+                later, after = period(length, 35)
+                result = review(later, earlier)
+                self.assertEqual(result, review(earlier, later))
+                self.assertEqual(Decimal(result['change']), sum(after.values()) - sum(before.values()))
+                self.assertEqual(
+                    {d['provider']: Decimal(d['change']) for d in result['drivers']},
+                    {k: after.get(k, 0) - before.get(k, 0) for k in before.keys() | after.keys()})
