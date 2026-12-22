@@ -143,6 +143,7 @@ def _step(model, raw, rows, path, move, disputed):
 def offer(view, raw, request=None):
     """Ordinary decisions have priority. Excerpts appear only on explicit local inspection."""
     eligible = (not view.get('ready') and view['trust']['state'] in ('unsupported','insufficient')
+                and all(w['kind']=='dispute' for w in view.get('warnings',()))
                 and not view['trust']['checkedCharges'] and len(raw) <= 512_000)
     rows = []
     if eligible:
