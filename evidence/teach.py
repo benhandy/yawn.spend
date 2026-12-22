@@ -127,13 +127,13 @@ def alert(pages):
                 if not warning(text):
                     continue
                 uncertain=True
-                if (notice(text)=='dispute' or
-                        re.search(r'\bnew dispute (?:pending|active|open)\.?$',text,re.I)):
+                if notice(text)=='dispute':
                     return True,False
-                for sentence in re.split(r'[.;!\n]+ +',text):
+                for sentence in re.split(r'[.;!\n]+\s*|(?<=resolved) +(?=new dispute\b)|'
+                                         r'(?<=withdrawn) +(?=new dispute\b)',text,flags=re.I):
                     phrase=' '.join(sentence.casefold().split()).strip(' .')
                     if notice(phrase)=='dispute' or re.fullmatch(
-                            r'(?:the )?(?:customer|client|buyer|we) (?:currently )?(?:disputes?|contests?) '
+                            r'(?:(?:active|open) dispute: )?(?:the )?(?:customer|client|buyer|we) (?:currently )?(?:disputes?|contests?) '
                             r'(?:the |these |this )?(?:charges?|items?|amount|invoice|bill)(?: on invoice [a-z0-9._-]+)?|'
                             r'(?:new |open |active )?dispute(?: status)? *[:=-]? *(?:yes|active|open|pending)|'
                             r'(?:an? )?(?:open|active) dispute (?:covers|affects) (?:these|the) charges|'

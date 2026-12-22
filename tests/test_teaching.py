@@ -201,6 +201,8 @@ class Teaching(unittest.TestCase):
     def test_unresolved_dispute_language_is_a_question(self):
         raw=SIMPLE+b'\nAsk accounting about the dispute process.'
         offer=view(raw)['inspectOffer']
+        for denial in (b'There is no new dispute pending.',b'No new dispute open.'):
+            self.assertFalse(view(SIMPLE+b'\n'+denial)['inspectOffer']['disputed'])
         self.assertTrue(offer['checkNotice'])
         self.assertFalse(offer['disputed'])
         m=view(raw,offer)['mapping']
