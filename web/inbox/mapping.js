@@ -12,6 +12,7 @@ const labels = {
   unit:"Unit", line_id:"Line number", list_price:"List price", allocation:"Allocation",
   section:"Section", section_total:"Section total", reference:"Reference",
   service:"Service", amount:"Line amount", sku:"Product code", status:"Status",
+  witness:"Matching control",
 };
 // Even on a checked bill a row may be a heading or belong to another invoice.
 const readings = {...labels, header:"Heading", tax:"Tax", credit:"Credit", discount:"Discount", paid:"Payment",
@@ -36,7 +37,8 @@ function story(m,v) {
       m.remittance.status==="confirmed" ? m.reason || m.remittance.detail : m.remittance.detail];
   }
   switch (m.stage) {
-    case "teach": return [m.lesson.title,m.lesson.detail];
+    case "teach": return [m.lesson.title,m.lesson.deduction && m.lesson.requiresRemittance ?
+      "The invoice prints this payment as a deduction. Add the remittance to verify the amount applied." : m.lesson.detail];
     case "table": return m.tables.some(t => t.options.length)
       ? ["Which column shows each line’s cost?", "Select the heading for the full charge per service. We’ll check every row against the bill."]
       : ["Keep this on hold.", m.reason || "We can’t tell which amounts are final. Inspect the source before asking the issuer."];
@@ -124,7 +126,8 @@ function summary(m) {
     m.selected.length + (m.selected.length===1 ? " line" : " lines"),m.sum);
   return `<div class="mapMath"><small>${ok ? "Checked arithmetic · Select a figure for its source" : "Selected lines only · Not verified"}</small>
     ${prices}${services}${ok ? one("discount")+one("credit")+one("tax")+one("total")+one("opening")+
-      (m.receipt!=null ? link(m.receipt,"Payments subtracted",m.money[m.receipt]) : one("paid","invoice_paid"))+
+      (m.remittance?.status==="confirmed" || m.worksheetPayment ? `<button id="paymentProofJump"><span>Payments subtracted</span><b>${esc(m.money[m.receipt])}</b></button>`
+        : m.receipt!=null ? link(m.receipt,"Payments subtracted",m.money[m.receipt]) : one("paid","invoice_paid"))+
       one("due","closing") : ""}</div>`;
 }
 
@@ -202,10 +205,36 @@ function lesson(t,hints) {
     return sourceTable(table,0,hints,t.action);
   }
   return `<div class="paperTitle" id="lessonSource"><strong>Printed on the bill</strong>${esc(t.source)}</div>
+    ${t.requiresRemittance ? `<p class="progressiveExcerpt"><bdi>${esc(t.label)}</bdi> · <bdi>${esc(t.value)}</bdi></p>` : `
     <button id="teachYes" class="pick" aria-describedby="lessonSource explain">
       <span><bdi>${esc(t.label)}</bdi>${t.value?` · <bdi>${esc(t.value)}</bdi>`:""}
       <small>${esc(t.action)}</small></span><span aria-hidden="true">→</span>
-    </button>`;
+    </button>`}`;
+}
+
+function worksheetWitnesses(sheets) {
+  return `<dl class="sheetWitnesses" aria-label="Printed worksheet references">${sheets.map(s=>`
+    <div><dt><bdi>${esc(s.sheet)}</bdi><small>${esc(s.source)}</small></dt>
+      <dd>Invoice <bdi>${esc(s.invoice)}</bdi><small>${esc(s.invoiceSource)}</small></dd>
+      <dd>Currency <bdi>${esc(s.currency)}</bdi><small>${esc(s.currencySource)}</small></dd>
+    </div>`).join("")}</dl>`;
+}
+
+export function worksheetEvidence(m) {
+  return m.linkedSheets?.length > 1 ? `<details id="worksheetEvidence"><summary>Linked worksheets (${m.linkedSheets.length})</summary>
+    ${worksheetWitnesses(m.linkedSheets)}</details>` : "";
+}
+
+function worksheetPayment(m) {
+  const proof = m.worksheetPayment;
+  if (!proof) return "";
+  const paid = m.rows[firstOf(m,"paid","invoice_paid")];
+  const invoice = {reference:proof.invoice, currency:proof.currency, source:paid[1], amount:paid[2]};
+  const applied = {...proof, reference:proof.invoice, referenceSource:proof.invoiceSource, source:proof.amountSource};
+  return `<details id="remittanceEvidence" class="remittanceReview"><summary>Checked allocation · ${esc(proof.sheet)}</summary>
+    ${m.paymentDeduction ? "<p>The invoice prints this payment as a deduction. The applied amount reduces the balance once.</p>" : ""}
+    <div class="remittanceCompare">${remittanceRecord("From the invoice",invoice,{invoice:true})}
+      ${remittanceRecord("From the remittance sheet",applied,{allocation:true})}</div></details>`;
 }
 
 function progressiveQuestion(q, editing) {
@@ -222,7 +251,7 @@ function progressiveQuestion(q, editing) {
       <dd><bdi>${esc(value)}</bdi> <small>${esc(source)}</small></dd></div>`).join("")}</dl>` : "";
   const nearby = q.nearby?.length ? `<ul class="rowContext" aria-label="Nearby printed entries">
     ${q.nearby.map(({source,value})=>`<li><small>${esc(source)}</small><bdi>${esc(value)}</bdi></li>`).join("")}</ul>` : "";
-  const snippet = table ? `<div class="mapGrid progressiveGrid" role="region" aria-labelledby="progressiveLocation" tabindex="0">
+  const snippet = q.sheets ? worksheetWitnesses(q.sheets) : table ? `<div class="mapGrid progressiveGrid" role="region" aria-labelledby="progressiveLocation" tabindex="0">
     <table aria-labelledby="progressiveLocation">
       <thead><tr>${q.columns.map((label,j)=>{
         const pick = columnChoices ? q.options.findIndex(o=>o.column===j) : -1;
@@ -295,7 +324,7 @@ function remittanceRecord(title, record, {invoice=false, allocation=false}={}) {
 export function renderRemittance(m, attached, disclosure=false) {
   const r = m.remittance;
   if (!r && !attached) return "";
-  if (r?.enter) return `<div class="remittanceTools">${quiet("pickRemittance","Add remittance")}
+  if (r?.enter) return `<div class="remittanceTools">${r.required ? button("pickRemittance","Add remittance","primary") : quiet("pickRemittance","Add remittance")}
     <small>CSV or TSV from the issuer</small><input type="file" accept=".csv,.tsv" hidden id="newRemittance"></div>`;
   const checked = r?.status==="confirmed";
   const printed = r?.invoice && m.rows.find(([role,source]) =>
@@ -317,7 +346,8 @@ export function renderRemittance(m, attached, disclosure=false) {
       ${button("pickRemittance","Add remittance","primary")}<small>CSV or TSV from the issuer</small>
     </div>`;
   const assurance = checked ? "<p>Allocation checked against these documents. Funds clearance and payment authorization are unverified.</p>" : "";
-  const panel = `${compare}
+  const deduction = m.paymentDeduction || r?.deduction || r?.invoice?.deduction;
+  const panel = `${deduction ? "<p>The invoice prints this payment as a deduction. A matching applied allocation reduces the balance once.</p>" : ""}${compare}
     ${r?.status==="match" && r.token ? `<div class="remittanceTools">${button("confirmRemittance","Confirm match","primary")}</div>` : ""}
     ${assurance}${needsReplacement ? controls+others : others+controls}
     <input type="file" accept=".csv,.tsv" hidden id="newRemittance">`;
@@ -387,8 +417,10 @@ export function renderMap(page,v,active,hints,attached) {
   const html = `<div id="fileDeck" class="mapDeck${m.progressive?" progressiveDeck":""}">
     ${paymentStep ? renderRemittance(m,attached) : source}
     <div id="fileAlert" role="alert" tabindex="-1"></div>
-    ${teaching?quiet("teachNo","I’m not sure"):""}
     ${paymentStep ? "" : renderRemittance(m,attached,true)}
+    ${teaching?quiet("teachNo","I’m not sure"):""}
+    ${checked ? worksheetPayment(m) : ""}
+    ${checked ? worksheetEvidence(m) : ""}
     ${teachingRecord(m)}
     ${teaching || progress ? "" : checked ? remember : m.progressive && m.stage==="hold" ? "" :
       `<details id="mapHelp"><summary>I’m not sure</summary><p>${help} Cancel to leave the file unchanged.</p></details>`}
@@ -531,7 +563,7 @@ export function bindMap(m,step,back,replace,hints) {
     $("progressiveUnsure").onclick = () => step([progress.id,-1]);
     if ($("cancelInterpretation")) $("cancelInterpretation").onclick = () => back(m.path.length);
   } else if (m.stage==="teach") {
-    $("teachYes").onclick = () => step([0]);
+    if ($("teachYes")) $("teachYes").onclick = () => step([0]);
     $("teachNo").onclick = () => step([1]);
     if (m.lesson.role==="amount") {
       bindForget(m.lesson,0,hints);
@@ -562,6 +594,11 @@ export function bindMap(m,step,back,replace,hints) {
     $("hintMap").textContent = saved ? "Suggest this column next time" : "Forget this suggestion";
   };
   if ($("retryReceipt")) $("retryReceipt").onclick = ()=>back(m.path.length-1);
+  if ($("paymentProofJump")) $("paymentProofJump").onclick = () => {
+    const proof = $("remittanceEvidence");
+    proof.open = true;
+    proof.querySelector("summary").focus();
+  };
   for (const el of document.querySelectorAll("[data-link]")) el.onclick = () => point(+el.dataset.link,true);
   for (const el of document.querySelectorAll("[data-row]")) el.onclick = () => {
     const i = +el.dataset.row, role=m.rows[i][0];

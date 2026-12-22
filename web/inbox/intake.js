@@ -1,7 +1,7 @@
 // A draft contains local File references and explicit answers. The server owns
 // recognition, all quoted amounts, reconciliations and any decision evidence.
 import { $, button, esc } from "/decisions/ui.js";
-import { renderMap, bindMap, renderRemittance, bindRemittance } from "./mapping.js";
+import { renderMap, bindMap, renderRemittance, bindRemittance, worksheetEvidence } from "./mapping.js";
 import { lens, bindLens, why } from "./source.js";
 import { review, remember, remembered, forget, forgetAll, renderOutcome, wireOutcome } from "./ordinary.js";
 
@@ -347,6 +347,7 @@ export function intake(files, {page, exit, change, commit, withdraw, valid, clea
     const toolbar = opened ? "" : `${active && ready ? "<small>Opening replaces the analysis in this tab.</small>" : ""}<div class="tools fileConfirm">${rollback}${controls}</div>`;
     const body = `<div id="fileDeck">${previous && question ? inspect : ""}${question}${question ? trace.disclosure : ""}${primary ? read : ""}${statement(v)}${opened ? driver(v) : ""}${v.outcome ? "" : context(v,opened)}
       ${m ? renderRemittance(m,!!state.remittance,true) : ""}
+      ${m?.stage==="checked" ? worksheetEvidence(m) : ""}
       ${previous ? `<small>${esc(v.detail)}</small>` : ""}
       <div id="fileAlert" role="alert" tabindex="-1"></div>
       ${v.outcome || !ready ? "" : toolbar}${list}${v.outcome || ready ? "" : toolbar}
