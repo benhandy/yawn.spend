@@ -8,7 +8,7 @@ from django.http import Http404
 from django.views.decorators.http import require_GET, require_POST
 from pilot import finance, store
 from pilot.views import _owner, _context, _issue, _read
-from . import jobs, periods, reviews
+from . import jobs, ops, periods, reviews
 
 
 def authorize_upload(get_response):
@@ -35,6 +35,7 @@ def preview(request):
         job = jobs.enqueue(member, generation, file.read(), Path(file.name).suffix[1:].lower(),
                            request_id=request_id)
     except finance.Hold as error:
+        ops.observe("preview_rejected")
         return reviews.show(request, member, error=str(error), status=422)
     except store.Conflict:
         return changed(request, member)
@@ -63,6 +64,7 @@ def status(request, pk):
                            others=others[:1], replacing=matching, recurring=True,
                            duplicate=bool(matching and matching.data == data),
                            token=_issue(request, member, "save", str(pk)))
+            ops.audit(member, "preview.read")
             return render(request, "preview.html", context)
     except store.Conflict:
         return changed(request, member)

@@ -37,3 +37,6 @@ auth = "django.contrib.auth.middleware.AuthenticationMiddleware"
 MIDDLEWARE.remove(auth)
 csrf = MIDDLEWARE.index("django.middleware.csrf.CsrfViewMiddleware")
 MIDDLEWARE[csrf:csrf] = [auth, "enterprise.intake.authorize_upload"]
+
+OPS_PATH = None if sys.argv[1:2] == ["test"] else STATE / "operations.sqlite3"
+MIDDLEWARE.insert(0, "enterprise.ops.measure")

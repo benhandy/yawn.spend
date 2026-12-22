@@ -16,6 +16,7 @@ from django.http import Http404
 
 from pilot import finance, store
 from .models import ImportJob, Membership
+from . import ops
 
 TTL = timedelta(minutes=15)
 LEASE = timedelta(seconds=30)
@@ -102,6 +103,7 @@ def enqueue(member, generation, raw, extension, *, request_id=None):
         job.pk = UUID(request_id)
     job.payload = _cipher().encrypt(_prefix(job, "raw") + raw)
     job.save(force_insert=True)
+    ops.audit(member, "import.queued")
     return job
 
 
@@ -133,6 +135,8 @@ def result(member, pk):
 def _finish(job, state, message="", payload=b""):
     job.state, job.message, job.payload, job.lease = state, message, payload, None
     job.save(force_update=True)
+    if state in ("held", "failed", "duplicate", "ready"):
+        ops.record_job(job, state)
 
 
 @transaction.atomic
@@ -175,6 +179,7 @@ def _claim(member):
         _finish(job, "failed", FAILED)
         return None
     job.state, job.lease = "running", now + LEASE
+    ops.record_job(job, "retry" if job.attempts else "queue_delay")
     job.attempts += 1
     job.save(update_fields=["state", "lease", "attempts"])
     return job
