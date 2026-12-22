@@ -107,3 +107,41 @@ class DocumentMapping(unittest.TestCase):
                     v = step(r,m,[m['first'],m['last']])
             self.assertFalse(v['trust']['checkedBalance'])
             self.assertFalse(v['trust']['checkedCharges'])
+
+    def test_qualifications_and_placeholders_are_not_evidence(self):
+        raw = example('may.csv')
+        for original in (raw, raw.replace(b',',b': ').replace(b'Activity: Billed value',b'Activity Billed value')):
+            for phrase in (b'Entered in error',b'For reference',b'Under investigation',b'Charge withheld',
+                           b'Deduct later',b'Without charge',b'Uncharged',b'Uncertain cost'):
+                bad=original.replace(b'Chat inference',phrase)
+                v=read(bad)
+                if 'mapOffer' in v:
+                    self.assertEqual(start(bad)['stage'],'hold')
+            for identity in (b'INV-N/A',b'ESTIMATE-42',b'PROFORMA-543',b'INVOICE-00000',b'INV-UNAVAILABLE'):
+                bad=original.replace(b'A-105',identity)
+                if 'mapOffer' in read(bad):
+                    self.assertEqual(start(bad)['stage'],'hold')
+        for tail in (b'Opening balance,Payments\n',b'Receipt ID,Invoice number,Payment applied\n'):
+            self.assertNotIn('mapOffer',read(raw+tail))
+        for identity in (b'no-invoice',b'VARIOUS',b'INV-TBC',b'MULTIPLE',b'INV-UNK',b'unverified'):
+            bad=raw+b'Receipt ID,Invoice number,Payment applied\nR-1,'+identity+b',30\n'
+            self.assertNotIn('mapOffer',read(bad))
+        self.assertNotIn('mapOffer',read(raw.replace(b'Embeddings',b'Vendor,42\nEmbeddings')))
+
+    def test_section_breaks_never_extend_the_service_schedule(self):
+        raw = example('may.csv').replace(b'420.00',b'430.00')
+        for title in (b'Payments', b'Notes', b'Invoice', b'Receipts', b'Remittances', b''):
+            bill = raw+title+b'\nTransfer,10.00\n'
+            self.assertEqual(start(bill)['stage'],'hold')
+
+    def test_unreadable_worksheet_qualifications(self):
+        from io import BytesIO
+        from zipfile import ZipFile
+        out = BytesIO()
+        with ZipFile(BytesIO(example('april.xlsx'))) as src, ZipFile(out,'w') as dst:
+            for name in src.namelist():
+                data = src.read(name)
+                if name == 'xl/worksheets/sheet1.xml':
+                    data = data.replace(b'</worksheet>',b'<headerFooter><oddFooter>Invoice void.</oddFooter></headerFooter></worksheet>')
+                dst.writestr(name,data)
+        self.assertNotIn('mapOffer',read(out.getvalue()))

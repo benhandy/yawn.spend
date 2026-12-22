@@ -11,6 +11,7 @@ from datetime import date
 
 from . import charges, meanings, normalize, tables
 from .charges import Invalid, require
+from .map_terms import identifier as _identifier, qualified
 
 
 _SCOPE = {'invoice', 'account', 'currency', 'issuer', 'period', 'bill_to'}
@@ -57,32 +58,11 @@ _TITLES = set(('invoice monthlystatement statement customerstatement billingstat
                'invoicelines billingsummary chargedetail chargedetails totals notes').split())
 _LAYOUT = 'Keep the statement, itemized charges and receipt references in identifiable sections.'
 _ID = 'Check for missing, placeholder or duplicate line and receipt identifiers.'
-_UNSAFE = re.compile(r'possible|offset|surcharge|unallocated|unapplied|withhold|unresolved|'
-                     r'additionalfee|unidentified|unknown|overdue|levy|heldback|deduction|'
-                     r'unbilled|optional|refundable|unsettled|accrued|miscellaneous|'
-                     r'suspense|unrecognized|unclassified|subtotal|unrelated|adjustment|'
-                     r'priorperiod|chargeback|carryover|rebate|uncertain|unassigned|unallocable|'
-                     r'unlabel|unclassified|unspecified|incorrect|elsewhere|foreigncharge|'
-                     r'underprotest|holdback|rebill|additionalcharge|hidden|skipped|'
-                     r'openitem|contingenc|manualcharge|override|discretionary|toverify|'
-                     r'underreview|outofscope|notincluded|debit|liability|possiblefee|'
-                     r'failed|returned|deposit|reversal|disallow|retention|estimate|'
-                     r'provisional|unconfirmed|unauthorized|rounding|unverified|reversed')
 _NAME = meanings._name
 
 
 def _field(label):
     return _FIELDS.get(_NAME(label), '')
-
-
-def _identifier(role, value):
-    if role in ('line_id', 'invoice', 'account') and re.search(
-            r'tbd|tba|missing|none|null|empty|dummy|unconfirmed|xx+|'
-            r'^(?:inv|invoice|ref|rcpt|receipt|id|r|acct|account|pay|payment|bill)?[-_]?0+$', value, re.I):
-        return False
-    return (normalize._dimension(role, value)
-            and not re.search(r'proforma|provisional|cancel|estimate|forecast|^unknown|draft', charges.key(value))
-            and not re.fullmatch(r'[0-9]+[.,][0-9]+', value))
 
 
 def _status(text, flag):
@@ -101,7 +81,7 @@ def _status(text, flag):
 
 
 def _service(label, currency):
-    if _UNSAFE.search(charges.key(label)) or re.search(r'\d[.,]\d|\b(?:fees?|unpaid|hold|notes?|owed|extra|duty|tip)\b', label, re.I):
+    if qualified(label) or re.search(r'\d[.,]\d|\b(?:fees?|unpaid|hold|notes?|owed|extra|duty|tip)\b', label, re.I):
         return False
     return meanings.category(label, currency, service_schedule=True) == 'charge'
 
@@ -139,6 +119,7 @@ class _Grid:
         self.receipts = set()
         self.register = []
         self.kind = ''
+        self.pending_receipt = False
         self.found = False
         self.header = None
         self.item_sheet = None
@@ -175,7 +156,12 @@ class _Grid:
             role = _status(value, role == 'status')
         self.add(role, location, value, label)
 
+    def complete(self):
+        require(self.kind != 'summary' and not self.pending_receipt, _LAYOUT)
+
     def start(self, kind, fields, names, loc):
+        self.complete()
+        self.pending_receipt = kind == 'receipt'
         index = fields.get('amount', min(names))
         self.kind, self.fields, self.names = kind, fields, names
         self.found |= kind == 'item'
@@ -197,17 +183,21 @@ class _Grid:
         role = _field(label)
         if self.kind == 'summary':
             self.kind = ''
-            if cells.keys() == self.names.keys():
-                for field, index in self.fields.items():
-                    self.single(field, loc(index), cells[index], self.names[index])
-                return
+            require(cells.keys() == self.names.keys(), _LAYOUT)
+            for field, index in self.fields.items():
+                self.single(field, loc(index), cells[index], self.names[index])
+            return
         elif self.kind and self.fields['amount'] in cells:
             index = self.fields['amount']
             if re.match(r'[+($£€¥0-9.,-]', cells[index]):
+                require(role not in _SCOPE or not re.fullmatch(r'[+0-9.,-]+',cells[index]), _LAYOUT)
                 if self.data(cells, loc):
                     return
         if (len(cells) == 2 and role in _SINGLE and
                 (role in ('note', 'status') or _field(cells[rest[0]]) not in _SINGLE)):
+            if role in ('subtotal','total','opening','paid','invoice_paid','due','closing'):
+                self.complete()
+                self.kind = ''
             self.single(role, loc(rest[0]), cells[rest[0]], label)
             return
         heading = _heading(cells)
@@ -216,6 +206,8 @@ class _Grid:
             return
         if not rest:
             if _NAME(label) in _TITLES:
+                self.complete()
+                self.kind = ''
                 self.add('context', loc(first), label)
                 return
             if _status(label, False) != 'unknown':
@@ -232,8 +224,9 @@ class _Grid:
         location = loc(fields['amount'])
         if self.kind == 'receipt':
             identity, target = values.get('receipt'), values.get('invoice', '')
-            require(_identifier('line_id', identity) and identity.casefold() not in self.receipts, _ID)
+            require(_identifier('receipt', identity) and identity.casefold() not in self.receipts, _ID)
             self.receipts.add(identity.casefold())
+            self.pending_receipt = False
             require(not target or _identifier('invoice', target), _ID)
             if 'receipt_date' in values:
                 try:
@@ -251,7 +244,7 @@ class _Grid:
         if role in _SCOPE or role in ('note', 'status'):
             return False
         if role not in _CONTROL:
-            if not label:
+            if self.kind == 'controls' or not label:
                 return False
             role = 'item'
         if 'kind' in values and not (role == 'item' and _NAME(values['kind']) in ('charge', 'service')):
@@ -265,14 +258,18 @@ class _Grid:
             if field in _SCOPE or field == 'status':
                 self.single(field, loc(i), values[field], self.names[i], repeated=True)
         self.add(role, location, values['amount'], label, ref if role == 'item' else '')
+        if role in ('subtotal','total','opening','paid','invoice_paid','due','closing'):
+            self.kind = 'controls'
         return True
 
     def section(self, sheet):
+        self.complete()
         self.kind = ''
         self.sheet = sheet
         self.emitted = set()
 
     def finish(self):
+        self.complete()
         heading, invoice = self.scope.get('invoice', ('', ''))
         currency = self.scope.get('currency', ('', ''))[1]
         # Currency can be printed after the schedule. Classify service
@@ -285,7 +282,6 @@ class _Grid:
                 continue
             label = row[3]
             if label.lower() == 'credit reversal' and re.match(r'[+0-9]', row[2]):
-                row[3] = 'Credit reversal'
                 continue
             if label not in known:
                 if len(known) >= 1024:
@@ -340,6 +336,11 @@ def _sheets(raw, grid):
     with zipfile.ZipFile(io.BytesIO(raw)) as archive:
         require(not any(re.search(r'comment|drawing|media/|chart|pivot', p, re.I)
                         for p in archive.namelist()), tables.VALUES)
+        for name in archive.namelist():
+            if name.startswith('xl/worksheets/') and name.endswith('.xml'):
+                for _, node in tables._nodes(archive, name):
+                    if node.tag.endswith(('Header','Footer')):
+                        require(not (node.text or '').strip(), tables.VALUES)
     for number, rows in sheets:
         grid.section(number)
         title = _NAME(rows.tab_title)

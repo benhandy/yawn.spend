@@ -12,6 +12,8 @@ VERSION = b'yawn.mapping.1\0'
 
 
 def _source(raw):
+    if raw.lstrip().startswith(b'%PDF'):
+        return []
     rows = map_grid.parse(raw)
     if not rows and not raw.lstrip().startswith((b'PK', b'[', b'{')):
         rows = map_text.parse(raw)

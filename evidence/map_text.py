@@ -8,6 +8,8 @@ from bisect import bisect_right
 from html import unescape
 import re
 
+from .map_terms import identifier, qualified
+
 from . import charges, meanings, normalize, tables, text_notices, text_review
 from .charges import require
 
@@ -103,15 +105,13 @@ def _service(label, currency):
     # inside the description. Retain Unicode names without transliterating.
     return (bool(label) and len(label) <= 120 and label[0].isalpha()
             and label[-1].isalpha() and not any(c.isdigit() for c in label)
-            and not _UNSAFE.search(label)
+            and not qualified(label) and not _UNSAFE.search(label)
             and not set(label.upper().split()) & charges.SUPPORTED
             and meanings.category(label, currency) == 'charge')
 
 
 def _identifier(value):
-    return (re.search('[0-9]', value) and normalize._dimension('invoice', value)
-            and not re.search(r'(?:tbd|tba|missing|none|null|empty|dummy|unconfirmed|cancel|void|draft|'
-                              r'xx+|^(?:inv|ref|rcpt|receipt|id|r)?[-_]?0+$)', value, re.I))
+    return identifier('invoice', value)
 
 
 def _offsets(original, fragment):
