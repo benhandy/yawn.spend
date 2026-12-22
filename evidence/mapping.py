@@ -8,7 +8,7 @@ from .ingest import check
 from .map_check import verify
 
 MONEY = {'rate','item','total','subtotal','tax','credit','discount','opening','invoice_paid','paid','due','closing','receipt'}
-VERSION = b'yawn.mapping.3\0'
+VERSION = b'yawn.mapping.4\0'
 
 
 def _source(raw):
@@ -80,6 +80,25 @@ def _step(model, raw, rows, path, move, disputed):
     if move is not None:
         actions.append(move)
     def process():
+        group = None
+        if 'tables' in model:
+            pick = take('table', lambda a:len(a) in (1,3) and a[0]==0 and bool(model['tables'][0]['options']))
+            if not pick:
+                return
+            table = model.pop('tables')[0]
+            del model['context']
+            model.update(tableLabel=table['title'],shape=table['shape'],slot=table['slot'])
+            # The selected heading includes every repeated occurrence. Restricting
+            # its bounds is a preview only until all source rows are covered.
+            items = ids('item')
+            if len(pick)==3:
+                check(0<=pick[1]<=pick[2]<len(table['records']))
+            if ids('unknown') or len(items)!=len(table['records']):
+                return stop('This entry could change the bill. Ask for its purpose, amount and sign.',
+                            next(iter(ids('unknown')),None))
+            group = [items[0],items[-1]] if len(pick)==1 else [items[pick[1]],items[pick[2]]]
+            for i in ids('caption'):
+                rows[i] = ['context', *rows[i][1:]]
         items = ids('item')
         headers = ids('header')
         invoice = ids('invoice')
@@ -125,7 +144,7 @@ def _step(model, raw, rows, path, move, disputed):
             style = next(iter(reads))
         amounts = reads[style]
         model['money'] = {i:settlement._show(n, code) for i,n in amounts.items() if rows[i][0]!='qty'}
-        group = take('charges', lambda a:(len(a)==1 and a[0] in headers) or
+        group = group or take('charges', lambda a:(len(a)==1 and a[0] in headers) or
                      (len(a)==2 and all(i in items for i in a) and a[0]<=a[1]))
         if not group:
             return
@@ -152,6 +171,10 @@ def _step(model, raw, rows, path, move, disputed):
             result = verify(rows, style, disputed, confirmed_scale=len(reads)==2)
         except Invalid as exc:
             return stop(str(exc))
+        if model.get('tableLabel'):
+            result['evidence']['confirmations'].append('service amount column')
+            result['evidence']['locations']['service column'] = model['tableLabel']
+            result['facts'].append('You identified the service cost column. Only the printed arithmetic was checked.')
         check(result['trust']['checkedCharges'] and result['trust']['reviewable'])
         if result['trust']['checkedBalance']:
             due = amounts[(ids('due') or ids('closing'))[0]]
@@ -185,9 +208,25 @@ def offer(view, raw, request=None):
             pass
     roles = {r[0] for r in rows}
     possible = 'item' in roles and bool(roles & {'subtotal','due','closing','total'})
+    region = None
+    if eligible and (not possible or 'caption' in roles):
+        from . import map_regions
+        try:
+            region = map_regions.discover(raw)
+        except (ValueError, ArithmeticError, RecursionError):
+            pass
+        if region:
+            rows, regions, context = region
+            possible = True
+        elif 'caption' in roles:
+            possible = False
     disputed = view['trust']['dispute']=='disputed' or 'dispute' in roles or any(r[4]=='dispute' and r[0]=='unknown' for r in rows)
     if request is None:
-        if possible:
+        if region:
+            key = 'mapOffer' if regions[0]['options'] else 'inspectOffer'
+            view[key] = dict(stamp=_bind(raw,rows,[]),disputed=disputed,table=True,
+                             count=len(regions),held=key=='inspectOffer')
+        elif possible:
             view['mapOffer'] = dict(stamp=_bind(raw,rows,[]), disputed=disputed,
                                     count=sum(r[0]=='item' for r in rows), held='unknown' in roles)
         return view
@@ -196,5 +235,7 @@ def offer(view, raw, request=None):
     check(type(path) is list and len(path)<=3 and request.get('stamp')==_bind(raw,rows,path))
     check('move' not in request or type(request['move']) is list)
     model = dict(disputed=disputed,rows=[r[:4] for r in rows])
+    if region:
+        model.update(tables=regions,context=context)
     result = _step(model,raw,rows,path,request.get('move'),disputed)
     return dict(result or view, mapping=model)
