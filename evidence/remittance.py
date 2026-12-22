@@ -1,4 +1,4 @@
-"""Read an identified payment schedule in a single-currency service statement.
+"""Read payment evidence embedded in a service statement or attached separately.
 
 An invoice reference is a join key, never a fuzzy match. A detached batch
 or blank allocation remains pending even if the balance would reconcile.
@@ -6,9 +6,12 @@ or blank allocation remains pending even if the balance would reconcile.
 from dataclasses import dataclass, field
 from datetime import date
 from hashlib import sha256
+import csv
+import re
 
-from . import meanings, settlement, tables
+from . import charges, meanings, settlement, tables
 from .charges import Question, require
+from .ingest import SCALE, display
 
 _BATCH = {'servicebatch', 'serviceschedule', 'unassignedservicebatch', 'unassignedserviceschedule'}
 _REGISTER = {'remittances','receipts','paymentregister','unallocatedremittances','unallocatedreceipts'}
@@ -157,3 +160,223 @@ class Register:
         result['detail'] = 'Based on the records you linked. ' + result['detail']
         if self.payment:
             result['facts'].append('The source marks this receipt unallocated. Bank activity was not verified.')
+
+
+MAX_DETACHED_BYTES = 128_000
+_DETACHED_ROWS = 200
+_DETACHED_FORMAT = 'Export the remittance as one UTF-8 CSV or TSV table.'
+_DETACHED_FIELDS = 'Include receipt ID, invoice number, currency and applied amount on each remittance row.'
+_DETACHED_TITLES = {'remittance', 'remittances', 'remittanceadvice', 'remittanceregister',
+                    'receipts', 'receiptregister', 'paymentregister', 'paymentallocations'}
+_ALLOCATION_REFERENCES = {'appliedtoinvoice', 'allocatedtoinvoice', 'invoiceappliedto', 'invoiceallocatedto'}
+_DETACHED_COLUMNS = {
+    'receipt': {'receipt', 'receiptid', 'receiptnumber', 'receiptno', 'receiptreference',
+                'paymentid', 'paymentnumber', 'paymentreference', 'remittanceid', 'remittancereference'},
+    'reference': _ALLOCATION_REFERENCES | {'invoice', 'invoiceid', 'invoicenumber', 'invoiceno', 'invoiceref',
+                                           'invoicereference', 'billnumber', 'billreference'},
+    'currency': {'currency', 'currencycode', 'paymentcurrency', 'ccy'},
+    'amount': {'amount', 'paymentamount', 'receiptamount', 'remittanceamount'},
+    'allocated': {'appliedamount', 'amountapplied', 'paymentapplied', 'paymentappliedamount',
+                  'amountappliedtoinvoice', 'allocatedamount', 'amountallocated', 'allocationamount',
+                  'invoiceappliedamount', 'invoiceallocationamount'},
+    'status': {'status', 'paymentstatus', 'receiptstatus', 'remittancestatus', 'allocationstatus'},
+    'date': {'paymentdate', 'receiptdate', 'remittancedate', 'allocationdate'},
+}
+_DETACHED_HEADINGS = {heading: role for role, headings in _DETACHED_COLUMNS.items() for heading in headings}
+_ALLOCATED = {'applied', 'allocated', 'applied to invoice', 'allocated to invoice'}
+_POSITIVE_STATUS = _ALLOCATED | {'posted', 'paid', 'completed', 'settled', 'cleared', 'received'}
+_REVERSED_STATUS = re.compile(r'\b(?:revers\w*|void\w*|refund\w*|return\w*|chargeback\w*|cancel\w*|'
+                              r'declin\w*|reject\w*|fail\w*|bounc\w*|recall\w*)\b')
+_PENDING_STATUS = re.compile(r'\b(?:pending|processing|scheduled|initiated|awaiting|queued|on hold)\b')
+
+
+@dataclass(frozen=True)
+class PaymentTarget:
+    """Invoice coordinates and values already resolved by the invoice reader."""
+
+    invoice: str
+    invoice_source: str
+    currency: str
+    currency_source: str
+    amount: str
+    amount_source: str
+    style: str
+    receipt: str = ''
+    receipt_source: str = ''
+
+    def view(self):
+        return dict(reference=self.invoice, referenceSource=self.invoice_source,
+                    currency=self.currency, currencySource=self.currency_source,
+                    amount=self.amount, amountSource=self.amount_source,
+                    receipt=self.receipt, receiptSource=self.receipt_source,
+                    source=self.amount_source)
+
+
+@dataclass(frozen=True)
+class DetachedRecord:
+    source: str
+    cells: dict
+
+    def value(self, role):
+        return self.cells.get(role, ('', ''))[0].strip()
+
+    def view(self):
+        result = dict(source=self.source)
+        for role in ('receipt', 'reference', 'currency', 'amount', 'status', 'date'):
+            value, source = self.cells.get(role, ('', ''))
+            result[role] = value
+            result[role + 'Source'] = source
+        return result
+
+
+def _detached_values(value, currency):
+    """Keep every valid register interpretation without borrowing the invoice's locale."""
+    if re.fullmatch(r'\([0-9][0-9.,]{0,24}\)', value):
+        value = '-' + value[1:-1]
+    if not re.fullmatch(r'-?[0-9][0-9.,]{0,24}', value):
+        return {}
+    unit = SCALE // (1 if currency in charges.ZERO else 1000 if currency in charges.THREE else 100)
+    options = {}
+    for style in ('dot', 'comma'):
+        try:
+            amount = settlement._number(value, style)
+        except tables.Invalid:
+            continue
+        if amount % unit == 0:
+            options[style] = amount
+    return options
+
+
+def _detached_status(status, allocated):
+    status = ' '.join(status.casefold().split())
+    if _REVERSED_STATUS.search(status):
+        return 'This payment is marked reversed, returned, canceled or failed. Request a current allocation.'
+    if _PENDING_STATUS.search(status):
+        return 'This payment is marked pending. Request a posted allocation.'
+    if status and status not in _POSITIVE_STATUS:
+        return 'The payment status does not establish an active allocation. Request a posted allocation.'
+    if not allocated and status not in _ALLOCATED:
+        return 'This row shows a receipt amount. Request the amount explicitly applied to the invoice.'
+    return ''
+
+
+@dataclass(frozen=True)
+class DetachedRegister:
+    rows: tuple
+    allocated: bool
+
+    def propose(self, target):
+        """Identify a single scoped positive allocation before comparing dollars."""
+        from . import map_terms
+
+        result = dict(status='held', invoice=target.view(), records=[row.view() for row in self.rows])
+
+        def hold(detail, row=None):
+            return dict(result, detail=f'{row.source}. {detail}' if row else detail)
+
+        if (not map_terms.identifier('invoice', target.invoice) or target.currency not in charges.SUPPORTED
+                or not all((target.invoice_source, target.currency_source, target.amount_source))
+                or target.style not in ('dot', 'comma')):
+            return hold('Check the printed invoice number, currency and payment row first.')
+        if target.receipt and (not target.receipt_source or not map_terms.identifier('receipt', target.receipt)):
+            return hold('Check the receipt reference printed on the invoice.')
+
+        styles = {'dot', 'comma'}
+        checked = {}
+        receipts = set()
+        matches = []
+        for row in self.rows:
+            invoice = row.value('reference')
+            receipt = row.value('receipt')
+            currency = row.value('currency')
+            if not map_terms.identifier('receipt', receipt):
+                return hold('Request the exact receipt reference for every remittance row.', row)
+            receipt_key = charges.key(receipt)
+            if receipt_key in receipts:
+                return hold('A receipt reference repeats. Request a register with each receipt listed once, '
+                            'or a complete allocation statement for a split receipt.', row)
+            receipts.add(receipt_key)
+            if not map_terms.identifier('invoice', invoice):
+                return hold('Request the exact invoice reference on every remittance row.', row)
+            if currency not in charges.SUPPORTED:
+                return hold('Request a supported currency code on every remittance row.', row)
+            values = _detached_values(row.value('amount'), currency)
+            styles.intersection_update(values)
+            if not styles:
+                return hold('Request a register with readable amounts and one consistent decimal format.', row)
+            checked[row.source] = values
+
+            if invoice == target.invoice:
+                matches.append(row)
+            elif charges.key(invoice) == charges.key(target.invoice):
+                return hold('The invoice reference differs in spelling or punctuation. Request the exact reference.', row)
+            if (target.receipt and charges.key(target.receipt) == receipt_key
+                    and (receipt != target.receipt or invoice != target.invoice)):
+                return hold('The printed receipt reference conflicts with this remittance row. Check both references.', row)
+
+        if not matches:
+            return hold('No remittance row names this invoice. Request a record naming the exact invoice reference.')
+        if len(matches) != 1:
+            return hold('Several remittance rows name this invoice. Request an allocation statement for the printed payment.')
+        row = matches[0]
+        if target.receipt and row.value('receipt') != target.receipt:
+            return hold('The receipt reference differs from the one printed on the invoice.', row)
+        if row.value('currency') != target.currency:
+            return hold('The remittance currency differs from the invoice currency.', row)
+        if reason := _detached_status(row.value('status'), self.allocated):
+            return hold(reason, row)
+        # A shared decimal style can be found from the register's own records.
+        # The invoice's value must never decide how a receipt number is read.
+        if any(len({values[style] for style in styles}) > 1 for values in checked.values()):
+            return hold('The remittance number format is ambiguous. Request ungrouped decimal amounts.', row)
+        value = checked[row.source][next(iter(styles))]
+        try:
+            invoice_value = settlement._number(target.amount, target.style)
+        except tables.Invalid:
+            return hold('Check the amount and sign printed on the invoice payment row.')
+        if value <= 0 or invoice_value <= 0:
+            return hold('Check the payment sign. This review needs a positive applied payment on both sources.', row)
+        if value != invoice_value:
+            return hold('The applied amount differs from the printed invoice payment. Request the matching allocation.', row)
+        candidate = dict(row.view(), checkedAmount=tables.Numeric(display(value)))
+        return dict(result, status='match', candidate=candidate,
+                    detail='The remittance names this invoice and shows the matching applied payment.')
+
+
+def detached(raw):
+    """Read the complete table before any of its rows can become evidence."""
+    from .map_grid import _delimited
+
+    require(isinstance(raw, bytes) and 0 < len(raw) <= MAX_DETACHED_BYTES,
+            'Use a remittance CSV or TSV of 128 kB or less.')
+    try:
+        source = raw.decode('utf-8-sig')
+        delimiter = re.match(r'(?i)sep=([,;\t])(?:\r\n?|\n)', source)
+        require((delimiter[1] if delimiter else tables._separator(source)) in (',', '\t'), _DETACHED_FORMAT)
+        rows = list(_delimited(source))
+    except (UnicodeError, csv.Error):
+        raise tables.Invalid(_DETACHED_FORMAT) from None
+    if rows:
+        first = [meanings._name(cell) for cell in rows[0][1] if cell.strip()]
+        if len(first) == 1 and first[0] in _DETACHED_TITLES:
+            rows.pop(0)
+    require(2 <= len(rows) <= _DETACHED_ROWS + 1, 'Use one remittance table with 1 to 200 payment rows.')
+    headings = [meanings._name(label) for label in rows[0][1]]
+    roles = [_DETACHED_HEADINGS.get(heading) for heading in headings]
+    require(None not in roles and len(set(roles)) == len(roles) and {'receipt', 'reference', 'currency'} <= set(roles)
+            and (('amount' in roles) != ('allocated' in roles)), _DETACHED_FIELDS)
+    allocated = 'allocated' in roles or bool(_ALLOCATION_REFERENCES.intersection(headings))
+    records = []
+    for (record, line), values in rows[1:]:
+        require(len(values) <= len(roles), f'Record {record}. Check the remittance row for an extra field.')
+        cells = {('amount' if role == 'allocated' else role):
+                 (value, f'Record {record} · {charges.letter(index)} · line {line}')
+                 for index, (role, value) in enumerate(zip(roles, values))}
+        day = cells.get('date', ('', ''))[0].strip()
+        if day:
+            try:
+                require(date.fromisoformat(day).isoformat() == day, 'Use YYYY-MM-DD for remittance dates.')
+            except ValueError:
+                raise tables.Invalid(f'Record {record}. Use YYYY-MM-DD for remittance dates.') from None
+        records.append(DetachedRecord(f'Record {record} · line {line}', cells))
+    return DetachedRegister(tuple(records), allocated)
