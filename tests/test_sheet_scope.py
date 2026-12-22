@@ -169,6 +169,20 @@ class WorkbookScope(TestCase):
                        ('Receipts', [RECEIPT_HEADER[:3] + ('Payment Amount',), RECEIPT]))
         self.assertFalse(view(raw)['trust']['checkedBalance'])
         self.assertIn('amount applied', answer_roles(raw)['mapping']['reason'])
+        summary = ('Summary', IDENTITY + [('Invoice subtotal', '24'), ('Opening balance', '3'),
+                   ('Payments received', '7'), ('Amount due', '20')])
+        for identity in ([], IDENTITY[:1]):
+            charges = ('Charges', identity + [('Line ID', 'Description', 'Quantity', 'Unit price', 'Line amount'),
+                       ('L-72', 'Compute', '2', '12', '24')])
+            self.assertFalse(view(workbook(summary, charges))['trust']['checkedBalance'])
+
+    def test_conflicting_repeat_holds_before_offering_the_link(self):
+        raw = workbook(('Charges', IDENTITY + CHARGES + SUMMARY[:1]),
+                       ('Summary', IDENTITY + [('Invoice total', '25'), ('Amount due', '24')]))
+        opened = view(raw, view(raw)['inspectOffer'])['mapping']
+        self.assertEqual(opened['stage'], 'hold')
+        self.assertNotIn('question', opened)
+        self.assertIn('Sheet 2 · B3. The printed invoice total differs from Sheet 1 · B5', opened['reason'])
 
     def test_final_invoice_and_narrow_status_and_remittance_headings(self):
         charges = ('Usage detail', IDENTITY + [('Invoice status', 'Issued')] + CHARGES)

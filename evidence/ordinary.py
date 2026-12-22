@@ -379,8 +379,10 @@ def _parse(raw, choices, memory, item, *, standalone=False, crosswalk=None, work
             if doc and not doc.unlinked and sum(bool(rows) for _, rows in sheets) > 1:
                 from . import sheet_scope
                 from .folio import field
-                require(all(sheet_scope.has_printed_invoice(rows, field) for _, rows in sheets if rows)
-                        or all('line' in line for line in doc.lines),
+                require(all(sheet_scope.printed_roles(rows, field) >= {'invoice', 'currency'}
+                            for _, rows in sheets if rows)
+                        or doc.receipts and all('invoice' in sheet_scope.printed_roles(rows, field)
+                                                for _, rows in sheets if rows),
                         'Check the printed invoice number and currency on each worksheet.')
     if doc is not None:
         require(standalone, 'Review each itemized statement separately. No balances were combined.')

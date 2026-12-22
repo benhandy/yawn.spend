@@ -3,7 +3,7 @@ from dataclasses import dataclass
 from datetime import date
 import re
 
-from . import charges, map_grid, map_terms, normalize, remittance, teach
+from . import charges, map_grid, map_terms, normalize, remittance, row_recovery, teach
 from .charges import require
 from .teach_source import Cell
 
@@ -16,6 +16,7 @@ _INLINE_ROLES = {'invoice', 'currency', 'account', 'date', 'period'}
 _STATUS_HEADINGS = {'status', 'billingstatus', 'invoicestatus', 'receiptstatus', 'paymentstatus',
                     'allocationstatus', 'remittancestatus'}
 _PAYMENT_STATUS = {'receiptstatus', 'paymentstatus', 'allocationstatus', 'remittancestatus'}
+REPEATED_CONTROLS = {'total', 'subtotal', 'due', 'closing'}
 _INVOICE_NOTICES = {
     'invoice not disputed': 'context', 'no dispute reported': 'context',
     'invoice disputed': 'dispute', 'open dispute': 'dispute',
@@ -135,6 +136,31 @@ def _receipt_row(rows, field):
     return found
 
 
+def _compare_controls(rows, field, currency, controls):
+    # A clearly different printed value blocks the link before asking about it.
+    # A potential locale tie remains for the regular number-format checks.
+    from .mapping import _printed_money
+
+    local = set()
+    for row in rows:
+        if len(row) != 2:
+            continue
+        label, value = row.values()
+        role = field(label.text) or row_recovery.role(label.text)
+        if role not in REPEATED_CONTROLS:
+            continue
+        readings = set(remittance._detached_values(_printed_money(value.text, currency), currency).values())
+        if not readings:
+            continue
+        require(role not in local, f'{value.source}. Ask for one printed {label.text.lower()} on this worksheet.')
+        local.add(role)
+        original, previous = controls.get(role, (value.source, readings))
+        common = readings & previous
+        require(common, f'{value.source}. The printed {label.text.lower()} differs from {original}. '
+                        'Ask for one consistent invoice.')
+        controls[role] = original, common
+
+
 class SheetScope:
     """Require the same printed invoice and currency on every nonempty worksheet."""
 
@@ -145,6 +171,7 @@ class SheetScope:
         self.register_rows = {}
         self._identities = set()
         shared = {}
+        controls = {}
         for page in pages:
             if not page:
                 continue
@@ -175,6 +202,7 @@ class SheetScope:
                         f'The {role if role == "currency" else "invoice number"} is missing.')
             for role, fact in facts.items():
                 _compatible(shared.setdefault(role, fact), fact, role)
+            _compare_controls(rows, field, facts['currency'].value, controls)
             witness = self._view(tab, facts)
             self.witnesses.append(witness)
             if register:
@@ -239,6 +267,8 @@ def legacy_account_statement(pages):
     return refs.count(invoice) == 1 and len({charges.key(ref) for ref in refs}) == len(refs)
 
 
-def has_printed_invoice(rows, field):
-    return any(len(values) == 2 and field(values[0]) in {'invoice', 'internal'} and values[1]
-               for _, values in rows)
+def printed_roles(rows, field):
+    roles = {field(values[0]) for _, values in rows if len(values) == 2 and all(values)}
+    if 'internal' in roles:
+        roles.add('invoice')
+    return roles
