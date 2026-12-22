@@ -14,3 +14,4 @@ select:focus-visible {outline:3px solid;outline-offset:3px}
 .observation h3 {font-size:24px;margin:8px 0;font-weight:540;letter-spacing:-.04em}
 #investigation, #outcome {min-width:0}
 #investigation select {text-overflow:ellipsis}
+#programme {margin-top:30px;border-top:1px solid var(--line);padding-top:20px}

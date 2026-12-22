@@ -142,6 +142,9 @@ def erase(m, generation):
     if BUSINESSES:
         from enterprise.jobs import purge
         purge(workspace)
+        if workspace.pilot:
+            workspace.pilot = {}
+            workspace.save(update_fields=["pilot"])
     Revision.objects.filter(workspace=workspace).delete()
     if BUSINESSES:
         Audit.objects.create(workspace=workspace, actor_id=m.user_id, action="Billing data deleted")
