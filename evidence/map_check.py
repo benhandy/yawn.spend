@@ -108,7 +108,7 @@ def _allocate(ledger, receipts, fields, style):
             require(not ledger.receipts, 'Several receipts name this invoice. Request an allocation statement.')
             ledger.receipts.append(cell)
         else:
-            require(ref.casefold() != invoice.casefold(), f'{cell.source}. Check the exact invoice number.')
+            require(ref.casefold() != invoice.casefold() and key(ref) != key(invoice), f'{cell.source}. Check the exact invoice number.')
             excluded.append(cell.source)
     require(not receipts or ledger.receipts, 'No receipt names this invoice. Request the matching remittance.')
     require('invoice_payment' not in fields or not {'paid','prior'} & fields.keys(),
