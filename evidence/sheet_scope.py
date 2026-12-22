@@ -9,12 +9,13 @@ from .teach_source import Cell
 
 
 _TAB = re.compile(r'Sheet [1-9][0-9]*')
-_QUALIFIER = re.compile(
-    r'\b(?:void\w*|cancel\w*|draft\w*|pro\s*forma|quote\w*|projected|partial|unposted|pending|'
-    r'optional|refund\w*|revers\w*|disput\w*|withheld|suspend\w*|sample|example|test|'
-    r'template|cop(?:y|ies)|replacement|excluded|excluding|reference only|not payable|pay nothing|'
-    r'do not pay|illustrat\w*|estimate\w*|forecast\w*|unauthori\w*|unapplied|unallocated|'
-    r'thousands?|millions?|cents?|pence|minor units?)\b', re.I)
+_TAB_WORDS = frozenset(
+    'account accounting accounts activity advice allocation allocations amount '
+    'balance bill billing charge charges cost costs cover data detail details export finance financial '
+    'header invoice item itemized items ledger line lines operations overview payable payment payments '
+    'posting postings receipt receipts records register remittance remittances rollup rows schedule '
+    'service services settlement statement summary tab table tax total totals usage work and'.split()
+)
 _COORDINATE = re.compile(r'(Sheet [1-9][0-9]*) · [A-Z]{1,3}([1-9][0-9]*)')
 _INLINE_IDENTITY = re.compile(r'([A-Za-z .#_-]{2,40}): *([A-Za-z0-9_.-]{1,96})')
 _IDENTITIES = {'invoice', 'currency', 'account', 'period', 'issuer', 'bill_to', 'date', 'reference'}
@@ -48,6 +49,13 @@ class _Fact:
     def view(self, role):
         value = self.cell.text if role in {'status', 'finality'} else self.value
         return dict(role=role, label=self.label, source=self.cell.source, value=value)
+
+
+def _neutral_title(title):
+    if re.fullmatch(r'(?:sheet|tab) ?[1-9][0-9]?', title, re.I):
+        return True
+    words = re.split(r'[-_ /&]+', title.strip().casefold())
+    return 1 <= len(words) <= 5 and 'and' not in (words[0], words[-1]) and set(words) <= _TAB_WORDS
 
 
 def _identity(fact, role):
@@ -188,9 +196,6 @@ class SheetScope:
                     'Reopen the workbook with its original worksheet coordinates.')
             if not rows:
                 continue
-            words = re.sub(r'[_-]+', ' ', tab.text)
-            require(not map_terms.noncurrent(words) and not _QUALIFIER.search(words),
-                    f'{tab.source}. Check whether the worksheet name limits how those entries can be used.')
             facts = {}
             for role, fact in _pair_facts(rows, field):
                 self._validate(role, fact)
@@ -211,7 +216,10 @@ class SheetScope:
                         f'The {role if role == "currency" else "invoice number"} is missing.')
             for role, fact in facts.items():
                 _compatible(shared.setdefault(role, fact), fact, role)
-            _compare_controls(rows, field, facts['currency'].value, controls)
+            invoice, currency = facts['invoice'].value, facts['currency'].value
+            require(_neutral_title(tab.text) or tab.text in (invoice, f'{invoice} {currency}'),
+                    f'{tab.source}. Check whether the worksheet name limits how those entries can be used.')
+            _compare_controls(rows, field, currency, controls)
             witness = self._view(tab, facts)
             self.witnesses.append(witness)
             if register:

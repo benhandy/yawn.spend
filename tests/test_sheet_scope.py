@@ -146,7 +146,9 @@ class WorkbookScope(TestCase):
             self.assertFalse(declined['trust']['checkedBalance'])
             self.assertEqual({answer['role'] for answer in declined['mapping']['taught'] if not answer['deferred']},
                              {'section', 'amount'})
-        for title in ('Draft Charges', 'Previous period', 'Amounts in cents'):
+        for title in ('Draft Charges', 'Previous period', 'Amounts in cents', 'Paid in full', 'No payment due',
+                      'Payment on hold', 'Debt forgiven', 'Duplicate Charges', 'Charge waived',
+                      'Amount in hundreds', 'Preliminary Summary', 'Fictitious Invoice'):
             raw = workbook((title, charges[1]), summary)
             value = view(raw)
             self.assertFalse(value['trust']['checkedBalance'])
