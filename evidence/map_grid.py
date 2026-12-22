@@ -61,7 +61,10 @@ _UNSAFE = re.compile(r'possible|offset|surcharge|unallocated|unapplied|withhold|
                      r'additionalfee|unidentified|unknown|overdue|levy|heldback|deduction|'
                      r'unbilled|optional|refundable|unsettled|accrued|miscellaneous|'
                      r'suspense|unrecognized|unclassified|subtotal|unrelated|adjustment|'
-                     r'priorperiod|transfer|chargeback|carryover|rebate|uncertain|'
+                     r'priorperiod|chargeback|carryover|rebate|uncertain|unassigned|unallocable|'
+                     r'unlabel|unclassified|unspecified|incorrect|elsewhere|foreigncharge|'
+                     r'underprotest|holdback|rebill|additionalcharge|hidden|skipped|'
+                     r'openitem|contingenc|manualcharge|override|discretionary|toverify|'
                      r'underreview|outofscope|notincluded|debit|liability|possiblefee|'
                      r'failed|returned|deposit|reversal|disallow|retention|estimate|'
                      r'provisional|unconfirmed|unauthorized|rounding|unverified|reversed')
@@ -98,7 +101,7 @@ def _status(text, flag):
 
 
 def _service(label, currency):
-    if _UNSAFE.search(charges.key(label)) or re.search(r'\d[.,]\d|\b(?:fee|fees|unpaid|hold)\b', label, re.I):
+    if _UNSAFE.search(charges.key(label)) or re.search(r'\d[.,]\d|\b(?:fees?|unpaid|hold|notes?|owed|extra|duty|tip)\b', label, re.I):
         return False
     return meanings.category(label, currency, service_schedule=True) == 'charge'
 
@@ -110,7 +113,9 @@ def _heading(cells):
         return None
     if 'receipt' in fields:
         money = fields.keys() & {'paid', 'amount'}
-        if fields.keys() <= _RECEIPT and len(money) == 1:
+        if (fields.keys() <= _RECEIPT and len(money) == 1 and
+                ('paid' in money or _NAME(cells[fields['amount']]) in
+                 ('amount', 'paymentamount', 'receiptamount', 'appliedamount'))):
             fields['amount'] = fields.pop(money.pop())
             return 'receipt', fields
     elif {'service', 'amount'} <= fields.keys() <= _ITEM:
@@ -201,7 +206,8 @@ class _Grid:
             if re.match(r'[+($£€¥0-9.,-]', cells[index]):
                 if self.data(cells, loc):
                     return
-        if len(cells) == 2 and role in _SINGLE and (role == 'status' or _field(cells[rest[0]]) not in _SINGLE):
+        if (len(cells) == 2 and role in _SINGLE and
+                (role in ('note', 'status') or _field(cells[rest[0]]) not in _SINGLE)):
             self.single(role, loc(rest[0]), cells[rest[0]], label)
             return
         heading = _heading(cells)
@@ -310,6 +316,10 @@ def _delimited(text):
         if str(error) == tables.FORMAT:
             return
         raise
+    # If all commas occur inside numbers, no comma-delimited column
+    # headings exist. Leave decimal-comma prose to the bounded text reader.
+    if sep == ',' and not directive and not re.search(r'(?<![0-9]),|,(?![0-9])', text):
+        return
     reader = csv.reader(tables._lines(text), delimiter=sep, strict=True)
     if directive:
         next(reader)

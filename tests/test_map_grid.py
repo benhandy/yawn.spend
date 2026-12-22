@@ -79,6 +79,12 @@ class SourceCoordinates(unittest.TestCase):
             self.assertEqual(rows(BASE + b'Dispute status,' + flag.encode())[-1][0], 'context')
         self.assertEqual(rows(BASE + b'Note,The invoice is in dispute.')[-1][0], 'dispute')
 
+    def test_decimal_comma_prose_does_not_consume_the_grid_budget(self):
+        raw = b'Description        Amount\n------------------------\nStorage             1,00'
+        self.assertEqual(rows(raw), [])
+        with self.assertRaises(tables.Invalid):
+            rows(BASE + b'=SUM(A1),32')
+
     def test_no_table(self):
         self.assertEqual(rows(b'Invoice: XX-3\nDescription   Charge\nCompute       2.20'), [])
 
