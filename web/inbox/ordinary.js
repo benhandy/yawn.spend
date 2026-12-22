@@ -46,16 +46,17 @@ function encode(file, signal) {
   });
 }
 
-export async function review(files, choices, next, signal, omitLayouts = [], bindings, mapping) {
-  if (files.length > 12 || files.reduce((sum,file) => sum + file.size,0) > 16000000)
+export async function review(files, choices, next, signal, omitLayouts = [], bindings, mapping, remittance) {
+  if (files.length > 12 || files.reduce((sum,file) => sum + file.size,remittance?.size || 0) > 16000000)
     throw Error("Choose up to 12 files, 16 MB combined.");
   try {
     const encoded = [], memory = layouts();
     for (const k of omitLayouts) delete memory[k];
     for (const file of files) encoded.push(await encode(file, signal));
+    const supporting = remittance ? await encode(remittance, signal) : undefined;
     const response = await fetch("/opportunities", {
       method:"POST", headers:{"Content-Type":"application/json"}, signal,
-      body:JSON.stringify({op:"onboard", files:encoded, choices, memory, next, bindings, mapping}),
+      body:JSON.stringify({op:"onboard", files:encoded, choices, memory, next, bindings, mapping, remittance:supporting}),
     });
     if (response.ok) return await response.json();
   } catch { /* File errors may include document paths. */ }

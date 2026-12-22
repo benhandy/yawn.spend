@@ -1,7 +1,7 @@
 // A draft contains local File references and explicit answers. The server owns
 // recognition, all quoted amounts, reconciliations and any decision evidence.
 import { $, button, esc } from "/decisions/ui.js";
-import { renderMap, bindMap } from "./mapping.js";
+import { renderMap, bindMap, renderRemittance, bindRemittance } from "./mapping.js";
 import { lens, bindLens, why } from "./source.js";
 import { review, remember, remembered, forget, forgetAll, renderOutcome, wireOutcome } from "./ordinary.js";
 
@@ -205,7 +205,7 @@ function context(v, opened = false) {
 // retain a closed import, and there are no source identifiers in history.
 window.addEventListener("popstate", () => ($("fileDeck") || $("progress"))?.dispatchEvent(new Event("leaveBatch")));
 
-export function intake(files, {page, exit, change, commit, valid, clear, replacing, tableHints}) {
+export function intake(files, {page, exit, change, commit, withdraw, valid, clear, replacing, tableHints}) {
   let active, draft, pending, position, prior;
 
   function locationInView() {
@@ -254,21 +254,57 @@ export function intake(files, {page, exit, change, commit, valid, clear, replaci
     };
   }
 
+  function recheck(candidate, title) {
+    if (active?.v.mapping && active.sources[0]===candidate.sources[0]) {
+      active = position = null;
+      withdraw();
+    }
+    prior = null;
+    const next = draft = {...candidate, v:undefined};
+    const retry = () => {
+      $("recheckTools").hidden = true;
+      check(next,"map");
+    };
+    page(title, `<div id="fileDeck" class="mapDeck"><div id="fileAlert" role="alert" tabindex="-1"></div>
+      <div class="tools" id="recheckTools" hidden>${button("retryBatch","Retry check","primary")}${quiet("cancelBatch","Cancel")}</div>
+    </div>`, "Document review · Preview",false);
+    bindDeck();
+    $("retryBatch").onclick = retry;
+    $("cancelBatch").onclick = cancel;
+    retry();
+  }
+
   function draw(state, correction) {
     draft = state;
     const {v, sources, log} = state;
     const opened = active === state;
     const m = v.mapping;
-    const open = (request, trail=[]) => check({...state, request, trail}, "map");
+    const here = m && {stamp:m.stamp,path:m.path};
+    const open = (request, trail=[]) => {
+      const candidate = {...state, request, trail};
+      const checkedSource = active?.sources[0]===sources[0] && active?.v.mapping?.stage==="checked";
+      const recovery = m?.progressive || state.remittance || (checkedSource && active.remittance);
+      if (recovery && (checkedSource || m?.stage==="checked") &&
+          (request?.move || request?.stamp!==state.request?.stamp || request?.match!==state.request?.match))
+        return recheck(candidate,"Review the invoice");
+      check(candidate,"map");
+    };
+    const changeRemittance = file => {
+      const enter = file && m.remittance?.enter;
+      recheck({...state,remittance:file,request:enter ? {...here,move:[2]} : here,
+        trail:enter ? [...state.trail,here] : state.trail},"Review the remittance");
+    };
+    const confirmRemittance = token =>
+      open({...here,match:token},state.trail);
     if (m && !opened) {
-      renderMap(page,v,active,tableHints);
+      renderMap(page,v,active,tableHints,!!state.remittance);
       bindDeck();
-      const here = {stamp:m.stamp,path:m.path};
       bindMap(m, move => open({...here,move},m.editing
         ? move[0] === -1 ? state.trail : [...state.trail.slice(0,-1),here]
         : [...state.trail,here]),
         n => open(state.trail[n],state.trail.slice(0,n)),
         file => check({sources:[source(file)],next:null,log:[]}, "replace"),tableHints);
+      bindRemittance(m,changeRemittance,confirmRemittance);
       if ($("openBatch")) $("openBatch").onclick = () => check(state,"accept");
       $("cancelBatch").onclick = cancel;
       return;
@@ -310,6 +346,7 @@ export function intake(files, {page, exit, change, commit, valid, clear, replaci
     const rollback = prior && !active ? quiet("restoreBatch", "Undo changes") : "";
     const toolbar = opened ? "" : `${active && ready ? "<small>Opening replaces the analysis in this tab.</small>" : ""}<div class="tools fileConfirm">${rollback}${controls}</div>`;
     const body = `<div id="fileDeck">${previous && question ? inspect : ""}${question}${question ? trace.disclosure : ""}${primary ? read : ""}${statement(v)}${opened ? driver(v) : ""}${v.outcome ? "" : context(v,opened)}
+      ${m ? renderRemittance(m,!!state.remittance,true) : ""}
       ${previous ? `<small>${esc(v.detail)}</small>` : ""}
       <div id="fileAlert" role="alert" tabindex="-1"></div>
       ${v.outcome || !ready ? "" : toolbar}${list}${v.outcome || ready ? "" : toolbar}
@@ -365,8 +402,9 @@ export function intake(files, {page, exit, change, commit, valid, clear, replaci
     bindDeck();
     bindSources(state, index);
     if (!m) bindLens(v, sources, index);
+    if (m) bindRemittance(m,changeRemittance,confirmRemittance);
     if ($("beginMap")) $("beginMap").onclick = () => m
-      ? open({stamp:m.stamp,path:m.path},state.trail) : open({stamp:offer.stamp,path:[]});
+      ? open(state.request,state.trail) : open({stamp:offer.stamp,path:[]});
     if ($("reviseAnswer")) $("reviseAnswer").onclick = () => $("undo0").click();
     if ($("openBatch")) $("openBatch").onclick = () => check(state, "accept");
     if ($("restoreBatch")) $("restoreBatch").onclick = () => {
@@ -484,6 +522,7 @@ export function intake(files, {page, exit, change, commit, valid, clear, replaci
       history.pushState(null, "");
     }
     const request = pending = new AbortController();
+    const recheckTools = deck.querySelector("#recheckTools");
     const busy = document.createElement("div");
     busy.className = "readingFiles";
     busy.innerHTML = `<span role="status"></span>${quiet("stopBatch", "Cancel")}`;
@@ -510,15 +549,19 @@ export function intake(files, {page, exit, change, commit, valid, clear, replaci
       window.removeEventListener("keydown", escape);
       busy.remove();
       desk.inert = false;
+      if (recheckTools) recheckTools.hidden = false;
       if (pending === request) pending = null;
     };
     request.signal.addEventListener("abort", done, {once:true});
     stop.onclick = () => {
       request.abort();
-      if (draft) restore(before);
-      else exit();
+      if (draft) {
+        restore(before);
+        if (recheckTools) $("retryBatch").focus();
+      } else exit();
     };
     let v;
+    const requestMap = action==="map" || action==="accept" || goal ? candidate.request : undefined;
     try {
       const choices = {}, bindings = {};
       sources.forEach(({answers}, i) => {
@@ -526,8 +569,8 @@ export function intake(files, {page, exit, change, commit, valid, clear, replaci
         if (answers.length) choices[i] = Object.fromEntries(answers.map(a => [a.key, a.value]));
       });
       const omitted = sources.map(s => s.omit).filter(Boolean);
-      const requestMap = action==="map" || action==="accept" ? candidate.request : undefined;
-      v = await review(sources.map(s => s.file), choices, candidate.next, request.signal, omitted, bindings, requestMap);
+      v = await review(sources.map(s => s.file), choices, candidate.next, request.signal, omitted, bindings,
+        requestMap, requestMap ? candidate.remittance : undefined);
       if (goal) {
         const unchanged = result => JSON.stringify({...result, outcome:undefined});
         if (!v.outcome || unchanged(v) !== unchanged(candidate.v))
@@ -541,7 +584,7 @@ export function intake(files, {page, exit, change, commit, valid, clear, replaci
           ${quiet("retryBatch", "Retry")}${quiet("cancelBatch", "Return to Workspace")}</div>`, "Preview", false);
         bindDeck();
         $("cancelBatch").onclick = cancel;
-        $("retryBatch").onclick = () => check(candidate);
+        $("retryBatch").onclick = () => check(candidate,action);
       }
       const alert = $("fileAlert");
       alert.textContent = error.message || "Could not check the files. Retry with the local server running.";
@@ -550,10 +593,11 @@ export function intake(files, {page, exit, change, commit, valid, clear, replaci
     }
     if (!current()) return done();
     done();
-    if (action !== "undo" && !active && draft?.v.trust.reviewable && !v.trust.reviewable) prior = {state:draft, position:before};
+    if (action !== "undo" && !active && draft?.v?.trust.reviewable && !v.trust.reviewable) prior = {state:draft, position:before};
     if (v.trust.reviewable) prior = null;
-    const state = { ...candidate, v, request:v.mapping ? {path:v.mapping.path,stamp:v.mapping.stamp} : undefined,
-      trail:v.mapping ? candidate.trail : undefined };
+    const m = v.mapping;
+    const state = { ...candidate, v, request:m ? {path:m.path,stamp:m.stamp,match:m.match} : undefined,
+      trail:m ? candidate.trail : undefined, remittance:m && requestMap ? candidate.remittance : undefined };
     if (action === "accept") {
       if (!v.trust.reviewable || JSON.stringify(v) !== JSON.stringify(candidate.v)) {
         draw(state);
@@ -591,7 +635,7 @@ export function intake(files, {page, exit, change, commit, valid, clear, replaci
       const heading = document.querySelector(".outcomeVerdict h2");
       heading?.focus();
       heading?.scrollIntoView({block:"nearest"});
-    } else if (action !== "replace" && v.trust.reviewable && before.open.includes("readFiles")) $("readFiles").open = true;
+    } else if (action !== "replace" && v.trust.reviewable && before.open.includes("readFiles") && $("readFiles")) $("readFiles").open = true;
   }
 
   history.pushState(null, "");

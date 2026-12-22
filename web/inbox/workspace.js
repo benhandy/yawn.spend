@@ -371,6 +371,7 @@ export function createDesk({ init, hasBill, restore, release }) {
             page, tableHints, valid: () => expiry && Date.now() < expiry,
             exit() {
               if (active()) return resume();
+              alignHistory();
               setup();
               $("choose").focus({preventScroll:true});
             },
@@ -381,6 +382,10 @@ export function createDesk({ init, hasBill, restore, release }) {
               batch = open;
               startTimer(sessionDeadline);
               history.replaceState(null, "", "/workspace#analysis");
+            },
+            withdraw() {
+              batch = null;
+              history.replaceState(null, "", "/workspace");
             },
           });
         }
