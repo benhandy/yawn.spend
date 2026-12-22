@@ -4,6 +4,8 @@
 
 A finance owner can bring a series of daily provider exports, correct an error, trace the largest movement and hand a brief to a second reader. Start with the [acceptance contract, role matrix and independent scoring procedure](../evaluation/README.md). All exercises use fiction. The team has no participant outcomes, assurance report or evidence of realized savings.
 
+[Run the two-cycle rehearsal and check a brief](paid-pilot.md) · Synthetic controls, recovery scoring and decisions before a paid offer.
+
 ## Start on a trusted single-user machine
 
 Use a non-root account, Python 3.13 and PostgreSQL server utilities on PATH. The local parser requires macOS with sandbox-exec or Linux with libseccomp.so.2. Use a supported PostgreSQL version for new installations. The initial Mac exercise used existing 14.16 in an isolated cluster. Do not point the launcher at a shared server.

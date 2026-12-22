@@ -14,6 +14,12 @@ def validate(data, history):
                 raise finance.Hold("Keep the original currency when correcting a period.")
             matching = prior
         else:
+            days = (prior.end - prior.start).days + 1
+            if len({row["date"] for row in data["rows"]}) != days:
+                raise finance.Hold(
+                    f"Choose a complete export with the same number of calendar days "
+                    f"as the saved period ({days}). Keep unequal months separate. "
+                    "Do not trim a bill or add zeroes to make it fit.")
             finance.review(prior.data, data)
     if matching is None and len(history) >= MAX_PERIODS:
         raise finance.Hold("This local workspace holds 36 periods. No history was removed.")

@@ -14,6 +14,7 @@
             <a class="primary" href="{{ brief_url }}">Download brief <span aria-hidden="true">↓</span></a>
           {% endif %}
           <a href="#evidence">Trace the figures</a>
+          {% if recurring and earlier %}<a href="/check/{{ earlier.pk }}/{{ later.pk }}/">Cross-check the brief</a>{% endif %}
         </div>
         {% if recurring and history|length > 1 %}{% include "compare.html" %}{% endif %}
       {% elif owner %}
@@ -35,7 +36,7 @@
         {% include "drivers.html" %}
         <p class="note">The brief uses provider numbers to keep aliases private.</p>
         {% if periods|length == 1 %}
-          <p class="note">One period cannot show what changed.{% if history|length >= 2 %} <a href="/">Compare the latest two</a>{% endif %}</p>
+          <p class="note">One period cannot show what changed.{% if recurring and history|length == 1 %} Next time, use the same accounts, aliases, currency and number of complete days. Keep unequal months separate.{% endif %}{% if history|length >= 2 %} <a href="/">Compare the latest two</a>{% endif %}</p>
         {% endif %}
       </div>
     {% elif owner %}

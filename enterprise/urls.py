@@ -2,10 +2,11 @@ from django.conf import settings
 from django.urls import path
 from pilot.urls import shared, asset
 from .accounts import urlpatterns as identity
-from . import intake, reviews
+from . import crosscheck, intake, reviews
 
 urlpatterns = identity + shared + [
     path("", reviews.workspace),
+    path("check/<int:earlier>/<int:later>/", crosscheck.check),
     path("period/<int:pk>/", reviews.workspace),
     path("period/<int:pk>/brief/", reviews.brief),
     path("brief/", reviews.brief),
