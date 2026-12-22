@@ -545,7 +545,7 @@ def offer(view, raw, request=None, attachment=None):
             if not candidate.questions and not candidate.scope_error:
                 candidate.scope_error = 'Ask for a clearly labelled service table and final invoice summary.'
             return _progressive(view, raw, request, candidate, disputed, uncertain_notice, attachment)
-    if pages and not plan and (not region or not regions[0]['options']):
+    if wants_teaching and pages and not plan and (not region or not regions[0]['options']):
         from .progressive import Review
         candidate = Review(pages)
         if candidate.questions:
