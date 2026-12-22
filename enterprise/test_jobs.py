@@ -145,6 +145,7 @@ class ImportTests(TransactionTestCase):
     def test_restore_gate_and_replay(self):
         from . import retention
         from .models import Audit
+        retention.initialize()
 
         store.save(self.a, 0, self.data)
         unaffected = store.save(self.b, 0, self.data)

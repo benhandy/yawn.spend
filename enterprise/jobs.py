@@ -16,11 +16,13 @@ from django.http import Http404
 
 from pilot import finance, store
 from .models import ImportJob, Membership
+from . import ops
 
 TTL = timedelta(minutes=15)
 LEASE = timedelta(seconds=30)
 ATTEMPTS = 2
 ACTIVE = ("queued", "running", "ready")
+PAUSED = "Imports are paused. Saved reviews are available. Check with the local operator."
 FAILED = "We couldn’t process this file. Start a new preview. Saved periods are unchanged."
 
 
@@ -73,6 +75,8 @@ def _one(rows, pk):
 @transaction.atomic
 def enqueue(member, generation, raw, extension, *, request_id=None):
     workspace, rows = _scoped(member)
+    if ops.paused():
+        raise finance.Hold(PAUSED)
     if generation != workspace.generation:
         raise store.Conflict
     if not raw or extension not in ("csv", "xlsx"):
@@ -102,6 +106,7 @@ def enqueue(member, generation, raw, extension, *, request_id=None):
         job.pk = UUID(request_id)
     job.payload = _cipher().encrypt(_prefix(job, "raw") + raw)
     job.save(force_insert=True)
+    ops.audit(member, "import.queued")
     return job
 
 
@@ -133,6 +138,8 @@ def result(member, pk):
 def _finish(job, state, message="", payload=b""):
     job.state, job.message, job.payload, job.lease = state, message, payload, None
     job.save(force_update=True)
+    if state in ("held", "failed", "duplicate", "ready"):
+        ops.record_job(job, state)
 
 
 @transaction.atomic
@@ -143,6 +150,8 @@ def accept(member, pk):
             return store.get(member, job.revision_id)
         except Http404:
             raise store.Conflict from None
+    if ops.paused():
+        raise finance.Hold(PAUSED)
     revision = store.save(member, job.generation, _result(job))
     job.revision_id = revision.pk
     _finish(job, "accepted")
@@ -166,7 +175,7 @@ def purge(workspace):
 def _claim(member):
     _, rows = _scoped(member)
     now = timezone.now()
-    if rows.filter(state="running", lease__gt=now).exists():
+    if ops.paused() or rows.filter(state="running", lease__gt=now).exists():
         return None
     job = rows.filter(state__in=("queued", "running")).order_by("created").first()
     if job is None:
@@ -175,6 +184,7 @@ def _claim(member):
         _finish(job, "failed", FAILED)
         return None
     job.state, job.lease = "running", now + LEASE
+    ops.record_job(job, "retry" if job.attempts else "queue_delay")
     job.attempts += 1
     job.save(update_fields=["state", "lease", "attempts"])
     return job
@@ -187,7 +197,9 @@ def _publish(member, claim, data, hold):
     job = lookup(member, claim.pk)
     if job.state != "running" or job.attempts != claim.attempts or job.lease <= timezone.now():
         return
-    if hold:
+    if ops.paused():
+        _finish(job, "canceled", PAUSED)
+    elif hold:
         _finish(job, "held", hold)
     elif data is None:
         if job.attempts < ATTEMPTS:

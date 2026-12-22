@@ -13,7 +13,7 @@ from django.views.decorators.http import require_GET, require_http_methods
 from pilot import finance, store
 from pilot.report import render_brief
 from pilot.views import _context, _owner, _issue, _read, _revision_ids
-from . import jobs, periods, retention
+from . import jobs, ops, periods, retention
 
 
 def show(request, member, pk=None, *, error="", status=200):
@@ -23,7 +23,7 @@ def show(request, member, pk=None, *, error="", status=200):
     context = _context(member, history)
     owner = context["owner"]
     context.update(
-        recurring=True, third=member.workspace.name != "Birch Works",
+        paused=ops.paused(), recurring=True, third=member.workspace.name != "Birch Works",
         periods=data, result=finance.review(*data) if data else None,
         earlier=selected[0] if len(selected) == 2 else None,
         later=selected[-1] if selected else None,
@@ -32,6 +32,7 @@ def show(request, member, pk=None, *, error="", status=200):
         token=_issue(request, member, "preview", str(uuid4())) if owner else "",
         imports=jobs.recent(member) if owner else [],
     )
+    ops.audit(member, "review.read")
     return render(request, "workspace.html", context, status=status)
 
 
@@ -67,7 +68,9 @@ def brief(request, pk=None):
         return render(request, "changed.html", _context(member, []), status=409)
     result = finance.review(*(row.data for row in selected))
     dates = "-".join(row.data["start"] for row in selected)
-    return HttpResponse(render_brief(selected, result), content_type="text/plain; charset=utf-8",
+    body = render_brief(selected, result)
+    ops.audit(member, "brief.exported")
+    return HttpResponse(body, content_type="text/plain; charset=utf-8",
                         headers={"Content-Disposition": f'attachment; filename="review-{dates}.txt"'})
 
 
@@ -87,7 +90,13 @@ def delete(request):
     except store.Conflict:
         return render(request, "changed.html", _context(member, []), status=409)
     except (DatabaseError, RuntimeError, sqlite3.Error, OSError):
+        ops.observe("purge_failed")
+        try:
+            ops.audit(member, "purge.failed")
+        except DatabaseError:
+            pass  # The separate aggregate counter remains available during a DB outage.
         return render(request, "purge_error.html", _context(member, []), status=503)
+    ops.observe("purge_complete")
     messages.success(request, "Billing history, evidence and pending imports deleted.")
     return redirect("/")
 

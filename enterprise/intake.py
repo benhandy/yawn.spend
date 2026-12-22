@@ -8,7 +8,7 @@ from django.http import Http404
 from django.views.decorators.http import require_GET, require_POST
 from pilot import finance, store
 from pilot.views import _owner, _context, _issue, _read
-from . import jobs, periods, reviews
+from . import jobs, ops, periods, reviews
 
 
 def authorize_upload(get_response):
@@ -35,7 +35,9 @@ def preview(request):
         job = jobs.enqueue(member, generation, file.read(), Path(file.name).suffix[1:].lower(),
                            request_id=request_id)
     except finance.Hold as error:
-        return reviews.show(request, member, error=str(error), status=422)
+        ops.observe("preview_rejected")
+        return reviews.show(request, member, error=str(error),
+                            status=503 if str(error) == jobs.PAUSED else 422)
     except store.Conflict:
         return changed(request, member)
     return redirect(f"/imports/{job.pk}/")
@@ -54,6 +56,8 @@ def status(request, pk):
                 store.get(member, job.revision_id)
             except Http404:
                 context["superseded"] = True
+        if ops.paused() and job.state in jobs.ACTIVE:
+            return reviews.show(request, member, error=jobs.PAUSED, status=503)
         if job.state == "ready":
             data = jobs.result(member, pk)
             history = store.history(member)
@@ -63,11 +67,13 @@ def status(request, pk):
                            others=others[:1], replacing=matching, recurring=True,
                            duplicate=bool(matching and matching.data == data),
                            token=_issue(request, member, "save", str(pk)))
+            ops.audit(member, "preview.read")
             return render(request, "preview.html", context)
     except store.Conflict:
         return changed(request, member)
     except finance.Hold as error:
-        return reviews.show(request, member, error=str(error), status=422)
+        return reviews.show(request, member, error=str(error),
+                            status=503 if str(error) == jobs.PAUSED else 422)
     if context["pending"]:
         context["nonce"] = secrets.token_urlsafe(24)
     response = render(request, "progress.html", context)
@@ -102,6 +108,7 @@ def save(request):
     except store.Conflict:
         return changed(request, member)
     except finance.Hold as error:
-        return reviews.show(request, member, error=str(error), status=422)
+        return reviews.show(request, member, error=str(error),
+                            status=503 if str(error) == jobs.PAUSED else 422)
     messages.success(request, f"Saved {revision.start} to {revision.end} · Revision {revision.version}.")
     return redirect("/")
