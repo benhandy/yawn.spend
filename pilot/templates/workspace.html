@@ -9,9 +9,9 @@
         <div class="actions">
           {% if owner and history|length == 1 %}
             <a class="primary" href="#upload">Compare periods <span aria-hidden="true">↓</span></a>
-            <a href="{{ brief_url }}" download>Download brief</a>
+            <a href="{{ brief_url }}">Download brief</a>
           {% else %}
-            <a class="primary" href="{{ brief_url }}" download>Download brief <span aria-hidden="true">↓</span></a>
+            <a class="primary" href="{{ brief_url }}">Download brief <span aria-hidden="true">↓</span></a>
           {% endif %}
           <a href="#evidence">Trace the figures</a>
         </div>

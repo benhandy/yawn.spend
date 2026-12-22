@@ -59,6 +59,19 @@ class Workflow(TestCase):
         self.assertEqual(Revision.objects.get(), original)
         self.assertContains(self.client.get("/brief/"), "522.00")
 
+    def test_download_refuses_to_substitute_newer_figures(self):
+        self.save(self.preview().context["token"])
+        self.save(self.preview("aster.xlsx").context["token"])
+        reader = Client()
+        reader.force_login(self.reviewer.user)
+        link = reader.get("/").context["brief_url"]
+        self.assertContains(reader.get(link), "USD +80.00")
+        data = (FILES / "aster.csv").read_bytes()
+        corrected = data.replace(b"150.00", b"151.00").replace(b"522.00", b"523.00")
+        self.save(self.preview(content=corrected).context["token"])
+        self.assertContains(reader.get(link), "Reload", status_code=409)
+        self.assertContains(reader.get(reader.get("/").context["brief_url"]), "USD +79.00")
+
     def test_reviewers_read_but_cannot_change_anything(self):
         self.save(self.preview().context["token"])
         self.client.force_login(self.reviewer.user)

@@ -55,13 +55,18 @@ def _selection(member, history, pk):
     return sorted(history, key=lambda revision: revision.start)
 
 
+def _revision_ids(selected):
+    return ",".join(str(revision.pk) for revision in selected)
+
+
 def _workspace(request, member, pk=None, *, error="", status=200):
     history = store.history(member)
     selected = _selection(member, history, pk)
     periods = [r.data for r in selected]
     context = _context(member, history)
     context.update(periods=periods, result=finance.review(*periods) if periods else None,
-                   error=error, brief_url=f"/period/{pk}/brief/" if pk else "/brief/",
+                   error=error, brief_url=(f"/period/{pk}/brief/" if pk else
+                                           f"/brief/?revisions={_revision_ids(selected)}"),
                    token=_issue(request, member, "preview") if context["owner"] else "")
     return render(request, "workspace.html", context, status=status)
 
@@ -157,6 +162,11 @@ def brief(request, pk=None):
     selected = _selection(member, store.history(member), pk)
     if not selected:
         raise Http404
+    # A correction creates a fresh ID. Compare the very same records that will
+    # be exported, so a change between page load and download cannot go unnoticed.
+    if "revisions" in request.GET and request.GET["revisions"] != _revision_ids(selected):
+        return HttpResponse("The saved periods changed. Reload the workspace before downloading.",
+                            status=409, content_type="text/plain")
     result = finance.review(*(revision.data for revision in selected))
     return HttpResponse(render_brief(selected, result), content_type="text/plain; charset=utf-8",
                         headers={"Content-Disposition": 'attachment; filename="yawn-spend-review.txt"'})

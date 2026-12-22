@@ -128,7 +128,7 @@ async function run(browser, width) {
   for (const line of await a.locator('#evidence summary').all()) await line.click();
   assert.match(await a.locator('#evidence').innerText(), /2026-02-03\s+South\s+189.75/);
   await check(a, 'evidence');
-  const brief = (await download(a, 'a[download][href*="brief"]')).toString();
+  const brief = (await download(a, 'a[href*="brief"]')).toString();
   assert.match(brief, /USD \+80\.00/);
   assert(!/South|North|Harbor|Aster/.test(brief));
   const b = await visit(browser, width, 'birch');
@@ -148,7 +148,7 @@ async function run(browser, width) {
     const r = await visit(browser, width, slug, 'reviewer');
     assert.equal(await r.locator('input[type=file],a[href="/delete/"]').count(), 0);
     assert.equal((await r.request.get(url + 'delete/')).status(), 403);
-    const handoff = (await download(r, 'a[download][href*="brief"]')).toString();
+    const handoff = (await download(r, 'a[href*="brief"]')).toString();
     if (slug === 'aster') assert.equal(handoff,brief);
     else assert(handoff.includes('EUR -30.00') && !handoff.includes('USD'));
     await signOut(r);
