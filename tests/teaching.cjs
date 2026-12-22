@@ -116,6 +116,7 @@ async function check(page) {
       await none("#teachYes small");
       await act("#teachYes","text=Keep this on hold.");
       await none("#openBatch");
+      assert.match(await p.innerText("main"),/4 × USD 15.*USD 60.*USD 40.*USD 20.*lower/);
       await open("cloud.csv","#newMap");
       await act("#teachYes","#grid0");
       await none("#forgetHint0");

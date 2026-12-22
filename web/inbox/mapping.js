@@ -50,7 +50,7 @@ function story(m,v) {
       }
       const entry = m.rows[m.focus];
       const place = entry?.[0]==="unknown" ? entry[1] + " · " : "";
-      return ["Keep this on hold.",place+m.reason];
+      return ["Keep this on hold.",m.equation || place+m.reason];
     }
     default: return [m.creditBalance ? "A credit balance." : m.style ? "Check the scale." :
       v.trust.checkedBalance ? "Figures agree." : "Charges agree.",

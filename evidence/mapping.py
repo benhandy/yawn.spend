@@ -215,6 +215,9 @@ def _step(model, raw, rows, path, move, disputed, plan=None):
                 plan.prepare(rows,amounts)
             result = verify(rows, style, disputed, confirmed_scale=len(reads)==2)
         except Invalid as exc:
+            cause = exc.__cause__
+            if plan and isinstance(cause, settlement.Mismatch) and cause.kind == 'product':
+                model['equation'] = str(cause)
             return stop(str(exc))
         if plan:
             for n,q in enumerate(model['taught'],1):
