@@ -421,6 +421,7 @@ export function renderMap(page,v,active,hints,attached) {
     ${teaching?quiet("teachNo","I’m not sure"):""}
     ${checked ? worksheetPayment(m) : ""}
     ${checked ? worksheetEvidence(m) : ""}
+    ${m.stage==="hold" && m.unresolved?.role==="payment" ? button("resumePayment","Review the payment again","primary") : ""}
     ${teachingRecord(m)}
     ${teaching || progress ? "" : checked ? remember : m.progressive && m.stage==="hold" ? "" :
       `<details id="mapHelp"><summary>I’m not sure</summary><p>${help} Cancel to leave the file unchanged.</p></details>`}
@@ -594,6 +595,7 @@ export function bindMap(m,step,back,replace,hints) {
     $("hintMap").textContent = saved ? "Suggest this column next time" : "Forget this suggestion";
   };
   if ($("retryReceipt")) $("retryReceipt").onclick = ()=>back(m.path.length-1);
+  if ($("resumePayment")) $("resumePayment").onclick = ()=>back(m.path.length-1);
   if ($("paymentProofJump")) $("paymentProofJump").onclick = () => {
     const proof = $("remittanceEvidence");
     proof.open = true;
