@@ -1,0 +1,186 @@
+"""Confirm a workbook's invoice scope from physical cells before combining tabs."""
+from dataclasses import dataclass
+from datetime import date
+import re
+
+from . import charges, map_grid, map_terms, normalize, teach
+from .charges import require
+from .teach_source import Cell
+
+
+_TAB = re.compile(r'Sheet [1-9][0-9]*')
+_COORDINATE = re.compile(r'(Sheet [1-9][0-9]*) · [A-Z]{1,3}([1-9][0-9]*)')
+_INLINE_IDENTITY = re.compile(r'([A-Za-z .#_-]{2,40}): *([A-Za-z0-9_.-]{1,96})')
+_IDENTITIES = {'invoice', 'currency', 'account', 'period', 'issuer', 'bill_to', 'date', 'reference'}
+_INLINE_ROLES = {'invoice', 'currency', 'account', 'date', 'period'}
+_STATUS_HEADINGS = {'status', 'billingstatus', 'invoicestatus', 'receiptstatus', 'paymentstatus',
+                    'allocationstatus', 'remittancestatus'}
+_PAYMENT_STATUS = {'receiptstatus', 'paymentstatus', 'allocationstatus', 'remittancestatus'}
+_INVOICE_NOTICES = {
+    'invoice not disputed': 'context', 'no dispute reported': 'context',
+    'invoice disputed': 'dispute', 'open dispute': 'dispute',
+}
+_LABELS = {'invoice': 'invoice numbers', 'currency': 'currencies', 'account': 'account numbers',
+           'period': 'billing periods', 'issuer': 'issuers', 'bill_to': 'billed customers',
+           'date': 'invoice dates', 'reference': 'order references', 'status': 'invoice statuses'}
+
+
+def _sheet(source):
+    if match := _COORDINATE.fullmatch(source):
+        return match[1]
+    return None
+
+
+@dataclass(frozen=True)
+class _Fact:
+    label: str
+    cell: Cell
+    value: str
+
+    def view(self, role):
+        value = self.cell.text if role == 'status' else self.value
+        return dict(role=role, label=self.label, source=self.cell.source, value=value)
+
+
+def _identity(fact, role):
+    value = fact.value
+    if role == 'currency':
+        return value in charges.SUPPORTED
+    if role in ('date', 'period'):
+        try:
+            if role == 'date':
+                return date.fromisoformat(value).isoformat() == value
+            return bool(normalize._period({'period': Cell(value, fact.cell.source)}))
+        except ValueError:
+            return False
+    return (map_terms.identifier(role, value) and not map_terms.qualified(value)
+            and not teach._RESTRICTION.search(charges.key(value)))
+
+
+def _compatible(previous, current, role):
+    require(previous.value == current.value,
+            f'{previous.cell.source} and {current.cell.source} show different {_LABELS[role]}. '
+            'Ask the issuer which sheets belong to this invoice.')
+
+
+def _pair_facts(rows, field):
+    for row in rows:
+        label, *values = row.values()
+        name = map_grid._NAME(label.text)
+        role = field(label.text)
+        if len(values) == 1 and role in _IDENTITIES:
+            yield role, _Fact(label.text, values[0], values[0].text)
+        elif len(values) == 1 and (role == 'status' or name in _STATUS_HEADINGS):
+            value = values[0]
+            require(name not in _PAYMENT_STATUS,
+                    f'{value.source}. Ask for one applied allocation showing the receipt and its status together.')
+            state = map_grid._status(value.text, role == 'status')
+            require(state != 'unknown' and value.text.casefold() not in {'unknown', 'not disclosed'},
+                    f'{value.source}. Ask the issuer to clarify the status of this invoice.')
+            yield 'status', _Fact(label.text, value, state)
+        elif not values:
+            if identity := _INLINE_IDENTITY.fullmatch(label.text):
+                if (role := field(identity[1])) in _INLINE_ROLES:
+                    yield role, _Fact(identity[1], label, identity[2])
+            notice = ' '.join(label.text.casefold().split()).rstrip('.')
+            if (state := _INVOICE_NOTICES.get(notice) or teach.notice(label.text)) != 'unknown':
+                yield 'status', _Fact(label.text, label, state)
+
+
+def _receipt_row(rows, field):
+    found = None
+    for index, row in enumerate(rows):
+        headings = {column: cell.text for column, cell in row.items()}
+        roles = {field(name) for name in headings.values()}
+        if not {'invoice', 'receipt'} <= roles:
+            continue
+        heading = map_grid._heading(headings)
+        source = next(iter(row.values())).source
+        require(found is None, f'{source}. Ask for one applied allocation for this invoice.')
+        require(heading and heading[0] == 'receipt',
+                f'{source}. Ask for one receipt row showing the invoice number, currency and applied amount.')
+        fields = heading[1]
+        require({'receipt', 'invoice', 'amount'} <= fields.keys() <= {'receipt', 'invoice', 'amount', 'currency'}
+                and map_grid._NAME(headings[fields['amount']]) == 'appliedamount',
+                f'{source}. Ask for the amount applied to this invoice. A receipt total cannot show the allocation.')
+        records = rows[index + 1: index + 3]
+        require(records and records[0].keys() == row.keys() and
+                int(_COORDINATE.fullmatch(next(iter(records[0].values())).source)[2])
+                == int(_COORDINATE.fullmatch(source)[2]) + 1,
+                f'{source}. Ask for the complete applied allocation on one receipt row.')
+        require(len(records) == 1 or records[1].keys() != row.keys(),
+                f'{source}. More than one receipt row. Ask which amount applies to this invoice.')
+        found = {role: _Fact(headings[column], records[0][column], records[0][column].text)
+                 for role, column in fields.items()}
+        receipt = found['receipt']
+        require(teach.receipt_id(receipt.value), f'{receipt.cell.source}. Ask for a complete receipt ID.')
+    return found
+
+
+class SheetScope:
+    """Require the same printed invoice and currency on every nonempty worksheet."""
+
+    def __init__(self, pages, field):
+        self.witnesses = []
+        self.applied_receipts = {}
+        self._identities = set()
+        shared = {}
+        for page in pages:
+            if not page:
+                continue
+            title, *rows = page
+            tab = next(iter(title.values()))
+            require(len(title) == 1 and _TAB.fullmatch(tab.source) and
+                    all(_sheet(cell.source) == tab.source for row in rows for cell in row.values()),
+                    'Reopen the workbook with its original worksheet coordinates.')
+            if not rows:
+                continue
+            facts = {}
+            for role, fact in _pair_facts(rows, field):
+                self._validate(role, fact)
+                if previous := facts.get(role):
+                    _compatible(previous, fact, role)
+                    require(role == 'status', f'{fact.cell.source}. Ask for one printed value for this worksheet.')
+                facts[role] = fact
+            receipt = _receipt_row(rows, field)
+            if receipt:
+                for role in ('invoice', 'currency'):
+                    if fact := receipt.get(role):
+                        self._validate(role, fact)
+                        _compatible(facts.setdefault(role, fact), fact, role)
+            for role in ('invoice', 'currency'):
+                require(role in facts,
+                        f'{tab.source}. Ask for the {role if role == "currency" else "invoice number"} '
+                        'printed on this worksheet.')
+            for role, fact in facts.items():
+                _compatible(shared.setdefault(role, fact), fact, role)
+            witness = self._view(tab, facts)
+            self.witnesses.append(witness)
+            if receipt:
+                amount = receipt['amount']
+                identifier = receipt['receipt']
+                require(not self.applied_receipts,
+                        f'{amount.cell.source}. More than one sheet shows an allocation. Ask for one applied receipt.')
+                self.applied_receipts[amount.cell.source] = dict(
+                    self._view(tab, facts | receipt), receipt=identifier.value, receiptSource=identifier.cell.source,
+                    amount=amount.value, amountSource=amount.cell.source)
+
+    @staticmethod
+    def _view(tab, facts):
+        return dict(sheet=tab.text, source=tab.source,
+                    invoice=facts['invoice'].value, invoiceSource=facts['invoice'].cell.source,
+                    currency=facts['currency'].value, currencySource=facts['currency'].cell.source,
+                    facts=[fact.view(role) for role, fact in facts.items()])
+
+    def _validate(self, role, fact):
+        if role in _IDENTITIES:
+            require(_identity(fact, role), f'{fact.cell.source}. Ask for valid {_LABELS[role]} on this sheet.')
+            self._identities.add((role, fact.cell.source, fact.value))
+
+    def identity_repeat(self, role, cell):
+        return len(self.witnesses) > 1 and (role, cell.source, cell.text) in self._identities
+
+    @staticmethod
+    def same_sheet(source, other_source):
+        sheet = _sheet(source)
+        return sheet is not None and sheet == _sheet(other_source)
