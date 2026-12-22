@@ -1,0 +1,108 @@
+"""Exercise server-side replay, refusal and statement controls through Workspace."""
+from base64 import b64encode
+import json
+from pathlib import Path
+import unittest
+
+from opportunities.onboard import preview
+
+
+def example(name):
+    return (Path(__file__).resolve().parents[1]/'examples'/'mapping'/name).read_bytes()
+
+
+def read(raw, **kw):
+    return preview(None, dict(op='onboard',files=[b64encode(raw).decode()],bindings={},**kw))
+
+
+def start(raw):
+    v = read(raw)
+    return read(raw, mapping=dict(path=[],stamp=v['mapOffer']['stamp']))['mapping']
+
+
+def step(raw, m, move=None):
+    return read(raw, mapping=dict(path=m['path'],stamp=m['stamp'],**({} if move is None else dict(move=move))))
+
+
+class DocumentMapping(unittest.TestCase):
+    def test_payment_is_a_reference_not_an_amount(self):
+        raw = example('april.xlsx')
+        v = read(raw)
+        self.assertNotIn("AI-440",json.dumps(v))
+        m = start(raw)
+        self.assertEqual(m['rows'][10][1], 'Sheet 2 · B2')
+        v = step(raw,m,[10])
+        self.assertFalse(v['trust']['reviewable'])
+        m = v['mapping']
+        self.assertEqual(m['sum'],'USD 800.00')
+        self.assertEqual(m['rows'][15][2],m['rows'][16][2])
+        wrong = step(raw,m,[15])
+        self.assertEqual(wrong['mapping']['stage'],'hold')
+        self.assertFalse(wrong['trust']['checkedBalance'])
+        self.assertNotIn('total',wrong)
+        correct = step(raw,m,[16])
+        self.assertEqual((correct['total'],correct['due']),('819','660'))
+        self.assertEqual(correct['driver']['source'],'Sheet 2 · B3')
+        self.assertEqual(correct['trust']['dispute'],'disputed')
+        self.assertFalse(correct['trust']['paymentAuthorized'])
+        self.assertEqual(correct,step(raw,correct['mapping']))
+        correct.pop('mapping')
+        self.assertNotIn('AI-440',json.dumps(correct))
+        self.assertNotIn('R-2',json.dumps(correct))
+
+    def test_incomplete_range_and_unknown_tail(self):
+        raw = example('may.csv')
+        m = start(raw)
+        for i in [m['first'],m['last']]:
+            v = step(raw,m,[i,i])
+            self.assertFalse(v['trust']['checkedCharges'])
+            self.assertIn('outside',v['mapping']['reason'])
+        v = step(raw,m,[m['first'],m['last']])
+        self.assertEqual(v['due'],'420')
+        self.assertEqual(start(example('extra.xlsx'))['stage'],'hold')
+
+    def test_exact_document_and_decision_binding(self):
+        raw = example('scale.csv')
+        m = start(raw)
+        self.assertEqual(m['options'],['KWD 1.200','KWD 1,200.000'])
+        answers = []
+        for i,expected in enumerate(('3.4','3400')):
+            n = step(raw,m,[m['decimal'],i])['mapping']
+            self.assertEqual(step(raw,n,[n['first'],n['last']])['due'],expected)
+            answers.append(n)
+        with self.assertRaises(ValueError):
+            step(raw,dict(answers[0],path=answers[1]['path']))
+        for changed in (raw+b'\n',raw.replace(b'KWD',b'BHD'),raw.replace(b'209',b'208'),
+                        raw.replace(b'1.200',b'1.201'),raw.replace(b'Compute',b'Input tokens')):
+            with self.subTest(changed=changed), self.assertRaises(ValueError):
+                step(changed,answers[0])
+        for key,a,b in [(b'Account',b'AC-1',b'AC-2'),(b'Billing period',b'2026-02',b'2026-03')]:
+            scoped=key+b','+a+b'\n'+raw
+            chosen=start(scoped)
+            with self.assertRaises(ValueError):
+                step(scoped.replace(a,b),chosen)
+
+    def test_no_client_money_or_unsupported_roles(self):
+        raw = example('may.csv')
+        m = start(raw)
+        for move in ([True],[2.0],[],[-1],[1000],[3,2],[4,3],[3,3,4],['420'],[0,0]):
+            with self.subTest(move=move), self.assertRaises(ValueError):
+                step(raw,m,move)
+        for change in (dict(total=420),dict(path=[[]]),dict(role='item'),dict(move=None)):
+            with self.assertRaises(ValueError):
+                read(raw,mapping={**dict(path=[],stamp=m['stamp']),**change})
+        with self.assertRaises(ValueError):
+            preview(None,dict(files=[b64encode(raw).decode()],mapping=dict(path=[],stamp=m['stamp'])))
+
+    def test_no_overriding_missing_or_contradictory_evidence(self):
+        raw = example('may.csv')
+        for r in (raw.replace(b'420',b'421'),raw.replace(b'Invoice total,420.00\n',b''),
+                  raw+b'Other credit,5.00\n',raw+b'Invoice total,420.00\n',
+                  raw+b'Invoice number,A-112\n', raw.replace(b'Chat inference',b'Unknown deduction')):
+            v = read(r)
+            if 'mapOffer' in v:
+                m = start(r)
+                if m['stage']=='charges':
+                    v = step(r,m,[m['first'],m['last']])
+            self.assertFalse(v['trust']['checkedBalance'])
+            self.assertFalse(v['trust']['checkedCharges'])
