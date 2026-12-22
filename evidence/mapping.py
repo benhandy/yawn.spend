@@ -215,6 +215,13 @@ def offer(view, raw, request=None):
             region = map_regions.discover(raw)
         except (ValueError, ArithmeticError, RecursionError):
             pass
+        if not region and not possible:
+            from . import map_inspect
+            import csv
+            try:
+                region = map_inspect.inspect(raw)
+            except (ValueError, ArithmeticError, RecursionError, csv.Error):
+                pass
         if region:
             rows, regions, context = region
             possible = True

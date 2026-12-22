@@ -67,3 +67,15 @@ class VisualReview(unittest.TestCase):
         self.assertTrue(view(raw,open_table(raw),[0])['trust']['checkedBalance'])
         altered=raw.replace(b',2,6,',b',2,7,')
         self.assertFalse(view(altered,open_table(altered),[0])['trust']['checkedCharges'])
+
+    def test_structure_without_semantics_never_reaches_the_ledger(self):
+        raw = b'Invoice number,AX-69\nCurrency,USD\nPlan,Units,Average,Last\nInference,2,15,15\nStorage,1,10,10\nInvoice total,25\nAmount due,25'
+        v=view(raw)
+        self.assertNotIn('mapOffer',v)
+        self.assertNotIn('AX-69',str(v))
+        m=view(raw,v['inspectOffer'])['mapping']
+        self.assertEqual(m['tables'][0]['options'],[])
+        self.assertEqual(m['tables'][0]['records'][1],['Storage','1','10','10'])
+        self.assertIn(['Record 6 · B · line 6','25'],[list(row) for row in m['context']])
+        with self.assertRaises(ValueError):
+            view(raw,m,[0])
