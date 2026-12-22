@@ -32,7 +32,7 @@ _DIGITAL_TRANSFER = re.compile(
     r'(?:(?:cloud|object storage|regional|cross[- ]region|inter[- ]region|outbound|inbound|'
     r'internet|private|public|metered|billed|cdn|network) ){0,3}'
     r'(?:data|network|file|packet|object|storage) transfers?'
-    r'(?: (?:ingress|egress|outbound|inbound))?',
+    r'(?: (?:ingress|egress|outbound|inbound|services?))?',
     re.I,
 )
 
