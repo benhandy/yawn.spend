@@ -12,7 +12,7 @@
         <div class="actions"><a class="primary" href="/">Return to workspace <span aria-hidden="true">→</span></a></div>
       {% else %}
         {% if replacing %}
-          <p>Saving replaces the accepted revision for these dates and removes its evidence. You cannot undo this change.</p>
+          <p>Saving replaces revision {{ replacing.version }} ({{ replacing.data.currency }} {{ replacing.data.total }}) for these dates and removes its evidence. You cannot undo this change.</p>
         {% endif %}
         {% for p in others %}
           <p>Compare with {{ p.start }} to {{ p.end }} · {{ p.currency }} {{ p.total }}.</p>
@@ -22,7 +22,7 @@
           <input type="hidden" name="token" value="{{ token }}">
           <label class="check">
             <input type="checkbox" name="scope" value="yes" required>
-            <span>These charges belong to {{ business }}.{% if others %} Both exports cover the same accounts, filters, billing terms and provider aliases.{% endif %}</span>
+            <span>This file contains only charges for {{ business }} in major currency units, such as dollars or euros.{% if others %} Both exports cover the same accounts, filters, billing terms and provider aliases.{% endif %}</span>
           </label>
           <div class="actions">
             <button class="primary">{% if replacing %}Replace{% else %}Save{% endif %} period <span aria-hidden="true">→</span></button>

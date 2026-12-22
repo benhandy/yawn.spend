@@ -16,7 +16,16 @@ LIMIT = 'Use 1 to 500 daily charge rows, plus an optional final Total row.'
 # count an apparent summary as if it were another provider.
 RESERVED = re.compile(
     r'(?<![a-z])(?:totals?|sub[ ._-]*totals?|payments?|paid|credits?|refunds?|'
-    r'rebates?|discounts?|balance|adjustments?|tax|amount due|carryover)(?![a-z])', re.I)
+    r'rebates?|discounts?|balance|adjustments?|tax(?:es)?|vat|gst|remittances?|'
+    r'amount due|carryover)(?![a-z])', re.I)
+# Also catch common spreadsheet labels without spaces. No name classifier
+# can replace the uploader's confirmation of line roles and units.
+COMPACT = re.compile(
+    r'(?:grand|invoice|charges?|period|daily|net|gross|overall|services?|currency|costs?)totals?|'
+    r'total(?:charges?|costs?|amount|spend|due|payments?|credits?|tax)|allproviders|'
+    r'(?:applied|prior|previous|invoice)(?:payment|credit)|payment(?:applied|received)|'
+    r'credit(?:memo|note|applied)|(?:opening|closing|prior|previous)balance|amount(?:paid|due)',
+    re.I)
 
 
 class Hold(ValueError):
@@ -95,7 +104,7 @@ def parse(raw: bytes, extension: str) -> dict:
         if not 1 <= len(rows) <= MAX_ROWS:
             raise Hold(LIMIT)
         for number, (_, provider, _, _) in enumerate(rows, 2):
-            if RESERVED.search(provider):
+            if RESERVED.search(provider) or COMPACT.fullmatch(re.sub(r'[ ._-]', '', provider)):
                 raise Hold(f'Row {number} looks like a summary or adjustment. Use charges only. '
                            'Only the last row may say Total, with its date blank.')
 
@@ -108,8 +117,10 @@ def parse(raw: bytes, extension: str) -> dict:
             except ValueError:
                 raise Hold(f'Use a plain, nonnegative decimal on Total row {control}.') from None
             if expected != money(summary['total'], aggregate=True):
-                raise Hold(f'Total row {control} disagrees with the charges. Check for omitted, '
-                           'repeated or rounded amounts before saving.')
+                raise Hold(f'Total row {control} disagrees with the charges. '
+                           f'The export shows {currency} {_amount(printed)}. '
+                           f"The rows add to {currency} {_amount(summary['total'])}. "
+                           'Check for omitted, repeated or rounded amounts before saving.')
     except UnicodeError:
         raise Hold(intake.ENCODING) from None
     except csv.Error:

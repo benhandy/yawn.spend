@@ -89,6 +89,12 @@ class Intake(unittest.TestCase):
                 csv_period(rows)
             self.assertNotIn('private', str(caught.exception))
 
+    def test_dated_summary_or_payment_is_never_a_second_charge(self):
+        for label in ('GrandTotal', 'InvoiceTotal', 'All providers', 'PaymentApplied',
+                      'CreditMemo', 'Remittance', 'Taxes', 'VAT', 'GST', 'Total_charges'):
+            with self.subTest(label=label), self.assertRaisesRegex(Hold, 'summary'):
+                csv_period(FIRST + FIRST.replace('Quartz', label))
+
     def test_file_and_schema(self):
         for raw in (b'x' * 1_000_001, b'\xff', b'{}', workbook(),
                     (HEADER.replace('provider', 'cost') + FIRST).encode(),

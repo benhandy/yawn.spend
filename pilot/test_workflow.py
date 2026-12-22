@@ -54,7 +54,9 @@ class Workflow(TestCase):
         self.save(first)
         self.assertTrue(self.preview().context["duplicate"])
         original = Revision.objects.get()
-        self.assertContains(self.preview("disputed.csv", status=422), "disagrees", status_code=422)
+        held = self.preview("disputed.csv", status=422)
+        for expected in ("disagrees", "USD 522.01", "rows add to USD 522.00"):
+            self.assertContains(held, expected, status_code=422)
         self.preview(content=(FILES / "aster.csv").read_bytes().replace(b"USD", b"GBP"), status=422)
         self.assertEqual(Revision.objects.get(), original)
         self.assertContains(self.client.get("/brief/"), "522.00")

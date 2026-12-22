@@ -114,7 +114,7 @@ def preview(request):
         return _conflict(request)
     context = _context(member, history)
     context.update(candidate=data, periods=[data], result=result, others=others,
-                   replacing=matching is not None, duplicate=bool(matching and matching.data == data),
+                   replacing=matching, duplicate=bool(matching and matching.data == data),
                    token=_issue(request, member, "save", data))
     return render(request, "preview.html", context)
 
