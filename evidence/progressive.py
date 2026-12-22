@@ -49,6 +49,12 @@ def _numeric(cell):
     return bool(_NUMBER.fullmatch(cell.text))
 
 
+def _row_number(cell):
+    digits = re.findall(r'[0-9]+', cell.source)
+    return int(digits[0] if cell.source.startswith('Line ') else digits[-1])
+
+
+
 def _column_choices(row, records):
     """Treat a heading choice as a role assertion, never as a financial value."""
     roles = {}
@@ -339,6 +345,36 @@ class Review:
                 return number
         return None
 
+    def check_control_layout(self):
+        """A notice or a control cannot end the positional meaning of nearby rates."""
+        ends = {}
+        heads = {section.source for section in self.sections}
+        for section in self.sections:
+            if 'qty' in section.roles:
+                end = _first(section.records[-1]).source
+                ends[end] = {section.roles['qty'], section.roles['rate']}
+        if not ends:
+            return
+        for page in self.pages:
+            for part in teach_source.sections(page):
+                rate_columns = set()
+                previous_number = 0
+                for row in part:
+                    label = _first(row)
+                    number = _row_number(label)
+                    if (number > previous_number+1 or label.source in heads or
+                            len(row) == 1 and grid._NAME(label.text) in
+                            {'invoicesummary', 'accountsummary', 'settlement', 'summary', 'totals'}):
+                        rate_columns = set()
+                    if rate_columns and len(row) == 2 and Statement.field(label.text) in grid._CONTROL:
+                        column = list(row)[1]
+                        require(column not in rate_columns,
+                                f'{row[column].source}. The amount is in a quantity or unit price column. '
+                                'Ask for a separate invoice summary.')
+                    if label.source in ends:
+                        rate_columns = ends[label.source]
+                    previous_number = number
+
     def coverage(self, decisions, plan=None):
         read = {}
         for page in self.pages:
@@ -386,6 +422,7 @@ class Review:
                 if _known(section.heading[column].text) is None and grid._NAME(section.heading[column].text) != 'total':
                     require(any(role == 'subtotal' for _, _, role in self.controls),
                             f'{section.source}. Request a printed service subtotal to confirm the unfamiliar amount column.')
+            self.check_control_layout()
             statement.build()
             statement.check_source_scope()
             return statement, None, None

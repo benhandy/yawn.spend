@@ -158,6 +158,23 @@ class ProgressiveReview(unittest.TestCase):
         detached = raw.replace(b'\nInvoice total,,100', b'\n\nInvoice total,,100')
         self.assertEqual(confirm(detached)['due'], '100')
 
+    def test_intervening_total_or_notice_cannot_clear_rate_column_scope(self):
+        priced = (BILL.replace(b'Service,Line amount\nCompute,65',
+                               b'Service,Quantity,Unit price,Line amount\nCompute,1,65,65')
+                  .replace(b'Service,Line amount\nStorage,35',
+                           b'Service,Quantity,Unit price,Line amount\nStorage,1,35,35'))
+        for summary in (b'Invoice total,,,100\nAmount due,,100',
+                        b'Invoice disputed\nInvoice total,,100\nAmount due,,,100',
+                        b'Invoice total,,,95\nCredit,,5\nAmount due,,,95'):
+            raw = priced.replace(b'\n\nInvoice total,100\nAmount due,100', b'\n' + summary)
+            with self.subTest(summary=summary):
+                result = confirm(raw)
+                self.assertFalse(result['trust']['checkedBalance'])
+                self.assertIn('quantity or unit price column', result['mapping']['reason'])
+        detached = priced.replace(b'\n\nInvoice total,100\nAmount due,100',
+                                  b'\nInvoice Summary\nInvoice total,,100\nAmount due,,100')
+        self.assertEqual(confirm(detached)['due'], '100')
+
     def test_other_sheet_cannot_supply_unscoped_controls(self):
         main, controls = BILL.split(b'Invoice total')
         file = workbook(xml_rows(b'Invoice total'+controls), extra={
