@@ -164,6 +164,8 @@ const decimal = 'inputmode="decimal"';
 const budget = (value) => input("budget", "Budget (optional)", decimal, value);
 
 export function createDesk({ init, hasBill, restore, release }) {
+  // A suggested position is scoped to this workspace, including its expiry.
+  const tableHints = new Map();
   let current, batch, draft, previewToken, expiry, sessionDeadline, timer, returnView;
   const active = () => current || batch || hasBill();
   const resume = () => {
@@ -187,6 +189,7 @@ export function createDesk({ init, hasBill, restore, release }) {
     previewToken = null;
   }
   function reset() {
+    tableHints.clear();
     agent.leave();
     discard();
     clearTimeout(timer);
@@ -365,7 +368,7 @@ export function createDesk({ init, hasBill, restore, release }) {
         if (!invoice && await ordinary(files)) {
           if (!status.isConnected) return;
           return intake(files, {
-            page, valid: () => expiry && Date.now() < expiry,
+            page, tableHints, valid: () => expiry && Date.now() < expiry,
             exit() {
               if (active()) return resume();
               setup();
