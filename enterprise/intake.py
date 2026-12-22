@@ -28,11 +28,12 @@ def changed(request, member):
 def preview(request):
     member = _owner(request)
     try:
-        generation, _ = _read(request, member, "preview")
+        generation, request_id = _read(request, member, "preview")
         file = request.FILES.get("file")
         if not file:
             raise finance.Hold("Choose one billing export to preview.")
-        job = jobs.enqueue(member, generation, file.read(), Path(file.name).suffix[1:].lower())
+        job = jobs.enqueue(member, generation, file.read(), Path(file.name).suffix[1:].lower(),
+                           request_id=request_id)
     except finance.Hold as error:
         return reviews.show(request, member, error=str(error), status=422)
     except store.Conflict:

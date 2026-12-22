@@ -5,7 +5,7 @@ const {chromium} = require('playwright');
 const base = 'http://127.0.0.1:8771/', out = process.argv[2];
 const mail = 'private/enterprise/mail/';
 const id = Date.now(), pass = require('node:crypto').randomBytes(24).toString('hex');
-const address = role => role + id + '@journey.test';
+const address = role => role + '.financial-review.' + id + '@journey.test';
 
 // The clean verification harness owns its child server. Interactive runs leave
 // the operator's server untouched.

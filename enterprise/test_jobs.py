@@ -163,3 +163,21 @@ class ImportTests(TransactionTestCase):
         fresh = store.save(self.a, 4, self.data)
         retention.check(replay=True)
         self.assertEqual(store.history(self.a), [fresh])
+
+    def test_delivery_retry_and_invalid_pairs(self):
+        from uuid import uuid4
+        key = str(uuid4())
+        job = jobs.enqueue(self.a, 0, self.raw, "csv", request_id=key)
+        self.assertEqual(jobs.enqueue(self.a, 0, self.raw, "csv", request_id=key), job)
+        with self.assertRaises(store.Conflict):
+            jobs.enqueue(self.a, 0, self.raw + b"\n", "csv", request_id=key)
+        self.assertEqual(len(jobs.recent(self.a)), 1)
+        first = store.save(self.a, 0, self.data)
+        last = store.save(self.a, 1, finance.parse(
+            (settings.ROOT / "examples/pilot/aster-third.csv").read_bytes(), "csv"))
+        self.client.force_login(self.a.user)
+        self.client.post("/choose/", {"action": "open", "membership": self.a.pk})
+        for pair in [(last.pk, first.pk), (first.pk, first.pk), (first.pk, 0)]:
+            self.assertEqual(self.client.get("/", {"earlier": pair[0], "later": pair[1]}).status_code, 409)
+            self.assertEqual(self.client.get(f"/brief/?revisions={pair[0]},{pair[1]}").status_code, 409)
+        self.assertEqual(self.client.get("/?earlier=1&earlier=2&later=3").status_code, 409)

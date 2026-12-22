@@ -32,5 +32,8 @@ DATABASES = {"default": {
 
 
 # Resolve the authenticated seat before CSRF accesses a multipart body.
-MIDDLEWARE = [*MIDDLEWARE[:4], MIDDLEWARE[5], "enterprise.intake.authorize_upload",
-              MIDDLEWARE[4], *MIDDLEWARE[6:]]
+MIDDLEWARE = MIDDLEWARE.copy()
+auth = "django.contrib.auth.middleware.AuthenticationMiddleware"
+MIDDLEWARE.remove(auth)
+csrf = MIDDLEWARE.index("django.middleware.csrf.CsrfViewMiddleware")
+MIDDLEWARE[csrf:csrf] = [auth, "enterprise.intake.authorize_upload"]

@@ -71,7 +71,7 @@ def _one(rows, pk):
 
 
 @transaction.atomic
-def enqueue(member, generation, raw, extension):
+def enqueue(member, generation, raw, extension, *, request_id=None):
     workspace, rows = _scoped(member)
     if generation != workspace.generation:
         raise store.Conflict
@@ -79,6 +79,18 @@ def enqueue(member, generation, raw, extension):
         raise finance.Hold(finance.FORMAT)
     if len(raw) > finance.MAX_BYTES:
         raise finance.Hold("Choose a file of at most 1,000,000 bytes.")
+    # The form's server-generated, session-signed UUID fences double clicks.
+    # Never return the preview of a different file submitted from a stale tab.
+    if request_id:
+        existing = rows.filter(pk=request_id).first()
+        if existing:
+            if existing.state in ("queued", "running") and existing.extension == extension:
+                try:
+                    if _open(existing, "raw") == raw:
+                        return existing
+                except (OSError, InvalidToken):
+                    pass
+            raise store.Conflict
     pending = rows.filter(state__in=ACTIVE)
     if pending.count() >= 3:
         raise finance.Hold("Three imports are open. Finish or cancel a preview before uploading.")
@@ -86,6 +98,8 @@ def enqueue(member, generation, raw, extension):
         raise finance.Hold("This workspace reached 50 imports in 15 minutes. Try again later.")
     job = ImportJob(workspace=workspace, seat_id=member.pk, actor_id=member.user_id,
                     generation=generation, extension=extension)
+    if request_id:
+        job.pk = UUID(request_id)
     job.payload = _cipher().encrypt(_prefix(job, "raw") + raw)
     job.save(force_insert=True)
     return job

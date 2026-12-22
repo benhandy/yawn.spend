@@ -1,5 +1,7 @@
 """Current snapshots only. Never silently substitute a different comparison."""
 import sqlite3
+from uuid import uuid4
+
 from django.conf import settings
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
@@ -27,7 +29,7 @@ def show(request, member, pk=None, *, error="", status=200):
         later=selected[-1] if selected else None,
         error=error, brief_url=(f"/period/{pk}/brief/" if pk else
                                 f"/brief/?revisions={_revision_ids(selected)}"),
-        token=_issue(request, member, "preview") if owner else "",
+        token=_issue(request, member, "preview", str(uuid4())) if owner else "",
         imports=jobs.recent(member) if owner else [],
     )
     return render(request, "workspace.html", context, status=status)
