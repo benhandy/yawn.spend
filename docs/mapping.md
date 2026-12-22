@@ -21,6 +21,27 @@ Open [June](../examples/mapping/june.xlsx) in Workspace. Open **Choose cost colu
 
 [Source inspection](../evidence/map_inspect.py) can display bounded rectangular excerpts independently of the financial grammar. It limits that fallback to 1,800 populated cells and 90,000 characters. No inspected number becomes a posting. [Region selection](../evidence/map_regions.py) can offer a complete schedule with recognized service labels and one defensible extended cost column. [Text schedules](../evidence/map_native.py) use source positions. Skipping a row, changing a formula or hiding another table cannot resolve a check. Separate tables, unlabelled lists and side-by-side schedules may remain inspection-only or unsupported. This is a projection of evidence, not a rendered workbook or a general spreadsheet editor.
 
+## Teach the reader what the bill means
+
+Start with [July](../examples/mapping/july.xlsx) in Workspace. Choose **Review the bill**. Open **All source entries** if you need the surrounding rows.
+
+1. Confirm **Sparrow Finch** as the supplier name only if you recognize the title. It supplies context. It cannot establish legal ownership.
+2. Choose **Work value** for the full service amounts. Both sides of the repeated heading count. Try **I’m not sure** to hold the bill, then change that answer. Earlier answers can be revisited under **Your answers**. Later decisions must be checked again.
+3. Both receipts say USD 200. R-1 belongs to SF-128 and stops the review. Use **Choose another receipt** and select R-2 for SF-207. New charges are USD 819 after the credit and tax. The opening balance brings the amount before payment to USD 860. Subtracting R-2 once leaves USD 660. The dispute is still open.
+4. Choose **Open analysis**. Model inference accounts for USD 720 of USD 800 in service charges. Check actual usage and contracted rates separately. The app cannot approve payment.
+
+Compare [a priced schedule](../examples/mapping/bridge.csv) with [another period](../examples/mapping/cycle.csv) and [a changed rate](../examples/mapping/changed.csv). The remembered column can still be familiar when the figures are wrong. Four units at USD 15 cannot support a USD 40 posting. [A credit](../examples/mapping/cloud.csv) requires knowledge of the issuer’s sign convention. [A pending offset](../examples/mapping/pending.csv) requires clarification from the issuer. No selection can erase it.
+
+### How teaching works
+
+The original reader runs first. For a stalled local review, [capture](../evidence/teach_source.py) preserves source coordinates, including both sides of an explicitly separated summary. [Column proposals](../evidence/teach_columns.py) use complete headings. The [statement](../evidence/teach.py) tracks the disposition of every captured cell. It can recognize a supplier caption, repeated headings, section totals, dated service rows, explicit list prices alongside actual rates, four-row transposed schedules, clearly excluded prior periods with zero outstanding and a receipt register. The bounded teaching path targets small delimited, plain text and values-only workbook statements. It requires a single invoice scope, currency, total and balance.
+
+The customer can confirm a supported interpretation or leave it unresolved. Payments shown as a signed deduction need a specific receipt reference, explicit receipt wording and confirmation of their application. The user must check their remittance. Matching amounts cannot prove a link. A sign normalization or lot suffix separation occurs on a working copy. The source remains available locally. Arithmetic checks do not validate delivery, ownership, contract terms or the customer's interpretation. No outcome authorizes payment.
+
+[Mapping](../evidence/mapping.py) reconstructs the ordered decisions from the attachment on each move, then calls the existing [financial checks](../evidence/map_check.py). Local review can show the printed equation when a rate fails. The optional suggestion stores a structural digest and a column position in memory, with no saved answers. It captures role ordering, pricing structure, currency and certain section and receipt changes. Different wording or accounts may share a suggestion. Every upload requires fresh interpretation and verification. No documents are used to train a model.
+
+Unsupported headings, competing monetary columns, missing references, arbitrary notes and multiple unresolved invoice scopes can still leave a bill inspection-only or unreadable. The rules recognize bounded language patterns. A plausible name can still hide a qualification. Check the source and leave uncertain bills on hold.
+
 ## What is checked
 
 The normal reader and existing questions take priority. In the local Workspace, the optional review covers a single small unresolved attachment with recognizable service amounts and a printed control. Supported patterns include CSV and TSV records, values-only XLSX, bounded text, simple email and static HTML statements, and some structured JSON and JSONL. The viewer shows excerpts and coordinates, not a facsimile. Text positions count Unicode code points after the optional BOM. Delimited records report both logical row and starting line. JSON locations use ordinal fields and items. Worksheet locations use tab order and original cell addresses.
@@ -41,6 +62,7 @@ Guided review is capped at 512,000 input bytes, 600 extracted entries and 180,00
 ```sh
 python3 -m unittest discover -s tests -p 'test_map*.py'
 python3 -m unittest discover -s tests -p 'test_table_review.py'
+python3 -m unittest discover -s tests -p 'test_teach*.py'
 # With the Chromium and PDF tools pinned in .github/workflows/offline.yml
 bash scripts/verify.sh
 ```
