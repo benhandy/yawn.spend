@@ -164,7 +164,7 @@ def team(request):
                 reviewer.delete()
                 _record(owner, "reviewer.removed")
                 return redirect("/team/")
-            if not reviewer.user.is_active or request.POST.get("confirm") != "yes":
+            if reviewer.directory_id or not reviewer.user.is_active or request.POST.get("confirm") != "yes":
                 raise PermissionDenied
             owner.role = "reviewer"
             owner.save(update_fields=["role"])

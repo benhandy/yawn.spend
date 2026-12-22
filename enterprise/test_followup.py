@@ -48,3 +48,13 @@ class Followup(Rehearsal):
         self.assertContains(reviewer.get(self.url), "usage log")
         self.assertEqual(reviewer.post(self.url, self.plan).status_code, 403)
         self.assertEqual(self.signed_in(self.owner("Other")).get(self.url).status_code, 409)
+
+    def test_no_silent_change_of_comparison(self):
+        third = store.save(self.seat, 2, sample("third"))
+        url = f"/investigate/{self.b.pk}/{third.pk}/"
+        other = f"/investigate/{self.a.pk}/{third.pk}/"
+        previous = self.client.get(other).context["token"]
+        fields = self.plan | {"token": self.client.get(url).context["token"]}
+        self.assertEqual(self.client.post(url, fields).status_code, 302)
+        self.assertContains(self.client.get(other), "Your selected comparison")
+        self.assertEqual(self.client.post(other, fields | {"token": previous}).status_code, 409)

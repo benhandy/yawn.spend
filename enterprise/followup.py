@@ -54,7 +54,10 @@ def investigate(request, earlier, later):
         ids = {r.pk: r for r in history}
         if record and record["prior"] != earlier:
             if record["prior"] in ids:
-                return redirect(f"/investigate/{record['prior']}/{later}/")
+                if request.method == "POST":
+                    raise store.Conflict
+                context.update(original=ids[record["prior"]], anchor=anchor, first=first)
+                return render(request, "existing.html", context)
             record = {}  # An owner may open a new case against the corrected source.
         subsequent = [r for r in history[::-1] if r.start > anchor.end]
         providers = sorted({row["provider"] for p in (first, anchor) for row in p.data["rows"]})

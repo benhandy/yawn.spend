@@ -101,3 +101,13 @@ class Governance(Rehearsal):
             sync_reviewer(self.other, self.user, fixture | {"active": False})
         self.assertEqual(client.get("/").status_code, 403)
         self.assertEqual(self.reader_client.get("/").status_code, 200)
+
+    def test_directory_seat_cannot_own(self):
+        self.reader.directory_id = uuid4()
+        self.reader.save()
+        self.assertContains(self.owner_client.get("/team/"), "cannot take ownership")
+        response = self.owner_client.post("/team/", dict(action="transfer", workspace=self.workspace,
+                                                         membership=self.reader.pk, confirm="yes"))
+        self.assertEqual(response.status_code, 403)
+        self.reader.refresh_from_db()
+        self.assertEqual(self.reader.role, "reviewer")

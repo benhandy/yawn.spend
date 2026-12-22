@@ -90,13 +90,15 @@ def delete(request):
     member = _owner(request)
     if request.method == "GET":
         context = _context(member, store.history(member))
-        context.update(token=_issue(request, member, "delete"), recurring=True)
+        context.update(token=_issue(request, member, "delete", member.workspace.pilot.get("version", 0)), recurring=True)
         return render(request, "delete.html", context)
     if request.POST.get("confirm") != "yes":
         return show(request, member, error="Deletion was not confirmed.", status=422)
     try:
-        generation, _ = _read(request, member, "delete")
-        retention.erase(member, generation)
+        generation, version = _read(request, member, "delete")
+        if type(version) is not int:
+            raise store.Conflict
+        retention.erase(member, generation, pilot_version=version)
     except store.Conflict:
         return render(request, "changed.html", _context(member, []), status=409)
     except (DatabaseError, RuntimeError, sqlite3.Error, OSError):

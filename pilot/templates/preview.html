@@ -14,7 +14,7 @@
         <div class="actions"><a class="primary" href="/">Return to workspace <span aria-hidden="true">→</span></a></div>
       {% else %}
         {% if replacing %}
-          <p>Saving replaces revision {{ replacing.version }} ({{ replacing.data.currency }} {{ replacing.data.total }}) for these dates and removes its evidence. You cannot undo this change.</p>
+          <p>Saving replaces revision {{ replacing.version }} ({{ replacing.data.currency }} {{ replacing.data.total }}) for these dates and removes its evidence.{% if recurring %} Any follow-up saved on that bill is removed. Other checks referencing it need review.{% endif %} You cannot undo this change.</p>
         {% endif %}
         {% if recurring and others %}
           <p>After saving, choose any two periods to compare. The newest dates appear first.</p>

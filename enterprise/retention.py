@@ -53,11 +53,15 @@ def _confirm(db, business, reference):
                    (business, reference))
 
 
-def erase(member, generation):
+def erase(member, generation, *, pilot_version=None):
     reference = "Deletion receipt " + uuid4().hex
     business = member.workspace_id
     with ledger() as db:
         with transaction.atomic(durable=True):
+            if pilot_version is not None:
+                current = store._workspace(member, write=True)
+                if current.pilot.get("version", 0) != pilot_version:
+                    raise store.Conflict
             store.erase(member, generation)
             Audit.objects.create(workspace_id=business, actor_id=member.user_id, action=reference)
             with db:

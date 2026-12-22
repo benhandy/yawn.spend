@@ -65,3 +65,11 @@ class Programme(Rehearsal):
         self.assertEqual(self.act("renew", plan="manual").status_code, 422)
         self.assertEqual(self.act("close").status_code, 302)
         self.assertEqual(len(store.history(self.member)), 2)
+
+    def test_old_delete_cannot_clear_new_round(self):
+        from . import retention
+        retention.initialize()
+        token = self.client.get("/delete/").context["token"]
+        self.act("start", plan="manual")
+        self.assertEqual(self.client.post("/delete/", {"token": token, "confirm": "yes"}).status_code, 409)
+        self.assertEqual(self.page()["state"]["stage"], "running")
