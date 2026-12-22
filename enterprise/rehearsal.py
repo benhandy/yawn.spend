@@ -1,0 +1,109 @@
+"""Disposable fixture only. Launched by rehearse.sh from an empty tracked checkout."""
+import json
+import os
+from pathlib import Path
+
+from cryptography.fernet import InvalidToken
+
+from .recovery import require, snapshot, verify, vault
+
+
+def run():
+    import django
+    os.umask(0o077)
+    os.environ["DJANGO_SETTINGS_MODULE"] = "enterprise.settings"
+    django.setup()
+    from django.conf import settings
+    from django.contrib.auth.models import User
+    from django.contrib.sessions.backends.db import SessionStore
+    from django.http import Http404
+    from . import jobs, retention
+    from .fixtures import provision
+    from .models import Membership, Workspace, Invitation, Audit
+    from pilot import finance, store
+    from pilot.report import render_brief
+
+    require(Path.cwd().resolve() == settings.ROOT and
+            os.environ.get("YAWN_DISPOSABLE") == str(settings.ROOT)
+            and not Workspace.objects.exists() and not User.objects.exists(),
+            "An empty disposable rehearsal checkout is required")
+    provision()
+    a, b = Membership.objects.filter(role="owner").order_by("pk")
+    reader = Membership.objects.get(workspace=b.workspace, role="reviewer")
+    files = settings.ROOT / "examples/pilot"
+
+    def import_file(owner, index, data, ext):
+        request = jobs.enqueue(owner, index, data, ext)
+        require(jobs.work_once(), "Worker did not claim the import")
+        return jobs.accept(owner, request.pk)
+
+    for owner, name in ((a, "aster"), (b, "birch")):
+        for i, ext in enumerate(("csv", "xlsx")):
+            import_file(owner, i, (files / f"{name}.{ext}").read_bytes(), ext)
+    old = store.history(b)[0]
+    raw = (files / "birch.csv").read_text()
+    corrected = raw.replace("125.00", "126.00")
+    require(corrected != raw, "Review the correction fixture")
+    expected = import_file(b, 2, corrected.encode(), "csv")
+    require(expected.version == 2, "Correction not applied")
+
+    def brief():
+        pair = store.history(b)[::-1]
+        return render_brief(pair, finance.review(*(r.data for r in pair)))
+
+    text = brief()
+    require("241.00" in text and "-31.00" in text, "Independent EUR control failed")
+    # Deliberately snapshot with transient records present.
+    session = SessionStore()
+    session["workspace"] = a.workspace_id
+    session.save()
+    Invitation.objects.create(workspace=b.workspace, email="pilot@sample.test", token="example")
+    jobs.enqueue(a, 2, (files / "aster-third.csv").read_bytes(), "csv")
+    before = snapshot()
+    retention.erase(a, 2)
+    reader_id = reader.user_id
+    reader.delete()
+    after = snapshot()
+
+    def inspect(blocked):
+        require(not store.history(a), "Deleted history returned")
+        require(not Membership.objects.filter(user_id=reader_id).exists(), "Removed seat returned")
+        require(not any(user.has_usable_password() for user in User.objects.all()),
+                "Recovered local passwords are usable")
+        require(not jobs.recent(a), "Queued import returned")
+        require(brief() == text, "Corrected review is not byte-identical")
+        require(store.get(b, expected.pk).version == 2, "Wrong revision after recovery")
+        require(Audit.objects.filter(workspace=a.workspace, action="Billing data deleted").exists(),
+                "Deletion evidence missing")
+        try:
+            store.get(a, old.pk)
+        except Http404:
+            pass
+        else:
+            raise RuntimeError("Foreign evidence returned")
+
+    # The newer archive includes the deletion. The older requires replay.
+    for reference, needs_replay in ((before, True), (after, False)):
+        result = verify(reference, inspect)
+        require(result["deletion_replay"] == needs_replay, "Unexpected deletion gate decision")
+        print(json.dumps(result))
+        require(result["restore_seconds"] <= 4*3600 and 0 <= result["snapshot_age_seconds"] <= 900,
+                "Proposed local recovery target missed")
+    require(brief() == text and not store.history(a), "Source changed during recovery")
+    require(Invitation.objects.exists() and User.objects.filter(is_active=True).exists(),
+            "Source access changed during rehearsal")
+    # A transport error must stop before a restore is attempted.
+    archive = vault() / f"{before}.backup"
+    archive.write_bytes(archive.read_bytes()[:80])
+    try:
+        verify(before)
+    except InvalidToken:
+        print("PASS · incomplete archive rejected before PostgreSQL restore")
+    else:
+        raise RuntimeError("Incomplete archive accepted")
+    print("PASS · two isolated restores, correction preserved, deletion replayed once, "
+          "access reset and source unchanged")
+
+
+if __name__ == "__main__":
+    run()
