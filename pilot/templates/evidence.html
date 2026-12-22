@@ -3,9 +3,14 @@
   {% for p in periods %}
     {% if p.resolution %}
       <p class="note"><strong>{{ p.start }} · Owner’s source check</strong><br>
+        {% if p.resolution.groups %}
+          {% for group in p.resolution.groups %}
+            Earlier {{ p.resolution.format }} rows {{ group.numbers|join:", " }} → {{ p.format }} row {{ group.row }} · Owner reported {{ group.count }} posting{{ group.count|pluralize }}.<br>
+          {% endfor %}
+        {% else %}
         Earlier {{ p.resolution.format }} rows {{ p.resolution.first }} and {{ p.resolution.second }} matched.
         {% if p.resolution.choice == "single" %}The owner reported one posting repeated in the export.{% else %}The owner reported two separate charges combined at source.{% endif %}
-        See {{ p.format }} row {{ p.resolution.row }} below. Posting identities were not independently verified.</p>
+        See {{ p.format }} row {{ p.resolution.row }} below. {% endif %}Posting identities were not independently verified.</p>
     {% endif %}
     <details>
       <summary>

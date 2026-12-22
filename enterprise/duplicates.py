@@ -16,6 +16,9 @@ MISMATCH = ("The export differs from the source decision or other charges change
 class Repeated(finance.Hold):
     def __init__(self, case):
         self.case = case
+        if "groups" in case:
+            super().__init__("Duplicate charges. Check each group against the original ledger before continuing.")
+            return
         super().__init__(f"Duplicate charge. Rows {case['first']} and {case['second']} match. "
                          "The export cannot tell us whether both were billed.")
 
@@ -42,8 +45,10 @@ def inspect(raw, extension):
         groups[key].append(number)
         normalized.append(key)
     repeats = [key for key in groups if len(groups[key]) > 1]
-    if len(repeats) != 1 or len(groups[repeats[0]]) != 2:
+    if not repeats:
         return None
+    if len(repeats) != 1 or len(groups[repeats[0]]) != 2:
+        return grouped_case(groups, repeats, control, extension)
     key = repeats[0]
     day, name, amount, currency = key
     if not amount:
@@ -63,10 +68,66 @@ def inspect(raw, extension):
                     amount=finance._amount(display(amount)), options=options, format=extension.upper())
 
 
+def grouped_case(groups, repeats, control, extension):
+    # Validate every row, including those the first duplicate stopped the parser
+    # from reaching. Neither this shape check nor its sum can become a preview.
+    if len(repeats) > 8 or not control:
+        return None
+    finance._summary([(day, name, display(value), unit) for day, name, value, unit in groups])
+    lower = sum(key[2] for key in groups)
+    upper = sum(key[2] * len(numbers) for key, numbers in groups.items())
+    if control[1] != repeats[0][3] or not lower <= control[0] <= upper:
+        return None
+    items = []
+    for key in repeats:
+        day, name, value, _ = key
+        numbers = groups[key]
+        if not value or len(numbers) > 9:
+            return None
+        items.append(dict(day=day, provider=name, amount=finance._amount(display(value)),
+                          numbers=numbers, counts=list(range(1, len(numbers) + 1))))
+    other = [key for key in groups if len(groups[key]) == 1]
+    return dict(groups=items, control=control[0], currency=control[1],
+                format=extension.upper(), unchanged=fingerprint(other))
+
+
+def encode(case, selections):
+    """Legacy pair labels or one digit per group in held-source order."""
+    if isinstance(selections, str):
+        selections = [selections]
+    if "groups" not in case:
+        if len(selections) == 1 and selections[0] in CHOICES:
+            return selections[0]
+    elif len(selections) == len(case["groups"]) and all(
+            count in [str(n) for n in group["counts"]]
+            for group, count in zip(case["groups"], selections)):
+        return "".join(selections)
+    raise finance.Hold("Choose the confirmed posting count for every group or leave the check open.")
+
+
+def verify_groups(data, case, choice, rows):
+    encode(case, list(choice))
+    if data["currency"] != case["currency"] or money(data["total"], aggregate=True) != case["control"]:
+        raise finance.Hold(MISMATCH)
+    remaining = dict(zip(rows, data["rows"]))
+    citations = []
+    for group, count in zip(case["groups"], choice):
+        target = (group["day"], group["provider"], money(group["amount"]) * int(count), case["currency"])
+        row = remaining.pop(target, None)
+        if not row:
+            raise finance.Hold(MISMATCH)
+        citations.append(dict(numbers=group["numbers"], count=int(count), row=row["number"]))
+    if fingerprint(list(remaining)) != case["unchanged"]:
+        raise finance.Hold(MISMATCH)
+    data["resolution"] = dict(choice="groups", groups=citations, format=case["format"])
+
+
 def verify(data, case, choice):
     if not data["checked"]:
         raise finance.Hold(NO_CONTROL)
     rows = [(r["date"], r["provider"], money(r["amount"]), data["currency"]) for r in data["rows"]]
+    if "groups" in case:
+        return verify_groups(data, case, choice, rows)
     if fingerprint(rows) != case["options"].get(choice):
         raise finance.Hold(MISMATCH)
     target = (case["day"], case["provider"], money(case["amount"]) * (1 if choice == "single" else 2),

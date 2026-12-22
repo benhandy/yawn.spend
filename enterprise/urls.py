@@ -2,9 +2,9 @@ from django.conf import settings
 from django.urls import path
 from pilot.urls import shared, asset
 from .accounts import urlpatterns as identity
-from . import access_review, crosscheck, intake, reviews
+from . import duration, governance, access_review, crosscheck, intake, reviews
 
-urlpatterns = identity + shared + [
+urlpatterns = identity + governance.urlpatterns + shared + [
     path("", reviews.workspace),
     path("access/", access_review.review),
     path("access/export/", access_review.export),
@@ -14,6 +14,7 @@ urlpatterns = identity + shared + [
     path("brief/", reviews.brief),
     path("preview/", intake.preview),
     path("imports/<uuid:pk>/", intake.status),
+    path("imports/<uuid:pk>/duration/", duration.worksheet),
     path("imports/<uuid:pk>/cancel/", intake.cancel),
     path("save/", intake.save),
     path("delete/", reviews.delete),

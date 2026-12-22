@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}Unequal periods{% endblock %}
+{% block content %}
+<div class="spread">
+  <div>
+    <p class="label">{{ business }} · Temporary worksheet</p>
+    {% if result %}
+      <h1>Daily spend was {{ result.direction }}.</h1>
+      <p class="lead">The full bills differ by {{ periods.0.currency }} {{ result.change }} (later minus earlier). They cover different numbers of days.</p>
+      <p>The daily figure divides all recorded charges by the calendar days covered. Weekends, one-off fees and changes in workload can affect this rate. It cannot establish savings or explain the cause.</p>
+    {% else %}
+      <h1>Different lengths.</h1>
+      <p class="lead">Inspect each full bill and its average per calendar day. A short window can miss infrequent charges.</p>
+      <form method="post">
+        {% csrf_token %}
+        <label class="check"><input type="checkbox" name="scope" value="yes" required>
+          <span>I checked the dates, currency units, accounts, filters, aliases and terms. Both exports cover all charges for their stated dates.</span>
+        </label>
+        <div class="actions"><button class="primary">Inspect daily rates →</button></div>
+      </form>
+    {% endif %}
+    <p class="note">The new export stays held and expires after 15 minutes. It cannot enter history or a comparison brief. No dates were added or trimmed.</p>
+    <a href="/">Return to saved reviews</a>
+  </div>
+  <div class="sheet">
+    {% for m in measures %}
+      <p class="label">{% if m.data == saved.data %}Latest saved · Rev {{ saved.version }}{% else %}Held export{% endif %}</p>
+      <h2>{{ m.data.currency }} {{ m.data.total }}</h2>
+      <p>{{ m.data.start }} to {{ m.data.end }} · {{ m.days }} day{{ m.days|pluralize }}</p>
+      {% if result %}<p><strong>{{ m.data.currency }} {{ m.rate }} per day</strong></p>{% endif %}
+      {% include "status.html" with p=m.data %}
+    {% endfor %}
+    {% if result %}<p class="note">≈ marks rounding to six decimal places. Direction uses exact ratios.</p>{% endif %}
+  </div>
+</div>
+{% include "evidence.html" %}
+{% endblock %}

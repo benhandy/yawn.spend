@@ -51,6 +51,10 @@ def main():
             if case:
                 print(json.dumps({"repeat": case}))
                 return
+            print(json.dumps({"hold": "Duplicate charge. Check every posting against the ledger. "
+                              "For larger groups use the original export with a matching printed Total. "
+                              "Keep the hold if any reference is missing."}))
+            return
         print(json.dumps({"hold": str(error)}))
 
 
