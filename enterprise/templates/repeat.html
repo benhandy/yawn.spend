@@ -6,18 +6,13 @@
     <p class="label">{{ business }} · Import held</p>
     <h1>{% if case.groups %}How many charges?{% else %}One charge or two?{% endif %}</h1>
     <p class="lead" role="alert">{{ job.message }}</p>
-    <p>Compare the posting references in the original ledger. Matching dates and amounts alone cannot settle this.</p>
-    {% if case.groups %}
-    <p>Count distinct posting references in each group. Three identical lines might represent one, two or three charges.</p>
-    <p>Request a new export with one line per group for its confirmed amount. If any count is uncertain, leave the whole bill unresolved.</p>
-    {% else %}
-    <p><strong>One posting repeated?</strong> Request a corrected export that lists it once.</p>
-    <p><strong>Two separate charges?</strong> Request a fresh export with both charges combined into one daily amount for this provider.</p>
-    {% endif %}
+    <p>Saved periods are unchanged. Matching amounts cannot tell you how many charges were billed.</p>
+    {% include "request.html" %}
     <div class="actions"><a href="/">Leave unresolved →</a></div>
-    <p class="note">No records to check? Keep the hold. Saved periods are unchanged. Reopen this check from Recent imports within 15 minutes of the original upload.</p>
+    <p class="note">Waiting for records? Reopen this check from Recent imports before {{ expires|date:"d M, H:i:s" }} UTC. After that, upload the original file again, then check the replacement here.</p>
   </div>
   <div class="sheet">
+    <p class="label">When the source replies</p>
     {% if case.groups %}
     <p class="label">{{ case.format }} · {{ case.currency }}</p>
     <h2>{{ case.groups|length }} group{{ case.groups|length|pluralize }} to check</h2>

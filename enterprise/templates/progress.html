@@ -44,7 +44,11 @@
     {% endif %}
   </div>
   <div class="sheet">
-    <h2>Next steps</h2>
+    {% if source_request %}
+      {% include "request.html" %}
+    {% else %}
+      <h2>Next steps</h2>
+    {% endif %}
     {% if pending %}
       <p>You can leave this page. Return from Recent imports within 15 minutes to confirm the result.</p>
       <p id="delayed" role="status" hidden>Still waiting. Check again, or ask the local operator to check the worker.</p>
