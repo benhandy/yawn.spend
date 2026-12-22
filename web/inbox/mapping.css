@@ -5,7 +5,7 @@
 .desk .lead .mapWarning { color: var(--ink); font-size: 15px; padding-left: 12px; border-left: 2px solid }
 .mapDeck, .mapMath { font-variant-numeric: tabular-nums }
 .paperTitle { display:flex; justify-content:space-between; gap:10px; font-size:15px; padding:15px 0 }
-#paper { max-height: min(49svh,495px); overflow-y: auto; scrollbar-width: thin; border-block: 1px solid var(--line); background: #ffffff45 }
+#mapSource { max-height: min(49svh,495px); overflow-y: auto; scrollbar-width: thin; border-block: 1px solid var(--line); background: #ffffff45 }
 .mapDeck .piece, .mapMath button {
   width:100%; text-align:left; padding: 10px 8px; border: 0; border-bottom: 1px solid var(--line);
   display:grid; grid-template-columns: minmax(0,1fr) minmax(0,1.3fr) minmax(0,.9fr); gap: 4px 10px;
@@ -29,7 +29,7 @@
   .desk:has(.mapDeck) .lead p { margin: 9px 0; font-size:16px }
   .mapDeck .piece { grid-template-columns: 1.45fr 1fr; padding:8px 10px }
   .mapDeck .coord { grid-column:1/-1 }
-  #paper { max-height:37svh }
+  #mapSource { max-height:37svh }
 }
 @media(forced-colors:active){ [data-ink] { border:3px solid Highlight!important } }
 @media print { .mapDeck,.mapActions,.desk:has(.mapDeck) .lead { display:none } }

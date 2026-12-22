@@ -103,7 +103,7 @@ export function renderMap(page,v,active) {
   const dispute = m.disputed ? '<p class="mapWarning">Dispute reported. Confirm its scope before paying.</p>' : "";
   const html = `<div id="fileDeck" class="mapDeck">
     <div class="paperTitle"><strong>Source excerpts</strong><span>${invoice?esc(invoice):"File 1"}</span></div>
-    <div id="paper" role="group" aria-label="Original evidence">${excerpts(m)}</div>
+    <div id="mapSource" role="group" aria-label="Original evidence">${excerpts(m)}</div>
     <div id="meaning" aria-live="polite"></div>
     <div id="fileAlert" role="alert" tabindex="-1"></div>
     <details><summary>What did you leave out?</summary>
@@ -137,7 +137,7 @@ export function bindMap(m,step,back,replace) {
     for (const node of document.querySelectorAll("[data-row],[data-link]"))
       node.toggleAttribute("data-ink", Number(node.dataset.row??node.dataset.link)===i);
     $("meaning").textContent = effect(m,i);
-    const paper = $("paper");
+    const paper = $("mapSource");
     paper.scrollTop += el.getBoundingClientRect().top-paper.getBoundingClientRect().top-(paper.clientHeight-el.offsetHeight)/2;
     if (focus) {
       el.focus({preventScroll:true});

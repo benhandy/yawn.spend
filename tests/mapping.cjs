@@ -27,7 +27,7 @@ const file = name => "examples/mapping/" + name;
         await page.setInputFiles("#file",file(name));
         await wait("#beginMap");
         assert.doesNotMatch(await page.content(),/AI-440/);
-        await act("#beginMap","#paper");
+        await act("#beginMap","#mapSource");
       }
       await open("april.xlsx");
       assert.match(await main(),/Dispute reported/);
@@ -54,7 +54,7 @@ const file = name => "examples/mapping/" + name;
       await act("#changeMap","#whole");
       await page.setInputFiles("#newMap",file("extra.xlsx"));
       await wait("#beginMap");
-      await act("#beginMap","#paper");
+      await act("#beginMap","#mapSource");
       assert.match(await main(),/Keep this on hold/);
       assert.doesNotMatch(await main(),/Open analysis/);
       await act("#cancelBatch","#change");
