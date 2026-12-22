@@ -22,7 +22,7 @@ RESERVED = re.compile(
 # can replace the uploader's confirmation of line roles and units.
 COMPACT = re.compile(
     r'(?:grand|invoice|charges?|period|daily|net|gross|overall|services?|currency|costs?)totals?|'
-    r'total(?:charges?|costs?|amount|spend|due|payments?|credits?|tax)|allproviders|'
+    r'total(?:charges?|costs?|amount|spend|due|payments?|credits?|tax)|all(?:providers|vendors)|'
     r'(?:applied|prior|previous|invoice)(?:payment|credit)|payment(?:applied|received)|'
     r'credit(?:memo|note|applied)|(?:opening|closing|prior|previous)balance|amount(?:paid|due)',
     re.I)
@@ -183,7 +183,7 @@ def _step(lead, currency):
     if same_direction:
         pair = max(same_direction, key=lambda r: abs(_delta(r)))
         return (f"Check {name} usage and rates on {pair['date']} against {pair['earlier']}. "
-                f"Those dates account for {currency} {_signed(pair['delta'])} of the difference.")
+                f"The change for {name} on those dates was {currency} {_signed(pair['delta'])}.")
     return f'Compare {name} usage and contract rates for these periods to investigate the difference.'
 
 

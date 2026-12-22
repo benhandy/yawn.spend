@@ -42,9 +42,13 @@ async function visit(browser, width, slug, role = 'owner') {
   await page.goto(url);
   assert.match(page.url(), /login/);
   const name = slug + '-' + role;
-  await page.getByLabel('Username').fill(name);
-  await page.getByLabel('Password').fill(credentials[name]);
-  await page.getByLabel('Password').press('Enter');
+  try {
+    await page.getByLabel('Username').fill(name);
+    await page.getByLabel('Password').fill(credentials[name]);
+    await page.getByLabel('Password').press('Enter');
+  } catch {
+    throw new Error('Could not complete the sign-in form');
+  }
   await page.waitForURL(url);
   await page.getByText(slug === 'aster' ? /Aster Studio/ : /Birch Works/).first().waitFor();
   return page;

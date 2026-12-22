@@ -90,7 +90,7 @@ class Intake(unittest.TestCase):
             self.assertNotIn('private', str(caught.exception))
 
     def test_dated_summary_or_payment_is_never_a_second_charge(self):
-        for label in ('GrandTotal', 'InvoiceTotal', 'All providers', 'PaymentApplied',
+        for label in ('GrandTotal', 'InvoiceTotal', 'All providers', 'All vendors', 'PaymentApplied',
                       'CreditMemo', 'Remittance', 'Taxes', 'VAT', 'GST', 'Total_charges'):
             with self.subTest(label=label), self.assertRaisesRegex(Hold, 'summary'):
                 csv_period(FIRST + FIRST.replace('Quartz', label))

@@ -137,6 +137,11 @@ class Workflow(TestCase):
         self.assertContains(self.client.get("/brief/"), "523.00")
         self.assertEqual(Revision.objects.get().version, 2)
 
+    def test_oversized_request_returns_to_workspace(self):
+        response = self.client.post("/preview/", b"x" * 1_600_000, content_type="text/plain")
+        self.assertContains(response, "Return to workspace", status_code=413)
+        self.assertFalse(Revision.objects.exists())
+
     def test_required_form_checks(self):
         client = Client(enforce_csrf_checks=True)
         client.force_login(self.owner.user)

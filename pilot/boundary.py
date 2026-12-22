@@ -2,6 +2,7 @@
 
 from django.conf import settings
 from django.http import HttpResponse
+from django.shortcuts import render
 from django.utils.cache import add_never_cache_headers
 
 
@@ -14,7 +15,7 @@ def local(get_response):
         if request.META.get("REMOTE_ADDR") != "127.0.0.1" or size < 0:
             response = HttpResponse(status=400)
         elif size > settings.DATA_UPLOAD_MAX_MEMORY_SIZE:
-            response = HttpResponse("Use a file no larger than 1 MB.", status=413)
+            response = render(request, "too_large.html", status=413)
         else:
             response = get_response(request)
         add_never_cache_headers(response)
