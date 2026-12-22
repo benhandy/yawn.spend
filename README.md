@@ -18,6 +18,8 @@ python3 dashboard.py --demo
 
 **Start with a section you recognize.** Upload a [fictional two-section invoice](examples/mapping/harbor-progressive.csv). Confirm one section, continue to the other, then reopen your first answer to see what stays confirmed. [Try progressive review](docs/mapping.md#start-with-one-section).
 
+**Add the missing payment evidence.** Start with [the fictional Harbor invoice](examples/mapping/harbor-recovery.csv). Review its tax row, then attach [the remittance](examples/mapping/harbor-allocation.csv) to find the receipt that names this invoice. [Follow the source and try removing the attachment](docs/mapping.md#resolve-an-entry-and-add-remittance).
+
 Open [Home](http://127.0.0.1:8765/home) and choose **Start an analysis**. [Workspace](http://127.0.0.1:8765/workspace) opens empty. Enter one total or try the [sample charge CSV](web/inbox/charges.csv). Choose **Compare with a budget** and enter `250`. You should see **$2.25 under budget**. Select the number to [check the arithmetic](docs/workspace.md#check-the-sample-bill). The local Python server checks your input. Use de-identified data. [Formats, limits, retention and recovery](docs/workspace.md).
 
 **An unfamiliar bill?** [Trace a disputed statement to the original lines](docs/intelligent-review.md). Try a fictional receipt, decline the link or change an answer before using the result.

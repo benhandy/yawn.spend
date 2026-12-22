@@ -53,6 +53,16 @@ Try [the same sections with receipts](../examples/mapping/harbor-receipts.csv). 
 [Progressive review](../evidence/progressive.py) offers reusable questions for bounded service tables, cost headings and certain printed controls. Each choice attaches to the original file and a source range. When a section changes, the cost selection that depends on it reopens. Full settlement still requires coverage of every material entry, compatible invoice scope and units, and the existing balance and receipt checks. Competing amount columns and ambiguous payment relationships may still require clarification. Source excerpts and decisions stay in the local browser session.
 
 
+## Resolve an entry and add remittance
+
+Open [the fictional Harbor bill](../examples/mapping/harbor-recovery.csv) in Workspace. Confirm both service sections and their **Line amount** headings. The next question focuses **Tax on this invoice**, with its $5 printed value and the source locations. Confirm **Tax on this invoice**. The two sections total $100. The tax brings new charges to $105.
+
+Choose **Add remittance** and attach [the posted register](../examples/mapping/harbor-allocation.csv). Both receipts say $30. R-10 names FJ-81. R-11 names FJ-80, the invoice under review. Confirm the source match to reconcile $75 due. The remittance corroborates the printed $30 deduction and the calculation counts it once. This local arithmetic check leaves funds clearance and payment approval to your separate records and controls.
+
+Use **Remove remittance** to put the balance back on hold and keep your invoice answers. Try [the pending register](../examples/mapping/harbor-allocation-pending.csv) to see why a status or an amount can keep the result unresolved. You can replace the register or ask the issuer for a current allocation statement.
+
+The recovery questions cover a bounded set of expressly labelled tax, credit, subtotal and opening-balance rows. The row must have one readable value and a supported interpretation. An ambiguous role, unsupported control layout or incomplete scope still needs clarification. A detached remittance must use one UTF-8 CSV or TSV table of up to 200 payment rows and 128 kB. Include receipt and invoice references, currency, and a column explicitly labelled as an applied or allocated amount. A gross receipt amount and an allocation status alone leave the invoice held. Ambiguous numbers, duplicate or split receipt IDs, and multiple allocations for the printed payment need a clearer register. Source content and attachment decisions stay in the current local session.
+
 ## What is checked
 
 The normal reader and existing questions take priority. In the local Workspace, the optional review covers a single small unresolved attachment with recognizable service amounts and a printed control. Supported patterns include CSV and TSV records, values-only XLSX, bounded text, simple email and static HTML statements, and some structured JSON and JSONL. The viewer shows excerpts and coordinates, not a facsimile. Text positions count Unicode code points after the optional BOM. Delimited records report both logical row and starting line. JSON locations use ordinal fields and items. Worksheet locations use tab order and original cell addresses.
