@@ -1,6 +1,7 @@
 """Operator-only local snapshot and restore verification. Never restore in place."""
 import argparse
 from contextlib import contextmanager, closing
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -39,6 +40,51 @@ def vault():
     return settings.STATE.parent / "recovery"
 
 
+class Outdated(RuntimeError):
+    """Reconciliation found a different accepted revision inventory."""
+
+
+def inventory():
+    """Opaque comparison of immutable revision identity, evidence and amounts."""
+    from pilot import store
+    from .models import Membership, Workspace
+    owners = list(Membership.objects.filter(role="owner").order_by("workspace_id"))
+    require(len(owners) == Workspace.objects.count(), "Every business requires an owner")
+    digest = hashlib.sha256()
+    count = 0
+    for owner in owners:
+        for row in store.history(owner):
+            digest.update(json.dumps([row.workspace_id, row.pk, row.version, row.data],
+                                     sort_keys=True, separators=(",", ":")).encode())
+            count += 1
+    return dict(records=count, digest=digest.hexdigest())
+
+
+def receipts():
+    from .retention import ledger
+    with ledger() as db:
+        return [list(row) for row in db.execute(
+            "SELECT business, reference, confirmed FROM receipts ORDER BY business")]
+
+
+def checkpoint():
+    """Freeze a separate reconciliation record while the source is authoritative."""
+    from . import retention
+    retention.check()
+    controls = settings.STATE.parent / "recovery-control"
+    controls.mkdir(mode=0o700, exist_ok=True)
+    require(not controls.is_symlink() and not controls.stat().st_mode & 0o077,
+            "Private checkpoint directory required")
+    data = dict(lineage=retention.lineage(), inventory=inventory(), receipts=receipts(),
+                captured=time())
+    cipher = Fernet((settings.STATE / "recovery.key").read_bytes())
+    with NamedTemporaryFile(dir=controls, delete=False) as out:
+        out.write(cipher.encrypt(json.dumps(data).encode()))
+        out.flush()
+        os.fsync(out.fileno())
+    os.replace(out.name, controls / "current")
+
+
 def snapshot():
     """Use with writers stopped. Return a generated reference, never identifiers from input."""
     from . import retention
@@ -65,6 +111,7 @@ def snapshot():
         out.flush()
         os.fsync(out.fileno())
     os.replace(out.name, folder / f"{reference}.backup")
+    checkpoint()
     return reference
 
 
@@ -89,8 +136,10 @@ def isolated_cluster():
 @contextmanager
 def target(root):
     """Process-local switch in the standalone verifier, never in the WSGI app."""
-    from . import retention
-    with retention.ledger() as source, closing(sqlite3.connect(root / "deletions.sqlite3")) as dest:
+    # Verification must work during a source database outage.
+    ledger = (settings.STATE / "deletions.sqlite3").resolve().as_uri() + "?mode=ro"
+    with closing(sqlite3.connect(ledger, uri=True)) as source, \
+            closing(sqlite3.connect(root / "deletions.sqlite3")) as dest:
         source.backup(dest)
     original = connection.settings_dict["HOST"]
     require(not connection.in_atomic_block and str(root) != original, "Separate target required")
@@ -99,8 +148,9 @@ def target(root):
     try:
         with override_settings(STATE=root, OPS_PATH=None):
             with connection.cursor() as cursor:
-                cursor.execute("SELECT current_user, current_setting('unix_socket_directories')")
-                require(cursor.fetchone() == ("reader_writer", str(root)), "Wrong restore connection")
+                cursor.execute("SELECT current_user")
+                require(cursor.fetchone() == ("reader_writer",) and
+                        connection.connection.info.host == str(root), "Wrong restore connection")
             yield
     finally:
         connection.close()
@@ -113,7 +163,6 @@ def verify(reference, inspect=None):
     from django.contrib.sessions.models import Session
     from . import retention
     from .models import Invitation, Membership
-    from pilot import store
 
     started = monotonic()
     path = vault() / f"{UUID(str(reference))}.backup"
@@ -121,14 +170,17 @@ def verify(reference, inspect=None):
     cipher = Fernet((settings.STATE / "recovery.key").read_bytes())
     header, data = cipher.decrypt(path.read_bytes()).split(b"\n", 1)
     meta = json.loads(header)
+    control = settings.STATE.parent / "recovery-control" / "current"
+    expected = json.loads(cipher.decrypt(control.read_bytes()))
     require(meta["version"] == 1 and meta["reference"] == str(reference)
-            and meta["lineage"] == retention.lineage(), "Archive identity mismatch")
+            and meta["lineage"] == expected["lineage"], "Archive identity mismatch")
     age = time() - meta["started"]
     with isolated_cluster() as root:
         pg(root, "pg_restore", "--single-transaction", "--exit-on-error", "--no-password",
            "--dbname=spend", body=data)
         with target(root):
             require(retention.lineage() == meta["lineage"], "Restored identity mismatch")
+            require(receipts() == expected["receipts"], "Reconcile the current deletion ledger")
             # This target has no HTTP listener. No snapshot-era identity may
             # regain access. Owners remain only for tenant-scoped reconciliation.
             User.objects.update(password="!", is_active=False)
@@ -156,15 +208,16 @@ def verify(reference, inspect=None):
                 blocked = True
                 retention.check(replay=True)
             retention.check()
-            for owner in owners:
-                store.history(owner)
+            if inventory() != expected["inventory"]:
+                raise Outdated("Accepted revisions differ from checkpoint. Keep recovery offline.")
             if inspect:
                 inspect(blocked)
             User.objects.update(is_active=False)
             require(not User.objects.filter(is_active=True).exists(), "Target still active")
             elapsed = monotonic() - started
     return dict(restore_seconds=round(elapsed, 3), snapshot_age_seconds=round(age, 3),
-                deletion_replay=blocked, promoted=False)
+                deletion_replay=blocked, promoted=False,
+                matched_periods=expected["inventory"]["records"])
 
 
 def main():
@@ -175,10 +228,13 @@ def main():
     cli = argparse.ArgumentParser(description=__doc__)
     commands = cli.add_subparsers(dest="action", required=True)
     commands.add_parser("snapshot")
+    commands.add_parser("checkpoint")
     commands.add_parser("verify").add_argument("reference", type=UUID)
     args = cli.parse_args()
     if args.action == "snapshot":
         print(snapshot())
+    elif args.action == "checkpoint":
+        checkpoint()
     else:
         print(json.dumps(verify(args.reference)))
 

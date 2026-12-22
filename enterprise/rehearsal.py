@@ -5,7 +5,7 @@ from pathlib import Path
 
 from cryptography.fernet import InvalidToken
 
-from .recovery import require, snapshot, verify, vault
+from .recovery import Outdated, require, snapshot, verify, vault
 
 
 def run():
@@ -41,6 +41,7 @@ def run():
         for i, ext in enumerate(("csv", "xlsx")):
             import_file(owner, i, (files / f"{name}.{ext}").read_bytes(), ext)
     old = store.history(b)[0]
+    prior = snapshot()
     raw = (files / "birch.csv").read_text()
     corrected = raw.replace("125.00", "126.00")
     require(corrected != raw, "Review the correction fixture")
@@ -81,6 +82,13 @@ def run():
             pass
         else:
             raise RuntimeError("Foreign evidence returned")
+
+    try:
+        verify(prior)
+    except Outdated:
+        print("PASS · pre-correction dump restored but blocked by financial reconciliation")
+    else:
+        raise RuntimeError("Pre-correction archive incorrectly passed reconciliation")
 
     # The newer archive includes the deletion. The older requires replay.
     for reference, needs_replay in ((before, True), (after, False)):
