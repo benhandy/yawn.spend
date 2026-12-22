@@ -263,7 +263,6 @@ def _progressive(view, raw, request, review, disputed, uncertain_notice):
         return _bind(raw, anchors, path)
 
     if request is None:
-        view.pop('mapOffer', None)
         view['inspectOffer'] = dict(stamp=stamp([]), disputed=disputed, table=True,
                                     count=len(review.sections), held=False, progressive=True)
         if uncertain_notice and not disputed:
@@ -389,11 +388,12 @@ def offer(view, raw, request=None):
             disputed |= has_dispute(rows)
             possible=True
             region=None
+    review = None
     if pages and not plan and (not region or not regions[0]['options']):
         from .progressive import Review
-        review = Review(pages)
-        if review.questions:
-            return _progressive(view, raw, request, review, disputed, uncertain_notice)
+        candidate = Review(pages)
+        if candidate.questions:
+            review = candidate
     if request is None:
         if plan:
             view['mapOffer']=dict(stamp=_bind(raw,rows,[]),disputed=disputed,table=True,
@@ -409,7 +409,15 @@ def offer(view, raw, request=None):
             for name in ('mapOffer','inspectOffer'):
                 if name in view:
                     view[name]['checkNotice']=True
+        if review:
+            return _progressive(view, raw, None, review, disputed, uncertain_notice)
         return view
+    if review and (not possible or not isinstance(request, dict)
+                   or not isinstance(request.get('path'), list) or len(request['path']) > 12
+                   or request.get('stamp') != _bind(raw,rows,request['path'])):
+        # Previously offered bindings continue to replay against the original
+        # reader. Workspace prefers incremental review when both are offered.
+        return _progressive(view, raw, request, review, disputed, uncertain_notice)
     check(possible and type(request) is dict and request.keys() <= {'path','stamp','move'})
     path = request.get('path')
     check(type(path) is list and len(path)<=(12 if plan else 3) and request.get('stamp')==_bind(raw,rows,path))

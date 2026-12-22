@@ -288,7 +288,7 @@ export function intake(files, {page, exit, change, commit, valid, clear, replaci
     // Preserve the first Tab stop for the first answer. Keep noninteractive
     // references beside the question and put source controls after its options.
     const trace = m ? {context:"",disclosure:""} : lens(v, sources, index);
-    const offer = v.mapOffer || v.inspectOffer;
+    const offer = v.inspectOffer?.progressive ? v.inspectOffer : v.mapOffer || v.inspectOffer;
     const entry = offer ? button("beginMap", (offer.teaching || offer.progressive) ? "Review the bill →" : v.inspectOffer ? "Inspect source rows →" : offer.table ? "Choose cost column →"
       : offer.held ? "Inspect the bill →" : "Show the charges →","primary")
       : m ? quiet("beginMap","Review source & selections") : "";
