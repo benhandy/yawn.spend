@@ -50,6 +50,16 @@ _FIELD = {'accountno':'account','accountnumber':'account','invoiceref':'invoice'
           'ponumber':'reference','writtendispute':'status','disputestatus':'status',
           'paymentreceived':'paid','invoicedispute':'status','taxinvoice':'invoice'}
 
+_FINAL_STATUS_HEADINGS = {'invoicestatus', 'documentstatus', 'billingstatus'}
+_FINAL_STATUS_VALUES = {'final', 'issued', 'final invoice', 'invoice issued'}
+
+
+def invoice_status(label, value):
+    """Recognize a narrowly labelled finality field separately from disputes."""
+    if grid._NAME(label) not in _FINAL_STATUS_HEADINGS:
+        return None
+    return 'final' if ' '.join(value.casefold().split()) in _FINAL_STATUS_VALUES else 'unknown'
+
 
 def field(text):
     if text.lower() in ('account no.', 'account #'):
@@ -264,7 +274,7 @@ class Statement:
         if not flag and c.text.casefold().strip(' .') in ('thank you','thank you for your business'):
             return self.emit(c,'context',label)
         if flag:
-            require(c.text.casefold() not in ('unknown','not disclosed'),_STOP)
+            require(' '.join(c.text.casefold().split()).rstrip('.') not in {'unknown', 'not disclosed'},_STOP)
         role=grid._status(c.text,True) if flag else notice(c.text)
         if role=='unknown':
             self.status.append(c)
@@ -354,6 +364,11 @@ class Statement:
         label=first.text
         names={j:c.text for j,c in row.items()}
         role=self.field(label)
+        if len(rest) == 1 and invoice_status(label, rest[0].text) == 'final':
+            require(not self.active and not self.expect and not self.service_title,
+                    f'{first.source}. Place the invoice status outside the itemized charges.')
+            self.mark(first, 'header')
+            return self.emit(rest[0], 'context', 'Invoice status')
         if len(rest)==1 and not role:
             issue = remittance.invoice_posting_issue(label, rest[0].text)
             require(not issue, f'{rest[0].source}. {issue}')

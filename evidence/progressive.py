@@ -25,6 +25,10 @@ _STATUS = {
     'prior dispute settled in full': 'context', 'invoice disputed': 'dispute',
     'open dispute': 'dispute',
 }
+_WORKSHEET_TITLE = re.compile(
+    r'(?:billing|invoice|service|usage|charge|cost|line|work) (?:detail|details|summary|items|lines|charges)|'
+    r'(?:payment|receipt|remittance|allocation) (?:advice|detail|details|register|records|allocations)|'
+    r'allocations|remittances?', re.I)
 
 
 def _first(row):
@@ -388,6 +392,24 @@ class Statement(teach.Statement):
 
     def consume(self, row):
         first = _first(row)
+        if self.workbook_scope:
+            if first.source in self.workbook_scope.registers:
+                self.finish_section()
+                for cell in row.values():
+                    self.emit(cell, 'context', 'Remittance headings')
+                return
+            if receipt := self.workbook_scope.register_rows.get(first.source):
+                for role, fact in receipt.items():
+                    cell = fact.cell
+                    if role == 'currency':
+                        self.identity('currency', cell, fact.label, True)
+                    elif role != 'amount':
+                        self.emit(cell, 'context', fact.label)
+                reference = receipt['invoice'].value
+                identifier = receipt['receipt'].value
+                return self.emit(receipt['amount'].cell, 'receipt', f'Invoice {reference} · Receipt {identifier}', reference)
+            if re.fullmatch(r'Sheet [1-9][0-9]*', first.source) and _WORKSHEET_TITLE.fullmatch(first.text):
+                return self.mark(first, 'section')
         if choice := self.recovered.get(first.source):
             require(len(row) == 2 and not self.service_title and self.register is None, teach._STOP)
             value = list(row.values())[1]
