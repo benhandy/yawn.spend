@@ -8,17 +8,22 @@ from django.db import models
 class Workspace(models.Model):
     name = models.CharField(max_length=64)
     generation = models.PositiveBigIntegerField(default=0)
+    review_days = models.PositiveSmallIntegerField(default=0)
+    review_due = models.DateField(null=True)
+    pilot = models.JSONField(default=dict)
 
 
 class Membership(models.Model):
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
     workspace = models.ForeignKey(Workspace, on_delete=models.CASCADE)
     role = models.CharField(max_length=8, choices=[("owner", "Owner"), ("reviewer", "Reviewer")])
-
+    can_export = models.BooleanField(default=True)
+    directory_id = models.UUIDField(null=True)
 
     class Meta:
         constraints = [
             models.UniqueConstraint(fields=["workspace", "user"], name="one_seat"),
+            models.UniqueConstraint(fields=["workspace", "directory_id"], name="one_directory_id"),
             models.UniqueConstraint(fields=["workspace"], condition=models.Q(role="owner"), name="one_owner"),
         ]
 
@@ -29,6 +34,7 @@ class Revision(models.Model):
     end = models.DateField()
     version = models.PositiveBigIntegerField()
     data = models.JSONField()
+    followup = models.JSONField(default=dict)
 
     class Meta:
         constraints = [

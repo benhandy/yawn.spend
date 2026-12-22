@@ -32,6 +32,7 @@
       <h1>{% if job.state == 'held' %}Check the source.{% elif job.state == 'canceled' %}Import canceled.{% else %}Import stopped.{% endif %}</h1>
       <p class="lead" role="alert">{{ job.message }}</p>
       <p>Saved periods are unchanged.</p>
+      {% if job.source_choice == "duration" %}<p><a href="/imports/{{ job.pk }}/duration/">Inspect full bills and daily rates →</a></p>{% endif %}
       {% if retry %}
         <a href="/imports/{{ job.source_job }}/" class="primary">Return to source check</a>
       {% elif job.source_job %}

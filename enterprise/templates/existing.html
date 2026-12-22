@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}Existing follow-up{% endblock %}
+{% block content %}
+<p class="label">{{ business }} · {{ anchor.data.start }} · Rev {{ anchor.version }}</p>
+<h1>This bill has a follow-up.</h1>
+<p class="lead">The investigation starts with {{ original.data.start }} (Rev {{ original.version }}). Your selected comparison starts with {{ first.data.start }}. The two comparisons are separate.</p>
+<div class="actions">
+  <a class="primary" href="/investigate/{{ original.pk }}/{{ anchor.pk }}/">Open {{ original.data.start }} → {{ anchor.data.start }}</a>
+  <a href="/?earlier={{ first.pk }}&amp;later={{ anchor.pk }}">Keep my comparison</a>
+</div>
+{% endblock %}

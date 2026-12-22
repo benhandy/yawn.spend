@@ -105,6 +105,8 @@ const { chromium } = require("playwright"),
     await p.keyboard.press("Escape");
     await click("Roll back");
     await click("View evidence");
+    assert.equal(await p.locator("#rollback:disabled").count(), 0);
+    await see("Simulation rolled back");
     await see("10,000 / 10,000");
     await view("evidence");
     await p.click("#close");

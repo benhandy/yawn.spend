@@ -9,7 +9,7 @@
       <form method="post" class="sheet">
         {% csrf_token %}
         <input type="hidden" name="token" value="{{ invitation.token }}">
-        <p>Invitation · Read-only access to saved evidence and briefs</p>
+        <p>Invitation · Read-only evidence access. The owner controls brief downloads.</p>
         <button name="action" value="join">Join {{ invitation.workspace.name }} · Workspace {{ invitation.workspace_id }} →</button>
       </form>
     {% endfor %}
@@ -24,6 +24,7 @@
       {% if not invitations %}<p class="lead">Start with a business name. You’ll preview your first export before saving any figures.</p>{% endif %}
     {% endfor %}
     <div class="actions">
+      <a href="/closure/">Close account</a>
       <a href="/password/">Change password and sign out other sessions</a>
       <form method="post" action="/logout/">{% csrf_token %}<button>Sign out</button></form>
     </div>

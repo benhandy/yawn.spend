@@ -175,14 +175,17 @@ export async function detail(v, r, el, selected) {
       );
   // Pause and rollback consume the same version. Keep both locked through
   // the state refresh so a second click cannot submit the stale version.
-  const actions = el.querySelectorAll("#pause, #rollback");
-  for (const button of actions) {
+  // A delayed update also closes any dialog tied to this receipt. Do not
+  // open one or export stale details before the refreshed state arrives.
+  const actions = el.querySelectorAll("#pause, #rollback, #preview, #history, #evidence, #exportRule");
+  for (const button of el.querySelectorAll("#pause, #rollback")) {
     button.onclick = async () => {
-      for (const action of actions) action.disabled = true;
+      const enabled = Array.from(actions).filter(action => !action.disabled);
+      for (const action of enabled) action.disabled = true;
       try {
         await update(button.id, { version: s.version });
       } finally {
-        for (const action of actions) action.disabled = false;
+        for (const action of enabled) action.disabled = false;
       }
     };
   }

@@ -33,9 +33,12 @@ def main():
         if fixtures.User.objects.exists():
             raise SystemExit("Expected a fresh cluster.")
         mode = sys.argv[1] if len(sys.argv) > 1 else "cycles"
-        if mode not in ("cycles", "duplicates"):
+        if mode not in ("cycles", "duplicates", "returning"):
             raise SystemExit("Unknown panel")
-        panel = json.loads((root / f"evaluation/{mode}/panel.json").read_text())
+        if mode == "returning":
+            panel = [{"id": "summit", "name": "Summit Studio"}, {"id": "forest", "name": "Forest Design"}]
+        else:
+            panel = json.loads((root / f"evaluation/{mode}/panel.json").read_text())
         if mode == "duplicates":
             panel = [{"id": b["id"], "name": b["id"].title() + " Studio"} for b in panel["cases"]]
         fixtures.provision([(b["id"], b["name"]) for b in panel])

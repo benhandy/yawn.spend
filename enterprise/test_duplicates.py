@@ -120,3 +120,36 @@ class Correction(Rehearsal):
                              .replace(b"44.50", b"20.000000000002"), "csv")
         duplicates.verify(data, held.exception.case, "separate")
         self.assertEqual(data["total"], "20.000000000002")
+
+
+class LateEvidence(Rehearsal):
+    def test_separate_counterfactual_after_the_hold_expires(self):
+        """Independent condition. A fictional ledger now confirms one Lark posting.
+
+        Phase 5 withholds this evidence. This exercise does not change that score.
+        """
+        folder = settings.ROOT / "evaluation/cycles"
+        owner = self.owner("Separate case with new evidence")
+        first = finance.parse((folder / "opal-1.csv").read_bytes(), "csv")
+        store.save(owner, 0, first)
+        held = (folder / "opal-hold.csv").read_bytes()
+        original = jobs.enqueue(owner, 1, held, "csv")
+        jobs.work_once()
+        self.assertEqual(jobs.lookup(owner, original.pk).state, "held")
+        with transaction.atomic():
+            store._workspace(owner, write=True)
+            original.created = timezone.now() - timedelta(days=1)
+            original.save(update_fields=["created"])
+        corrected = (folder / "opal-2.csv").read_bytes()
+        with self.assertRaises(store.Conflict):
+            jobs.enqueue(owner, 1, corrected, "csv", repair=(original.pk, "single"))
+        # A new source check must still compare the original disputed file.
+        fresh = jobs.enqueue(owner, 1, held, "csv")
+        jobs.work_once()
+        pending = jobs.enqueue(owner, 1, corrected, "csv", repair=(fresh.pk, "single"))
+        jobs.work_once()
+        second = jobs.accept(owner, pending.pk)
+        self.assertEqual(second.data["total"], "227.50")
+        self.assertEqual(second.data["resolution"], dict(choice="single", first=13, second=14,
+                                                          format="CSV", row=13))
+        self.assertEqual(finance.review(first, second.data)["change"], "-12.50")

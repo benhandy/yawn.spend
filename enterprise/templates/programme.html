@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% block title %}Local pilot{% endblock %}
+{% block content %}
+<div class="spread">
+  <div>
+    <p class="label">{{ business }} · Owner · Local simulation</p>
+    <h1>{{ title }}.</h1>
+    {% if state.stage == "new" %}
+      <p class="lead">Rehearse two billing reviews with a colleague. Check the first bill, return with the next one and agree on a question for IT.</p>
+      <p>The first round can use existing saved bills. Later rounds require two new periods. No real offers, payments or invitations are sent.</p>
+    {% elif state.stage == "closed" %}
+      <p class="lead">This simulation ended. Check permissions, take the records you need and review deletion separately.</p>
+      <a href="/access/">Review access and exit →</a>
+    {% else %}
+      <p class="lead">Round {{ state.round }} · {{ plan }}</p>
+      <p>Each saved period counts once. Corrections replace an existing period. Only the latest two current bills enter the review.</p>
+      {% if state.after %}<p>Both bills must start after {{ state.after }}.</p>{% endif %}
+    {% endif %}
+    <p class="label">{{ count }} saved period{{ count|pluralize }} · {{ readers }} active reviewer{{ readers|pluralize }}</p>
+    {% for row in current %}<p><a href="/period/{{ row.pk }}/">{{ row.data.start }} · Rev {{ row.version }} · {{ row.data.currency }} {{ row.data.total }}</a></p>{% endfor %}
+    <div class="actions"><a href="/">Open workspace</a><a href="/team/">Manage reviewers</a></div>
+    <details><summary>Need help with a hold?</summary><p>Open Recent imports in the workspace. Compare the source dates, currency and printed total. Keep disputed bills held. Ask the local operator about processing delays using the time and state only. Keep files and credentials private.</p></details>
+  </div>
+  <div class="sheet">
+    {% if state.stage == "decision" and unchanged %}
+      <h2>Simulate a subtotal</h2>
+      <p>Two reviews · Fictional amount only. The amount is discarded after this request. No invoice is issued.</p>
+      <form method="post" id="draft">
+        {% csrf_token %}<input type="hidden" name="token" value="{{ token }}">
+        <label>Example fee per review in {{ current.0.data.currency }}<input name="price" required maxlength="28" inputmode="decimal"></label>
+        <div class="actions"><button name="action" value="draft">Download simulation ↓</button></div>
+      </form>
+    {% elif state.stage == "decision" %}
+      <p class="notice">The reviewed pair changed. Close this round and check current evidence before starting another.</p>
+    {% endif %}
+    {% if next_file %}
+      <h2>Fictional feed</h2>
+      <p>Summit Studio · {{ next_file.start }} to {{ next_file.end }} · USD {{ next_file.total }}</p>
+      <form method="post" action="/pilot/refresh/">
+        {% csrf_token %}<input type="hidden" name="token" value="{{ refresh }}">
+        <label class="check"><input type="checkbox" name="consent" value="yes" required>Use this local example in {{ business }}. I will review the preview before saving.</label>
+        <div class="actions"><button class="primary">Preview next example →</button></div>
+      </form>
+    {% elif state.stage == "running" and state.plan == "fixture" %}
+      <p>The feed is complete or the saved series differs from Summit. Continue with matching fictional files in the workspace.</p>
+    {% endif %}
+    <form method="post" id="programme">
+      {% csrf_token %}<input type="hidden" name="token" value="{{ token }}">
+      {% if state.stage == "running" %}
+        <h2>Review handoff</h2>
+        {% if ready %}
+          <p><a href="/check/{{ current.1.pk }}/{{ current.0.pk }}/">Cross-check the current pair →</a></p>
+          <label class="check"><input name="confirmed" type="checkbox" required value="yes">I rehearsed the evidence handoff. This records my assessment only.</label>
+          <div class="actions"><button class="primary" name="action" value="review">Review continuation</button></div>
+        {% else %}<p>Save two eligible periods to review continuation.</p>{% endif %}
+        <div class="actions"><button name="action" value="cancel" formnovalidate>Cancel simulation</button></div>
+      {% else %}
+        {% if state.stage != "decision" or unchanged %}
+          <label>Rehearsal plan<select name="plan">{% for value, label in plans.items %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select></label>
+          <p class="note">The optional read-only feed uses three local Summit bills. It works in an empty workspace or with the matching sample series. No connection or scheduled refresh.</p>
+        {% endif %}
+        <div class="actions">
+          {% if state.stage == "new" %}<button class="primary" name="action" value="start">Start rehearsal →</button>
+          {% elif state.stage == "closed" %}<button name="action" value="restart">Start another round</button>
+          {% else %}{% if unchanged %}<button class="primary" name="action" value="renew">Simulate renewal</button>{% endif %}
+          <button name="action" value="close">End rehearsal</button>{% endif %}
+        </div>
+      {% endif %}
+    </form>
+    <p class="note">Ending a simulation stops new feed requests. Existing previews expire separately. Saved bills, access and downloads remain. No commercial commitment is created.</p>
+  </div>
+</div>
+{% endblock %}

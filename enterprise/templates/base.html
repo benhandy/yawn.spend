@@ -16,7 +16,7 @@
     {% if business %}
       <nav aria-label="Workspace">
         <a href="/">Workspace</a>
-        {% if owner %}<a href="/team/">Team</a>{% endif %}
+        {% if owner %}<a href="/team/">Team</a><a href="/pilot/">Pilot</a>{% endif %}
         <a href="/choose/">Switch business</a>
         <form action="/logout/" method="post">{% csrf_token %}<button>Sign out</button></form>
       </nav>

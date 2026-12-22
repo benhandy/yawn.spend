@@ -19,7 +19,7 @@
       <p>Absence from one file cannot confirm zero activity.</p>
     {% endif %}
     <div class="actions">
-      {% if matched %}<a class="primary" href="/brief/?revisions={{ pair.0.pk }},{{ pair.1.pk }}">Download brief ↓</a>{% endif %}
+      {% if matched and export_allowed %}<a class="primary" href="/brief/?revisions={{ pair.0.pk }},{{ pair.1.pk }}">Download brief ↓</a>{% endif %}
       <a href="/?earlier={{ pair.0.pk }}&amp;later={{ pair.1.pk }}">Back to comparison</a>
     </div>
   </div>

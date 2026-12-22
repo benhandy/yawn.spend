@@ -5,7 +5,7 @@
     <div>
       <p class="label">{{ business }} · Owner</p>
       <h1>Delete workspace data?</h1>
-      <p class="lead">This permanently removes saved periods, source evidence and comparisons from this workspace. Older previews can no longer be saved.{% if recurring %} All pending imports and temporary files will be cleared.{% endif %}</p>
+      <p class="lead">This permanently removes saved periods, source evidence and comparisons from this workspace. Older previews can no longer be saved.{% if recurring %} This clears all follow-ups, pilot progress, pending imports and temporary files. Access settings and activity history remain.{% endif %}</p>
       <p>Accounts remain. Close other tabs and remove any local files or downloaded briefs separately.</p>
     </div>
     <form action="/delete/" method="post" class="sheet">

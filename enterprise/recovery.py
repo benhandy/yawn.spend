@@ -3,6 +3,7 @@ import argparse
 from contextlib import contextmanager, closing
 import hashlib
 import json
+import math
 import os
 from pathlib import Path
 import sqlite3
@@ -20,6 +21,8 @@ from django.test import override_settings
 # invitation tokens, job contents or server keys accompany the archive.
 EXCLUDED = ("django_session", "enterprise_importjob", "enterprise_invitation")
 LIMIT = 64 * 1024 * 1024
+MAX_AGE = 900
+CUSTODY = ("YAWN_ARCHIVES", "YAWN_RECOVERY_KEYS", "YAWN_CHECKPOINTS")
 
 
 def require(condition, message):
@@ -36,12 +39,45 @@ def pg(socket, *args, body=None):
     return run.stdout
 
 
+def custody():
+    """Optional local split layout. Never mix explicit locations and defaults."""
+    state = settings.STATE.resolve()
+    if not any(name in os.environ for name in CUSTODY):
+        return state.parent / "recovery", state, state.parent / "recovery-control"
+    paths = []
+    for name in CUSTODY:
+        path = Path(os.environ.get(name, ""))
+        require(path.is_absolute() and path.is_dir() and not path.is_symlink()
+                and path.stat().st_uid == os.getuid() and not path.stat().st_mode & 0o077,
+                "Configure three absolute private custody directories")
+        resolved = path.resolve()
+        for other in [state, *paths]:
+            require(not resolved.is_relative_to(other) and not other.is_relative_to(resolved),
+                    "Keep custody directories separate from each other and application state")
+        paths.append(resolved)
+    return tuple(paths)
+
+
 def vault():
-    return settings.STATE.parent / "recovery"
+    return custody()[0]
+
+
+def key_path():
+    path = custody()[1] / "recovery.key"
+    require(not path.is_symlink() and (not path.exists() or
+            (path.is_file() and not path.stat().st_mode & 0o077)), "Private recovery key required")
+    return path
 
 
 class Outdated(RuntimeError):
-    """Reconciliation found a different accepted revision inventory."""
+    """Reconciliation or freshness failed."""
+
+
+def freshness(started, captured, now):
+    if not (all(math.isfinite(t) for t in (started, captured, now))
+            and now - MAX_AGE <= started <= captured <= now):
+        raise Outdated("Archive or checkpoint outside the 15-minute window. Keep recovery offline.")
+    return now - started, now - captured
 
 
 def inventory():
@@ -53,8 +89,13 @@ def inventory():
     digest = hashlib.sha256()
     count = 0
     for owner in owners:
+        workspace = owner.workspace
+        policy = {f.name: f.value_from_object(workspace) for f in workspace._meta.concrete_fields
+                  if f.name != "generation"}
+        digest.update(json.dumps([owner.user_id, policy], sort_keys=True, default=str).encode())
         for row in store.history(owner):
-            digest.update(json.dumps([row.workspace_id, row.pk, row.version, row.data],
+            digest.update(json.dumps([row.workspace_id, row.pk, row.version, row.data,
+                                      row.followup],
                                      sort_keys=True, separators=(",", ":")).encode())
             count += 1
     return dict(records=count, digest=digest.hexdigest())
@@ -71,13 +112,13 @@ def checkpoint():
     """Freeze a separate reconciliation record while the source is authoritative."""
     from . import retention
     retention.check()
-    controls = settings.STATE.parent / "recovery-control"
+    controls = custody()[2]
     controls.mkdir(mode=0o700, exist_ok=True)
     require(not controls.is_symlink() and not controls.stat().st_mode & 0o077,
             "Private checkpoint directory required")
     data = dict(lineage=retention.lineage(), inventory=inventory(), receipts=receipts(),
                 captured=time())
-    cipher = Fernet((settings.STATE / "recovery.key").read_bytes())
+    cipher = Fernet(key_path().read_bytes())
     with NamedTemporaryFile(dir=controls, delete=False) as out:
         out.write(cipher.encrypt(json.dumps(data).encode()))
         out.flush()
@@ -92,10 +133,10 @@ def snapshot():
     folder = vault()
     folder.mkdir(mode=0o700, exist_ok=True)
     require(not folder.is_symlink() and not folder.stat().st_mode & 0o077, "Private vault required")
-    key = settings.STATE / "recovery.key"
+    key = key_path()
     if not key.exists():
-        require(not any(folder.glob("*.backup")), "Existing archive key missing")
-        with key.open("xb") as output:
+        require(not any(folder.glob("*.backup")) and not (custody()[2] / "current").exists(), "Existing archive key missing")
+        with os.fdopen(os.open(key, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "wb") as output:
             output.write(Fernet.generate_key())
     cipher = Fernet(key.read_bytes())
     reference = uuid4()
@@ -167,14 +208,16 @@ def verify(reference, inspect=None):
     started = monotonic()
     path = vault() / f"{UUID(str(reference))}.backup"
     require(path.stat().st_size <= 2 * LIMIT, "Archive too large")
-    cipher = Fernet((settings.STATE / "recovery.key").read_bytes())
+    cipher = Fernet(key_path().read_bytes())
     header, data = cipher.decrypt(path.read_bytes()).split(b"\n", 1)
     meta = json.loads(header)
-    control = settings.STATE.parent / "recovery-control" / "current"
-    expected = json.loads(cipher.decrypt(control.read_bytes()))
+    control = custody()[2] / "current"
+    require(not control.is_symlink(), "Private recovery checkpoint required")
+    sealed_control = control.read_bytes()
+    expected = json.loads(cipher.decrypt(sealed_control))
     require(meta["version"] == 1 and meta["reference"] == str(reference)
             and meta["lineage"] == expected["lineage"], "Archive identity mismatch")
-    age = time() - meta["started"]
+    age, checkpoint_age = freshness(meta["started"], expected["captured"], time())
     with isolated_cluster() as root:
         pg(root, "pg_restore", "--single-transaction", "--exit-on-error", "--no-password",
            "--dbname=spend", body=data)
@@ -210,12 +253,23 @@ def verify(reference, inspect=None):
             retention.check()
             if inventory() != expected["inventory"]:
                 raise Outdated("Accepted revisions differ from checkpoint. Keep recovery offline.")
+            freshness(meta["started"], expected["captured"], time())
             if inspect:
                 inspect(blocked)
             User.objects.update(is_active=False)
             require(not User.objects.filter(is_active=True).exists(), "Target still active")
             elapsed = monotonic() - started
-    return dict(restore_seconds=round(elapsed, 3), snapshot_age_seconds=round(age, 3),
+    uri = (settings.STATE / "deletions.sqlite3").resolve().as_uri() + "?mode=ro"
+    with closing(sqlite3.connect(uri, uri=True)) as source:
+        current = [list(row) for row in source.execute(
+            "SELECT business, reference, confirmed FROM receipts ORDER BY business")]
+        require(current == expected["receipts"] and source.execute(
+            "SELECT lineage FROM origin").fetchall() == [(expected["lineage"],)],
+            "Deletion ledger changed during verification")
+    require(control.read_bytes() == sealed_control,
+            "Checkpoint changed during verification")
+    freshness(meta["started"], expected["captured"], time())
+    return dict(checkpoint_age_seconds=round(checkpoint_age, 3), restore_seconds=round(elapsed, 3), snapshot_age_seconds=round(age, 3),
                 deletion_replay=blocked, promoted=False,
                 matched_periods=expected["inventory"]["records"])
 

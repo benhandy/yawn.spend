@@ -3,11 +3,14 @@
   <div class="spread{% if not result %} welcome{% endif %}">
     <div>
       <p class="label">{{ business }} · {% if owner %}Owner{% else %}Read-only reviewer{% endif %}</p>
+      {% if review_due %}<p class="notice"><a href="/governance/">Retention review due →</a></p>{% endif %}
       {% if result %}
         <h1>{{ result.finding }}</h1>
         <p class="lead">{{ result.next_step }}</p>
         <div class="actions">
-          {% if owner and history|length == 1 %}
+          {% if export_blocked %}
+            <span class="note">Your seat has view-only access. Brief downloads are off.</span>
+          {% elif owner and history|length == 1 %}
             <a class="primary" href="#upload">Compare periods <span aria-hidden="true">↓</span></a>
             <a href="{{ brief_url }}">Download brief</a>
           {% else %}
@@ -15,15 +18,18 @@
           {% endif %}
           <a href="#evidence">Trace the figures</a>
           {% if recurring and earlier %}<a href="/check/{{ earlier.pk }}/{{ later.pk }}/">Cross-check the brief</a>{% endif %}
+          {% if recurring and earlier %}{% if owner or later.followup %}<a href="/investigate/{{ earlier.pk }}/{{ later.pk }}/">{% if later.followup %}View follow-up{% else %}Plan follow-up{% endif %}</a>{% endif %}{% endif %}
         </div>
+        {% if investigations %}<p class="note"><a href="#followups">Follow-ups · {{ investigations|length }} ↓</a></p>{% endif %}
         {% if recurring and history|length > 1 %}{% include "compare.html" %}{% endif %}
       {% elif owner %}
         <h1>Start with one bill.</h1>
         <p class="lead">See which providers account for the most spend. Save the first period, then add a second to see what changed.</p>
-        <p class="note">Preview before saving. Reviewers can read saved evidence and download briefs. Accepted charges and row references stay until you replace or delete them.</p>
+        <p class="note">Preview before saving. Reviewers can read saved evidence{% if recurring %} and download briefs when permitted{% else %} and download briefs{% endif %}. Accepted charges and row references stay until you replace or delete them.</p>
+        {% if recurring %}<p><a href="/pilot/">Rehearse with a fictional feed →</a></p>{% endif %}
       {% else %}
         <h1>No saved periods yet.</h1>
-        <p class="lead">Ask your workspace owner to save the first export. Then return here to review charges and download a brief.</p>
+        <p class="lead">Ask your workspace owner to save the first export. Then return here to review charges{% if not export_blocked %} and download a brief{% endif %}.</p>
       {% endif %}
     </div>
     {% if result %}
@@ -47,6 +53,7 @@
     <div class="spread records">
       <div>
         {% include "evidence.html" %}
+        {% if investigations %}{% include "investigations.html" %}{% endif %}
         <section id="history">
           <h2>Saved periods</h2>
           {% for item in history %}

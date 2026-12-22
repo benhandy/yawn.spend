@@ -3,7 +3,7 @@
 {% block content %}
 <p class="label">{{ business }} · Workspace {{ workspace.pk }}</p>
 <h1>Team and access</h1>
-<p><a href="/access/">Review access and download activity →</a></p>
+<div class="actions"><a href="/governance/">Exports and retention</a><a href="/access/">Review access and download activity →</a></div>
 <div class="spread">
   <div>
     <h2>{{ user.username }}</h2>
@@ -17,6 +17,9 @@
           <input type="hidden" name="membership" value="{{ member.pk }}">
           <button name="action" value="remove">Remove access</button>
         </form>
+        {% if member.directory_id %}
+          <p>Directory-managed reviewers cannot take ownership. Select a locally managed member.</p>
+        {% else %}
         <form method="post">
           {% csrf_token %}
           <input type="hidden" name="workspace" value="{{ workspace.pk }}">
@@ -24,6 +27,7 @@
           <label class="check"><input type="checkbox" required name="confirm" value="yes">I understand I’ll become a reviewer and this person can delete billing data and remove my access.</label>
           <button name="action" value="transfer">Transfer ownership</button>
         </form>
+        {% endif %}
       </details>
     {% endfor %}
     <details>

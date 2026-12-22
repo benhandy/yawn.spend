@@ -1,0 +1,163 @@
+"""Owner controls, local directory fixture and non-owner account retirement."""
+from datetime import timedelta
+from uuid import UUID
+
+from django.contrib import messages
+from django.contrib.auth import logout
+from django.contrib.auth.decorators import login_required
+from django.contrib.auth.models import User
+from django.core.exceptions import PermissionDenied
+from django.db import transaction
+from django.db.models import Q
+from django.http import JsonResponse
+from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import path
+from django.utils import timezone
+from django.views.decorators.http import require_GET, require_http_methods
+
+from pilot import store
+from pilot.views import _owner
+from . import ops
+from .accounts import _identifier
+from .models import Invitation, Membership, Workspace
+
+REVIEW_DAYS = (30, 90, 180, 365)
+USER_SCHEMA = "urn:ietf:params:scim:schemas:core:2.0:User"
+
+
+def may_export(member):
+    return Membership.objects.filter(
+        Q(role="owner") | Q(role="reviewer", can_export=True),
+        pk=member.pk, user_id=member.user_id, user__is_active=True, workspace_id=member.workspace_id,
+    ).exists()
+
+
+@transaction.atomic
+def sync_reviewer(owner, subject, resource):
+    """Apply a local SCIM User fixture to a previously matched test account.
+
+    No web endpoint. The caller supplies the owner seat and independently
+    resolved local subject. Do not grant access based on email alone.
+    """
+    if (not isinstance(resource, dict) or set(resource) != {"schemas", "id", "userName", "active"}
+            or resource["schemas"] != [USER_SCHEMA] or type(resource["active"]) is not bool
+            or not isinstance(resource["id"], str)):
+        raise ValueError("Expected a local directory User fixture.")
+    try:
+        external = UUID(resource["id"])
+    except ValueError:
+        raise ValueError("Use a UUID directory identifier.") from None
+    user = User.objects.select_for_update(no_key=True).get(pk=subject.pk, is_active=True)
+    workspace = store._workspace(owner, write=True)
+    if user.username != resource["userName"] or not user.username.endswith(".test"):
+        raise PermissionDenied
+    seats = Membership.objects.filter(workspace=workspace)
+    seat = seats.filter(user=user).first()
+    if (seat and (seat.role != "reviewer" or seat.directory_id != external)
+            or seats.filter(directory_id=external).exclude(user=user).exists()):
+        raise PermissionDenied
+    if resource["active"] and not seat:
+        Membership.objects.create(workspace=workspace, role="reviewer", user=user,
+                                  directory_id=external, can_export=False)
+        Invitation.objects.filter(workspace=workspace, email=user.username).delete()
+        ops.audit(owner, "directory.provisioned")
+    elif not resource["active"] and seat:
+        seat.delete()
+        ops.audit(owner, "directory.removed")
+
+
+@login_required
+@require_http_methods(["GET", "POST"])
+@transaction.atomic
+def manage(request):
+    owner = _owner(request)
+    workspace = store._workspace(owner, write=True)
+    reviewers = Membership.objects.filter(workspace=workspace, role="reviewer")
+    today = timezone.now().date()
+    if request.method == "POST":
+        if request.POST.getlist("workspace") != [str(workspace.pk)]:
+            raise PermissionDenied
+        action = request.POST.getlist("action")
+        if action in (["allow"], ["block"]):
+            seat = get_object_or_404(reviewers, pk=_identifier(request, "membership"))
+            seat.can_export = action == ["allow"]
+            seat.save(update_fields=["can_export"])
+            ops.audit(owner, "export.allowed" if seat.can_export else "export.blocked")
+            messages.success(request, "Brief download permission updated.")
+        elif action == ["review"]:
+            if request.POST.getlist("days") not in [[str(n)] for n in (0, *REVIEW_DAYS)]:
+                raise PermissionDenied
+            days = int(request.POST["days"])
+            workspace.review_days = days
+            workspace.review_due = today + timedelta(days=days) if days else None
+            workspace.save(update_fields=["review_days", "review_due"])
+            ops.audit(owner, "retention.reviewed")
+            messages.success(request, "Retention review recorded. All saved periods remain available.")
+        else:
+            raise PermissionDenied
+        return redirect("/governance/")
+    return render(request, "governance.html", {
+        "business": workspace.name, "workspace": workspace, "owner": True,
+        "due": workspace.review_due and workspace.review_due <= today, "intervals": REVIEW_DAYS,
+        "reviewers": reviewers.select_related("user").order_by("pk"),
+    })
+
+
+@login_required
+@require_GET
+@transaction.atomic
+def records(request):
+    owner = _owner(request)
+    workspace = store._workspace(owner, write=True)
+    if request.GET.getlist("workspace") != [str(workspace.pk)]:
+        raise PermissionDenied
+    if request.GET.getlist("generation") != [str(workspace.generation)]:
+        return render(request, "changed.html", {"business": workspace.name, "owner": True}, status=409)
+    periods = [{"revision": item.pk, "version": item.version, "evidence": item.data,
+                "followup": item.followup}
+               for item in store.history(owner)]
+    ops.audit(owner, "records.exported")
+    return JsonResponse({
+        "schema": "yawn.periods.v1", "workspace": workspace.pk, "generation": workspace.generation,
+        "exported_at": timezone.now(), "periods": periods,
+        "notice": "Follow-up references may point to superseded revisions.",
+    }, headers={"Content-Disposition": f'attachment; filename="periods-{workspace.pk}.json"'})
+
+
+@login_required
+@require_http_methods(["GET", "POST"])
+@transaction.atomic
+def closure(request):
+    user = get_object_or_404(User.objects.select_for_update(no_key=True), pk=request.user.pk, is_active=True)
+    seats = Membership.objects.filter(user=user)
+    if request.method == "POST":
+        # Serialize with team transfers, then re-read ownership before removing any seat.
+        list(Workspace.objects.select_for_update().filter(pk__in=seats.values("workspace_id"))
+             .order_by("pk").values_list("pk", flat=True))
+    owns = seats.filter(role="owner").exists()
+    context = {"closing": True, "owns": owns, "count": seats.count()}
+    if request.method == "POST":
+        if owns:
+            raise PermissionDenied
+        if (request.POST.getlist("confirm") != ["yes"]
+                or not user.check_password(request.POST.get("password", ""))):
+            context["error"] = "Confirm closure and enter your current password."
+            return render(request, "governance.html", context, status=422)
+        for seat in seats:
+            ops.audit(seat, "account.closed")
+        Invitation.objects.filter(email=user.username).delete()
+        seats.delete()
+        user.is_active = False
+        user.set_unusable_password()
+        user.save(update_fields=["password", "is_active"])
+        logout(request)
+        messages.success(request, "Local account closed. Workspace billing records are unchanged.")
+        return redirect("/login/")
+    return render(request, "governance.html", context)
+
+
+urlpatterns = [
+    path("governance/", manage),
+    path("governance/records/", records),
+    path("closure/", closure),
+]

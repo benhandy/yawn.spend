@@ -21,8 +21,12 @@ git archive HEAD | tar -xf - -C "$source_dir"
 cd "$source_dir"
 export YAWN_DISPOSABLE="$(pwd -P)"
 bash enterprise/local.sh setup
-if [ "${1:-}" = cycles ] || [ "${1:-}" = duplicates ]; then
-  python -m unittest "evaluation.$1.test_answers"
+if [ "${1:-}" = cycles ] || [ "${1:-}" = duplicates ] || [ "${1:-}" = returning ]; then
+  if [ "$1" = returning ]; then
+    python -m unittest evaluation.groups.test_controls evaluation.returning.test_controls
+  else
+    python -m unittest "evaluation.$1.test_answers"
+  fi
   python -m enterprise worker &
   worker=$!
   python -m enterprise.cycles "$1"

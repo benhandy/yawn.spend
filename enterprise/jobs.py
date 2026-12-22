@@ -89,8 +89,9 @@ def enqueue(member, generation, raw, extension, *, request_id=None, repair=None)
     if repair:
         parent, choice = repair
         case = repeat_case(_one(rows, parent), workspace.generation)
-        if choice not in duplicates.CHOICES or not case:
+        if not case:
             raise store.Conflict
+        choice = duplicates.encode(case, choice)
         parent = UUID(str(parent))
     if request_id:
         existing = rows.filter(pk=request_id).first()
@@ -131,7 +132,7 @@ def recent(member):
 
 
 def repeat_case(job, generation):
-    if job.state != "held" or job.generation != generation or not job.payload:
+    if job.source_choice == "duration" or job.state != "held" or job.generation != generation or not job.payload:
         return None
     try:
         return json.loads(_open(job, "repeat"))
@@ -221,7 +222,7 @@ def _claim(member):
 
 @transaction.atomic
 def _publish(member, claim, data, hold):
-    from .periods import validate
+    from .periods import Unequal, validate
 
     job = lookup(member, claim.pk)
     if job.state != "running" or job.attempts != claim.attempts or job.lease <= timezone.now():
@@ -251,6 +252,11 @@ def _publish(member, claim, data, hold):
                 _finish(job, "duplicate")
                 return
         except finance.Hold as error:
+            if not job.source_job and isinstance(error, Unequal):
+                job.source_choice = "duration"
+                sealed = _cipher().encrypt(_prefix(job, "duration") + json.dumps(data).encode())
+                _finish(job, "held", str(error), payload=sealed)
+                return
             _finish(job, "held", str(error))
             return
         sealed = _cipher().encrypt(_prefix(job, "preview") + json.dumps(data).encode())

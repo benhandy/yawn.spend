@@ -5,6 +5,25 @@ from pilot import finance, store
 MAX_PERIODS = 36
 
 
+class Unequal(finance.Hold):
+    """Only an optional, temporary duration worksheet is available."""
+
+
+def inspectable(data, history):
+    aliases = {}
+    if not history:
+        return False
+    for prior in history:
+        if (prior.data["currency"] != data["currency"] or
+                not (data["start"] > prior.data["end"] or data["end"] < prior.data["start"])):
+            return False
+        for row in prior.data["rows"] + data["rows"]:
+            name = row["provider"]
+            if aliases.setdefault(name.casefold(), name) != name:
+                return False
+    return True
+
+
 def validate(data, history):
     """Apply the engine's comparison holds to every possible new pair."""
     matching = None
@@ -16,7 +35,8 @@ def validate(data, history):
         else:
             days = (prior.end - prior.start).days + 1
             if len({row["date"] for row in data["rows"]}) != days:
-                raise finance.Hold(
+                hold = Unequal if inspectable(data, history) else finance.Hold
+                raise hold(
                     f"Choose a complete export with the same number of calendar days "
                     f"as the saved period ({days}). Keep unequal months separate. "
                     "Do not trim a bill or add zeroes to make it fit.")

@@ -4,22 +4,43 @@
 <div class="spread" id="import-result">
   <div>
     <p class="label">{{ business }} · Import held</p>
-    <h1>One charge or two?</h1>
+    <h1>{% if case.groups %}How many charges?{% else %}One charge or two?{% endif %}</h1>
     <p class="lead" role="alert">{{ job.message }}</p>
     <p>Compare the posting references in the original ledger. Matching dates and amounts alone cannot settle this.</p>
+    {% if case.groups %}
+    <p>Count distinct posting references in each group. Three identical lines might represent one, two or three charges.</p>
+    <p>Request a new export with one line per group for its confirmed amount. If any count is uncertain, leave the whole bill unresolved.</p>
+    {% else %}
     <p><strong>One posting repeated?</strong> Request a corrected export that lists it once.</p>
     <p><strong>Two separate charges?</strong> Request a fresh export with both charges combined into one daily amount for this provider.</p>
+    {% endif %}
     <div class="actions"><a href="/">Leave unresolved →</a></div>
     <p class="note">No records to check? Keep the hold. Saved periods are unchanged. Reopen this check from Recent imports within 15 minutes of the original upload.</p>
   </div>
   <div class="sheet">
+    {% if case.groups %}
+    <p class="label">{{ case.format }} · {{ case.currency }}</p>
+    <h2>{{ case.groups|length }} group{{ case.groups|length|pluralize }} to check</h2>
+    {% else %}
     <p class="label">{{ case.format }} · Rows {{ case.first }} and {{ case.second }} · {{ case.day }}</p>
     <h2>{{ case.provider }} · {{ case.currency }} {{ case.amount }} each</h2>
+    {% endif %}
     {% if paused %}<p>Imports paused. Check with the local operator.</p>{% else %}
     <p>Use the new export’s printed Total. Keep every other charge unchanged. Never edit a total to make it match.</p>
     <form id="repair" action="/preview/" method="post" enctype="multipart/form-data">
       {% csrf_token %}
       <input type="hidden" name="token" value="{{ token }}">
+      {% if case.groups %}
+      {% for group in case.groups %}
+      <label>{{ group.provider }} · {{ group.day }} · {{ case.currency }} {{ group.amount }} each<br>
+        Rows {{ group.numbers|join:", " }} · Distinct postings
+        <select name="decision" required>
+          <option value="">Choose after checking</option>
+          {% for count in group.counts %}<option value="{{ count }}">{{ count }} posting{{ count|pluralize }}</option>{% endfor %}
+        </select>
+      </label>
+      {% endfor %}
+      {% else %}
       <label>What do the original records show?
         <select name="decision" required>
           <option value="">Choose after checking</option>
@@ -27,6 +48,7 @@
           <option value="separate">Two separate charges</option>
         </select>
       </label>
+      {% endif %}
       <label>Fresh export with printed Total
         <input type="file" name="file" accept=".csv,.xlsx" required>
       </label>

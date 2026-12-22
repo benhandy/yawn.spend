@@ -34,9 +34,9 @@ def preview(request):
         repair = None
         if isinstance(request_id, list):
             request_id, parent = request_id
-            if request.POST.getlist("confirmed") != ["yes"] or len(request.POST.getlist("decision")) != 1:
+            if request.POST.getlist("confirmed") != ["yes"]:
                 raise finance.Hold("Confirm the source records before checking a replacement.")
-            repair = parent, request.POST["decision"]
+            repair = parent, request.POST.getlist("decision")
         file = request.FILES.get("file")
         if not file or len(request.FILES.getlist("file")) != 1:
             raise finance.Hold("Choose one billing export to preview.")

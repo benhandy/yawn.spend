@@ -11,6 +11,14 @@ def render_brief(revisions, review):
         lines += [f"{i}. {p['start']} to {p['end']}  ·  {p['format']}  ·  revision {revision.version}",
                   f"   {unit} {p['total']}  ·  {check}"]
         if source := p.get("resolution"):
+            if source.get("groups"):
+                for group in source["groups"]:
+                    numbers = ", ".join(map(str, group["numbers"]))
+                    label = "posting" if group["count"] == 1 else "postings"
+                    lines.append(f"   Prior {source['format']} rows {numbers} → current row {group['row']}."
+                                 f" Owner reported {group['count']} {label}.")
+                lines.append("   Posting identities unverified.")
+                continue
             decision = ("one repeated posting" if source["choice"] == "single"
                         else "two separate charges combined at source")
             lines += [f"   Owner reported {decision}.",
