@@ -24,6 +24,7 @@ function story(m,v) {
 
   const invoice = m.rows[firstOf(m,"invoice")]?.[2];
   const header = firstOf(m,"header") >= 0;
+  if (m.progressive && m.question) return [m.question.title,m.question.detail || ""];
   switch (m.stage) {
     case "teach": return [m.lesson.title,m.lesson.detail];
     case "table": return m.tables.some(t => t.options.length)
@@ -39,6 +40,8 @@ function story(m,v) {
     }
     case "receipt": return ["Which receipt applies?", "Match the invoice number " + invoice + " on the receipt. The amount alone can’t tell us."];
     case "hold": {
+      if (m.progressive && !m.unresolved)
+        return ["This bill is on hold.", m.equation || m.reason];
       if (m.unresolved) {
         const ask = {
           title:m.unresolved.section ? "Does this section list current service charges?" : "Is this just the supplier name, or does it change how the bill should be read?",
@@ -57,7 +60,7 @@ function story(m,v) {
       v.trust.checkedBalance ? "Figures agree." : "Charges agree.",
       m.creditBalance ? "The balance is negative. Confirm how the issuer will apply the credit." : m.style ?
       "Both formats fit the printed digits. Confirm the price against your records before using this result." :
-      v.trust.checkedBalance && m.teaching ? "With your choices, the calculation matches the printed balance." :
+      v.trust.checkedBalance && (m.teaching || m.progressive) ? "With your choices, the calculation matches the printed balance." :
       v.trust.checkedBalance ? "Review the amounts before opening analysis."
       : "The itemized charges agree. Get the final statement to check the balance."];
   }
@@ -107,7 +110,8 @@ function summary(m) {
   if (!m.sum) return "";
   const ok = m.stage==="checked";
   const prices = ok && firstOf(m,"qty")>=0 ? "<small>Each quantity × unit price matches the printed line.</small>" : "";
-  const services = link(m.selected[0],m.selected.length + (m.selected.length===1 ? " line" : " lines"),m.sum);
+  const services = link(m.selected[0],m.progressive && ok ? "Service charges" :
+    m.selected.length + (m.selected.length===1 ? " line" : " lines"),m.sum);
   return `<div class="mapMath"><small>${ok ? "Checked arithmetic · Select a figure for its source" : "Selected lines only · Not verified"}</small>
     ${prices}${services}${ok ? one("discount")+one("credit")+one("tax")+one("total")+one("opening")+
       (m.receipt!=null ? link(m.receipt,"Payments subtracted",m.money[m.receipt]) : one("paid","invoice_paid"))+
@@ -194,13 +198,50 @@ function lesson(t,hints) {
     </button>`;
 }
 
+function progressiveQuestion(q, editing) {
+  const option = (o,i) => `<button type="button" id="interpretationOption${i}"
+    class="${Number.isInteger(o.column)?"progressiveColumn":"progressiveOption"}" data-interpret="${i}">
+    ${esc(o.label)}</button>`;
+  const table = q.columns?.length && q.records?.length;
+  const columnChoices = table && q.options.some(o=>Number.isInteger(o.column));
+  const plainChoices = q.options.map((o,i)=>!table || !Number.isInteger(o.column) ? option(o,i) : "").join("");
+  const end = q.locations?.at(-1)?.at(-1);
+  const range = end && end!==q.source ? q.source + " to " + end : q.source;
+  const snippet = table ? `<div class="mapGrid progressiveGrid" role="region" aria-labelledby="progressiveLocation" tabindex="0">
+    <table aria-labelledby="progressiveLocation">
+      <thead><tr>${q.columns.map((label,j)=>{
+        const pick = columnChoices ? q.options.findIndex(o=>o.column===j) : -1;
+        if (pick<0) return `<th scope="col"><bdi>${esc(label)}</bdi></th>`;
+        const o = q.options[pick];
+        return `<th scope="col">${label===o.label?"":`<bdi>${esc(label)}</bdi>`}${option(o,pick)}</th>`;
+      }).join("")}</tr></thead>
+      <tbody>${q.records.map((row,i)=>`<tr>${row.map((cell,j)=>
+        `<td title="${esc(q.locations?.[i]?.[j] || q.source)}"><bdi>${esc(cell)}</bdi></td>`).join("")}</tr>`).join("")}</tbody>
+    </table></div>` : `<blockquote class="progressiveExcerpt">
+      <bdi>${esc(q.label)}</bdi>${q.value==null ? "" : `<span class="progressiveValue">
+        <bdi>${esc(q.value)}</bdi>${q.valueSource ? `<small>${esc(q.valueSource)}</small>` : ""}
+      </span>`}
+    </blockquote>`;
+  return `<section class="progressiveReview" aria-labelledby="progressiveQuestion">
+    <p class="paperTitle" id="progressiveLocation"><strong>${esc(table && q.label!=="Service table" ? q.label : "From the bill")}</strong><span>${esc(range)}</span></p>
+    ${snippet}
+    ${plainChoices ? `<div class="progressiveOptions">${plainChoices}</div>` : ""}
+    <div class="progressiveControls">
+      ${quiet("progressiveUnsure","I’m not sure")}
+      ${editing ? quiet("cancelInterpretation","Cancel change") : ""}
+    </div>
+  </section>`;
+}
+
 function teachingRecord(m) {
-  if (!m.teaching) return "";
+  if (!m.teaching && !m.progressive) return "";
   const decisions = m.taught.map((choice,i) =>
-    `<button class="amend" data-amend="${i}"><span><bdi>${esc(choice.label)}</bdi>
-      <small>${esc(choice.source)} · ${esc(choice.action)}</small></span>Change</button>`).join("");
+    `<button class="amend" data-amend="${choice.id ?? choice.pathIndex ?? i}"
+      ${Number.isInteger(choice.id) ? `id="interpretationAnswer${choice.id}" data-interpretation` : ""}><span><bdi>${esc(choice.label)}</bdi>
+      <small>${esc(choice.source)} · ${esc(choice.action)}</small></span>${choice.deferred?"Review":"Change"}</button>`).join("");
   return `${decisions ? `<details id="teachAnswers"><summary>Your answers (${m.taught.length})</summary>
-      <p>Changing an answer reopens the checks that follow it.</p>${decisions}</details>` : ""}
+      <p>${m.progressive ? "Changing an answer may reopen related questions." :
+        "Changing an answer reopens the checks that follow it."}</p>${decisions}</details>` : ""}
     <details id="teachSource"><summary>All source entries (${m.coverage.length})</summary>
       <p>These are the original entries and our reading of each one. Your answers guide the calculation.</p>
       <table aria-label="Original entries"><thead><tr><th scope="col">Source</th>
@@ -237,7 +278,8 @@ export function renderMap(page,v,active,hints) {
   const checked = m.stage==="checked";
   const table = m.stage==="table";
   const teaching = m.stage==="teach";
-  const change = m.teaching ? m.stage==="hold" && !m.retryReceipt : m.selected || m.tableLabel;
+  const progress = m.progressive && m.question;
+  const change = !m.progressive && (m.teaching ? m.stage==="hold" && !m.retryReceipt : m.selected || m.tableLabel);
   const column = m.rows.find(([role,loc]) => role==="header" && loc===m.tableLabel);
   const remember = checked && m.shape && Number.isInteger(m.slot) && hints
     ? `<div class="mapRemember">${quiet("hintMap",hints.get(m.shape)===m.slot ? "Forget this suggestion" : "Suggest this column next time")}
@@ -245,32 +287,35 @@ export function renderMap(page,v,active,hints) {
   const convention = m.style ? `<div class="mapConvention">Decimal ${m.style==="dot"?"point":"comma"} ·
     ${esc(m.rows[m.decimal][2])} means ${esc(m.reading)}
     ${quiet("changeDecimal","Change decimal mark")}</div>` : "";
-  const actions = m.retryReceipt ? button("retryReceipt","Choose another receipt","primary") : checked ? button("openBatch",active?"Update analysis →":"Open analysis →","primary")
+  const actions = progress ? "" : m.retryReceipt ? button("retryReceipt","Choose another receipt","primary") : checked ? button("openBatch",active?"Update analysis →":"Open analysis →","primary")
     : m.stage==="decimal" ? m.options.map((text,i)=>button("scale"+i,esc(text),"pick")).join("")
     : m.stage==="charges" ? button("whole",m.first===m.last?"Use this line":"Use all "+m.rows.filter(r=>r[0]==="item").length+" lines","primary") : "";
   const dispute = m.disputed ? '<p id="mapDispute" class="mapWarning">Dispute reported. Confirm its scope before paying.</p>' :
     m.checkNotice ? '<p id="mapDispute" class="mapWarning">Check the dispute wording with the issuer. Its status is unclear.</p>' : "";
-  const source = teaching ? lesson(m.lesson,hints) : table ? tables(m,hints) : `
+  const source = progress ? progressiveQuestion(progress,m.editing) :
+    teaching ? lesson(m.lesson,hints) : table ? tables(m,hints) : m.progressive && !m.rows.length ? "" : `
     ${sourceExcerpts(m,invoice)}
     <div id="meaning" aria-live="polite"></div>
     <details id="mapOmissions"><summary>What did you leave out?</summary>
       <p>${checked?"All service rows are included.":"Nothing has entered analysis."} Headings, identifiers and notes add no money. Printed totals check the calculation. A receipt and its payment are never added together.</p>
       ${skipped.map(text=>`<p>${esc(text)}</p>`).join("")}</details>`;
-  const html = `<div id="fileDeck" class="mapDeck">
+  const html = `<div id="fileDeck" class="mapDeck${m.progressive?" progressiveDeck":""}">
     ${source}
     <div id="fileAlert" role="alert" tabindex="-1"></div>
     ${teaching?quiet("teachNo","I’m not sure"):""}
     ${teachingRecord(m)}
-    ${teaching?"":checked?remember:`<details id="mapHelp"><summary>I’m not sure</summary><p>${help} Cancel to leave the file unchanged.</p></details>`}
-    <div class="tools">${m.path.length?quiet("undoMap","Undo")+quiet("resetMap","Start over"):""}
+    ${teaching || progress ? "" : checked ? remember : m.progressive && m.stage==="hold" ? "" :
+      `<details id="mapHelp"><summary>I’m not sure</summary><p>${help} Cancel to leave the file unchanged.</p></details>`}
+    <div class="tools">${m.path.length && !progress ? quiet("undoMap","Undo") : ""}
+      ${m.path.length && !m.progressive ? quiet("resetMap","Start over") : ""}
       ${quiet("replaceMap","Replace file")}${quiet("cancelBatch",active?"Cancel changes":"Cancel")}
       <input type="file" hidden id="newMap"></div>
     </div>`;
   page(esc(title),html,"Document review · Preview",false,{
-    lead:`<p id="explain">${esc(detail)}</p>${dispute}
-      ${m.stage==="decimal"?`<strong>Printed · ${esc(m.rows[m.decimal][2])}</strong>`:""}
-      ${m.stage==="receipt"?'<button class="jumpReceipt" id="jumpReceipt">Jump to receipts</button>':""}
-      ${convention}${summary(m)}
+    lead:`<p id="explain"${detail?"":" hidden"}>${esc(detail)}</p>${dispute}
+      ${!progress && m.stage==="decimal"?`<strong>Printed · ${esc(m.rows[m.decimal][2])}</strong>`:""}
+      ${!progress && m.stage==="receipt"?'<button class="jumpReceipt" id="jumpReceipt">Jump to receipts</button>':""}
+      ${progress?"":convention+summary(m)}
       <div class="mapActions">${actions}</div>
       ${checked?'<small>Arithmetic only. No payment authorized.</small>':""}
       ${m.tableLabel?`<small>Cost column · ${column ? "<bdi>"+esc(column[2])+"</bdi> · " : ""}${esc(m.tableLabel)}</small>`:""}
@@ -359,8 +404,12 @@ function bindForget(t,index,hints,update) {
 export function bindMap(m,step,back,replace,hints) {
   const heading = document.querySelector(".desk h1");
   heading.tabIndex = -1;
-  heading.setAttribute("aria-describedby",m.disputed || m.checkNotice ? "explain mapDispute" : "explain");
+  const progress = m.progressive && m.question;
+  if (progress) heading.id = "progressiveQuestion";
+  heading.setAttribute("aria-describedby",
+    ["explain",m.disputed || m.checkNotice ? "mapDispute" : ""].filter(Boolean).join(" "));
   heading.focus({preventScroll:true});
+  if (m.progressive) heading.scrollIntoView({block:"nearest"});
   let start;
   function point(i,focus=false) {
     if (i==null) return;
@@ -382,8 +431,20 @@ export function bindMap(m,step,back,replace,hints) {
         $("meaning").scrollIntoView({block:"nearest"});
     }
   }
-  for (const el of document.querySelectorAll("[data-amend]")) el.onclick = () => back(+el.dataset.amend);
-  if (m.stage==="teach") {
+  for (const el of document.querySelectorAll("[data-amend]")) el.onclick = () => {
+    const id = Number(el.dataset.amend);
+    if (el.hasAttribute("data-interpretation")) step([-1,id]);
+    else back(id);
+  };
+  if (progress) {
+    const grid = document.querySelector(".progressiveGrid");
+    if (grid && grid.scrollWidth <= grid.clientWidth && grid.scrollHeight <= grid.clientHeight)
+      grid.tabIndex = -1;
+    for (const el of document.querySelectorAll("[data-interpret]"))
+      el.onclick = () => step([progress.id,Number(el.dataset.interpret)]);
+    $("progressiveUnsure").onclick = () => step([progress.id,-1]);
+    if ($("cancelInterpretation")) $("cancelInterpretation").onclick = () => back(m.path.length);
+  } else if (m.stage==="teach") {
     $("teachYes").onclick = () => step([0]);
     $("teachNo").onclick = () => step([1]);
     if (m.lesson.role==="amount") {
@@ -399,7 +460,7 @@ export function bindMap(m,step,back,replace,hints) {
       if (choices.offsetHeight < innerHeight) choices.scrollIntoView({block:"nearest"});
       else $("piece"+m.focus).scrollIntoView({block:"start"});
     };
-  } else {
+  } else if (m.rows.length) {
     const issue = m.stage==="hold" ? m.rows.findIndex(r => r[1] && m.reason.startsWith(r[1]+".")) : -1;
     // The question may point at the heading next to a payment or credit.
     // Highlight the amount only when its printed label and value agree.
@@ -430,9 +491,10 @@ export function bindMap(m,step,back,replace,hints) {
     $("whole").textContent = "Use all service rows instead";
   };
   if ($("whole")) $("whole").onclick = () => step([m.first,m.last]);
-  if (m.stage==="decimal") m.options.forEach((_,i)=>$("scale"+i).onclick = ()=>step([m.decimal,i]));
+  if (!progress && m.stage==="decimal") m.options.forEach((_,i)=>$("scale"+i).onclick = ()=>step([m.decimal,i]));
   if ($("undoMap")) $("undoMap").onclick = ()=>back(m.path.length-1);
-  if ($("changeDecimal")) $("changeDecimal").onclick = ()=>back(m.teaching ? m.taught.length : m.tableLabel?1:0);
+  if ($("changeDecimal")) $("changeDecimal").onclick = ()=>back(m.decimalPathIndex ??
+    (m.teaching ? m.taught.length : m.tableLabel?1:0));
   if ($("resetMap")) $("resetMap").onclick = ()=>back(0);
   if ($("changeMap")) $("changeMap").onclick = () => {
     if (m.teaching) return back(m.unresolved ? m.path.length-1 : 0);

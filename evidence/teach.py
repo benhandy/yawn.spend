@@ -152,6 +152,15 @@ def _dispute(text, invoice):
 
 
 class Statement:
+    field = staticmethod(field)
+    scoped_dispute = staticmethod(_dispute)
+    inline_receipt = re.compile(r'(?i:receipt) ((?:R|RC|RCPT|REF|PAY)-[A-Z0-9]{4,16}) '
+                                r'(?i:for invoice) ([A-Za-z0-9._-]+)')
+
+    @staticmethod
+    def heading(row):
+        return teach_columns.heading({column: cell.text for column, cell in row.items()})
+
     def __init__(self,pages):
         self.pages = pages
         self.cells = {c.source:c for page in pages for row in page for c in row.values()}
@@ -335,9 +344,9 @@ class Statement:
         first,*rest=row.values()
         label=first.text
         names={j:c.text for j,c in row.items()}
-        role=field(label)
+        role=self.field(label)
         if self.service_title:
-            fields=teach_columns.heading(names)
+            fields=self.heading(row)
             require(fields,_STOP)
             return self.begin(row,fields)
         if self.register is not None and set(row)==set(self.register[0].values()):
@@ -359,8 +368,7 @@ class Statement:
                         self.mark(row[j],'reference')
                 self.emit(row[fields['amount']],'receipt',f'Invoice {target.text} · Receipt {ident.text}',target.text)
                 return
-        if len(rest)==1 and (pair:=re.fullmatch(
-                r'(?i:receipt) ((?:R|RC|RCPT|REF|PAY)-[A-Z0-9]{4,16}) (?i:for invoice) ([A-Za-z0-9._-]+)',label)):
+        if len(rest)==1 and (pair:=self.inline_receipt.fullmatch(label)):
             ident,target=pair.groups()
             key=charges.key(ident)
             require(re.search(r'[0-9]',ident) and not re.search('[A-Z]{3}',ident.split('-')[1])
@@ -387,7 +395,7 @@ class Statement:
             for c in row.values():
                 self.emit(c,'context','Receipt register')
             return
-        if fields := teach_columns.heading(names):
+        if fields := self.heading(row):
             return self.begin(row,fields)
         if len(rest)==1 and role in (grid._SINGLE | {'receipt','reference','section_total'}):
             require(not self.active or role not in grid._SCOPE,_STOP)
@@ -504,7 +512,7 @@ class Statement:
                     for cell in part[0].values():
                         self.emit(cell,'context','Summary heading')
                     part=part[1:]
-                    require(part and all(len(r)==2 and field(next(iter(r.values())).text) in
+                    require(part and all(len(r)==2 and self.field(next(iter(r.values())).text) in
                             grid._CONTROL | {'status','receipt'} for r in part),_STOP)
                 for row in teach_source.orient(self.closed_history(part)):
                     tables.checkpoint()
@@ -526,16 +534,8 @@ class Statement:
             for day in self.service_dates | {start}:
                 require(self.history[-1]<tuple(map(int,day[:7].split('-'))),_STOP)
         require(all(ids.count(k)<=1 for k in grid._CONTROL),_STOP)
-        require(all(_dispute(c.text,self.scope['invoice']) for c in self.status),_STOP)
-        # A trailing lot or batch number is a reference only when the same
-        # service is independently printed in this schedule. Never strip prose.
-        for schedule in self.schedules:
-            names=set(schedule['names'])
-            for source,name in zip(schedule['items'],schedule['names']):
-                match=re.fullmatch(r'(.+), +(lot|batch|visit) +([1-9][0-9]{0,5})',name,re.I)
-                if match and match[1] in names:
-                    name=self.lots[source]=match[1]
-                require(grid._service(name,self.scope['currency']),_STOP)
+        require(all(self.scoped_dispute(c.text,self.scope['invoice']) for c in self.status),_STOP)
+        self.validate_descriptions()
         line_ids=[charges.key(r[4]) for r in self.rows if r[0]=='item' and r[4]]
         require(len(line_ids)==len(set(line_ids)),_STOP)
         descriptions=[charges.key(r[3]) for r in self.rows if r[0]=='item']
@@ -579,6 +579,19 @@ class Statement:
             slots[0]['shape']=sha256(repr(shape).encode()).hexdigest()
         return self
 
+    def service_description(self, source, name):
+        return name
+
+    def validate_descriptions(self):
+        # A trailing lot or batch number is a reference only when the same
+        # service is independently printed in this schedule. Never strip prose.
+        for schedule in self.schedules:
+            names=set(schedule['names'])
+            for source,name in zip(schedule['items'],schedule['names']):
+                match=re.fullmatch(r'(.+), +(lot|batch|visit) +([1-9][0-9]{0,5})',name,re.I)
+                if match and match[1] in names:
+                    name=self.lots[source]=match[1]
+                require(grid._service(self.service_description(source, name), self.scope['currency']),_STOP)
     def coverage(self):
         return [dict(role=self.covered[key],source=key,value=c.text) for key,c in self.cells.items()]
 

@@ -101,7 +101,7 @@ def _status(text, flag):
 
 
 def _service(label, currency):
-    if qualified(label) or re.search(r'\d[.,]\d|\b(?:fees?|unpaid|hold|notes?|owed|extra|duty|tip)\b', label, re.I):
+    if qualified(label) or map_terms.noncurrent(label) or re.search(r'\d[.,]\d|\b(?:fees?|unpaid|hold|notes?|owed|extra|duty|tip)\b', label, re.I):
         return False
     return meanings.category(label, currency, service_schedule=True) == 'charge'
 

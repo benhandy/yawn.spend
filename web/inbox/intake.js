@@ -264,7 +264,9 @@ export function intake(files, {page, exit, change, commit, valid, clear, replaci
       renderMap(page,v,active,tableHints);
       bindDeck();
       const here = {stamp:m.stamp,path:m.path};
-      bindMap(m, move => open({...here,move},[...state.trail,here]),
+      bindMap(m, move => open({...here,move},m.editing
+        ? move[0] === -1 ? state.trail : [...state.trail.slice(0,-1),here]
+        : [...state.trail,here]),
         n => open(state.trail[n],state.trail.slice(0,n)),
         file => check({sources:[source(file)],next:null,log:[]}, "replace"),tableHints);
       if ($("openBatch")) $("openBatch").onclick = () => check(state,"accept");
@@ -286,8 +288,8 @@ export function intake(files, {page, exit, change, commit, valid, clear, replaci
     // Preserve the first Tab stop for the first answer. Keep noninteractive
     // references beside the question and put source controls after its options.
     const trace = m ? {context:"",disclosure:""} : lens(v, sources, index);
-    const offer = v.mapOffer || v.inspectOffer;
-    const entry = offer ? button("beginMap", offer.teaching ? "Review the bill →" : v.inspectOffer ? "Inspect source rows →" : offer.table ? "Choose cost column →"
+    const offer = v.inspectOffer?.progressive ? v.inspectOffer : v.mapOffer || v.inspectOffer;
+    const entry = offer ? button("beginMap", (offer.teaching || offer.progressive) ? "Review the bill →" : v.inspectOffer ? "Inspect source rows →" : offer.table ? "Choose cost column →"
       : offer.held ? "Inspect the bill →" : "Show the charges →","primary")
       : m ? quiet("beginMap","Review source & selections") : "";
     const setting = m?.style ? `<small>Decimal ${m.style==="dot"?"point":"comma"} confirmed for this file only.</small>` : "";
@@ -343,8 +345,8 @@ export function intake(files, {page, exit, change, commit, valid, clear, replaci
           + notice
           + (previous ? " Your previous result is unchanged." : ""),
       } : offer?.table ? {
-        title: v.inspectOffer ? "Check the source." : "Where are the charges?",
-        detail: (v.inspectOffer ? "We can show the original rows, but can’t safely identify a cost column."
+        title: offer?.progressive ? "Review the unfamiliar sections." : v.inspectOffer ? "Check the source." : "Where are the charges?",
+        detail: (offer?.progressive ? "Start with a section you recognize. We’ll check the full bill after the source is clear." : v.inspectOffer ? "We can show the original rows, but can’t safely identify a cost column."
           : "We found " + (offer.count === 1 ? "a table." : offer.count + " tables.") + " Choose the heading for the full cost of each service.")
           + notice
           + (previous ? " Your previous result is unchanged." : ""),

@@ -1,7 +1,7 @@
 """Settle the entire server-read mapping. Selections cannot supply or remove facts."""
 import re
 
-from . import claims, meanings, normalize, settlement, tables
+from . import claims, map_terms, meanings, normalize, settlement, tables
 from .charges import Invalid, SUPPORTED, require
 from .folio import Document, key
 from .ingest import display
@@ -129,7 +129,7 @@ def _allocate(ledger, receipts, fields, style):
     return excluded
 
 
-def _read(ledger, receipts, style):
+def _read(ledger, receipts, style, service_description=None):
     """Keep printed witnesses on the ledger, normalize signs only for settlement."""
     fields = {name: (cell.text, cell.source) for name, cell in ledger.scope.items()}
     fields.update({role: (cell.text, cell.source) for role, (cell,) in ledger.controls.items()})
@@ -153,6 +153,10 @@ def _read(ledger, receipts, style):
             tables.checkpoint()
         service, amount = row['service'], row['amount']
         description = re.sub(r'^[0-9]{1,8}\. +', '', service.text)
+        require(not map_terms.noncurrent(description),
+                f'{amount.source}. Ask whether this service belongs to the current invoice.')
+        if service_description:
+            description = service_description(amount.source, description)
         require(key(description) == 'creditreversal' or
                 meanings.category(description, fields['currency'][0], service_schedule=True) == 'charge',
                 f'{service.source}. Separate adjustments and controls from service charges.')
@@ -169,12 +173,12 @@ def _read(ledger, receipts, style):
     return doc, fields, values, excluded
 
 
-def verify(rows, style, disputed, *, confirmed_scale=False):
+def verify(rows, style, disputed, *, confirmed_scale=False, service_description=None):
     """Return a reviewable ordinary view or safe, source-specific recovery guidance."""
     require(style in ('dot','comma'), settlement.FORMAT)
     require(isinstance(rows, (list, tuple)), 'Review the original invoice together with its itemized charges.')
     ledger, receipts, disputes = _collect(rows, style)
-    doc, fields, values, excluded = _read(ledger, receipts, style)
+    doc, fields, values, excluded = _read(ledger, receipts, style, service_description)
     excluded.extend(loc for role,loc,*_ in rows if role=='separate')
     with claims.capture() as amounts:
         try:

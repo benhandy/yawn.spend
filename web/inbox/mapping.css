@@ -122,3 +122,52 @@
 }
 .serviceLines dd { margin: 0 0 0 auto; font-weight: 550 }
 .serviceLines dt small { margin: 1px 0 0 }
+
+.desk.spread:has(.progressiveReview) {
+  grid-template-columns: minmax(0, 36fr) minmax(0, 58fr);
+  column-gap: 6%;
+}
+.desk:has(.progressiveReview) h1 { scroll-margin-top: 16px }
+.progressiveReview .paperTitle {
+  margin: 0; padding: 12px 0; align-items: baseline; flex-wrap: wrap; gap: 4px 16px;
+  overflow-wrap: anywhere;
+}
+.progressiveReview .paperTitle strong { font-weight: 560 }
+.progressiveReview .paperTitle span { font-size: 13px; color: var(--soft) }
+.progressiveExcerpt {
+  margin: 0; padding: 14px 16px; border-block: 1px solid var(--line);
+  background: #ffffff45; white-space: pre-wrap; overflow-wrap: anywhere;
+  font-size: 19px; line-height: 1.4;
+  display: flex; justify-content: space-between; align-items: flex-start; gap: 8px 16px;
+}
+.progressiveExcerpt .progressiveValue { text-align: end; font-weight: 550 }
+.progressiveExcerpt .progressiveValue small { margin-top: 0; font-weight: 400 }
+.progressiveGrid { max-height: min(19rem, 41svh); border-bottom: 1px solid var(--line) }
+.progressiveGrid th { vertical-align: top; background: var(--paper) }
+.progressiveGrid th, .progressiveGrid td { text-align: start; min-width: 7ch; padding: 8px 10px }
+.progressiveGrid th:has(button) { padding: 8px 10px }
+.progressiveGrid th button.progressiveColumn {
+  margin-top: 6px; min-height: 44px; padding: 6px 10px; font-size: 14px; font-weight: 540;
+  text-wrap: balance;
+}
+.progressiveGrid:focus-visible { outline-offset: 2px }
+.progressiveOptions { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 6px; margin-top: 12px }
+.progressiveOptions .progressiveOption {
+  min-height: 48px; padding: 8px 10px; border: 1px solid var(--ink); text-align: start;
+  overflow-wrap: anywhere;
+}
+.progressiveOptions .progressiveOption:only-child { grid-column: 1 / -1 }
+.progressiveOption:hover { background: #0001 }
+.progressiveControls { display: flex; flex-wrap: wrap; gap: 0 22px; margin-block: 3px 7px }
+.progressiveControls .quiet { text-decoration: underline; text-underline-offset: 4px }
+.progressiveDeck summary { min-height: 44px }
+.progressiveDeck #teachSource td:nth-child(3) { width: 23% }
+@media(max-width:900px) {
+  .desk.spread:has(.progressiveReview) { grid-template-columns: minmax(0,1fr); row-gap: 12px }
+  .desk.spread:has(.progressiveReview) h1 { font-size: clamp(32px, 8vw, 45px) }
+}
+@media(max-width:530px) {
+  .progressiveGrid { max-height: min(15rem, 32svh) }
+  .progressiveGrid th, .progressiveGrid td, .progressiveGrid th:has(button) { padding: 6px }
+  .progressiveExcerpt { font-size: 17px }
+}

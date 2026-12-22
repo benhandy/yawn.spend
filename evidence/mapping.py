@@ -213,7 +213,8 @@ def _step(model, raw, rows, path, move, disputed, plan=None):
         try:
             if plan:
                 plan.prepare(rows,amounts)
-            result = verify(rows, style, disputed, confirmed_scale=len(reads)==2)
+            result = verify(rows, style, disputed, confirmed_scale=len(reads)==2,
+                            service_description=plan.service_description if plan else None)
         except Invalid as exc:
             cause = exc.__cause__
             if plan and isinstance(cause, settlement.Mismatch) and cause.kind == 'product':
@@ -251,6 +252,82 @@ def _step(model, raw, rows, path, move, disputed, plan=None):
     updated = path + ([] if move is None else [move])
     model.update(path=updated,stamp=_bind(raw,original,updated))
     return result
+
+
+def _progressive(view, raw, request, review, disputed, uncertain_notice):
+    from .progressive import FIRST_QUESTION, MAX_MOVES
+
+    anchors = [[q['role'], q['source']] for q in review.questions.values()]
+
+    def stamp(path):
+        return _bind(raw, anchors, path)
+
+    if request is None:
+        view['inspectOffer'] = dict(stamp=stamp([]), disputed=disputed, table=True,
+                                    count=len(review.sections), held=False, progressive=True)
+        if uncertain_notice and not disputed:
+            view['inspectOffer']['checkNotice'] = True
+        return view
+
+    check(type(request) is dict and request.keys() <= {'path', 'stamp', 'move'})
+    path = request.get('path')
+    check(type(path) is list and len(path) <= MAX_MOVES and request.get('stamp') == stamp(path))
+    move = request.get('move')
+    check('move' not in request or type(move) is list and 1 <= len(move) <= 3
+          and all(type(value) is int for value in move))
+    if move is not None:
+        check(len(path) < MAX_MOVES, 'Reopen the file to begin a new set of selections.')
+    decisions = {}
+    financial_moves = []
+    editing = move is not None and len(move) == 2 and move[0] == -1
+    updated = path if move is None or editing else path + [move]
+    for entry in updated:
+        check(type(entry) is list and 1 <= len(entry) <= 3 and all(type(value) is int for value in entry))
+        if entry[0] >= FIRST_QUESTION:
+            review.apply(decisions, entry)
+            financial_moves.clear()
+        else:
+            check(all(number in decisions for number in review.questions) and len(financial_moves) < 12)
+            financial_moves.append(entry)
+
+    next_question = review.available(decisions)
+    model = dict(progressive=True, disputed=disputed, rows=[], stage='progress',
+                 path=updated, stamp=stamp(updated), taught=review.history(decisions),
+                 coverage=review.coverage(decisions))
+    if uncertain_notice and not disputed:
+        model['checkNotice'] = True
+    if editing:
+        check(move[1] in decisions)
+        model.update(question=review.questions[move[1]], editing=True)
+    elif next_question is not None:
+        model['question'] = review.questions[next_question]
+    elif len(decisions) != len(review.questions) or any(option < 0 for option in decisions.values()):
+        model.update(stage='hold', reason='Some sections still need an answer. Reopen an answer or ask the issuer to clarify.')
+    else:
+        plan, error, missing = review.build(decisions)
+        model['coverage'] = review.coverage(decisions, plan)
+        if error:
+            model.update(stage='hold', reason=error)
+            if missing is not None:
+                model.update(rows=[['unknown', missing.source, missing.text, 'Unresolved source']], focus=0)
+        else:
+            rows = plan.rows
+            model['rows'] = [row[:4] for row in rows]
+            answers = model['taught']
+            result = _step(model, raw, rows, financial_moves, None, disputed, plan)
+            offset = len(updated)-len(financial_moves)
+            for i, answer in enumerate(model['taught']):
+                answer['pathIndex'] = offset+i
+            if 'decimal' in model:
+                model['decimalPathIndex'] = offset + len(plan.lessons)
+            model.update(taught=answers + model['taught'], path=updated, stamp=stamp(updated))
+            if result is not None:
+                for answer in answers:
+                    result['evidence']['confirmations'].append(answer['role']+' interpretation')
+                    result['evidence']['locations'][f'selection {answer["id"]}'] = answer['source']
+            return dict(result or view, mapping=model)
+    check(editing or not financial_moves, 'This source still needs review before making financial selections.')
+    return dict(view, mapping=model)
 
 
 def offer(view, raw, request=None):
@@ -294,6 +371,7 @@ def offer(view, raw, request=None):
     disputed = disputed or has_dispute(rows)
     plan = None
     uncertain_notice = False
+    pages = []
     if eligible and (not possible or any(r[0]=='unknown' for r in rows)
                      or (region and not regions[0]['options'])):
         from . import teach, teach_source
@@ -310,6 +388,12 @@ def offer(view, raw, request=None):
             disputed |= has_dispute(rows)
             possible=True
             region=None
+    review = None
+    if pages and not plan and (not region or not regions[0]['options']):
+        from .progressive import Review
+        candidate = Review(pages)
+        if candidate.questions:
+            review = candidate
     if request is None:
         if plan:
             view['mapOffer']=dict(stamp=_bind(raw,rows,[]),disputed=disputed,table=True,
@@ -325,7 +409,15 @@ def offer(view, raw, request=None):
             for name in ('mapOffer','inspectOffer'):
                 if name in view:
                     view[name]['checkNotice']=True
+        if review:
+            return _progressive(view, raw, None, review, disputed, uncertain_notice)
         return view
+    if review and (not possible or not isinstance(request, dict)
+                   or not isinstance(request.get('path'), list) or len(request['path']) > 12
+                   or request.get('stamp') != _bind(raw,rows,request['path'])):
+        # Previously offered bindings continue to replay against the original
+        # reader. Workspace prefers incremental review when both are offered.
+        return _progressive(view, raw, request, review, disputed, uncertain_notice)
     check(possible and type(request) is dict and request.keys() <= {'path','stamp','move'})
     path = request.get('path')
     check(type(path) is list and len(path)<=(12 if plan else 3) and request.get('stamp')==_bind(raw,rows,path))

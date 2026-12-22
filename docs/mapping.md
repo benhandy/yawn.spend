@@ -42,6 +42,17 @@ The customer can confirm a supported interpretation or leave it unresolved. Paym
 
 Unsupported headings, competing monetary columns, missing references, arbitrary notes and multiple unresolved invoice scopes can still leave a bill inspection-only or unreadable. The rules recognize bounded language patterns. A plausible name can still hide a qualification. Check the source and leave uncertain bills on hold.
 
+## Start with one section
+
+Open [Harbor Branch](../examples/mapping/harbor-progressive.csv) in Workspace and choose **Review the bill**. Confirm the Harbor service section and the **Line amount** heading. The Upland section still needs its own answer. Its USD 35 joins Harbor’s USD 65 only after the whole bill has been read and checked against the printed USD 100.
+
+Open **Your answers** and change Harbor to **I’m not sure**. The Upland answers stay in view. Reopen Harbor to confirm that section and check its cost column again. Choosing uncertainty lets you keep working through other independent sections. **All source entries** gives you the printed values, coordinates and current roles.
+
+Try [the same sections with receipts](../examples/mapping/harbor-receipts.csv). Both receipts are USD 30. R-10 names FJ-81. R-11 names FJ-80 and reduces the printed balance of that invoice to USD 70. Open analysis after the arithmetic check. A printed payment without enough evidence of allocation may still need a remittance. Review the issuer’s records before any payment decision.
+
+[Progressive review](../evidence/progressive.py) offers reusable questions for bounded service tables, cost headings and certain printed controls. Each choice attaches to the original file and a source range. When a section changes, the cost selection that depends on it reopens. Full settlement still requires coverage of every material entry, compatible invoice scope and units, and the existing balance and receipt checks. Competing amount columns and ambiguous payment relationships may still require clarification. Source excerpts and decisions stay in the local browser session.
+
+
 ## What is checked
 
 The normal reader and existing questions take priority. In the local Workspace, the optional review covers a single small unresolved attachment with recognizable service amounts and a printed control. Supported patterns include CSV and TSV records, values-only XLSX, bounded text, simple email and static HTML statements, and some structured JSON and JSONL. The viewer shows excerpts and coordinates, not a facsimile. Text positions count Unicode code points after the optional BOM. Delimited records report both logical row and starting line. JSON locations use ordinal fields and items. Worksheet locations use tab order and original cell addresses.
