@@ -78,3 +78,27 @@ def sections(page):
         else:
             main.append(row)
     return main, side
+
+
+def orient(rows):
+    """Read an explicitly labelled horizontal price schedule.
+
+    Transpose four complete roles together. Leave incomplete or competing
+    rows intact for the ordinary coverage checks. Retain physical addresses.
+    """
+    from . import teach_columns
+    i = 0
+    while i < len(rows):
+        block = rows[i:i+4]
+        first = rows[i]
+        if (len(block) == 4 and len(first) >= 3 and
+                all(list(r) == list(first) for r in block)):
+            labels = {j: next(iter(r.values())).text for j, r in enumerate(block)}
+            roles = teach_columns.heading(labels)
+            if roles == {'service': 0, 'qty': 1, 'rate': 2, 'amount': 3}:
+                for column in first:
+                    yield {j: r[column] for j, r in enumerate(block)}
+                i += 4
+                continue
+        yield first
+        i += 1

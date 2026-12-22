@@ -21,7 +21,7 @@ _QUALIFIER = re.compile(
 # A numeric reconciliation cannot make a qualification into a service or a title.
 _RESTRICTION = re.compile(
     r'terminat|litigat|collect(?:ed|ion|ab)|arbitrat|resciss|rescind|revok|protest|'
-    r'forgiv|annul|expir|withdraw|withdrawn|nullif|replac|estimat|binding|jurisdic|'
+    r'forgiv|annul|expir|withdraw|withdrawn|nullif|replac|estimat|nonbinding|bindingarbitration|jurisdic|'
     r'court|debt|educational|fictional|simulat|training(?:copy|exercise)|duplicate|'
     r'cleared|repeated|twice|doublebill|rounded|decimal|ignored|outofperiod|exclusion|'
     r'alternativecost|disclaim|remitt|billed|billable|nocost|nocharge|donot|onhold|'
@@ -33,7 +33,7 @@ _BILINGUAL = {'subtotal / subtotal':'subtotal','impuesto / tax':'tax','abono / c
 _SECTION = re.compile(
     r'(?:service|usage|billing|charge|invoice|cost|payment|credit|tax|account|order|transaction)'
     r'(?:s| (?:summary|details?|items?|lines?|activity|charges|schedule|register))|'
-    r'base work|extras|(?:site )?visit [1-9][0-9]?|settlement|remittance|totals?|line items|'
+    r'billing|base work|extras|(?:site )?visit [1-9][0-9]?|settlement|remittance|totals?|line items|'
     r'itemi[sz]ed (?:charges|services)|statement|summary|receipts|activity|monthly statement',re.I)
 _FIELD = {'accountno':'account','accountnumber':'account','invoiceref':'invoice',
           'totaldue':'due','currentinvoicetotal':'total','amountpayable':'due',
@@ -99,6 +99,9 @@ class Statement:
         self.title = None
         self.tab = 0
         self.receipt_ids = set()
+        self.lots = {}
+        self.history = []
+        self.signed_payment = False
 
     def mark(self,c,role):
         require(c.source not in self.covered,_STOP)
@@ -132,7 +135,7 @@ class Statement:
 
     def finish_section(self):
         if self.active:
-            require(self.active['records'],_STOP)
+            require(self.active['records'] and not self.active.get('repeat'),_STOP)
         self.active = None
         if self.register is not None:
             require(self.register[1],_STOP)
@@ -152,7 +155,8 @@ class Statement:
                 return self.emit(v,'context',k.text)
             return self.identity(role,v,k.text)
         if role=='receipt':
-            require(self.reference is None and map_terms.identifier('receipt',v.text),_STOP)
+            require(self.reference is None and map_terms.identifier('receipt',v.text)
+                    and not map_terms.qualified(v.text) and not _RESTRICTION.search(charges.key(v.text)),_STOP)
             self.reference=v
             return self.emit(v,'context',k.text)
         if role in ('note','status'):
@@ -167,6 +171,8 @@ class Statement:
     def note(self,c,label='',flag=False):
         if not flag and c.text.casefold().strip(' .') in ('thank you','thank you for your business'):
             return self.emit(c,'context',label)
+        if flag:
+            require(c.text.casefold() not in ('unknown','not disclosed'),_STOP)
         role=grid._status(c.text,flag)
         if role=='unknown':
             self.status.append(c)
@@ -186,7 +192,7 @@ class Statement:
         c=row[fields['amount']]
         for j,cell in row.items():
             self.emit(cell,'header' if j==fields['amount'] else 'context','Service schedule')
-        self.active=dict(header=header,fields=fields,records=[],locations=[],items=[],sheet=self.tab)
+        self.active=dict(header=header,fields=fields,records=[],locations=[],items=[],names=[],sheet=self.tab)
         self.schedules.append(self.active)
         self.ask('amount',c,'Which column shows each line’s cost?',
                  'Choose the full charge per service. Every row in this section will count.',
@@ -208,6 +214,11 @@ class Statement:
             if role in ('service','qty','rate','amount'):
                 continue
             if role in ('invoice','currency'):
+                self.identity(role,c,role,True)
+            elif role=='work_date':
+                require(date.fromisoformat(c.text).isoformat()==c.text,_STOP)
+                self.emit(c,'context','Service date')
+            elif role=='period':
                 self.identity(role,c,role,True)
             elif role=='status':
                 self.note(c,'Dispute status',True)
@@ -231,6 +242,7 @@ class Statement:
             self.emit(values['qty'],'qty','Quantity')
             self.emit(values['rate'],'rate','Unit price')
         self.emit(values['amount'],'item',name,values['line_id'].text if 'line_id' in values else '')
+        t['names'].append(name)
         t['items'].append(values['amount'].source)
         t['records'].append([c.text for c in row.values()])
         t['locations'].append([c.source for c in row.values()])
@@ -272,6 +284,8 @@ class Statement:
             return self.begin(row,fields)
         if len(rest)==1 and role in (grid._SINGLE | {'receipt','reference','section_total'}):
             require(not self.active or role not in grid._SCOPE,_STOP)
+            if role=='status' and grid._NAME(label) in ('status','billingstatus'):
+                require(grid._status(rest[0].text,False)=='dispute',_STOP)
             if self.active and role in grid._CONTROL and 'qty' in self.active['fields']:
                 # A control printed under a unit rate cannot become a line amount.
                 index=list(row)[1]
@@ -285,6 +299,9 @@ class Statement:
             self.finish_section()
             self.mark(first,'section')
             return
+        if not rest and re.fullmatch(r'dispute policy: contact (?:accounts|billing) within '
+                                     r'[1-9][0-9]? days of issue\.?',label,re.I):
+            return self.emit(first,'context','Dispute instructions')
         if not rest and (warning(label) or grid._status(label,False)!='unknown'):
             return self.note(first)
         if not rest and (match:=re.fullmatch(r'([A-Za-z .#_-]{2,40}): *([A-Za-z0-9_.-]{1,96})',label)):
@@ -313,6 +330,39 @@ class Statement:
             return int(digits[0] if loc.startswith('Line') else digits[-1])
         return line(first.source)>line(self.active['items'][-1])+1
 
+    def closed_history(self,part):
+        """Only a separately labelled, excluded, fully closed block can be historical."""
+        if not part or len(part[0])!=1 or next(iter(part[0].values())).text.lower() not in (
+                'prior history','account history','closed periods','previous periods'):
+            return part
+        require(len(part)>=4 and len(part[1])==1 and not self.history,_STOP)
+        text=next(iter(part[1].values()))
+        require(re.fullmatch(r'(?:prior|previous|past) periods(?: only)? [-–] closed, excluded from '
+                             r'(?:this|current) (?:invoice|bill)\.?',text.text,re.I),_STOP)
+        require([c.text.lower() for c in part[2].values()]==['period','amount','outstanding'],_STOP)
+        for row in part[:3]:
+            for cell in row.values():
+                self.emit(cell,'context','History heading')
+        end=3
+        for row in part[3:]:
+            if row.keys()!=part[2].keys():
+                break
+            period,amount,balance=row.values()
+            match=re.fullmatch(r'([12][0-9]{3})(?: Q([1-4])|-(0[1-9]|1[0-2]))',period.text)
+            require(match and re.fullmatch(r'(?:[0-9]+(?:[.,][0-9]{1,2})?|[0-9]{1,3}(?:,[0-9]{3})+\.[0-9]{2}|[0-9]{1,3}(?:\.[0-9]{3})+,[0-9]{2})',amount.text) and
+                    re.fullmatch(r'0(?:[.,]00?)?',balance.text),_STOP)
+            month=(int(match[1]),3*int(match[2]) if match[2] else int(match[3]))
+            require(not self.history or self.history[-1]<month,_STOP)
+            self.history.append(month)
+            for cell in row.values():
+                self.emit(cell,'context','Closed history')
+            end+=1
+        require(self.history,_STOP)
+        self.ask('history',text,'Are these earlier periods closed?',
+                 'Each shows nothing outstanding. Confirm they’re separate from this bill.',
+                 'Yes, keep separate')
+        return part[end:]
+
     def build(self):
         for tab,page in enumerate(self.pages):
             self.tab=tab
@@ -323,7 +373,7 @@ class Statement:
                     part=part[1:]
                     require(part and all(len(r)==2 and field(next(iter(r.values())).text) in
                             grid._CONTROL | {'status','receipt'} for r in part),_STOP)
-                for row in part:
+                for row in teach_source.orient(self.closed_history(part)):
                     tables.checkpoint()
                     self.consume(row)
                 self.finish_section()
@@ -331,10 +381,20 @@ class Statement:
         require(len(self.rows)<=600 and {'currency','invoice'}<=self.scope.keys(),_STOP)
         ids=[r[0] for r in self.rows]
         require(ids.count('total')==1 and ids.count('due')+ids.count('closing')==1,_STOP)
+        if self.history:
+            period=self.scope.get('period') or self.scope.get('date','')[:7]
+            require(period and 'opening' not in ids and self.history[-1]<tuple(map(int,period.split('-'))),_STOP)
         require(all(ids.count(k)<=1 for k in grid._CONTROL),_STOP)
         require(all(_dispute(c.text,self.scope['invoice']) for c in self.status),_STOP)
-        require(all(not t.get('repeat') for t in self.schedules),_STOP)
-        require(all(grid._service(r[3],self.scope['currency']) for r in self.rows if r[0]=='item'),_STOP)
+        # A trailing lot or batch number is a reference only when the same
+        # service is independently printed in this schedule. Never strip prose.
+        for schedule in self.schedules:
+            names=set(schedule['names'])
+            for source,name in zip(schedule['items'],schedule['names']):
+                match=re.fullmatch(r'(.+), +(lot|batch|visit) +([1-9][0-9]{0,5})',name,re.I)
+                if match and match[1] in names:
+                    name=self.lots[source]=match[1]
+                require(grid._service(name,self.scope['currency']),_STOP)
         line_ids=[charges.key(r[4]) for r in self.rows if r[0]=='item' and r[4]]
         require(len(line_ids)==len(set(line_ids)),_STOP)
         descriptions=[charges.key(r[3]) for r in self.rows if r[0]=='item']
@@ -353,21 +413,26 @@ class Statement:
                          'Confirm only if the issuer identifies this as a deduction. We’ll check the printed total.',
                          'Yes, deduct it',value=v.text)
         if self.reference:
-            require(len(self.payments)==1 and 'receipt' not in ids,_STOP)
+            require('opening' not in ids and len(self.payments)==1 and 'receipt' not in ids,_STOP)
         for k,v in self.payments:
             if 'opening' not in ids and 'receipt' not in ids:
                 require('invoice_paid' not in ids,_STOP)
                 if re.search('[1-9]',v.text):
-                    require(self.reference and not v.text.startswith(('-','(')),_STOP)
+                    require(self.reference,_STOP)
+                    self.signed_payment=v.text.startswith(('-', '('))
+                    if self.signed_payment:
+                        require(charges.key(k.text)=='paymentreceived' and
+                                re.fullmatch(r'(?:-[0-9][0-9,.]*|\([0-9][0-9,.]*\))',v.text),_STOP)
                     self.ask('payment',k,'Does this payment apply to this invoice?',
                              f'Confirm receipt {self.reference.text} against invoice {self.scope["invoice"]} using your remittance record.',
-                             'Yes, this invoice',value=v.text)
+                             'Yes, deduct this receipt' if self.signed_payment else 'Yes, this invoice',value=v.text)
         require(len(self.lessons)<=10,_STOP)
         slots=[l for l in self.lessons if l['role']=='amount']
         if len(slots)==1:
             # Role layout only. Never hash user titles, identifiers or amounts for reuse.
             shape=[sorted(self.schedules[0]['fields'].items()),list(dict.fromkeys(ids)),len(self.pages),
-                   [q['role'] for q in self.lessons],len(references),len(self.sections),
+                   [q['role'] for q in self.lessons],len(references),len(self.sections),self.signed_payment,
+                   self.scope['currency'], [len(p)>0 for p in self.pages],
                    [self.covered[c.source] for p in self.pages for row in p for c in row.values()
                     if self.covered[c.source] in ('section','header','reference')]]
             slots[0]['shape']=sha256(repr(shape).encode()).hexdigest()
@@ -382,6 +447,8 @@ class Statement:
         for key,items in self.sections:
             require(sum(values[s] for s in items)==values[key],f'{key}. This section subtotal does not add up.')
         for i,(role,loc,raw,label,ref) in enumerate(rows):
+            if loc in self.lots:
+                rows[i]=[role,loc,raw,self.lots[loc],ref]
             if role=='list_price':
                 require(amounts[i]>=0,_STOP)
             if role in ('section_total','list_price'):
@@ -390,5 +457,11 @@ class Statement:
                 require(amounts[i]>0,_STOP)
                 rows[i]=[role,loc,raw,'Credit applied',ref]
             if role=='paid' and not any(r[0] in ('opening','receipt') for r in rows):
+                if self.signed_payment:
+                    # Only an explicitly confirmed signed receipt can be
+                    # normalized. Preserve numeric XLSX types and original rows.
+                    require(amounts[i]<0,_STOP)
+                    raw=type(raw)(raw[1:])
+                    amounts[i]=-amounts[i]
                 require(amounts[i]>=0 and (not amounts[i] or self.reference),_STOP)
                 rows[i]=['invoice_paid',loc,raw,label,ref]

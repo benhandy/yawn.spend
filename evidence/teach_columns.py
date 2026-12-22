@@ -9,7 +9,7 @@ from . import map_grid, map_regions
 
 
 _ROLES = {'service', 'amount', 'qty', 'rate', 'line_id', 'list_price', 'unit',
-          'sku', 'allocation', 'currency', 'invoice', 'status'}
+          'sku', 'allocation', 'currency', 'invoice', 'status', 'period', 'work_date'}
 _EXTRA = {
     'line_id': 'ticket ticketid ticketnumber rowid jobid',
     'unit': 'unit uom unitofmeasure',
@@ -52,6 +52,10 @@ _PRICED = re.compile(
 def _role(label):
     name = map_grid._NAME(label)
     if name in ('paymentamount', 'receiptamount', 'appliedamount', 'billedtotal'):
+        return None
+    if name in ('date','servicedate','workdate'):
+        return 'work_date'
+    if name in ('status','billingstatus'):
         return None
     if name == 'value':
         return 'priced'
