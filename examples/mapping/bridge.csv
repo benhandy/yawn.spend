@@ -1,0 +1,13 @@
+Juniper Bridge
+Invoice number,JB-103
+Currency,USD
+Invoice date,2026-07-01
+
+Workstream,Units,Unit price,Service extension
+Model inference,8,25.00,200.00
+Vector storage,4,10.00,40.00
+
+Subtotal,240.00
+Tax,12.00
+Invoice total,252.00
+Amount due,252.00
