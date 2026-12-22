@@ -49,9 +49,9 @@ for layer in ("interior", "glass"):
 LAB["/charges.csv"] = ("inbox/charges.csv", "text/csv")
 for route in ("/workspace", "/inbox", "/demo"):
     LAB[route] = ("inbox/index.html", "text/html")
-for module in ("app", "connected", "common", "views", "policy", "risk", "plan", "compare", "bill", "report", "importer", "guide", "rollout", "workspace", "earlier", "drivers", "link", "trial", "work", "outcome", "intake", "ordinary", "source"):
+for module in ("app", "connected", "common", "views", "policy", "risk", "plan", "compare", "bill", "report", "importer", "guide", "rollout", "workspace", "earlier", "drivers", "link", "trial", "work", "outcome", "intake", "ordinary", "source", "mapping"):
     LAB[f"/inbox/{module}.js"] = (f"inbox/{module}.js", "text/javascript")
-for style in ("main", "risk", "plan", "invoice", "workspace", "trial", "work", "outcome", "intake"):
+for style in ("main", "risk", "plan", "invoice", "workspace", "trial", "work", "outcome", "intake", "mapping"):
     LAB[f"/inbox/{style}.css"] = (f"inbox/{style}.css", "text/css")
 ASSETS.update(LAB)
 

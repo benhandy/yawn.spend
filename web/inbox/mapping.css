@@ -1,0 +1,42 @@
+.simple main:has(.mapDeck) { margin-top: clamp(16px,5svh,60px) }
+.desk.spread:has(.mapDeck) { grid-template-columns: 39% 54%; gap: 24px 7% }
+.desk:has(.mapDeck) h1 { font-size: clamp(38px,4.6vw,66px); line-height: 1.02; letter-spacing: -.061em }
+.desk:has(.mapDeck) .lead p { font-size: 17px }
+.desk .lead .mapWarning { color: var(--ink); font-size: 15px; padding-left: 12px; border-left: 2px solid }
+.mapDeck, .mapMath { font-variant-numeric: tabular-nums }
+.paperTitle { display:flex; justify-content:space-between; gap:10px; font-size:15px; padding:15px 0 }
+#paper { max-height: min(49svh,495px); overflow-y: auto; scrollbar-width: thin; border-block: 1px solid var(--line); background: #ffffff45 }
+.mapDeck .piece, .mapMath button {
+  width:100%; text-align:left; padding: 10px 8px; border: 0; border-bottom: 1px solid var(--line);
+  display:grid; grid-template-columns: minmax(0,1fr) minmax(0,1.3fr) minmax(0,.9fr); gap: 4px 10px;
+  align-items:center; border-radius: 0; font-size: 15px; letter-spacing: -.018em; background:transparent;
+  overflow-wrap:anywhere; line-height:1.4; color:var(--ink)
+}
+.mapDeck .piece:focus-visible { outline-offset:-3px; outline: 2px dashed currentColor }
+.mapDeck .coord { font-size: 12px; opacity:.8 }
+.mapDeck b, .mapMath b { font-weight: 550; text-align: right }
+.mapDeck .target, .mapDeck [aria-pressed] { box-shadow:inset 3px 0 currentColor; background:#0001 }
+.mapMath button { grid-template-columns: 1fr 1fr; padding-inline:5px }
+.mapMath button:hover, .mapDeck .piece:hover { background:#0001 }
+:is(.mapDeck,.mapMath) button[data-ink] { background:var(--ink); color:var(--paper,#faf9f4) }
+#meaning { padding: 14px 0; font-size:14px; min-height:70px; line-height:1.5 }
+.mapDeck details { font-size:15px; border-top:1px solid var(--line) }
+.mapDeck summary { padding:13px 0; font-weight:540 }
+.mapActions:not(:empty) { margin: 18px 0 8px }
+@media(max-width:900px){
+  .desk.spread:has(.mapDeck) { grid-template-columns:minmax(0,1fr); gap:16px }
+  .desk.spread:has(.mapDeck) h1 { margin:8px 0 12px; font-size:38px }
+  .desk:has(.mapDeck) .lead p { margin: 9px 0; font-size:16px }
+  .mapDeck .piece { grid-template-columns: 1.45fr 1fr; padding:8px 10px }
+  .mapDeck .coord { grid-column:1/-1 }
+  #paper { max-height:37svh }
+}
+@media(forced-colors:active){ [data-ink] { border:3px solid Highlight!important } }
+@media print { .mapDeck,.mapActions,.desk:has(.mapDeck) .lead { display:none } }
+@media print { .privateLine { display:none } }
+.mapDeck .piece[data-ink]:hover, .mapMath button[data-ink]:hover { background:var(--ink) }
+.simple main:has(#fileDeck.mapDeck) { margin-top: clamp(16px,4svh,44px) }
+.desk:has(.mapDeck) .lead .caption { font-size:14px; margin:0 }
+.desk.spread:has(.mapDeck) h1 { font-size: clamp(33px,4.15vw,56px); margin:10px 0 12px }
+.desk:has(.mapDeck) .lead p { margin-block:12px }
+.desk .mapMath button { min-height:44px; padding-block:7px }
