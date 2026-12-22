@@ -40,3 +40,4 @@
 .desk.spread:has(.mapDeck) h1 { font-size: clamp(33px,4.15vw,56px); margin:10px 0 12px }
 .desk:has(.mapDeck) .lead p { margin-block:12px }
 .desk .mapMath button { min-height:44px; padding-block:7px }
+.mapConvention { font-size: 15px; line-height: 1.45; font-variant-numeric: tabular-nums } .mapConvention button { margin-left: 6px; text-decoration: underline; text-underline-offset: 4px }

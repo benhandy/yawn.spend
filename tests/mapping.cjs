@@ -76,7 +76,7 @@ const file = name => "examples/mapping/" + name;
       await act("#scale0","#whole");
       await act("#whole","#openBatch");
       assert.match(await main(),/KWD 3\.400/);
-      await act("#resetMap","#scale1");
+      await act("#changeDecimal","#scale1");
       await act("#scale1","#whole");
       await act("#whole","#openBatch");
       assert.match(await main(),/KWD 3,400\.000/);

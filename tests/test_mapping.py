@@ -43,6 +43,7 @@ class DocumentMapping(unittest.TestCase):
         correct = step(raw,m,[16])
         self.assertEqual((correct['total'],correct['due']),('819','660'))
         self.assertEqual(correct['driver']['source'],'Sheet 2 · B3')
+        self.assertEqual(correct["mapping"]["beforePayment"],"USD 860.00")
         self.assertEqual(correct['trust']['dispute'],'disputed')
         self.assertFalse(correct['trust']['paymentAuthorized'])
         self.assertEqual(correct,step(raw,correct['mapping']))

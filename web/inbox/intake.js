@@ -281,7 +281,8 @@ export function intake(files, {page, exit, change, commit, valid, clear, replaci
     const offer = v.mapOffer;
     const entry = offer ? button("beginMap",offer.held?"Inspect the bill →":"Show the charges →","primary")
       : m ? quiet("beginMap","Review source & selections") : "";
-    const inspect = entry + confirmed + trace.context + (question ? "" : trace.disclosure);
+    const setting = m?.style ? `<small>Decimal ${m.style==="dot"?"point":"comma"} confirmed for this file only.</small>` : "";
+    const inspect = setting + entry + confirmed + trace.context + (question ? "" : trace.disclosure);
     const list = `<div class="fileSources">
       <ol>${v.items.map((item, i) => attachment(offer ? {...item,error:null} : item, i, sources)).join("")}</ol>
       <input type="file" accept="${formats}" hidden id="addFiles" multiple>
@@ -326,7 +327,7 @@ export function intake(files, {page, exit, change, commit, valid, clear, replaci
       const separate = !previous && !v.trust.reviewable && sources.some(s=>s.answers.at(-1)?.value==="separate");
       const totalsDiffer = !previous && v.items.some(t=>t.error?.startsWith("Invoice total differs at "));
       const headingText = offer && !previous ? {title:offer.held?"One entry needs review.":"Check the charges.",
-        detail:"We found " + offer.count + (offer.count===1?" possible service line.":" possible service lines.") +
+        detail:"We found " + offer.count + (offer.count===1?" possible charge.":" possible charges.") +
           (offer.held?" An unclassified entry could change the total.":" Point to the amounts to check this bill.") +
           (offer.disputed?" A dispute is reported.":"")}
         : separate ? {...lead,title:"No confirmed balance."}

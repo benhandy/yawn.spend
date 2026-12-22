@@ -23,8 +23,15 @@ function story(m,v) {
       ? "Choose the cost heading to include all service rows. Or select the first and last charges."
       : "Confirm the service amounts together, or select the first and last charges."];
     case "receipt": return ["Which receipt applies?", "Match the invoice number " + invoice + " on the receipt. The amount alone can’t tell us."];
-    case "hold": return ["Keep this on hold.",m.reason];
-    default: return [v.trust.checkedBalance ? "Figures agree." : "Charges agree.",
+    case "hold": {
+      const entry = m.rows[m.focus];
+      const place = entry?.[0]==="unknown" ? entry[1] + " · " : "";
+      return ["Keep this on hold.",place+m.reason];
+    }
+    default: return [m.creditBalance ? "A credit balance." : m.style ? "Check the scale." :
+      v.trust.checkedBalance ? "Figures agree." : "Charges agree.",
+      m.creditBalance ? "The balance is negative. Confirm how the issuer will apply the credit." : m.style ?
+      "Both scales can add up. Confirm the price against your records before using this result." :
       v.trust.checkedBalance ? "Review the amounts before opening analysis."
       : "The itemized charges agree. Get the final statement to check the balance."];
   }
@@ -33,6 +40,8 @@ function story(m,v) {
 function effect(m,i) {
   const [role,loc] = m.rows[i];
   const selected = m.selected?.includes(i);
+  const payment = m.beforePayment ? "Reduces the balance from " + m.beforePayment + " to " +
+    m.money[firstOf(m,"due","closing")] + ". This isn’t a saving." : "Only a linked payment reduces the balance.";
   const explain = {
     header: "This heading identifies the cost of each service. Repeated headings add nothing.",
     item: selected ? "Included once in the service sum." : "A possible service cost, before credits and tax.",
@@ -43,10 +52,10 @@ function effect(m,i) {
     due: "Checks the balance after any account activity. It isn’t another charge.",
     closing: "Checks the closing account balance. It isn’t another charge.",
     receipt: m.stage==="checked" ? (m.receipt===i
-      ? "Applied once against the balance. This isn’t a saving."
+      ? payment
       : "Excluded. This receipt names another invoice.") : "Only a receipt naming this invoice can reduce the balance.",
-    paid: "Reduces the balance, not the cost of services.",
-    invoice_paid:"Reduces the invoice balance once.",
+    paid: payment,
+    invoice_paid:payment,
     dispute:"The warning stays with this bill. It doesn’t change the arithmetic.",
     unknown:"Not classified. We cannot leave this out.",
   };
@@ -97,6 +106,9 @@ export function renderMap(page,v,active) {
     return [];
   });
   const checked = m.stage==="checked";
+  const convention = m.style ? `<div class="mapConvention">Decimal ${m.style==="dot"?"point":"comma"} ·
+    ${esc(m.rows[m.decimal][2])} means ${esc(m.money[m.decimal])}
+    ${quiet("changeDecimal","Change decimal mark")}</div>` : "";
   const actions = m.retryReceipt ? button("retryReceipt","Choose another receipt","primary") : checked ? button("openBatch",active?"Update analysis →":"Open analysis →","primary")
     : m.stage==="decimal" ? m.options.map((text,i)=>button("scale"+i,esc(text),"pick")).join("")
     : m.stage==="charges" ? button("whole",m.first===m.last?"Use this line":"Use all "+m.rows.filter(r=>r[0]==="item").length+" lines","primary") : "";
@@ -117,7 +129,7 @@ export function renderMap(page,v,active) {
   page(esc(title),html,"Document review · Preview",false,{
     lead:`<p id="explain">${esc(detail)}</p>${dispute}
       ${m.stage==="decimal"?`<strong>Printed · ${esc(m.rows[m.decimal][2])}</strong>`:""}
-      ${summary(m)}
+      ${convention}${summary(m)}
       <div class="mapActions">${actions}</div>
       ${checked?'<small>Arithmetic only. No payment authorized.</small>':""}
       ${m.selected?quiet("changeMap","Change selection"):""}`,
@@ -167,6 +179,7 @@ export function bindMap(m,step,back,replace) {
   if ($("whole")) $("whole").onclick = () => step([m.first,m.last]);
   if (m.stage==="decimal") m.options.forEach((_,i)=>$("scale"+i).onclick = ()=>step([m.decimal,i]));
   if ($("undoMap")) $("undoMap").onclick = ()=>back(m.path.length-1);
+  if ($("changeDecimal")) $("changeDecimal").onclick = ()=>back(0);
   if ($("resetMap")) $("resetMap").onclick = ()=>back(0);
   if ($("changeMap")) $("changeMap").onclick = ()=>back(m.style?1:0);
   $("replaceMap").onclick = ()=>$("newMap").click();

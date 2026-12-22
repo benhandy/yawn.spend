@@ -122,6 +122,12 @@ def _step(model, raw, rows, path, move, disputed):
         except Invalid as exc:
             return stop(str(exc))
         check(result['trust']['checkedCharges'] and result['trust']['reviewable'])
+        if result['trust']['checkedBalance']:
+            due = amounts[(ids('due') or ids('closing'))[0]]
+            payment = ids('paid') or ids('invoice_paid') or ([model['receipt']] if receipts else [])
+            if payment:
+                model['beforePayment'] = settlement._show(due + amounts[payment[0]],code)
+            model['creditBalance'] = due < 0
         model.update(stage='checked', focus=(ids('due') or ids('closing') or ids('total') or items)[0])
         return result
 
