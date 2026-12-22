@@ -168,7 +168,9 @@ class ProgressiveReview(unittest.TestCase):
         self.assertIn('invoice number and currency on this worksheet', result['mapping']['reason'])
 
     def test_historical_and_draft_descriptions_stay_on_hold(self):
-        for label in (b'Previous Services', b'Historical Services', b'Draft Services', b'Closed Services'):
+        for label in (b'Previous Services', b'Historical Services', b'Draft Services', b'Closed Services',
+                      b'Former Services', b'Last Month Services', b'Old Services', b'CAD Services',
+                      b'In Cents Services', b'Amounts in Cents Section', b'Canadian Dollars Services'):
             with self.subTest(title=label):
                 self.assertFalse(confirm(BILL.replace(b'Harbor Branch', label))['ready'])
         self.assertFalse(confirm(BILL.replace(b'Compute,65', b'Historical compute,65'))['ready'])

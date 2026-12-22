@@ -157,7 +157,7 @@ def _sections(pages):
                 preceding = part[index-1] if index else {}
                 caption = _first(preceding) if len(preceding) == 1 else None
                 if not (caption and _BRANCH.fullmatch(caption.text)
-                        and not map_terms.noncurrent(caption.text)
+                        and map_terms._caption_safe(caption.text)
                         and not teach._QUALIFIER.search(charges.key(caption.text))
                         and not teach._RESTRICTION.search(charges.key(caption.text))
                         and not map_terms.qualified(caption.text)
