@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Access review{% endblock %}
+{% block content %}
+<div class="spread">
+  <div>
+    <p class="label">{{ business }} · Workspace {{ snapshot.workspace }}</p>
+    <h1>Who still has access?</h1>
+    <p class="lead">You own this workspace. Reviewers can read saved evidence and download briefs. Pending invitations can still be accepted.</p>
+    <p>Before closing a pilot, confirm who needs a final brief. Cancel invitations and remove reviewers in Team. If someone else will take over, keep their seat and transfer ownership. Ask the new owner to remove your reviewer access.</p>
+    <div class="actions"><a class="primary" href="/team/">Manage team →</a>
+      <a href="/delete/">Review billing data deletion</a></div>
+    <p class="note">Deleting bills leaves accounts, team access and activity records in place. Check downloaded files and backup retention separately.</p>
+  </div>
+  <div class="sheet">
+    <h2>Workspace snapshot</h2>
+    <p class="note">{{ snapshot.generated_at|date:"Y-m-d H:i T" }} · <a href="/access/">Refresh counts</a></p>
+    <p>{{ snapshot.reviewer_seats }} reviewer seat{{ snapshot.reviewer_seats|pluralize }} · {{ snapshot.pending_invitations }} pending invitation{{ snapshot.pending_invitations|pluralize }}</p>
+    <p>{{ snapshot.saved_periods }} saved period{{ snapshot.saved_periods|pluralize }} · {{ snapshot.import_records }} import record{{ snapshot.import_records|pluralize }}</p>
+    <p class="note">Seats include inactive accounts. Import records include attempts and previews.</p>
+    <div class="actions"><a class="primary" href="/access/export/?workspace={{ snapshot.workspace }}">Download snapshot ↓</a></div>
+    <p class="note">JSON with fresh counts, workspace number and up to {{ limit }} recent events. Names, amounts and receipt references are omitted. Store it privately. A snapshot cannot certify deletion.</p>
+  </div>
+</div>
+{% endblock %}
