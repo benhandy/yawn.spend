@@ -212,3 +212,8 @@
 .remittanceTools button { min-height: 44px }
 .remittanceTools small { margin: 0 }
 .remittanceReview summary { min-height: 44px }
+.sheetWitnesses { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,180px),1fr)); gap: 12px; margin-block: 0 16px }
+.sheetWitnesses > div { border: 1px solid var(--line); padding: 12px; min-width: 0; overflow-wrap: anywhere }
+.sheetWitnesses dt { font-weight: 600; margin-bottom: 8px }
+.sheetWitnesses dd { margin: 0 }
+.sheetWitnesses small { display: block; color: var(--soft) }

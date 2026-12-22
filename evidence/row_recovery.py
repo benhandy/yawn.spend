@@ -10,7 +10,8 @@ _ROLES = {
     'credit': (fr'(?:(?:service|invoice|promotional|subscription|contract|volume|usage) )?'
                fr'credits? (?:applied to|deducted(?: from)?|against) {_DOCUMENT}|'
                r'(?:service|invoice|promotional|subscription|contract|volume|usage) credits? deducted'
-               r'(?: from current charges)?|(?:service |invoice )?allowance deducted from current charges'),
+               r'(?: from current charges)?|(?:service |invoice )?allowance deducted from '
+               fr'(?:current charges|{_DOCUMENT})'),
     'subtotal': (r'(?:services|service charges|charges|total) before (?:both )?'
                  r'(?:tax and (?:credits|adjustments)|adjustments and tax|credits and tax)|'
                  r'service (?:items|lines|charges) subtotal|subtotal for current services'),

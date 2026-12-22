@@ -373,7 +373,17 @@ def _parse(raw, choices, memory, item, *, standalone=False, crosswalk=None, work
             selected = choose(sheets, raw, choices, item)
             if selected:
                 return selected
-        doc = posted_register.extract(sheets) or classified.extract(sheets) or regions.extract(sheets)
+        doc = posted_register.extract(sheets) or classified.extract(sheets)
+        if doc is None:
+            doc = regions.extract(sheets)
+            if doc and not doc.unlinked and sum(bool(rows) for _, rows in sheets) > 1:
+                from . import sheet_scope
+                from .folio import field
+                require(all(sheet_scope.printed_roles(rows, field) >= {'invoice', 'currency'}
+                            for _, rows in sheets if rows)
+                        or doc.receipts and all('invoice' in sheet_scope.printed_roles(rows, field)
+                                                for _, rows in sheets if rows),
+                        'Check the printed invoice number and currency on each worksheet.')
     if doc is not None:
         require(standalone, 'Review each itemized statement separately. No balances were combined.')
         require(crosswalk is None, 'Review this statement without a separate invoice mapping.')

@@ -2,7 +2,7 @@
 from dataclasses import dataclass
 import re
 
-from . import charges, map_grid as grid, map_terms, remittance, row_recovery, teach, teach_columns, teach_source
+from . import charges, map_grid as grid, map_terms, remittance, row_recovery, sheet_scope, teach, teach_columns, teach_source
 from .charges import require
 from .ingest import check
 from .teach_source import Cell
@@ -234,7 +234,7 @@ class Statement(teach.Statement):
     inline_receipt = re.compile(r'(?i:receipt) ((?:R|RC|RCPT|REF|PAY)-[A-Za-z0-9]{4,16}) '
                                 r'(?i:for invoice) ([A-Za-z0-9._-]+)')
 
-    def __init__(self, pages, sections, decisions, questions):
+    def __init__(self, pages, sections, decisions, questions, workbook_scope=None):
         super().__init__(pages)
         self.selected_headings = {}
         self.selected_captions = set()
@@ -242,6 +242,9 @@ class Statement(teach.Statement):
         self.recovered = {q['source']: q for q in questions.values()
                           if q.get('recovery') and decisions.get(q['id']) == 0}
         self.pending_payment = None
+        self.workbook_scope = workbook_scope
+        self._control_sources = {}
+        self.total_witnesses = {}
         self.invoice_pages = set()
         self.currency_pages = set()
         self.sequence_names = {}
@@ -255,11 +258,44 @@ class Statement(teach.Statement):
                 self.selected_captions.add(section.caption.source)
 
     def identity(self, role, cell, label, repeat=False):
-        super().identity(role, cell, label, repeat)
+        from_sheet = self.workbook_scope and self.workbook_scope.identity_repeat(role, cell)
+        super().identity(role, cell, label, repeat or from_sheet)
         if role == 'invoice':
             self.invoice_pages.add(self.tab)
         elif role == 'currency':
             self.currency_pages.add(self.tab)
+
+    def has_schedule_scope(self, schedule):
+        if self.workbook_scope and schedule['sheet'] in self.invoice_pages & self.currency_pages:
+            return True
+        return super().has_schedule_scope(schedule)
+
+    def reference_receipts_compatible(self):
+        if not self.workbook_scope or self.reference is None:
+            return False
+        receipts = [row for row in self.rows if row[0] == 'receipt']
+        if len(receipts) != 1:
+            return False
+        allocation = self.workbook_scope.applied_receipts.get(receipts[0][1])
+        require(allocation and allocation['receipt'] == self.reference.text,
+                f'{self.reference.source}. The remittance sheet must name receipt {self.reference.text}. '
+                'Ask for the exact receipt and its applied amount.')
+        return True
+
+    def pair(self, label, value, role):
+        if self.workbook_scope and role in sheet_scope.REPEATED_CONTROLS:
+            previous = self._control_sources.setdefault(role, [])
+            require(not any(self.workbook_scope.same_sheet(source, value.source) for source in previous),
+                    f'{value.source}. This sheet prints more than one {label.text.lower()}. Ask for one final figure.')
+            if previous:
+                self.mark(label, 'header')
+                self.finish_section()
+                self.emit(value, 'witness', label.text)
+                self.total_witnesses[value.source] = previous[0]
+                previous.append(value.source)
+                return
+            previous.append(value.source)
+        return super().pair(label, value, role)
 
     def defer_unreferenced_payment(self, heading, value):
         if not remittance.supports_payment_label(heading.text, signed='-' in value.text or '(' in value.text):
@@ -278,12 +314,17 @@ class Statement(teach.Statement):
         """A section heading cannot attach an unrelated worksheet to this invoice."""
         pages = {cell.source: index for index, page in enumerate(self.pages)
                  for row in page for cell in row.values()}
-        inline_controls = grid._CONTROL | {'section_total', 'item', 'list_price', 'qty', 'rate'}
+        inline_controls = grid._CONTROL | {'section_total', 'item', 'list_price', 'qty', 'rate', 'witness'}
         for role, source, _, _, reference in self.rows:
             if role in inline_controls:
                 require(pages[source] in self.invoice_pages & self.currency_pages,
                         f'{source}. Ask for the invoice number and currency on this worksheet.')
-            if role == 'receipt' and pages[source] not in self.invoice_pages & self.currency_pages:
+            if role == 'receipt' and self.workbook_scope:
+                allocation = self.workbook_scope.applied_receipts.get(source)
+                require(allocation and allocation['invoice'] == self.scope['invoice']
+                        and allocation['currency'] == self.scope['currency'],
+                        f'{source}. Ask for an explicit applied allocation with its receipt, invoice and currency.')
+            elif role == 'receipt' and pages[source] not in self.invoice_pages & self.currency_pages:
                 require(reference == self.scope['invoice'] and pages[source] in self.currency_pages,
                         f'{source}. Confirm this worksheet names the invoice and the receipt currency.')
 
@@ -299,6 +340,13 @@ class Statement(teach.Statement):
 
     def prepare(self, rows, amounts):
         super().prepare(rows, amounts)
+        if self.total_witnesses:
+            printed = {row[1]: amounts[index] for index, row in enumerate(rows) if index in amounts}
+            for index, row in enumerate(rows):
+                if first := self.total_witnesses.get(row[1]):
+                    require(printed[row[1]] == printed[first],
+                            f'{row[1]}. The printed {row[3].lower()} differs from {first}. Request one consistent invoice.')
+                    rows[index] = ['context', *row[1:]]
         credits = self.confirmed_credits.values()
         for index, row in enumerate(rows):
             role, source, value, label, ref = row
@@ -340,6 +388,24 @@ class Statement(teach.Statement):
 
     def consume(self, row):
         first = _first(row)
+        if self.workbook_scope:
+            if first.source in self.workbook_scope.registers:
+                self.finish_section()
+                for cell in row.values():
+                    self.emit(cell, 'context', 'Remittance headings')
+                return
+            if receipt := self.workbook_scope.register_rows.get(first.source):
+                for role, fact in receipt.items():
+                    cell = fact.cell
+                    if role == 'currency':
+                        self.identity('currency', cell, fact.label, True)
+                    elif role != 'amount':
+                        self.emit(cell, 'context', fact.label)
+                reference = receipt['invoice'].value
+                identifier = receipt['receipt'].value
+                return self.emit(receipt['amount'].cell, 'receipt', f'Invoice {reference} · Receipt {identifier}', reference)
+            if len(row) == 1 and re.fullmatch(r'Sheet [1-9][0-9]*', first.source):
+                return self.mark(first, 'section')
         if choice := self.recovered.get(first.source):
             require(len(row) == 2 and not self.service_title and self.register is None, teach._STOP)
             value = list(row.values())[1]
@@ -369,8 +435,15 @@ class Statement(teach.Statement):
         return super().consume(row)
 
 class Review:
-    def __init__(self, pages):
+    def __init__(self, pages, *, check_sheets=False):
         self.pages = pages
+        self.workbook_scope = None
+        self.scope_error = None
+        if check_sheets:
+            try:
+                self.workbook_scope = sheet_scope.SheetScope(pages, Statement.field)
+            except charges.Invalid as exc:
+                self.scope_error = str(exc)
         self.sections = list(_sections(pages))
         self.questions = {}
         if not 0 < len(self.sections) <= 6:
@@ -388,6 +461,15 @@ class Review:
         for label, value, role, context, scope in _recovery_rows(pages, occupied):
             number = FIRST_QUESTION + len(self.questions)
             self.questions[number] = row_recovery.question(number, label, value, role, context, scope)
+        if self.workbook_scope and len(self.workbook_scope.witnesses) > 1:
+            number = FIRST_QUESTION + len(self.questions)
+            self.questions[number] = dict(
+                id=number, role='sheet_scope', label='Worksheets for this invoice',
+                source=self.workbook_scope.witnesses[0]['invoiceSource'],
+                title='Do these sheets belong to this invoice?',
+                detail='Compare the printed invoice number and currency on each sheet.',
+                sheets=self.workbook_scope.witnesses, options=[dict(label='Review these sheets together')],
+            )
         if len(self.questions) > 20:
             self.questions.clear()
 
@@ -466,7 +548,7 @@ class Review:
     def build(self, decisions):
         require(len(decisions) == len(self.questions) and all(value >= 0 for value in decisions.values()),
                 'There are unanswered questions. Reopen an answer or ask the issuer about the highlighted entries.')
-        statement = Statement(self.pages, self.sections, decisions, self.questions)
+        statement = Statement(self.pages, self.sections, decisions, self.questions, self.workbook_scope)
         try:
             for offset, section in enumerate(self.sections):
                 option = decisions[FIRST_QUESTION+2*offset+1]
@@ -484,7 +566,10 @@ class Review:
             return statement, None, None
         except charges.Invalid as exc:
             missing = next((c for c in statement.cells.values() if c.source not in statement.covered), None)
-            return statement, str(exc), missing
+            reason = str(exc)
+            if self.workbook_scope and missing and reason == teach._STOP:
+                reason = f'{missing.source}. Ask what this entry does to the invoice. {reason}'
+            return statement, reason, missing
 
     def apply(self, decisions, entry):
         check(type(entry) is list and len(entry) == 2 and all(type(v) is int for v in entry))

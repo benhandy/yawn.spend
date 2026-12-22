@@ -6,11 +6,11 @@ import re
 
 from . import map_grid, map_text, remittance, settlement, tables
 from .charges import Invalid, SUPPORTED
-from .ingest import check
+from .ingest import check, display
 from .map_check import verify
 
 MONEY = {'rate','item','total','subtotal','tax','credit','discount','opening','invoice_paid','paid','due','closing','receipt'}
-MONEY.update({'section_total','list_price'})
+MONEY.update({'section_total','list_price','witness'})
 VERSION = b'yawn.mapping.5\0'
 
 
@@ -101,15 +101,23 @@ def _payment_target(rows, payment, invoice, currency, style, receipt=None, appli
     return remittance.PaymentTarget(invoice=number[2], invoice_source=number[1], currency=code[2],
                          currency_source=code[1], amount=paid[2] if applied is None else applied,
                          amount_source=paid[1], style=style,
-                         receipt=receipt.text if receipt else '', receipt_source=receipt.source if receipt else '')
+                         receipt=receipt.text if receipt else '', receipt_source=receipt.source if receipt else '',
+                         payment_label=paid[3])
+
+
+def _normalize_signed_payment(model, rows, amounts, payment, currency):
+    """Convert a corroborated deduction once while keeping the signed source row."""
+    amounts[payment] = -amounts[payment]
+    role, witness, _, heading, ref = rows[payment]
+    rows[payment] = [role, witness, tables.Numeric(display(amounts[payment])), heading, ref]
+    model['money'][payment] = settlement._show(amounts[payment], currency)
+    model['paymentDeduction'] = True
 
 
 def _attach_receipt(model, rows, amounts, payment, target, attachment, choice, binding):
     """Supply one verified witness to the existing allocator. Never replace a printed payment."""
-    from .ingest import display
-
     missing = 'Add a remittance that names this invoice and the amount applied to it.'
-    evidence = dict(status='needed', detail=missing, invoice=target.view())
+    evidence = dict(status='needed', detail=missing, invoice=target.view(), deduction=amounts[payment] < 0)
     evidence['invoice']['amount'] = model['rows'][payment][2]
     if attachment is None:
         model['remittance'] = evidence
@@ -134,12 +142,7 @@ def _attach_receipt(model, rows, amounts, payment, target, attachment, choice, b
     location = len(rows)
     label = f"Invoice {target.invoice} · Receipt {candidate['receipt']}"
     if amounts[payment] < 0:
-        # The signed invoice deduction and the positive remitted amount
-        # refer to the same posting. Keep the printed sign in the viewer.
-        amounts[payment] = -amounts[payment]
-        role, witness, _, heading, ref = rows[payment]
-        rows[payment] = [role, witness, tables.Numeric(display(amounts[payment])), heading, ref]
-        model['money'][payment] = settlement._show(amounts[payment], target.currency)
+        _normalize_signed_payment(model, rows, amounts, payment, target.currency)
     rows.append(['receipt', source, normalized, label, target.invoice])
     model['rows'].append(['receipt', source, candidate['amount'], label])
     amounts[location] = settlement._denominated(normalized, target.currency, target.style)
@@ -171,17 +174,22 @@ def _step(model, raw, rows, path, move, disputed, plan=None, *,
     def process():
         group = None
         detached_reference = None
+        workbook_scope = getattr(plan, 'workbook_scope', None)
         if plan:
             model.update(teaching=True, taught=[], coverage=plan.coverage())
+            if workbook_scope:
+                model['linkedSheets'] = workbook_scope.witnesses
             for lesson in plan.lessons:
                 can_attach = lesson['role'] == 'payment' and plan.reference is not None
-                answer = take('teach', lambda a: a in ([0], [1]) or can_attach and a == [2])
+                required = bool(lesson.get('requiresRemittance') or workbook_scope and lesson.get('deduction'))
+                answer = take('teach', lambda a: a == [1] or a == [0] and not required or can_attach and a == [2])
                 if not answer:
-                    model['lesson']=lesson
+                    model['lesson']=dict(lesson, requiresRemittance=required)
                     if can_attach:
                         target = _payment_target(rows, ids('paid')[0], ids('invoice')[0], ids('currency')[0],
                                                  'dot', plan.reference)
                         model['remittance'] = dict(status='needed', enter=True, invoice=target.view(),
+                                                   required=required, deduction=bool(lesson.get('deduction')),
                                                    detail='Add a remittance that shows the printed receipt and the amount applied.')
                     return
                 if answer == [2]:
@@ -236,7 +244,17 @@ def _step(model, raw, rows, path, move, disputed, plan=None, *,
         for i,(role,location,value,label,ref) in enumerate(rows):
             if role in MONEY:
                 try:
-                    rows[i] = [role,location,_printed_money(value,code),label,ref]
+                    token = _printed_money(value, code)
+                    if role == 'receipt' and workbook_scope:
+                        # Resolve the allocation without borrowing the charge sheet's locale.
+                        values = set(remittance._detached_values(token, code).values())
+                        if len(values) != 1:
+                            return stop('The remittance number format is ambiguous. Ask for an ungrouped applied amount.', i)
+                        applied = values.pop()
+                        if applied <= 0:
+                            return stop('Check the payment sign on the remittance sheet. Ask for a positive applied amount.', i)
+                        token = tables.Numeric(display(applied))
+                    rows[i] = [role,location,token,label,ref]
                 except Invalid as exc:
                     return stop(str(exc),i)
         reads = _styles(rows, code)
@@ -245,7 +263,6 @@ def _step(model, raw, rows, path, move, disputed, plan=None, *,
         if len(reads) == 2:
             source = next(i for i,v in reads['dot'].items() if reads['comma'][i] != v)
             if rows[source][0]=='qty':
-                from .ingest import display
                 options = [display(values[source])+' units' for values in reads.values()]
             else:
                 options = [settlement._show(values[source],code) for values in reads.values()]
@@ -270,6 +287,7 @@ def _step(model, raw, rows, path, move, disputed, plan=None, *,
             missing = next(i for i in items if i not in subset)
             return stop('Another service is outside your selection. Include every charge before checking the total.',missing)
         receipts = ids('receipt')
+        payments = ids('paid')
         if receipts:
             model['focus'] = receipts[0]
             if any(not rows[i][4] for i in receipts):
@@ -283,7 +301,16 @@ def _step(model, raw, rows, path, move, disputed, plan=None, *,
                 model['retryReceipt'] = True
                 return stop('This receipt names another invoice. A matching amount cannot link it to this bill.',
                             selected[0])
-        payments = ids('paid')
+            if workbook_scope:
+                model['worksheetPayment'] = workbook_scope.applied_receipts[rows[selected[0]][1]]
+            if workbook_scope and len(payments) == 1 and amounts[payments[0]] < 0:
+                allocation = workbook_scope.applied_receipts.get(rows[selected[0]][1])
+                if (not allocation or not remittance.supports_payment_label(rows[payments[0]][3], signed=True)
+                        or ids('opening') or ids('invoice_paid')):
+                    return stop('A signed deduction needs an explicitly allocated receipt for this invoice.', payments[0])
+                if amounts[selected[0]] != -amounts[payments[0]]:
+                    return stop('The printed payment and the amount applied on the remittance sheet differ.', selected[0])
+                _normalize_signed_payment(model, rows, amounts, payments[0], code)
         eligible_payment = len(payments) == 1 and amounts[payments[0]] != 0 and remittance.supports_payment_label(
             rows[payments[0]][3], signed=amounts[payments[0]] < 0)
         external = (eligible_payment and not receipts and not ids('opening') and not ids('invoice_paid')
@@ -294,11 +321,10 @@ def _step(model, raw, rows, path, move, disputed, plan=None, *,
                           if r[0] in MONEY | {'invoice', 'currency', 'qty'} and r[1].startswith('Sheet ')}
             if detached_reference and detached_reference.source.startswith('Sheet '):
                 sheet_rows.add(detached_reference.source.split(' · ', 1)[0])
-            if len(sheet_rows) > 1:
+            if len(sheet_rows) > 1 and not workbook_scope:
                 return stop('Get a single invoice sheet with its invoice number, currency, charges and payment shown together.',
                             payments[0])
-            from .ingest import display
-            applied = tables.Numeric(display(abs(amounts[payments[0]])))
+            applied = tables.Numeric(display(amounts[payments[0]]))
             target = _payment_target(rows, payments[0], invoice[0], ids('currency')[0], style, detached_reference, applied)
             reason = _attach_receipt(model, rows, amounts, payments[0], target, attachment, match, binding)
             if reason:
@@ -327,6 +353,13 @@ def _step(model, raw, rows, path, move, disputed, plan=None, *,
                 result['evidence']['confirmations'].append(q['role']+' interpretation')
                 result['evidence']['locations'][f'choice {n}']=q['source']
             result['facts'].append('You identified the financial roles. Only the printed arithmetic was checked.')
+            if workbook_scope:
+                for sheet in workbook_scope.witnesses:
+                    result['evidence']['locations'][sheet['source']+' invoice reference'] = sheet['invoiceSource']
+                    result['evidence']['locations'][sheet['source']+' currency'] = sheet['currencySource']
+                for source in plan.total_witnesses:
+                    result['evidence']['locations'][source+' corroborating figure'] = source
+                result['facts'].append('The worksheet references and currency agree. Repeated matching totals were checked once.')
             if any(q['role']=='payment' for q in model['taught']):
                 result['facts'].append('You linked the payment. Confirm allocation against the remittance before paying.')
         if model.get('tableLabel'):
@@ -398,7 +431,10 @@ def _progressive(view, raw, request, review, disputed, uncertain_notice, attachm
                  coverage=review.coverage(decisions))
     if uncertain_notice and not disputed:
         model['checkNotice'] = True
-    if editing:
+    if review.scope_error:
+        check(not path and move is None)
+        model.update(stage='hold', reason=review.scope_error)
+    elif editing:
         check(move[1] in decisions)
         model.update(question=review.questions[move[1]], editing=True)
     elif next_question is not None:
@@ -409,6 +445,8 @@ def _progressive(view, raw, request, review, disputed, uncertain_notice, attachm
         if deferred:
             model.update(stage='hold', rows=[['unknown', deferred['source'], deferred['label'], 'Unresolved source']],
                          focus=0, reason='Ask the issuer what this entry means and how its sign affects this invoice.')
+        elif any(q['role'] == 'sheet_scope' and decisions.get(n) == -1 for n,q in review.questions.items()):
+            model.update(stage='hold', reason='Confirm which worksheets belong to this invoice before checking a balance.')
         else:
             model.update(stage='hold', reason='Some sections still need an answer. Reopen an answer or ask the issuer to clarify.')
     else:
@@ -481,14 +519,14 @@ def offer(view, raw, request=None, attachment=None):
     plan = None
     uncertain_notice = False
     pages = []
-    if eligible and (not possible or any(r[0]=='unknown' for r in rows)
-                     or (region and not regions[0]['options'])):
+    wants_teaching = not possible or any(r[0]=='unknown' for r in rows) or bool(region and not regions[0]['options'])
+    if eligible and (raw.startswith(b'PK') or wants_teaching):
         from . import teach, teach_source
         try:
             pages=teach_source.capture(raw)
             active, uncertain_notice = teach.alert(pages)
             disputed |= active
-            if pages:
+            if pages and wants_teaching:
                 plan=teach.Statement(pages).build()
         except (ValueError, ArithmeticError, RecursionError, csv.Error):
             pass
@@ -498,7 +536,16 @@ def offer(view, raw, request=None, attachment=None):
             possible=True
             region=None
     review = None
-    if pages and not plan and (not region or not regions[0]['options']):
+    multiple_sheets = raw.startswith(b'PK') and sum(len(page) > 1 for page in pages) > 1
+    if multiple_sheets:
+        from . import sheet_scope
+        if not sheet_scope.legacy_account_statement(pages):
+            from .progressive import Review
+            candidate = Review(pages, check_sheets=True)
+            if not candidate.questions and not candidate.scope_error:
+                candidate.scope_error = 'Ask for a clearly labelled service table and final invoice summary.'
+            return _progressive(view, raw, request, candidate, disputed, uncertain_notice, attachment)
+    if wants_teaching and pages and not plan and (not region or not regions[0]['options']):
         from .progressive import Review
         candidate = Review(pages)
         if candidate.questions:
