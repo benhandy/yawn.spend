@@ -1,7 +1,7 @@
 <section id="followups">
   <h2>Follow-ups</h2>
   {% for anchor, prior in investigations %}
-    <p>{% if prior %}<a href="/investigate/{{ prior.pk }}/{{ anchor.pk }}/">{{ anchor.followup.provider }} · {{ anchor.data.start }} →</a>
+    <p>{% if prior %}<a href="/investigate/{{ prior.pk }}/{{ anchor.pk }}/">{{ anchor.followup.provider }} · {{ anchor.data.start }} →</a><br><span class="note">Compare from {{ prior.data.start }} · Open the record to check current evidence</span>
       {% else %}Original comparison corrected · Start again with current evidence.{% endif %}</p>
   {% endfor %}
 </section>

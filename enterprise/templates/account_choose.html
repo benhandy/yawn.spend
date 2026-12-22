@@ -9,7 +9,7 @@
       <form method="post" class="sheet">
         {% csrf_token %}
         <input type="hidden" name="token" value="{{ invitation.token }}">
-        <p>Invitation · Read-only access to saved evidence and briefs</p>
+        <p>Invitation · Read-only evidence access. The owner controls brief downloads.</p>
         <button name="action" value="join">Join {{ invitation.workspace.name }} · Workspace {{ invitation.workspace_id }} →</button>
       </form>
     {% endfor %}
