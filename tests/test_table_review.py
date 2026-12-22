@@ -104,3 +104,18 @@ class VisualReview(unittest.TestCase):
             if 'mapOffer' in result:
                 result=view(bill,open_table(bill),[0])
             self.assertFalse(result['trust']['checkedBalance'])
+
+    def test_qualifications_block_even_balanced_tables(self):
+        for raw in [title+b'\n'+BILL for title in (b'Implied Decimals',b'Projected Spend',b'What If',b'Budget Forecast')] + [
+            BILL.replace(b'Storage',s) for s in (b'Unbillable',b'Invalid Charge',b'Charge Declined',b'Held Charge')]:
+            v=view(raw)
+            if 'mapOffer' in v:
+                m=open_table(raw)
+                if m['stage']!='hold':
+                    v=view(raw,m,[0])
+            self.assertFalse(v['trust']['checkedCharges'],raw)
+
+    def test_credit_sign_on_either_side_of_symbol(self):
+        for token in (b'$-1',b'$ -1',b'-$1',b'($1)'):
+            raw=BILL.replace(b'Invoice total,15',b'Credit,'+token+b'\nInvoice total,14').replace(b'Amount due,15',b'Amount due,14')
+            self.assertEqual(view(raw,open_table(raw),[0])['due'],'14')

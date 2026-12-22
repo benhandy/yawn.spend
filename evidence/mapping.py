@@ -27,7 +27,7 @@ def _source(raw):
 
 _LOCALIZED = re.compile(
     r'(?P<sign>-|\()?(?P<mark>[A-Z]{3} |(?:US|CA?|AU?|NZ|HK|SG)?\$|[£€¥])?'
-    r' *(?P<amount>[0-9][0-9.,]*)(?P<end>\))?')
+    r' *(?P<inner>-)?(?P<amount>[0-9][0-9.,]*)(?P<end>\))?')
 _DOLLARS = {'A$':'AUD','AU$':'AUD','C$':'CAD','CA$':'CAD','US$':'USD',
             'NZ$':'NZD','HK$':'HKD','SG$':'SGD'}
 
@@ -40,12 +40,14 @@ def _printed_money(token, code):
     value = _LOCALIZED.fullmatch(token)
     if not value or not (value['mark'] or value['sign']=='('):
         return token
+    if value['inner'] and (value['sign'] or not value['mark']):
+        raise Invalid('Check the sign on this amount.')
     if bool(value['end']) != (value['sign']=='('):
         raise Invalid('Check the sign and parentheses on this amount.')
     mark = value['mark']
     if mark and code not in _SYMBOLS.get(mark, {_DOLLARS.get(mark, mark.strip())}):
         raise Invalid('This currency symbol conflicts with the bill. Request a single currency.')
-    return ('-' if value['sign'] else '') + value['amount']
+    return ('-' if value['sign'] or value['inner'] else '') + value['amount']
 
 
 def _styles(rows, code):

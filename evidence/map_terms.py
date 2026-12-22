@@ -18,7 +18,7 @@ _UNSAFE = re.compile(r'possible|offset|surcharge|unallocated|unapplied|withhold|
 
 def qualified(label):
     text = meanings.service_text(label)
-    if re.search(r'\b(?:counts?|number of|quantity|qty|consumed|used|units?|minutes?)\b',text):
+    if re.search(r'\b(?:invalid|held|blocked|refused|declined|unbillable|test|demo|example|fake|projected|forecast|counts?|number of|quantity|qty|consumed|used|units?|minutes?)\b',text):
         return True
     return bool(_UNSAFE.search(charges.key(text)) or re.search(
         r'liabilit|withoutcharge|uncharged|unbilled|unpaid|pending|cancel|reversal|'
@@ -54,7 +54,7 @@ def identifier(role, value):
 
 def _caption_safe(text):
     from .text_review import _identity
-    return (not re.search(r'\b(?:denominated|figures?|projection|binding|payable|prices?|yen|rupees?|francs?|euros?|dollars?|pounds?|pay|paid|owed|in|no|'
+    return (not re.search(r'\b(?:decimals?|shift|forecast|budget|funds|cleared|spend|what|projected|denominated|figures?|projection|binding|payable|prices?|yen|rupees?|francs?|euros?|dollars?|pounds?|pay|paid|owed|in|no|'
                               r'with|without|withheld|based|journal|account|hundreds?|pence|pennies|cents?|remittance|unpaid|money|due)\b',text,re.I)
             and not set(text.upper().split()) & charges.SUPPORTED
             and _identity('issuer', text) and not qualified(text)
@@ -79,7 +79,9 @@ def company_caption(text):
 
 def bare_caption(text):
     """Only flag short name-like titles for review. Do not assign an issuer."""
-    return (re.fullmatch(r'[A-Z][a-z]+(?: (?:[A-Z][a-z]+|AI|ML|IT|LLC|PLC)){1,4}', text)
+    return (re.fullmatch(r'(?:[A-Z][a-z]+ ){1,4}(?:AI|ML|IT|Hosting|Press|Media|Publishing|Agency|Works|'
+                         r'Services|Engineering|Software|Cloud|Research|Analytics|Health|Consulting|'
+                         r'Digital|Energy|Compute|Storage|Records|Logistics|Data|Design|Communications)', text)
             and _caption_safe(text)
             and not re.search(
                 r'\b(?:all|any|as|at|by|for|from|of|on|or|to|under|over|and|the|until|after|before|'
