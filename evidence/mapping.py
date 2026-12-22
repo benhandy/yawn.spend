@@ -235,6 +235,10 @@ def offer(view, raw, request=None):
             rows = _source(raw)
         except (ValueError, RecursionError, ArithmeticError):
             pass
+    def has_dispute(entries):
+        return any(r[0]=='dispute' or (r[0]=='unknown' and r[4]=='dispute') for r in entries)
+
+    disputed = view['trust']['dispute']=='disputed' or has_dispute(rows)
     roles = {r[0] for r in rows}
     possible = 'item' in roles and bool(roles & {'subtotal','due','closing','total'})
     region = None
@@ -259,7 +263,7 @@ def offer(view, raw, request=None):
             possible = True
         elif 'caption' in roles:
             possible = False
-    disputed = view['trust']['dispute']=='disputed' or 'dispute' in roles or any(r[4]=='dispute' and r[0]=='unknown' for r in rows)
+    disputed = disputed or has_dispute(rows)
     if request is None:
         if region:
             key = 'mapOffer' if regions[0]['options'] else 'inspectOffer'

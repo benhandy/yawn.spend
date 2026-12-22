@@ -106,8 +106,9 @@ class VisualReview(unittest.TestCase):
             self.assertFalse(result['trust']['checkedBalance'])
 
     def test_qualifications_block_even_balanced_tables(self):
-        for raw in [title+b'\n'+BILL for title in (b'Implied Decimals',b'Projected Spend',b'What If',b'Budget Forecast')] + [
-            BILL.replace(b'Storage',s) for s in (b'Unbillable',b'Invalid Charge',b'Charge Declined',b'Held Charge')]:
+        for raw in [title+b'\n'+BILL for title in (b'Implied Decimals',b'Projected Spend',b'What If',b'Budget Forecast',
+                       b'Budgeted Cloud Services',b'Gratis Cloud Services',b'Hypothetical Data')] + [
+            BILL.replace(b'Storage',s) for s in (b'Unbillable',b'Invalid Charge',b'Charge Declined',b'Held Charge',b'Gratis Storage')]:
             v=view(raw)
             if 'mapOffer' in v:
                 m=open_table(raw)
@@ -119,3 +120,15 @@ class VisualReview(unittest.TestCase):
         for token in (b'$-1',b'$ -1',b'-$1',b'($1)'):
             raw=BILL.replace(b'Invoice total,15',b'Credit,'+token+b'\nInvoice total,14').replace(b'Amount due,15',b'Amount due,14')
             self.assertEqual(view(raw,open_table(raw),[0])['due'],'14')
+
+    def test_dispute_follows_the_original_and_regional_readings(self):
+        by_line = BILL.replace(b'Activity,',b'Dispute,Activity,').replace(
+            b'Compute,',b'Yes,Compute,').replace(b'Storage,',b'No,Storage,')
+        for raw in (by_line, BILL+b'Dispute flag,yes\n'):
+            self.assertTrue(view(raw)['mapOffer']['disputed'])
+            m=open_table(raw)
+            self.assertTrue(m['disputed'])
+            v=view(raw,m,[0])
+            self.assertTrue(v['mapping']['disputed'])
+            self.assertEqual(v['trust']['dispute'],'disputed')
+            self.assertFalse(v['trust']['paymentAuthorized'])

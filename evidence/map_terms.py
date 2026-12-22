@@ -18,7 +18,8 @@ _UNSAFE = re.compile(r'possible|offset|surcharge|unallocated|unapplied|withhold|
 
 def qualified(label):
     text = meanings.service_text(label)
-    if re.search(r'\b(?:invalid|held|blocked|refused|declined|unbillable|test|demo|example|fake|projected|forecast|counts?|number of|quantity|qty|consumed|used|units?|minutes?)\b',text):
+    if re.search(r'\b(?:budget\w*|gratis|free|complimentary|hypothetical|mock|dummy|synthetic|fictitious|'
+                 r'forecast\w*|projected|illustrative|simulated|sample|indicative|proposed|invalid|held|blocked|refused|declined|unbillable|test|demo|example|fake|counts?|number of|quantity|qty|consumed|used|units?|minutes?)\b',text):
         return True
     return bool(_UNSAFE.search(charges.key(text)) or re.search(
         r'liabilit|withoutcharge|uncharged|unbilled|unpaid|pending|cancel|reversal|'
