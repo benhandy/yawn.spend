@@ -1,6 +1,6 @@
 # Aster Studio
 
-[Back to yawn.spend](../README.md) · [Desktop MP4](../public/desktop.mp4) · [Mobile MP4](../public/mobile.mp4)
+[Back to yawn.spend](../README.md) · [Desktop MP4](../public/desktop.mp4?raw=true) · [Mobile MP4](../public/mobile.mp4?raw=true)
 
 This fictional review uses US dollars. The recording shows the [local team workspace](business.md#start-on-a-trusted-single-user-machine).
 
