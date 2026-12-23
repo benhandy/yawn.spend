@@ -134,6 +134,13 @@ def verify(request, token):
         form.save(commit=False)
         request.session.pop("sample_token", None)
         with transaction.atomic():
+            from .shared import registration_available
+            if not registration_available():
+                return render(request, "account.html", {
+                    "title": "Registration is paused",
+                    "detail": "All places are taken. Existing accounts can still sign in.",
+                    "paused": True,
+                }, status=503)
             account, created = User.objects.get_or_create(
                 username=address, defaults={"email": address, "password": user.password}
             )

@@ -13,6 +13,11 @@ from django.views.decorators.http import require_safe
 
 @contextmanager
 def worker_lease():
+    if getattr(settings, "SHARED_REHEARSAL", False):
+        from .shared import lease
+        with lease() as heartbeat:
+            yield heartbeat
+        return
     # The OS releases the lock even on an abrupt exit. A live but blocked
     # process also loses readiness if it stops completing queue polls.
     with settings.WORKER_LEASE.open("ab") as lease:
@@ -22,6 +27,9 @@ def worker_lease():
 
 
 def worker_ready():
+    if getattr(settings, "SHARED_REHEARSAL", False):
+        from .shared import ready
+        return ready()
     with settings.WORKER_LEASE.open("rb") as lease:
         try:
             fcntl.flock(lease, fcntl.LOCK_SH | fcntl.LOCK_NB)

@@ -19,7 +19,7 @@ from django.test import override_settings
 
 # Trusted small synthetic datasets only. No mail, local passwords, sessions,
 # invitation tokens, job contents or server keys accompany the archive.
-EXCLUDED = ("django_session", "enterprise_importjob", "enterprise_invitation")
+EXCLUDED = ("django_session", "enterprise_importjob", "enterprise_invitation", "enterprise_admission")
 LIMIT = 64 * 1024 * 1024
 MAX_AGE = 900
 CUSTODY = ("YAWN_ARCHIVES", "YAWN_RECOVERY_KEYS", "YAWN_CHECKPOINTS")

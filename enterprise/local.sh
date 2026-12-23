@@ -42,6 +42,7 @@ GRANT USAGE ON ALL SEQUENCES IN SCHEMA public TO reader_writer;
 GRANT SELECT, INSERT, UPDATE, DELETE ON auth_user, django_session, enterprise_workspace,
   enterprise_membership, enterprise_invitation, enterprise_revision, enterprise_importjob,
   enterprise_agentplan TO reader_writer;
+GRANT SELECT, INSERT, DELETE ON enterprise_admission TO reader_writer;
 GRANT SELECT, INSERT ON enterprise_audit TO reader_writer;
 SQL
 if [ -z "$prior_root" ]; then

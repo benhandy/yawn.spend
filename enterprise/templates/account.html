@@ -31,6 +31,9 @@
       {% include "copy_address.html" %}
       <p>Copy and save this address for your next sign-in. Open the link in this browser within 15 minutes.</p>
       <div class="actions"><a class="primary" id="verify-sample" href="/verify/{{ token }}/">Verify and set a password →</a></div>
+    {% elif paused %}
+      <h2>Already registered?</h2>
+      <p>Your saved reviews are still available.</p>
     {% elif mail %}
       <h2>Open the latest matching message</h2>
       <p>Look in <code>private/enterprise/mail/</code> for your test address and open the link in your browser. Registration links last 15 minutes and recovery links last 30 minutes. Restarting the local app expires both.</p>

@@ -22,6 +22,7 @@ cd "$source_dir"
 export YAWN_DISPOSABLE="$(pwd -P)"
 bash enterprise/local.sh setup
 case "${1:-}" in
+  shared) python -m enterprise.shared_rehearsal; exit ;;
   returning)
     python -m unittest evaluation.groups.test_controls evaluation.returning.test_controls ;;
   duplicates)

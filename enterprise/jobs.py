@@ -27,6 +27,8 @@ FAILED = "We couldn’t process this file. Start a new preview. Saved periods ar
 
 
 def _cipher():
+    if getattr(settings, "SHARED_REHEARSAL", False):
+        return settings.IMPORT_CIPHER
     # Atomic, first-use installation for the disposable cluster. The key must
     # survive app restarts, but must never be copied alongside a database dump.
     path = settings.STATE / "import.key"
@@ -117,6 +119,10 @@ def enqueue(member, generation, raw, extension, *, request_id=None, repair=None,
         raise finance.Hold("This workspace reached 50 imports in 15 minutes. Try again later.")
     if limit := entitlements.import_limit(workspace):
         raise finance.Hold(limit)
+    if getattr(settings, "SHARED_REHEARSAL", False):
+        from .shared import admit
+        if not admit("preview", len(raw), entitlements.limit("MB_PER_MINUTE") * 1_000_000):
+            raise finance.Hold("The preview service is busy. Retry in one minute. Saved bills are unchanged.")
     job = ImportJob(workspace=workspace, seat_id=member.pk, actor_id=member.user_id,
                     generation=generation, extension=extension)
     if request_id:
