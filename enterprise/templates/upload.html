@@ -20,6 +20,13 @@
   {% if history %}
     <p>Use <strong>{{ history.0.data.currency }} · {{ comparison_days }} complete day{{ comparison_days|pluralize }}</strong>, the same accounts and no overlap. To correct a bill, match its dates exactly.</p>
   {% endif %}
+  {% if demo_url and history|length == 3 and request.session.demo_practice and request.session.workspace == request.session.demo_practice %}
+    <aside class="demo-import" aria-label="Practice import">
+      <strong>Try a one-cent mismatch</strong>
+      <p class="note">This practice bill repeats Aster’s third set of charges for 26 April to 23 May. Choose the mismatched CSV to see the hold. Then try the corrected export for the same accounts.</p>
+      <div class="actions"><a href="/demo/held.csv" download>Mismatched CSV ↓</a><a href="/demo/corrected.csv" download>Corrected CSV ↓</a></div>
+    </aside>
+  {% endif %}
   <p id="limits" class="note">Fictional data only · CSV or values-only XLSX · Up to 1 MB and 500 charges</p>
   <input id="file" type="file" name="file" required accept=".csv,.xlsx" aria-describedby="limits">
   {% if preflight_nonce %}<div id="precheck" data-rules="{{ preflight_rules }}" data-days="{{ comparison_days|default:'' }}" data-unit="{{ history.0.data.currency }}" role="status" aria-live="polite" aria-atomic="true"></div>{% endif %}

@@ -4,9 +4,12 @@
 {% block content %}
   <div class="spread {% if result %}review{% else %}welcome{% endif %}">
     <div>
-      <p class="label">{{ business }} · {% if owner %}Owner{% else %}Read-only reviewer{% endif %}</p>
+      <p class="label">{% if demo_url %}Fictional demo · {% endif %}{{ business }} · {% if owner %}Owner{% else %}Read-only reviewer{% endif %}</p>
       {% if review_due %}<p class="notice"><a href="/governance/">Retention review due →</a></p>{% endif %}
       {% if result %}
+        {% if demo_url and earlier %}
+          <p class="demo-period">{{ later.data.start|billing_date|date:"j M" }} to {{ later.data.end|billing_date|date:"j M Y" }} · {{ later.data.currency }} {{ later.data.total|amount }}</p>
+        {% endif %}
         {% include "finding.html" %}
         <div class="actions">
           {% if export_blocked %}
@@ -53,6 +56,7 @@
         {% endif %}
         <div class="tools">
           {% if owner and history|length > 1 %}<a href="#upload">Add or correct a bill ↓</a>{% endif %}
+          {% if demo_url and history|length == 3 %}{% if later.pk == history.1.pk %}<a href="/">Compare the latest two bills</a>{% else %}<a href="/?earlier={{ history.2.pk }}&amp;later={{ history.1.pk }}">Compare the first two bills</a>{% endif %}{% endif %}
           <a href="#history">Saved periods · {{ history|length }}</a>
           {% if history|length > 2 %}<a href="#compare">Compare other periods</a>{% endif %}
         </div>
