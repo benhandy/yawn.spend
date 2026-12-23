@@ -13,6 +13,7 @@
       <div class="capacity-head">
         {% if demo_url %}
         <div>
+          <p class="label">Next {{ r.days_left }} day{{ r.days_left|pluralize }} · through {{ r.end|date:"j M Y" }}</p>
           <h1>{{ r.tasks_left }} tasks fit</h1>
           <p class="demo-demand"><span data-value="tasks">{{ s.tasks }}</span> projected · <span data-value="balance">{{ s.balance }}</span> credits <span data-value="direction">{{ s.direction }}</span></p>
           <strong class="demo-cost">{% if inputs.price %}Estimated overage if allowed · USD <span data-value="cost">{{ s.cost }}</span>{% else %}Overage cost unknown · no rate supplied{% endif %}</strong>

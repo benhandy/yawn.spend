@@ -24,11 +24,13 @@
         </div>
         {% if not export_blocked %}{% include "brief_key.html" %}{% endif %}
         {% if earlier %}
+          {% if demo_url %}<details class="demo-tools"><summary>{% if owner %}Check the brief or plan a follow-up{% else %}Review tools{% endif %}</summary>{% endif %}
           <div class="tools">
             <a href="/check/{{ earlier.pk }}/{{ later.pk }}/">Cross-check the brief</a>
             {% if owner or later.followup %}<a href="/investigate/{{ earlier.pk }}/{{ later.pk }}/">{% if later.followup %}View follow-up{% else %}Plan follow-up{% endif %}</a>{% endif %}
             {% if investigations %}<a href="#followups">Follow-ups · {{ investigations|length }}</a>{% endif %}
           </div>
+          {% if demo_url %}</details>{% endif %}
         {% endif %}
       {% elif owner %}
         <h1>Start with one bill.</h1>

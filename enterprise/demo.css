@@ -12,3 +12,6 @@
 .capacity-head .demo-demand { margin:12px 0 4px }
 .demo-cost { display:block; font-size:clamp(16px,1.55vw,23px); letter-spacing:-.02em; font-weight:570 }
 .demo-cost span { white-space:nowrap }
+.demo-tools summary { padding-block:12px; font-size:15px; cursor:pointer }
+.demo-tools .tools { margin-top:0 }
+.capacity-head .label { margin-bottom:6px }
