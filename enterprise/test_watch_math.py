@@ -67,3 +67,81 @@ class Monitoring(TestCase):
             self.assertFalse(held["projected"] or held["crossing"] or held["cost"])
         self.assertEqual(self.check([1, 2])["status"], "missing")
         self.assertEqual(self.check([1, 2, 3], paused=True)["status"], "paused")
+
+
+def chronological_panel():
+    """Fixed demand paths in whole USD. Use only prefixes for model evaluation.
+
+    The exact oracle compares weighted integer totals, without forecast or
+    formatting helpers. Actual closes never enter the decision under test.
+    """
+    profiles = {
+        "stable": [5500] * 30,
+        "constant over": [6700] * 30,
+        "hits exactly": [6000] * 30,
+        "ramp": [4200 + 150*i for i in range(30)],
+        "launch": [4500]*9 + [8200]*21,
+        "short spike": [4500]*10 + [14500]*3 + [4600]*17,
+        "weekends": [7500]*5 + [1200]*2,
+        "monthly peak": [3800]*24 + [18000]*6,
+        "compounding demand": [3200 + 11*i*i for i in range(30)],
+        "shutdown": [7300]*16 + [1700]*14,
+        "temporary pause": [7600]*10 + [0]*5 + [8100]*15,
+        "halt after breach": [22000]*9 + [0]*21,
+    }
+    profiles["weekends"] = (profiles["weekends"]*5)[:30]
+    policy = dict(start="2026-06-01", end="2026-06-30", kind="USD", limit="180000",
+                  scope="Production", rate="", threshold=90, freshness=0, paused=False)
+    for label, values in profiles.items():
+        for cutoff in [7, 14, 21]:
+            rows = [[f"2026-06-{day:02d}", str(values[day-1])] for day in range(1, cutoff+1)]
+            inputs = (policy, rows, date(2026, 6, cutoff+1))
+            yield label, values, cutoff, inputs
+
+
+class Replay(TestCase):
+    def test_chronological_prefixes(self):
+        for label, path, cutoff, inputs in chronological_panel():
+            with self.subTest(profile=label, cutoff=cutoff):
+                result = evaluate(*inputs)
+                self.assertEqual(result, evaluate(*inputs))
+                prefix = path[:cutoff]
+                prior = sum(prefix)
+                recent = sum(prefix[-7:])
+                expected = 7*prior + (30-cutoff)*recent
+                # Compare via integer cross multiplication, without rounding.
+                n, _, d = result["projected_exact"].partition("/")
+                self.assertEqual(7*int(n), expected*int(d or 1))
+                self.assertEqual(result["reached"], prior >= 162000)
+                self.assertEqual(result["projected_risk"], prior <= 180000 and expected > 1260000)
+                first = next((day for day in range(1, 31)
+                              if (sum(prefix[:day])*7 + max(day-cutoff, 0)*recent) > 1260000), None)
+                self.assertEqual(result["crossing"], f"2026-06-{first:02d}" if first else "")
+
+
+if __name__ == "__main__":
+    # python -m enterprise.test_watch_math · diagnostics, not accuracy targets
+    from fractions import Fraction
+    from statistics import mean
+    for method in ["trailing seven days", "cycle average"]:
+        errors, lead = [], []
+        misses = false_alarms = 0
+        for label, path, cutoff, inputs in chronological_panel():
+            observed = sum(path[:cutoff])
+            if observed > 180000:
+                continue  # Already breached. No remaining primary warning opportunity.
+            forecast = (Fraction(evaluate(*inputs)["projected_exact"]) if method == "trailing seven days"
+                        else Fraction(observed*30, cutoff))
+            actual = sum(path)
+            errors.append(forecast - actual)
+            if actual > 180000 and forecast <= 180000:
+                misses += 1
+            elif forecast > 180000 and actual <= 180000:
+                false_alarms += 1
+            elif actual > 180000:
+                crossing = next(day for day in range(cutoff+1, 31) if sum(path[:day]) > 180000)
+                lead.append(crossing-cutoff-1)
+        print(method, dict(n=len(errors), mean_error_usd=round(mean(errors)),
+                           mean_absolute_error_usd=round(mean(map(abs, errors))),
+                           true_warnings=len(lead), missed=misses, false_alarms=false_alarms,
+                           mean_days_early=round(mean(lead), 1)))
