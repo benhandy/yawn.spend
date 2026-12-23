@@ -3,7 +3,8 @@
 {% block title %}Agent capacity{% endblock %}
 {% block content %}
 <div class="capacity">
-  <p class="label">{{ business }} · Agent capacity{% if example %} · Aster Studio example{% endif %}</p>
+  <p class="label">{{ business }}{% if example %} · Aster Studio example{% else %} · Agent capacity{% endif %}
+    {% if reopened %} · Saved at {{ saved_growth }} on {{ saved.updated|date:"j M Y" }}{% elif report %} · Preview{% endif %}</p>
   {% if expired %}
     <h1>Check the current plan.</h1>
     <a class="primary" href="/capacity/">Reopen capacity</a>
@@ -11,13 +12,14 @@
     {% with r=report s=report.scenario b=report.baseline %}
       <div class="capacity-head">
         <h1>{{ r.tasks_left }} more tasks</h1>
-        <p>Estimated at {{ r.credits_per_task }} credits per task.<br>
-          {{ inputs.pool }} · {{ r.start|date:"j M Y" }} – {{ r.end|date:"j M Y" }}</p>
+        <p>Estimate for {{ inputs.pool }}<br>
+          {{ r.start|date:"j M Y" }} – {{ r.end|date:"j M Y" }}</p>
       </div>
       <div class="capacity-spread">
         <section>
-          <h2>{{ r.utilization }}% used</h2>
-          <p>{{ r.used }} of {{ r.allowance }} credits through {{ r.through|date:"j M" }}.</p>
+          <h2>{{ r.utilization }}% used through {{ r.through|date:"j M" }}</h2>
+          <p class="capacity-usage">{{ r.used }} credits ÷ {{ r.completed }} tasks<br>
+            <strong>{{ r.credits_per_task }} credits/task</strong> · {{ r.credits_day }} credits/day</p>
           <p class="capacity-key"><span>Used</span><span>Projected</span><span>Overage</span></p>
           <svg role="presentation" aria-hidden="true" viewBox="0 0 1000 60" preserveAspectRatio="none">
             <rect y="12" width="{{ r.allowance_width }}" height="36" fill="#e2e1db"/>
@@ -27,44 +29,28 @@
             <rect x="{{ r.allowance_width }}" width="3" height="60" fill="#161616"/>
           </svg>
           <p class="credit-balance"><strong>{{ r.remaining }} credits left</strong> · {{ r.days_left }} day{{ r.days_left|pluralize }} to go</p>
-          <p>{% if r.over %}The allowance is already exceeded. Check how your provider bills excess use.
-            {% else %}At the same average cost, up to {{ r.daily_limit }} whole tasks a day fit if you spread the work evenly.{% endif %}</p>
-          <details>
-            <summary>Evidence and assumptions</summary>
-            <p>{{ inputs.source }} · {% if example %}Fictional records, separate from the bill.{% else %}Entered by the owner. Source files aren’t attached.{% endif %}</p>
-            <p>{{ r.completed }} completed tasks consumed {{ r.used }} credits over {{ r.elapsed }} complete UTC days. That’s {{ r.credits_day }} credits a day on average.</p>
-            <p>Divide remaining credits by the average credits per task, then round down to whole tasks. A change in models, retries or task complexity can shift that average.</p>
-            <p>We project the current daily pace across {{ r.days_left }} days, adjusted for the selected change. The overage date is the first day above {{ r.allowance }} credits.
-              {% if inputs.price %}Each excess credit costs USD {{ inputs.price }} under this assumption.{% else %}Supply a flat USD rate to estimate overage cost.{% endif %}</p>
-            <p>Estimates use one dedicated pool. They exclude fixed fees, tax, tiered pricing, token limits, request rates and concurrency. Check those limits before adding work. No provider is connected.</p>
-            <p class="note">Averages and forecasts round to two decimals. Exact projected credits <span data-value="exact_total">{{ s.exact_total }}</span>{% if inputs.price %}, overage USD <span data-value="exact_cost">{{ s.exact_cost }}</span>{% endif %}. A slash denotes a fraction.</p>
-            {% if log %}
-            <table>
-              <caption>T-04 · Triage log</caption>
-              <thead><tr><th scope="col">UTC</th><th scope="col">Tasks</th><th scope="col">Credits</th></tr></thead>
-              <tbody>{% for day, tasks, credits in log %}<tr><th scope="row">{{ day|date:"j M" }}</th><td>{{ tasks }}</td><td>{{ credits }}</td></tr>{% endfor %}</tbody>
-              <tfoot><tr><th scope="row">Total</th><td>{{ r.completed }}</td><td>{{ r.used }}</td></tr></tfoot>
-            </table>
-            {% endif %}
-          </details>
+          <p class="capacity-limit">{{ r.allowance }} included credits{% if r.over %} · Already over{% else %} · Up to {{ r.daily_limit }} whole tasks a day at the same average use{% endif %}.</p>
         </section>
-        <section>
-          <h2>What if workload changes?</h2>
+        <section class="capacity-work">
+          <h2>Will the workload fit?</h2>
           <form action="/capacity/" method="post">
             {% if owner %}{% csrf_token %}<input type="hidden" name="token" value="{{ token }}">{% endif %}
-            <label for="id_growth">Daily tasks for the next {{ r.days_left }} day{{ r.days_left|pluralize }} <span data-value="growth">{{ s.growth }}</span></label>
-            <input id="id_growth" type="range" name="growth" min="-100" max="100" step="5" value="{{ growth }}" aria-valuetext="{{ s.growth }}">
-            <div class="range-scale" aria-hidden="true"><span>−100%</span><span>Current pace</span><span>+100%</span></div>
+            <label for="id_growth">Change in daily tasks <span data-value="growth" aria-hidden="true">{{ s.growth }}</span></label>
+            <input id="id_growth" type="range" name="growth" min="-100" max="100" step="5" value="{{ growth }}" aria-valuetext="{{ s.growth }}" aria-describedby="pace">
+            <div class="range-scale"><span aria-hidden="true">−100%</span><span id="pace">Now {{ b.tasks_day }} tasks/day</span><span aria-hidden="true">+100%</span></div>
             <noscript>{% if owner %}<button name="action" value="compare">Update estimate</button>{% else %}<p>Enable JavaScript to explore other estimates.</p>{% endif %}</noscript>
             <div id="capacity-outlook" role="status" aria-atomic="true">
-              <strong><span data-value="balance">{{ s.balance }}</span> credits <span data-value="direction">{{ s.direction }}</span></strong>
+              <div class="capacity-pair">
+                <p>Tasks per day<strong data-value="tasks_day">{{ s.tasks_day }}</strong></p>
+                <p>First day over<strong data-value="first_over">{{ s.first_over }}</strong></p>
+              </div>
+              <strong class="capacity-result"><span data-value="balance">{{ s.balance }}</span> credits <span data-value="direction">{{ s.direction }}</span></strong>
               <p>{% if inputs.price %}Estimated overage · USD <span data-value="cost">{{ s.cost }}</span>{% else %}Overage cost unknown · no rate supplied{% endif %}</p>
             </div>
             <table>
               <caption>Cycle forecast</caption>
-              <thead><tr><th scope="col">Estimate</th><th scope="col">Current pace</th><th scope="col">Scenario</th></tr></thead>
+              <thead><tr><th scope="col">Estimate</th><th scope="col">Current</th><th scope="col">Scenario</th></tr></thead>
               <tbody>
-                <tr><th scope="row">Tasks per day</th><td>{{ b.tasks_day }}</td><td data-value="tasks_day">{{ s.tasks_day }}</td></tr>
                 <tr><th scope="row">Tasks ahead</th><td>{{ b.tasks }}</td><td data-value="tasks">{{ s.tasks }}</td></tr>
                 <tr><th scope="row">Total credits</th><td>{{ b.total }}</td><td data-value="total">{{ s.total }}</td></tr>
                 <tr><th scope="row">First day over</th><td>{{ b.first_over }}</td><td data-value="first_over">{{ s.first_over }}</td></tr>
@@ -74,14 +60,59 @@
             {% if owner %}
             <div class="actions">
               <button type="submit" class="primary" name="action" value="save">{% if saved %}Replace saved plan{% else %}Save capacity plan{% endif %}</button>
-              {% if saved %}<a href="/capacity/">Reload saved plan</a>{% endif %}
             </div>
-            <p class="note">{% if reopened %}Saved at {{ s.growth }} on {{ saved.updated|date:"j M Y" }}. {% endif %}Saving shares one plan with this workspace and expires open previews.</p>
+            <p class="note">Saving shares one plan with this workspace and expires open previews.</p>
             {% else %}
             <p class="note">Read-only view. Your adjustments here are temporary.</p>
             {% endif %}
+            {% if saved %}<p class="note"><a href="/capacity/">Reload saved plan</a> · {{ saved.inputs.pool }} at {{ saved_growth }}</p>{% endif %}
           </form>
         </section>
+        <div class="capacity-guide">
+          {% if fit %}
+            <p><strong>{{ fit.growth }} fits at {{ fit.tasks_day }} tasks per day.</strong> That’s the highest 5% step within the allowance. Check provider limits before scheduling work.</p>
+          {% else %}
+            <p>Even stopping now would leave an overage. Check how the provider bills excess use before scheduling more work.</p>
+          {% endif %}
+          <div class="capacity-shortcuts">
+            {% if fit %}<button type="button" hidden data-growth="{{ highest }}">Try {{ fit.growth }}</button>{% endif %}
+            {% if highest != "0" %}<button type="button" hidden data-growth="0">Use current pace</button>{% endif %}
+          </div>
+          <details>
+            <summary>Evidence and assumptions</summary>
+            <p>{{ inputs.source }} · {% if example %}Fictional records, separate from the bill.{% else %}Entered by the owner. Source files aren’t attached.{% endif %}</p>
+            <p>One dedicated pool, {{ r.elapsed }} complete UTC day{{ r.elapsed|pluralize }}. These estimates assume the same task mix, model and retry rate. Recheck the log if any change.</p>
+            <p class="note">Figures above may round to two decimal places. Exact calculations below use a slash for fractions.</p>
+            <dl class="capacity-math">
+              <dt>Credits per task</dt>
+              <dd>{{ r.used }} ÷ {{ r.completed }} = {{ r.unit_exact }}</dd>
+              <dt>Whole tasks still covered</dt>
+              <dd>{{ r.remaining }} remaining credits ÷ {{ r.unit_exact }} per task, rounded down to {{ r.tasks_left }}.</dd>
+              <dt>Daily tasks at <span data-value="growth">{{ s.growth }}</span></dt>
+              <dd>{{ r.completed }} ÷ {{ r.elapsed }} days = {{ r.pace_exact }} a day<br>
+                {{ r.pace_exact }} × <span data-value="factor">{{ s.factor }}</span> = <span data-value="pace_exact">{{ s.pace_exact }}</span> a day</dd>
+              <dt>Credits for the next {{ r.days_left }} day{{ r.days_left|pluralize }}</dt>
+              <dd><span data-value="pace_exact">{{ s.pace_exact }}</span> tasks/day × {{ r.days_left }} × {{ r.unit_exact }} credits/task = <span data-value="future_exact">{{ s.future_exact }}</span></dd>
+              <dt>Total credits at cycle end</dt>
+              <dd>{{ r.used }} + <span data-value="future_exact">{{ s.future_exact }}</span> = <span data-value="total_exact">{{ s.total_exact }}</span></dd>
+              <dt>Balance at cycle end</dt>
+              <dd data-value="balance_math">{{ s.balance_math }}</dd>
+              <dt>First day above the allowance</dt>
+              <dd><span data-value="daily_exact">{{ s.daily_exact }}</span> credits per day. <span data-value="timing">{{ s.timing }}</span></dd>
+              <dt>Estimated cycle overage</dt>
+              <dd>{% if inputs.price %}<span data-value="excess_exact">{{ s.excess_exact }}</span> excess credits × USD {{ inputs.price }} = USD <span data-value="charge_exact">{{ s.charge_exact }}</span>{% else %}Supply a flat USD rate per excess credit to estimate cost.{% endif %}</dd>
+            </dl>
+            <p>No provider is connected. Check whether excess use is allowed. Fixed fees, tax, tiered prices, token limits, request rates and concurrency are outside this estimate.</p>
+            {% if log %}
+            <table>
+              <caption>T-04 · Triage log</caption>
+              <thead><tr><th scope="col">UTC</th><th scope="col">Tasks</th><th scope="col">Credits</th></tr></thead>
+              <tbody>{% for day, tasks, credits in log %}<tr><th scope="row">{{ day|date:"j M" }}</th><td>{{ tasks }}</td><td>{{ credits }}</td></tr>{% endfor %}</tbody>
+              <tfoot><tr><th scope="row">Total</th><td>{{ r.completed }}</td><td>{{ r.used }}</td></tr></tfoot>
+            </table>
+            {% endif %}
+          </details>
+        </div>
       </div>
       {{ projections|json_script:"capacity-projections" }}
       <script nonce="{{ nonce }}">{% include "agent.js" %}</script>
@@ -100,9 +131,16 @@
     <form id="capacity-inputs" method="post" action="/capacity/">
       {% csrf_token %}<input type="hidden" name="token" value="{{ token }}">
       <h2>Enter one workload</h2>
-      <p>Use fictional data only. Choose one dedicated credit pool and comparable tasks. Keep monetary balances, tokens and requests separate. Leave the rate blank for tiered pricing or unknown terms.</p>
+      <p>Use fictional data only. Enter references and totals, without uploading source files. A saved plan is visible to this workspace until replaced or deleted with billing data.</p>
       <div class="capacity-fields">
         {% for field in form %}
+          {% if field.name == 'pool' %}
+            <div class="full"><h3>From the provider contract</h3>
+              <p>Use one dedicated pool of usage credits. Keep monetary balances, tokens and requests separate. Leave the rate blank for tiered pricing or unknown terms.</p></div>
+          {% elif field.name == 'through' %}
+            <div class="full"><h3>From the activity log</h3>
+              <p>Match the same pool and dates in the provider usage report and task log. Include credits spent on retries. Count each completed task once.</p></div>
+          {% endif %}
           {% if field.name == 'matched' %}<div class="full"><label class="check">{{ field }}<span>{{ field.label }}</span></label>{{ field.errors }}</div>
           {% else %}<div>{{ field.label_tag }}{{ field }}{{ field.errors }}</div>{% endif %}
         {% endfor %}

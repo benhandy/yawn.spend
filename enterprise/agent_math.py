@@ -41,6 +41,11 @@ def number(value, places=2, *, money=False):
     return text if money else text.rstrip("0").rstrip(".")
 
 
+def exact(value):
+    """Show whole numbers and short decimals directly, otherwise a fraction."""
+    return number(value, 6) if (value * 10**6).denominator == 1 else str(value)
+
+
 def calculate(data, growth):
     """Inputs are validated by the private form or fixed in the public example."""
     start, through, end = (iso_day(data[key]) for key in ("start", "through", "end"))
@@ -70,11 +75,30 @@ def calculate(data, growth):
         excess = max(0, case.end_total - pool)
         if used > pool:
             first_over = "Already over"
+            timing = "The log total is already above the allowance. The first crossing date is unknown."
         elif case.first_over:
             day = case.first_over
             first_over = f"{day.day} {MONTHS[day.month - 1]} {day.year}"
+            days = (day - through).days - 1
+            prior = remaining - days * case.pace
+            unit_name = "day" if days == 1 else "days"
+            timing = (f"After {days} full forecast {unit_name} the balance is {exact(prior)} credits. "
+                      f"The next day takes usage over the allowance on {first_over}." if days else
+                      f"The first forecast day takes usage over the allowance on {first_over}.")
         else:
             first_over = "Within allowance"
+            timing = "The last credit is used at cycle end." if case.end_total == pool else (
+                "The allowance covers the projected work through cycle end.")
+            if used == pool:
+                timing = "The last credit is already used. This scenario adds no work."
+        if used > pool:
+            balance_math = f"{exact(case.end_total)} total − {exact(pool)} included = {exact(excess)} credits over."
+        elif excess:
+            balance_math = (f"{exact(case.end_total - used)} needed − {exact(remaining)} remaining "
+                            f"= {exact(excess)} credits over.")
+        else:
+            balance_math = (f"{exact(remaining)} remaining − {exact(case.end_total - used)} needed "
+                            f"= {exact(pool - case.end_total)} credits left.")
         return dict(
             growth=f"{percent:+d}%" if percent else "0%",
             tasks_day=number(tasks_day), tasks=number(tasks_day * left),
@@ -86,6 +110,13 @@ def calculate(data, growth):
             width=width(case.end_total), excess_width=width(excess),
             exact_total=str(case.end_total),
             exact_cost=str(case.over_cost) if rate is not None else None,
+            fits=case.end_total <= pool, timing=timing,
+            factor=number(Fraction(100 + percent, 100)),
+            pace_exact=exact(tasks_day), daily_exact=exact(case.pace),
+            future_exact=exact(case.end_total - used), excess_exact=exact(excess),
+            balance_math=balance_math,
+            total_exact=exact(case.end_total),
+            charge_exact=exact(case.over_cost) if rate is not None else None,
         )
 
     return dict(
@@ -95,5 +126,6 @@ def calculate(data, growth):
         utilization=number(100 * used / pool), over=used > pool, completed=number(completed),
         tasks_left=number(tasks_left), daily_limit=number(tasks_left // left),
         credits_per_task=number(unit), credits_day=number(used / elapsed),
+        unit_exact=exact(unit), pace_exact=exact(pace),
         baseline=estimate(0), scenario=estimate(growth),
     )

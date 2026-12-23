@@ -39,6 +39,9 @@ class Arithmetic(TestCase):
                 if balance < 0 and breach is None:
                     breach = f"{day} Apr 2026"
             estimate = calculate(ASTER, change)["scenario"]
+            self.assertEqual(estimate["fits"], balance >= 0)
+            self.assertEqual(estimate["daily_exact"], f"{(600 + 6 * change) * 60:,}")
+            self.assertEqual(estimate["future_exact"], f"{552000 - balance:,}")
             self.assertEqual(estimate["first_over"], breach or "Within allowance")
             self.assertEqual(estimate["total"], f"{1200000 - balance:,}")
             self.assertEqual(estimate["cost"], f"{max(0, -balance) * Decimal('0.025'):,.2f}")
@@ -46,6 +49,7 @@ class Arithmetic(TestCase):
     def test_exhaustion_equality_and_unknown_rate(self):
         exact = calculate(ASTER | dict(allowance="1080000"), 0)
         self.assertEqual(exact["scenario"]["first_over"], "Within allowance")
+        self.assertTrue(exact["scenario"]["fits"])
         one_day = calculate(ASTER | dict(allowance="684000", price=""), 0)
         self.assertEqual(one_day["scenario"]["first_over"], "20 Apr 2026")
         self.assertIsNone(one_day["scenario"]["cost"])
@@ -55,6 +59,8 @@ class Arithmetic(TestCase):
         over = calculate(ASTER | dict(allowance="600000"), -100)
         self.assertEqual(over["scenario"]["first_over"], "Already over")
         self.assertEqual(over["scenario"]["cost"], "1,200.00")
+        self.assertFalse(over["scenario"]["fits"])
+        self.assertIn("48,000 credits over", over["scenario"]["balance_math"])
         self.assertEqual(over["remaining"], "0")
 
     def test_fractional_cost_and_nonterminating_rate(self):
@@ -63,6 +69,9 @@ class Arithmetic(TestCase):
         self.assertEqual(view["tasks_left"], "1")
         self.assertEqual(view["scenario"]["exact_total"], "5/3")
         self.assertEqual(view["scenario"]["exact_cost"], "17/30000000000")
+        self.assertEqual(view["unit_exact"], "1/17")
+        self.assertEqual(view["scenario"]["future_exact"], "2/3")
+        self.assertEqual(view["scenario"]["charge_exact"], "17/30000000000")
         self.assertEqual(view["scenario"]["cost"], "<0.01")
         self.assertEqual(calculate(small | dict(price="0"), 0)["scenario"]["cost"], "0.00")
 
@@ -78,6 +87,25 @@ class Planner(Rehearsal):
         self.save = dict(token=self.session.get(self.sample).context["token"], action="save", growth="50")
         self.manual = dict(ASTER, token=self.session.get(self.url).context["token"],
                            action="preview", matched="on", pool="Oak triage", source="Log Q", price="")
+
+    def test_highest_fitting_control_and_calculation_trail(self):
+        preview = self.session.get(self.sample)
+        self.assertContains(preview, 'data-growth="25"')
+        self.assertEqual(preview.context["fit"]["tasks_day"], "750")
+        self.assertEqual(preview.context["fit"]["balance"], "12,000")
+        self.assertEqual(preview.context["projections"]["30"]["first_over"], "30 Apr 2026")
+        self.session.post(self.url, self.save)
+        plan = self.session.get(self.url)
+        self.assertContains(plan, "Saved at +50%")
+        self.assertContains(plan, "648,000 needed − 552,000 remaining = 96,000 credits over.")
+        self.assertContains(plan, "After 10 full forecast days the balance is 12,000 credits.")
+        self.assertContains(plan, "96,000</span> excess credits × USD 0.025")
+        token = plan.context["token"]
+        for allowance, highest in [("600000", None), ("648000", "-100"), ("1080000", "0"),
+                                   ("1188000", "25"), ("1187999.999999", "20"), ("1512000", "100")]:
+            page = self.session.post(self.url, self.manual | dict(token=token, allowance=allowance))
+            self.assertEqual(page.context["highest"], highest)
+            self.assertContains(page, "Overage cost unknown")
 
     def test_review_preview_save_reopen(self):
         self.assertEqual(self.client.get(self.url).status_code, 302)
@@ -118,6 +146,8 @@ class Planner(Rehearsal):
         reader = Membership.objects.create(workspace=self.owner_seat.workspace, role="reviewer",
                                            user=User.objects.create_user("Reader"))
         viewer = self.signed_in(reader)
+        self.assertContains(viewer.get(self.url), "Saved at +50%")
+        self.assertContains(viewer.get(self.url), "Reload saved plan")
         self.assertContains(viewer.get(self.url), "2,400.00")
         self.assertNotContains(viewer.get(self.url), "Replace saved plan")
         self.assertEqual(viewer.post(self.url, self.save).status_code, 403)
