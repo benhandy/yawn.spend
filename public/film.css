@@ -1,0 +1,31 @@
+#example {
+  display: block;
+  width: min(100%, 1160px, 115svh);
+  margin: auto;
+  padding: clamp(32px, 6svh, 78px) 0;
+}
+.slate, .transport { display: flex; align-items: center; gap: 20px; flex-wrap: wrap }
+.slate { justify-content: space-between; margin-bottom: 20px; gap: 6px 24px }
+.slate span, #film { font-size: 14px }
+#example h2 { font-size: clamp(25px, 2.4vw, 36px); margin: 0 }
+#film { margin: 0 }
+#film video { display: block; width: 100%; aspect-ratio: 8/5; outline: 1px solid #cecdc7; outline-offset: -1px }
+.transport[hidden] { display: none }
+.transport { font-variant-numeric: tabular-nums; padding-block: 4px }
+.transport button { border: none; padding: 12px 0; background: transparent; cursor: pointer; font-weight: 550 }
+.transport button:hover { text-decoration: underline; text-underline-offset: 4px }
+#play { min-width: 3.25em; text-align: left }
+.transport progress { height: 4px; flex: 1; width: 1em; accent-color: #161616; border: none }
+#notice:empty { display: none }
+#notice { display: block; padding-block: 12px }
+#example #story p { max-width: 38em; font-size: 17px }
+@media (max-width: 640px) and (orientation: portrait) {
+  #example { width: min(100%, 49svh) }
+  #film video { aspect-ratio: 65/96 }
+  .transport { gap: 12px }
+  .slate span { font-size: 13px }
+}
+.transport progress { appearance: none; background: #cecdc7 }
+.transport progress::-webkit-progress-bar { background: #cecdc7 }
+.transport progress::-webkit-progress-value { background: #161616 }
+.transport progress::-moz-progress-bar { background: #161616 }

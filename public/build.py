@@ -20,7 +20,10 @@ PAGES = {
     "trust": ("Trust and privacy", "What the local workspace stores, who can see it and how to erase billing records."),
     "pilot": ("Plan a pilot", "Outline a two-cycle review for your finance and IT teams. Practice with fictional exports."),
 }
-ALLOW = set(ASSETS) | {name + ".html" for name in PAGES} | {"site.css", "aster.txt"}
+FILM = {"film.css", "film.js"} | {
+    f"{size}.{ext}" for size in ("desktop", "mobile") for ext in ("webp", "webm", "mp4")
+}
+ALLOW = FILM | set(ASSETS) | {name + ".html" for name in PAGES} | {"site.css", "aster.txt"}
 
 
 def sample():
@@ -62,6 +65,7 @@ def build():
     hero = (header + '\n  <main id="content" tabindex="-1">' + intro).replace('href="/workspace"', login)
     frame = (HERE / "frame.html").read_text()
     files = {a: WEB / a for a in ASSETS}
+    files.update({name: HERE / name for name in FILM})
     files["site.css"] = HERE / "site.css"
     generated = {"aster.txt": brief}
     for name, (title, description) in PAGES.items():
@@ -72,6 +76,8 @@ def build():
             html = html.replace('<body>', '<body class="home">')
         html = html.replace("@content", body).replace("@rows", rows)
         html = html.replace("@script", '<script type="module" src="/home/vitrine.js"></script>'
+                            '<link rel="stylesheet" href="/film.css">'
+                            '<script type="module" src="/film.js"></script>'
                             if name == "index" else "")
         href = f'href="/{name}.html"'
         generated[name + ".html"] = html.replace(href, href + ' aria-current="page"')
