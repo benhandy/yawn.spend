@@ -5,7 +5,6 @@ import subprocess
 import sys
 from functools import lru_cache
 from pathlib import Path
-from xml.etree import ElementTree
 
 from fontTools.ttLib import TTFont
 from imageio_ffmpeg import get_ffmpeg_exe
@@ -19,7 +18,10 @@ assert variant in ('mobile', 'desktop')
 out = source.parent
 scene = json.loads((source / variant / 'scene.json').read_text())
 brief = (source / 'brief.txt').read_text()
-assert all(term in brief for term in ('522.00', '602.00', '+80.00', 'source rows 3, 6'))
+assert all(term in brief for term in ('248000.00', '312000.00', '+64000.00', '+78000.00'))
+for export in ('1', '2'):
+    reference = next(row for row in brief.splitlines() if f'Export {export} · source rows ' in row)
+    assert '50' in reference.split('rows ')[1].split(', ')
 W, H, VIEW = (780, 1152, 912) if mobile else (1600, 1000, 840)
 PAPER, INK = '#f7f6f2', '#161616'
 FPS = 25
@@ -27,22 +29,22 @@ DURATION = 58
 
 # A single timeline for both cuts. The vertical bar is a deliberate phone line break.
 titles = [
-    (0, '01   /   Import', 'Start with daily AI charges.'),
-    (3, '01   /   Import', 'Use a CSV or a values-only|XLSX file.'),
-    (7, '02   /   Check', 'The charges match the|printed total.'),
-    (10, '02   /   Check', 'Check the accounts|before saving.'),
-    (14, '03   /   Review', 'Five days in January|cost $522.'),
-    (17, '04   /   Compare', 'Add the next export with|the same filters.'),
-    (20, '04   /   Compare', 'Five days in February|cost $602.'),
-    (23, '04   /   Compare', 'The bill rose by $80.|Where did it change?'),
-    (27, '05   /   Providers', 'South alone rose by $100.'),
-    (31, '05   /   Providers', 'North fell by $15.|Harbor fell by $5.'),
-    (34, '05   /   Providers', 'Those two drops offset|$20 of the rise.'),
-    (37, '06   /   Evidence', 'Compare South’s charges|on two Tuesdays.'),
-    (41, '06   /   Evidence', 'Those rows explain $89.75|of South’s $100 rise.'),
-    (45, '07   /   Follow up', 'Check usage and rates.|The cause is unknown.'),
-    (49, '07   /   Follow up', 'The brief cites both exports.|South is Provider 1.'),
-    (54, '08   /   Return', 'Explore the figures below.'),
+    (0, '01   /   Import', 'Compare AI bills.|Start with daily charges.'),
+    (4, '02   /   Check', 'February matches|the printed total.'),
+    (7, '02   /   Check', 'Confirm the accounts.|Save the first bill.'),
+    (10, '03   /   Compare', 'Add March with the|same accounts and filters.'),
+    (14, '03   /   Compare', 'Compare two four-week|billing periods.'),
+    (19, '04   /   Providers', 'South added $78,000.'),
+    (23, '04   /   Providers', 'North and Harbor offset|$14,000 of that rise.'),
+    (28, '05   /   Evidence', 'Row 50: $18,000 of|South’s $78,000 rise.'),
+    (31, '05   /   Evidence', 'Check usage and rates.|The cause is still open.'),
+    (35, '06   /   Capacity', 'April agent forecast.|Use credits and task logs.'),
+    (39, '06   /   Capacity', 'At 60 credits each,|9,200 more tasks could fit.'),
+    (42, '06   /   Capacity', 'Test a 50% increase|in daily tasks.'),
+    (45, '06   /   Capacity', 'At $0.025 per credit,|that could cost $2,400.'),
+    (49, '07   /   Brief', 'Download the billing brief|for finance.'),
+    (51.5, '07   /   Brief', 'South is Provider 1.|Recheck next month.'),
+    (55, '08   /   Return', 'Explore South’s charges|below.'),
 ]
 font_data = io.BytesIO()
 inter = TTFont(ROOT / 'web/inter.woff2')
@@ -83,7 +85,7 @@ def text(image, xy, words, size, weight=520, anchor='lm', fill=INK):
     x, y = xy
     w = draw.textlength(words, font=face)
     left = x - {'m': .5, 'l': 0, 'r': 1}[anchor[0]]*w
-    assert 0 <= left <= image.width-w, words
+    assert 0 <= left and left + w <= image.width, words
     draw.text(xy, words, font=face, fill=fill, anchor=anchor)
 
 
@@ -105,66 +107,40 @@ def reveal(image, at, delta, duration=.46):
                     Image.new('L', layer.size, round(progress*255)))
 
 
-def excerpt(name, top, bottom, right=False):
-    # Native-resolution CSS column from the actual owner workflow.
-    x = 21 if mobile else (686 if right else 70)
-    width = 348 if mobile else 525
-    return screen(name).crop((2*x, 2*round(top), 2*(x+width), 2*round(bottom)))
+def box(name, key):
+    return scene[name]['rects'][key]
+
+
+def end(rect):
+    return rect['y'] + rect['height']
 
 
 @lru_cache
-def shot(name):
-    # Exclude adjacent headings and notes instead of zooming through them.
-    crop = {
-        'empty': ((169, 451), (192, 549)),
-        'selected': ((1028, 1497), (290, 676)),
-        'preview': ((169, 392), (161, 421)),
-        'unchecked': ((432, 661), (457, 649)),
-        'confirmed': ((432, 661), (457, 649)),
-        'saved': ((778, 1035), (326, 614)),
-        'returning': ((1846, 2338), (964, 1372)),
-        'second': ((169, 392), (161, 421)),
-        'comparison': ((451, 657), (517, 737)),
-    }
-    top, bottom = crop[name][0 if mobile else 1]
-    if name == 'unchecked':
-        name = 'preview'
-    right = name in ('selected', 'saved', 'returning')
-    image = excerpt(name, top, bottom, right)
-    omitted = 0
-    if mobile and name in ('selected', 'returning'):
-        # Stack two real excerpts. Leave worker/queue instructions to the app
-        # so the selected filename, preflight and action fit at native scale.
-        rects = scene[name]['rects']
-        first = excerpt(name, top, rects['file']['y'] + rects['file']['height'] + 11)
-        last = excerpt(name, rects['precheck']['y'] - 6, bottom)
-        joined = Image.new('RGB', (image.width, first.height + last.height + 36), PAPER)
-        joined.paste(first)
-        joined.paste(last, (0, first.height+36))
-        omitted = image.height-joined.height
-        image = joined
-    scale = min((W-(74 if mobile else 330))/image.width,
-                (VIEW-(72 if mobile else 116))/image.height)
-    width, height = round(image.width*scale), round(image.height*scale)
-    x, y = (W-width)//2, (VIEW-height)//2
-    image = image.resize((width,height), Image.Resampling.LANCZOS)
-    canvas = page()
-    canvas.paste(image, (x,y))
+def crop(name, first, last, *, width=None, height=None):
+    """Crop a complete column between measured elements at the captured scale."""
+    a, b = box(name, first), box(name, last)
+    left, top = round(a['x']) - 2, round(a['y']) - 5
+    right, bottom = round(a['x']+a['width']) + 2, round(end(b)) + 5
+    raw = screen(name).crop((left*2, top*2, right*2, bottom*2))
+    k = min((width or (704 if mobile else 1140))/raw.width,
+            (height or VIEW-90)/raw.height)
+    size = round(raw.width*k), round(raw.height*k)
+    return raw.resize(size, Image.Resampling.LANCZOS), (left, top, 2*k)
 
-    def target(key):
-        box = scene[name]['rects'][key]
-        dx = box['x']-(21 if mobile else 686 if right else 70)
-        dy = box['y']-top-omitted/2
-        return (x+2*scale*(dx+box['width']*.5), y+2*scale*(dy+box['height']*.55))
 
-    targets = {}
-    if name == 'confirmed':
-        # The unchecked and checked states differ only at the checkbox.
-        targets = {k:target(k) for k in ('scope','save')}
-    elif name in ('empty','selected','returning','comparison'):
-        key = {'empty':'choose', 'comparison':'brief'}.get(name, 'submit')
-        targets[key] = target(key)
-    return canvas, targets
+def place(image, name, first, last, *, y=None, **options):
+    raw, (left, top, scale) = crop(name, first, last, **options)
+    x = (W-raw.width)//2
+    if y is None:
+        y = (VIEW-raw.height)//2
+    assert y >= 0 and y+raw.height <= VIEW
+    image.paste(raw, (x, y))
+
+    def target(key, fraction=.5, vertical=.5):
+        b = box(name, key)
+        return (x+scale*(b['x']-left+b['width']*fraction),
+                y+scale*(b['y']-top+b['height']*vertical))
+    return target
 
 
 def pointer(image, point, elapsed):
@@ -188,15 +164,27 @@ def pointer(image, point, elapsed):
     draw.line(shape,fill='white',width=2)
 
 
-def workspace(name, t):
-    image, targets = shot(name)
-    if name == 'confirmed' and t < 11.5:
-        image = shot('unchecked')[0]
-    image = image.copy()
-    for key, target in targets.items():
-        click = {'choose':2.7,'submit':6.7 if name=='selected' else 19.7,
-                 'scope':11.5,'save':13.7,'brief':48.7}[key]
-        pointer(image,target,t-click)
+def workspace(t):
+    image = page()
+    if t < 4:
+        name = 'empty' if t < 1.45 else 'selected'
+        target = place(image, name, 'upload', 'submit', y=64, height=VIEW-90)
+        pointer(image, target('file', .16), t-1.45)
+        pointer(image, target('submit', .86), t-3.72)
+    elif t < 7:
+        place(image, 'preview', 'headline', 'status')
+    elif t < 10:
+        target = place(image, 'preview' if t < 8 else 'confirmed', 'form', 'save')
+        pointer(image, target('scope'), t-8)
+        pointer(image, target('save'), t-9.74)
+    elif t < 12:
+        target = place(image, 'returning', 'file', 'submit')
+        pointer(image, target('submit', .86), t-11.76)
+    elif t < 14:
+        place(image, 'second', 'headline', 'status')
+    else:
+        target = place(image, 'comparison', 'headline', 'brief')
+        pointer(image, target('brief', .89), t-51.2)
     return image
 
 
@@ -212,98 +200,92 @@ def headline(canvas, words, y, size, dt):
     reveal(canvas,(layer,0,y-layer.height//2),dt)
 
 
-@lru_cache
-def providers():
-    box = scene['comparison']['rects']['drivers']
-    raw = excerpt('comparison',box['y']-5,box['y']+box['height']+5,True)
-    width = 700 if mobile else 1060
-    return raw.resize((width,round(width*raw.height/raw.width)),Image.Resampling.LANCZOS)
-
-
 def breakdown(t):
     image = page()
-    table = providers()
-    x, y = (W-table.width)//2, 78 if mobile else 58
-    image.paste(table,(x,y))
-    rects = scene['comparison']['rects']
-    for key, start in [('south',27.2),('north',31.1),('harbor',32.4)]:
-        box = rects[key]
-        bottom = box['y']+box['height']-rects['drivers']['y']+5
-        stroke(image,y+bottom*table.height/(rects['drivers']['height']+10)-2,
-               (t-start)/.64,x,table.width)
-    # Keep the changes aligned with their providers as the equation accumulates.
-    terms = [('$100',27.3),('− $15',31.1),('− $5',32.4),('= $80',34)]
-    size = 49 if mobile else 76
-    for j,(words,start) in enumerate(terms):
-        layer = Image.new('RGB',(table.width//4,130),PAPER)
-        text(layer,(layer.width/2,65),words,size,560,'mm')
-        reveal(image,(layer,x+j*layer.width,677 if mobile else 672),t-start)
+    target = place(image, 'comparison', 'drivers', 'drivers', y=75, height=570)
+    for key, start in [('south', 19.25), ('north', 23.1), ('harbor', 24.2)]:
+        x, y = target(key, 0, 1)
+        stroke(image, y-2, (t-start)/.64, x, W-2*x)
+    # One consistent unit for every term. The complete dollars remain above.
+    start = 19.45
+    terms = [('$78k', 0), ('− $9k', 3.65), ('− $5k', 4.75), ('= $64k', 5.6)]
+    if t < 26.6:
+        for i, (words, delay) in enumerate(terms):
+            layer = Image.new('RGB', (W//4, 125), PAPER)
+            text(layer, (layer.width/2, 62), words, 49 if mobile else 83, 560, 'mm')
+            reveal(image, (layer, i*layer.width, 678 if mobile else 660), t-start-delay)
+    if t >= 26.6:
+        # Show how to get from the totals to the two source rows.
+        target = place(image, 'comparison', 'actions', 'brief', y=672, height=131)
+        pointer(image, target('trace'), t-27.78)
     return image
-
-
-@lru_cache
-def source_row(key):
-    r = scene['evidence']['rects'][key]
-    return excerpt('evidence',r['y']-1,r['y']+r['height']+1)
 
 
 def evidence(t):
     image = page()
-    headline(image,'South   /   Tuesdays in USD',92,41 if mobile else 54,t-37)
-    for j, key in enumerate(('firstTues','secondTues')):
-        row = source_row(key)
-        y = (220 if mobile else 200)+j*202
-        x = (W-row.width)//2
-        start = 37.35+j*1.65
-        caption = Image.new('RGB',(row.width,62),PAPER)
-        text(caption,(0,29),('CSV','XLSX')[j]+'   /   Row 3',32 if mobile else 35,510,fill='#53534f')
-        reveal(image,(caption,x,y-62),t-start)
-        reveal(image,(row,x,y),t-start)
-        stroke(image,y+row.height,(t-start-.46)/.64,x,row.width)
-    headline(image,'$189.75 − $100 = $89.75',710 if mobile else 675,57 if mobile else 89,t-41)
+    place(image, 'matched', 'matched', 'matched', y=72, height=575)
+    headline(image, '$23,200 − $5,200 = $18,000', 750 if mobile else 717,
+             51 if mobile else 85, t-30.6)
+    return image
+
+
+def capacity(t):
+    image = page()
+    if t < 42:
+        headline(image, 'Separate April allowance', 92, 46 if mobile else 55, t-35)
+        place(image, 'capacity', 'plan', 'balance', y=173, height=420, width=700 if mobile else 980)
+        headline(image, '552,000 ÷ 60 = 9,200 tasks', 739 if mobile else 692,
+                 54 if mobile else 84, t-38.7)
+    else:
+        # Each of the eleven stops was calculated by the workspace and captured
+        # in a browser after moving its real range control.
+        u = ease((t-43.05)/1.6)
+        stop = round(10*u)
+        name = 'growth'+str(stop*5) if stop else 'capacity'
+        target = place(image, name, 'sliderLabel', 'outlook', y=92, height=485)
+        if t < 45:
+            pointer(image, target('growth', .5+.24*u), min(t-43.05, 0) if t < 44.65 else t-44.65)
+        headline(image, f'{600+stop*30} tasks a day' if t < 45 else '96,000 × $0.025 = $2,400',
+                 720 if mobile else 685, 52 if mobile else 85, t-(42 if t < 45 else 45))
     return image
 
 
 def report(t):
     image = page()
-    x = 47 if mobile else 215
-    text(image,(x,114),'Billing review · USD',52 if mobile else 73,590)
-    ImageDraw.Draw(image).line((x,184,W-x,184),fill=INK,width=2)
-    lines = brief.splitlines()
-    assert all(lines[i].strip().startswith(label) for i,label in
-               [(9,'Net change'),(12,'Provider 1 '),(13,'Export 1'),(14,'Export 2')])
-    for i,index in enumerate([9,12,13,14]):
-        layer = Image.new('RGB',(W-x*2,90),PAPER)
-        text(layer,(0,45),lines[index].strip().replace('→', 'to'),35 if mobile else 54,540 if i<2 else 430)
-        reveal(image,(layer,x,233+i*122),t-49-i*.32)
+    headline(image, 'Billing review · USD', 125, 50 if mobile else 66, t-51.5)
+    stroke(image, 211, (t-51.5)/.5, W*.08, W*.84)
+    # Typeset excerpt. Both references and totals are checked above.
+    for i, words in enumerate(['Net change   +$64,000', 'Provider 1   +$78,000', 'CSV + XLSX   /   Row 50']):
+        headline(image, words, 332+i*159, 52 if mobile else 78, t-51.68-i*.19)
     return image
 
 
-def view(i,t):
-    if t < 23:
-        return workspace(['empty','selected','preview','confirmed','saved','returning','second'][i],t)
-    if t < 27:
+def view(i, t):
+    if t < 14:
+        return workspace(t)
+    if t < 19:
         image = page()
-        headline(image,'26–30 Jan     /     2–6 Feb',180,41 if mobile else 53,t-23)
-        headline(image,'$522 to $602',422,100 if mobile else 162,t-23)
-        headline(image,'+$80',665,100 if mobile else 128,t-23.65)
+        headline(image, '1–28 Feb    /    1–28 Mar 2026', 176, 43 if mobile else 58, t-14)
+        headline(image, '$248,000 to $312,000', 400, 64 if mobile else 129, t-14)
+        headline(image, '+$64,000', 638, 121 if mobile else 158, t-15)
         return image
-    if t < 37:
+    if t < 28:
         return breakdown(t)
-    if t < 45:
+    if t < 35:
         return evidence(t)
     if t < 49:
-        return workspace('comparison',t)
-    if t < 54:
+        return capacity(t)
+    if t < 51.5:
+        return workspace(t)
+    if t < 55:
         return report(t)
     image = page()
-    for dot in ElementTree.parse(ROOT / 'web/mark.svg').getroot():
-        x, y, r = [float(dot.attrib[k])*4 for k in ('cx','cy','r')]
-        x += W/2-64
-        y += VIEW/2-168
-        ImageDraw.Draw(image).ellipse((x-r,y-r,x+r,y+r), '#000')
-    headline(image,'yawn.spend',VIEW//2+42,74,t-54)
-    headline(image,'Bring the next bill back.',VIEW//2+148,43 if mobile else 54,t-54.32)
+    # Render the actual header lockup, preserving the variable font's tracking.
+    logo = box('empty', 'brand')
+    bounds = [logo['x']-3, logo['y']-4, logo['x']+logo['width']+3, end(logo)+4]
+    lockup = screen('empty').crop(tuple(round(v*2) for v in bounds))
+    lockup = lockup.resize((round(lockup.width*1.55), round(lockup.height*1.55)), Image.Resampling.LANCZOS)
+    reveal(image, (lockup, (W-lockup.width)//2, (VIEW-lockup.height)//2), t-55)
     return image
 
 
@@ -324,14 +306,14 @@ def frame(t):
     i = at(titles,t)
     # Match the paper and caption rail across cuts. No superimposed ledgers.
     image = view(i,t)
-    if i in (1, 2, 3, 4, 5, 6, 8, 13):
+    if i in (1, 2, 3, 5, 7, 11, 13):
         offset = round(22*(1-ease((t-titles[i][0])/.4)))
         if offset:
             moving = page()
             moving.paste(image, (0, offset))
             image = moving
     if t >= 57.4:
-        image = page() if t < 57.64 else workspace('empty',0)
+        image = page() if t < 57.64 else workspace(0)
         if t < 57.64:
             image = Image.blend(view(i,57.39),image,ease((t-57.4)/.24))
         else:
@@ -344,7 +326,7 @@ def frame(t):
 
 
 for i, title in enumerate(titles):
-    frame(title[0]+1.8).save(out/f'{variant}-{i:02}.png')
+    frame(title[0]+(2.95 if i == 6 else 1.8)).save(out/f'{variant}-{i:02}.png')
 frame(0).resize((W//2,H//2)).save(out/f'{variant}.webp', quality=85)
 if '--proof' not in sys.argv:
     cmd = [get_ffmpeg_exe(), '-loglevel', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgb24',
