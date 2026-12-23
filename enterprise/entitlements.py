@@ -1,20 +1,10 @@
 """Optional free-plan rehearsal. Keep quotas separate from billing decisions."""
-import os
 from datetime import timedelta
 
-from django.core.exceptions import ImproperlyConfigured
 from django.utils import timezone
 
+from .limits import limit
 from .models import Audit, Invitation, Membership
-
-
-def limit(name):
-    value = os.environ.get("YAWN_FREE_" + name)
-    if value is None:
-        return None
-    if not (value.isascii() and value.isdecimal() and 1 <= len(value) <= 6 and int(value)):
-        raise ImproperlyConfigured(f"YAWN_FREE_{name} must be a positive integer up to 999999")
-    return int(value)
 
 
 def owner_limit(user):

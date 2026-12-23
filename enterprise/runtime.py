@@ -32,6 +32,12 @@ def local(action):
     os.environ["DJANGO_SETTINGS_MODULE"] = "enterprise.settings"
     settings.ROOT_URLCONF = "enterprise.runtime_urls"
     settings.WORKER_LEASE = settings.STATE / f"worker-{port}.lock"
+    mode = os.getenv("YAWN_RUNTIME", "single")
+    if mode == "shared-test":
+        from . import shared
+        shared.configure(settings)
+    elif mode != "single":
+        raise ValueError("Unknown runtime")
     django.setup()
     from . import health, jobs, retention
 

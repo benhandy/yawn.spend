@@ -191,6 +191,8 @@
     }
   }
   input.addEventListener('change',check);
+  // The file field can be interactive while the rest of the page is arriving.
+  if (input.files.length) check();
   replacement.addEventListener('change',async()=>{
     fresh=null;
     submit.disabled=true;

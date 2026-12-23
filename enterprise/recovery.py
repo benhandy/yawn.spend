@@ -19,7 +19,7 @@ from django.test import override_settings
 
 # Trusted small synthetic datasets only. No mail, local passwords, sessions,
 # invitation tokens, job contents or server keys accompany the archive.
-EXCLUDED = ("django_session", "enterprise_importjob", "enterprise_invitation")
+EXCLUDED = ("django_session", "enterprise_importjob", "enterprise_invitation", "enterprise_admission")
 LIMIT = 64 * 1024 * 1024
 MAX_AGE = 900
 CUSTODY = ("YAWN_ARCHIVES", "YAWN_RECOVERY_KEYS", "YAWN_CHECKPOINTS")
@@ -186,8 +186,9 @@ def isolated_cluster():
 @contextmanager
 def target(root):
     """Process-local switch in the standalone verifier, never in the WSGI app."""
+    from . import retention
     # Verification must work during a source database outage.
-    ledger = (settings.STATE / "deletions.sqlite3").resolve().as_uri() + "?mode=ro"
+    ledger = retention.receipt_path().as_uri() + "?mode=ro"
     with closing(sqlite3.connect(ledger, uri=True)) as source, \
             closing(sqlite3.connect(root / "deletions.sqlite3")) as dest:
         source.backup(dest)
@@ -196,7 +197,7 @@ def target(root):
     connection.close()
     connection.settings_dict["HOST"] = str(root)
     try:
-        with override_settings(STATE=root, OPS_PATH=None):
+        with override_settings(STATE=root, OPS_PATH=None, RECEIPT_FILE=None):
             with connection.cursor() as cursor:
                 cursor.execute("SELECT current_user")
                 require(cursor.fetchone() == ("reader_writer",) and
@@ -268,7 +269,7 @@ def verify(reference, inspect=None):
             User.objects.update(is_active=False)
             require(not User.objects.filter(is_active=True).exists(), "Target still active")
             elapsed = monotonic() - started
-    uri = (settings.STATE / "deletions.sqlite3").resolve().as_uri() + "?mode=ro"
+    uri = retention.receipt_path().as_uri() + "?mode=ro"
     with closing(sqlite3.connect(uri, uri=True)) as source:
         current = [list(row) for row in source.execute(
             "SELECT business, reference, confirmed FROM receipts ORDER BY business")]

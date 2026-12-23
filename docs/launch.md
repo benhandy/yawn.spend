@@ -1,5 +1,7 @@
 # From local review to a first paying team
 
+[Standalone public demonstration and shared account rehearsal](demo-release.md) · Fictional data only.
+
 **Decision today — fictional data on a trusted machine only.** The public site is independently buildable. The app runs a real workflow against PostgreSQL. Its signup, mail, support, durability and network assumptions remain local. An offline preflight passing is no authorization to serve traffic.
 
 ## The fourteen launch decisions
@@ -14,7 +16,7 @@
 8. **Budget?** Model USD 40/month for separate synthetic staging and USD 116/month for ten active accounts, plus unquoted services and labour. Reprice before approval.
 9. **Accounts?** Owner-controlled registrar, hosting organization, identity tenant, mail sender with domain authentication, secret store, separate backup principal, monitoring, incident channel and support inbox. Use distinct environments and MFA.
 10. **Owner decisions?** Choose the launch audience, public name and region, vendor contracts, monthly ceiling, data categories and expiry, support owner, review budget and pilot partner. Approve each change in exposure separately.
-11. **Technical risks?** Local revocation and deletion state, worker leases and secrets do not span hosts. Hosted identity, isolation under pooling, resource limits, regional failure, replay after recovery and abuse controls require proof.
+11. **Technical risks?** Shared sessions, usage limits, worker leases and separate receipts have been exercised on one machine only. Hosted identity, isolation under pooling, resource limits, regional failure, replay after recovery and abuse controls require proof.
 12. **Professional reviews?** Independent application and cloud security assessment, privacy and contract counsel, financial controller review on approved exports, assistive technology users and a recovery witness. Synthetic reviews cannot replace them.
 13. **Fastest public path?** Approve a static fictional demonstration with a clearly unavailable account destination first. Verify anonymously in staging, including when the app is unavailable. Release only after sign-off.
 14. **Fastest revenue path?** In parallel, recruit one design partner with repeat, comparable files. Rehearse two fictional cycles before allowing a bounded read-only export pilot. Agree scope, price, outcome and support in writing. Broad free signup can wait.
@@ -85,9 +87,9 @@ The table is a decision record. A passing local check cannot close a hosted gate
 |---|---|---|
 | Product quality | Two simulated reviews, 89.125/100 before follow-up fixes | Independent >95, every category ≥9 and no material financial error |
 | Financial correctness | Exact controls, holds and recurring comparisons | Controller signs off on each approved format and every discrepancy |
-| Website | Separate static build and protected hero | Zero loopback links, external form submissions or private assets on approved origin |
+| Website | Standalone demo, protected hero and loopback HTTPS | Zero loopback links, external form submissions or private assets on approved origin |
 | Free signup | Browser-bound synthetic mailbox and quota tests | Verified delivery, expiry, recovery and abuse limits on staging |
-| Authentication | Local logout, recovery and session revocation | Managed identity and MFA with verified removal across all instances |
+| Authentication | Two-process session revocation and local recovery | Managed identity and MFA with verified removal across all instances |
 | Onboarding | Empty → held → accepted → third bill | At least 8 of 10 consented teams complete unaided and return |
 | Isolation | Membership checks, PostgreSQL and concurrent tests | No unintended reads or writes on real managed roles, including pooled connections |
 | Data protection | Encrypted queued bytes, history controls, deletion receipts | Key rotation, expiry and erasure proven across copies and support tooling |
@@ -110,7 +112,7 @@ The table is a decision record. A passing local check cannot close a hosted gate
 | 2 Production-like local | PostgreSQL, WSGI, offline checks and restore | Rehearse target networking, service credentials and distributed state | Select region and vendors | $0 incremental |
 | 3 Hosted fictional demo | Static export only | Check CDN, rollback, DNS, TLS and account destination | Domain, static edge and publication approval | $0 within allowance plus domain and traffic |
 | 4 Invite beta | Local reviewer flow only | Connect managed identity and mail, test containment and restore | Approve synthetic cohort, hosting and on-call | $40 staging plus private service budget |
-| 5 Open free signup | Local signup only | Prove abuse controls, delivery and peak load | Terms, public intake approval and budget alerts | $116+ plus staging and identity |
+| 5 Open free signup | Local enrollment modes and shared caps | Prove abuse controls, delivery and peak load | Terms, public intake approval and budget alerts | $116+ plus staging and identity |
 | 6 Real-data pilot | Practice files only | Rehearse partner format, support and erasure | Controller, legal, security, partner permission | $116+ plus reviews and staff |
 | 7 Paid pilot | Two-cycle rehearsal only | Verify first review, return, handoff and exit | Signed offer, support and billing approval | $156+ plus operations |
 | 8 Enterprise | Architectural groundwork | Independent assurance, regional failover, SSO and access reviews | Contracts, SLA, staffing and assurance budget | Custom quote, $1,375 scale model excludes assurance |

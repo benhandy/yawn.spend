@@ -1,5 +1,7 @@
 # Private runtime rehearsal
 
+[Standalone public demonstration and shared account rehearsal](demo-release.md) · Fictional data only.
+
 Run this in a **fresh disposable checkout with fictional data** on a trusted, single-user machine. The rehearsal starts a Django WSGI process and a separate import worker. Both use the local PostgreSQL cluster, filesystem and deletion ledger. There is no cloud account, reverse proxy, tunnel, external email or hosted launcher.
 
 ## Start with an empty business directory

@@ -4,6 +4,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from mimetypes import guess_type
 
 from .build import ALLOW, build
+from .demo import DEMO_PAGES, FILES, HEADERS, OUTPUT, route, verify
 
 
 class Preview(ThreadingHTTPServer):
@@ -12,10 +13,25 @@ class Preview(ThreadingHTTPServer):
 
 
 class Site(BaseHTTPRequestHandler):
+    timeout = 10
+    demo = False
+
+    def do_HEAD(self):
+        self.do_GET()
+
     def do_GET(self):
-        name = "index.html" if self.path == "/" else self.path[1:]
-        source = directory / name
-        if name not in ALLOW or not source.is_file() or source.is_symlink():
+        path = self.path.partition("?")[0]
+        name = "index.html" if path == "/" else path[1:]
+        inventory = ALLOW
+        status = 200
+        if self.demo:
+            inventory = FILES - {"_headers"}
+            pages = {route(key): key + ".html" for key in DEMO_PAGES}
+            name = pages.get(path, name)
+            if name not in inventory:
+                status, name = 404, "404.html"
+        source = self.server.directory / name
+        if name not in inventory or not source.is_file() or source.is_symlink():
             self.send_error(404, "Page unavailable. Return to the home page.")
             return
         body = source.read_bytes()
@@ -33,17 +49,18 @@ class Site(BaseHTTPRequestHandler):
                     return
                 part = f"bytes {first}-{last}/{len(body)}"
                 body = body[first:last+1]
-        self.send_response(206 if part else 200)
+        self.send_response(206 if part else status)
         if name.endswith((".mp4", ".webm")):
             self.send_header("Accept-Ranges", "bytes")
         if part:
             self.send_header("Content-Range", part)
         self.send_header("Content-Type", guess_type(name)[0] or "application/octet-stream")
         self.send_header("Content-Length", str(len(body)))
-        self.send_header("X-Content-Type-Options", "nosniff")
-        self.send_header("Content-Security-Policy", "default-src 'self'; frame-ancestors 'none'; "
-                         "form-action 'none'; object-src 'none'; base-uri 'none'")
+        for key, value in HEADERS.items():
+            self.send_header(key, value)
         self.end_headers()
+        if self.command == "HEAD":
+            return
         try:
             self.wfile.write(body)
         except (BrokenPipeError, ConnectionResetError):
@@ -53,6 +70,22 @@ class Site(BaseHTTPRequestHandler):
         pass
 
 
+class Demo(Site):
+    demo = True
+
+
+def preview(port, root, handler):
+    server = Preview(("127.0.0.1", port), handler)
+    server.directory = root
+    return server
+
+
 if __name__ == "__main__":
-    directory = build()
-    Preview(("127.0.0.1", 8770), Site).serve_forever()
+    from .build import destinations
+    app, site = destinations()
+    if app is None:
+        verify(OUTPUT, site)
+        server = preview(8772, OUTPUT, Demo)
+    else:
+        server = preview(8770, build(), Site)
+    server.serve_forever()

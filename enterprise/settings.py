@@ -21,3 +21,4 @@ DATABASES = {"default": {
     "TEST": {"NAME": os.getenv("YAWN_TEST_DB", "test_spend")},
 }}
 OPS_PATH = None if sys.argv[1:2] == ["test"] else STATE / "operations.sqlite3"
+RECEIPT_FILE = None if sys.argv[1:2] == ["test"] else os.getenv("YAWN_RECEIPTS_FILE")

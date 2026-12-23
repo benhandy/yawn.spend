@@ -4,6 +4,7 @@ import secrets
 from datetime import timedelta
 
 from django import forms
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import login, update_session_auth_hash, views as auth
 from django.contrib.auth.decorators import login_required
@@ -20,6 +21,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_GET, require_http_methods
 
 from .entitlements import owner_limit, seat_limit
+from .shared import registration_available
 from .models import Audit, Invitation, Membership, Workspace
 
 
@@ -71,11 +73,23 @@ class ChangePassword(PasswordOnly, PasswordChangeForm):
     pass
 
 
+def _paused(detail):
+    return {"title": "Registration is paused", "detail": detail, "paused": True}
+
+
 @require_http_methods(["GET", "POST"])
 def signup(request):
+    policy = getattr(settings, "ENROLLMENT", "open")
+    invited = policy == "invited"
+    if policy == "closed":
+        return render(request, "account.html", _paused(
+            "New accounts are closed. You can still sign in or recover an existing account."), status=503)
+    if not registration_available(reserve=False):
+        return render(request, "account.html", _paused(
+            "All places are taken. Existing accounts can still sign in."), status=503)
     if request.method == "POST":
         request.session.pop("sample_token", None)
-        if request.POST.getlist("action") == ["sample"]:
+        if not invited and request.POST.getlist("action") == ["sample"]:
             address = f"owner-{secrets.token_hex(10)}@example.test"
             if not _taken(address):
                 request.session["sample_token"] = signing.dumps(address, salt="enterprise.sample")
@@ -83,14 +97,20 @@ def signup(request):
     form = Address(request.POST if request.method == "POST" else None)
     if form.is_valid():
         address = form.cleaned_data["email"]
-        if not _taken(address):
-            token = signing.dumps(address, salt="enterprise.registration")
+        invitation = _pending().filter(email=address).order_by("-pk").first() if invited else None
+        if not _taken(address) and (not invited or invitation):
+            if invitation:
+                token = signing.dumps([address, invitation.pk], salt="enterprise.invited")
+            else:
+                token = signing.dumps(address, salt="enterprise.registration")
             url = request.build_absolute_uri(f"/verify/{token}/")
             send_mail("Set up yawn.spend", f"Open within 15 minutes:\n{url}", None, [address])
         return redirect("/mail/")
     return render(request, "account.html", {
-        "form": form, "title": "Create a free account", "signup": True,
-        "detail": "Start with an empty workspace. No card or real email needed.",
+        "form": form, "title": "Join a workspace" if invited else "Create a free account",
+        "invited": invited, "signup": True,
+        "detail": ("Use the fictional address invited by your workspace owner." if invited else
+                   "Start with an empty workspace. No card or real email needed."),
         "submit": "Prepare verification link",
     })
 
@@ -104,7 +124,8 @@ def _address_page(request, template, context, **kwargs):
 
 @require_GET
 def mailbox(request):
-    context = {"title": "Check the local mailbox", "mail": True}
+    context = {"title": "Check the local mailbox", "mail": True,
+               "shared": getattr(settings, "SHARED_REHEARSAL", False)}
     token = request.session.get("sample_token")
     if token:
         try:
@@ -121,10 +142,17 @@ def mailbox(request):
 
 @require_http_methods(["GET", "POST"])
 def verify(request, token):
+    policy = getattr(settings, "ENROLLMENT", "open")
+    if policy == "closed":
+        return redirect("/signup/")
     sample = request.session.get("sample_token") == token
+    invitation_id = None
     try:
-        salt = "enterprise.sample" if sample else "enterprise.registration"
-        address = signing.loads(token, salt=salt, max_age=900)
+        if policy == "invited":
+            address, invitation_id = signing.loads(token, salt="enterprise.invited", max_age=900)
+        else:
+            salt = "enterprise.sample" if sample else "enterprise.registration"
+            address = signing.loads(token, salt=salt, max_age=900)
     except signing.BadSignature:
         messages.error(request, "That link has expired or is incomplete. Request a new link.")
         return redirect("/signup/")
@@ -134,6 +162,13 @@ def verify(request, token):
         form.save(commit=False)
         request.session.pop("sample_token", None)
         with transaction.atomic():
+            if invitation_id is not None and not _pending().select_for_update().filter(
+                    pk=invitation_id, email=address).exists():
+                messages.error(request, "The invitation is no longer current. Ask the owner to invite you again.")
+                return redirect("/signup/")
+            if not registration_available():
+                return render(request, "account.html", _paused(
+                    "All places are taken. Existing accounts can still sign in."), status=503)
             account, created = User.objects.get_or_create(
                 username=address, defaults={"email": address, "password": user.password}
             )

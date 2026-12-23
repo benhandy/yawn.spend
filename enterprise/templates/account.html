@@ -6,7 +6,7 @@
     <p class="label">Local account · Fictional data only</p>
     <h1>{{ title }}</h1>
     <p class="lead">{{ detail|default:"Use a disposable account on this computer. No email leaves the local environment." }}</p>
-    {% if signup %}
+    {% if signup and not invited %}
       <form id="sample-address" method="post">
         {% csrf_token %}
         <div class="actions"><button class="primary" name="action" value="sample">Generate a test address <span aria-hidden="true">→</span></button></div>
@@ -17,13 +17,13 @@
   <div class="sheet">
     {% if form %}
       {% if signup %}
-        <h2>Use a specific address</h2>
+        <h2>{% if invited %}Use your invitation address{% else %}Use a specific address{% endif %}</h2>
         <p>If someone invited you, enter the address they used. Your verification link goes to the local mailbox on disk.</p>
       {% endif %}
       <form method="post">
         {% csrf_token %}
         {{ form.as_div }}
-        <div class="actions"><button{% if not signup %} class="primary"{% endif %}>{{ submit }}</button></div>
+        <div class="actions"><button{% if not signup or invited %} class="primary"{% endif %}>{{ submit }}</button></div>
       </form>
     {% elif sample %}
       <h2>Your local inbox</h2>
@@ -31,10 +31,13 @@
       {% include "copy_address.html" %}
       <p>Copy and save this address for your next sign-in. Open the link in this browser within 15 minutes.</p>
       <div class="actions"><a class="primary" id="verify-sample" href="/verify/{{ token }}/">Verify and set a password →</a></div>
+    {% elif paused %}
+      <h2>Already registered?</h2>
+      <p>Your saved reviews are still available.</p>
     {% elif mail %}
       <h2>Open the latest matching message</h2>
-      <p>Look in <code>private/enterprise/mail/</code> for your test address and open the link in your browser. Registration links last 15 minutes and recovery links last 30 minutes. Restarting the local app expires both.</p>
-      <p>New addresses receive a registration link. Existing accounts can <a href="/reset/">request a recovery link</a>.</p>
+      <p>Look in <code>private/enterprise/mail/</code> for your test address and open the link in your browser. Registration links last 15 minutes and recovery links last 30 minutes.{% if not shared %} Restarting the local app expires both.{% endif %}</p>
+      <p>Eligible new addresses receive a registration link. Existing accounts can <a href="/reset/">request a recovery link</a>.</p>
     {% else %}
       <p role="alert">Link invalid or expired. <a href="/reset/">Request another link</a>.</p>
     {% endif %}
