@@ -30,7 +30,7 @@ DURATION = 58
 # A single timeline for both cuts. The vertical bar is a deliberate phone line break.
 titles = [
     (0, '01   /   Review', 'Finance tracks a $64,000|rise in AI charges.'),
-    (4, '02   /   Import', 'Import daily charges.|CSV or values-only XLSX.'),
+    (4, '02   /   Import', 'Two bills, daily charges.|CSV or values-only XLSX.'),
     (6.6, '02   /   Import', 'February matches|the printed total.'),
     (9, '02   /   Import', 'Confirm the accounts.|Save the bill.'),
     (11.5, '02   /   Import', 'Add March with the same|accounts and filters.'),
@@ -43,10 +43,11 @@ titles = [
     (32, '05   /   Brief', 'Names are omitted.|South is Provider 1.'),
     (35, '06   /   Capacity', 'Plan April’s agent work|from a separate log.'),
     (39, '06   /   Capacity', 'At 60 credits each,|9,200 more tasks could fit.'),
-    (42, '07   /   Forecast', 'Raise the daily workload|from 600 tasks.'),
-    (45, '07   /   Forecast', 'At +50%, plan for 648,000|credits over 12 days.'),
+    (42, '07   /   Forecast', 'Test more than|600 tasks per day.'),
+    (43, '07   /   Forecast', '750 tasks a day still fit.'),
+    (45, '07   /   Forecast', 'At +50%, credits run short|on 29 April.'),
     (49, '07   /   Forecast', 'If overage is allowed,|it could cost $2,400.'),
-    (54.5, '08   /   Return', 'Try the figures below.|Recheck next month.'),
+    (54.5, '08   /   Return', 'Did South’s rise last?|Check the next bill.'),
 ]
 
 font_data = io.BytesIO()
@@ -206,8 +207,8 @@ def ledger(t):
     image = page()
     # Keep the two original amounts fixed when the review returns to this spread.
     opening = t < 4
-    headline(image, 'Aster Studio    /    USD' if opening else '1–28 Feb    /    1–28 Mar 2026',
-             156, 44 if mobile else 56, 1)
+    headline(image, 'Aster Studio   /   Fictional   /   USD' if opening else '1–28 Feb    /    1–28 Mar 2026',
+             156, 39 if mobile else 56, 1)
     headline(image, '$248,000 to $312,000', 350, 64 if mobile else 126, 1)
     stroke(image, 475, t/.8 if opening else 1, W*.08, W*.84)
     headline(image, '+$64,000', 644, 122 if mobile else 164, 1)
@@ -255,19 +256,19 @@ def capacity(t):
                  51 if mobile else 78, t-38.7)
     else:
         # Each stop is a real workspace calculation, including its exact cost.
-        u = ease((t-43.05)/1.6)
-        stop = round(10*u)
+        # Pause at the highest step inside the pool before crossing it.
+        stop = round(5*ease((t-42.2)/.76) + 5*ease((t-44.16)/.76))
         name = 'growth'+str(stop*5) if stop else 'capacity'
         if t < 45:
             place(image, name, 'legend', 'balance', y=36, height=216, width=704 if mobile else 900)
         slider_y = round(279 - 225*ease((t-44.96)/.48))
-        target = place(image, name, 'sliderLabel', 'outlook', y=slider_y, height=457)
+        target = place(image, name, 'sliderLabel', 'outlook', y=slider_y, height=482)
         if t < 45:
-            pointer(image, target('growth', .5+.024*stop), min(t-43.05, 0) if t < 44.65 else t-44.65)
+            pointer(image, target('growth', .5+.024*stop), min(t-42.25, 0) if t < 44.88 else t-44.88)
         else:
-            subtotal = '900 × 12 days × 60 credits' if t < 49 else 'Rate per excess credit'
+            subtotal = '900 × 12 days × 60 credits' if t < 49 else '96,000 credits above the plan'
             headline(image, subtotal, 620 if mobile else 594,
-                     47 if mobile else 61, t-(45.3 if t < 49 else 49))
+                     44 if mobile else 61, t-(45.3 if t < 49 else 49))
             if t < 49:
                 headline(image, '648,000 − 552,000 = 96,000', 745 if mobile else 714,
                          48 if mobile else 78, t-46)
@@ -305,7 +306,7 @@ def view(t):
     lockup = screen('empty').crop(tuple(round(v*2) for v in bounds))
     lockup = lockup.resize((round(lockup.width*1.55), round(lockup.height*1.55)), Image.Resampling.LANCZOS)
     reveal(image, (lockup, (W-lockup.width)//2, VIEW//2-110), t-54.5)
-    headline(image, 'Fictional files only', VIEW//2+75, 43 if mobile else 55, t-54.8)
+    headline(image, 'Explore the figures below', VIEW//2+75, 43 if mobile else 55, t-54.8)
     return image
 
 
