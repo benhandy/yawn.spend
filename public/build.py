@@ -30,6 +30,12 @@ def sample():
     periods = [parse((ROOT / f"examples/pilot/aster.{ext}").read_bytes(), ext)
                for ext in ("csv", "xlsx")]
     result = review(*periods)
+    # The film shows these coordinates together. An unchanged net movement
+    # alone would not catch a change to either cited charge.
+    tuesdays = [(r["number"], r["provider"], r["date"], r["amount"])
+                for period in periods for r in period["rows"] if r["number"] == 3]
+    if tuesdays != [(3, "South", "2026-01-27", "100.00"), (3, "South", "2026-02-03", "189.75")]:
+        raise ValueError("Recheck Tuesday evidence in both Aster cuts")
     if ([p["total"] for p in periods] != ["522.00", "602.00"] or
             not all(p["checked"] and p["control"] == 7 for p in periods) or
             result["change"] != "+80.00" or "+89.75" not in result["next_step"] or
