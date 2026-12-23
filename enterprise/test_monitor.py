@@ -1,5 +1,7 @@
 """Exercise the authenticated HTTP contract using two independent workspaces."""
 
+from unittest.mock import patch
+
 from django.contrib.auth.models import User
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.utils import timezone
@@ -38,6 +40,9 @@ class BudgetJourney(Rehearsal):
             self.assertEqual(self.submit_budget(action, self.reader).status_code, 403)
         self.assertEqual(self.submit_budget("example", self.west, token=old["token"]).status_code, 409)
         self.assertContains(self.submit_budget("compare", target="5000"), "$188,500")
+        with patch("enterprise.monitor.health", return_value="Check missed"):
+            self.assertEqual(self.submit_budget("compare", target="5000").status_code, 422)
+            self.assertEqual(self.submit_budget("export").status_code, 422)
         self.assertEqual(self.submit_budget("ack").status_code, 302)
         self.assertEqual(self.submit_budget("export", token=old["token"]).status_code, 409)
         self.assertEqual(self.submit_budget("note", note="Check rates on Friday").status_code, 302)

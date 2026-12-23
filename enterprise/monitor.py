@@ -93,6 +93,8 @@ def budget(request):
                 return HttpResponse(watch_report.brief(state), content_type="text/plain; charset=utf-8",
                     headers={"Content-Disposition": f'attachment; filename="budget-{state["version"]}.txt"'})
             if action == "compare" and policy:
+                if context["warning"]:
+                    raise ValueError("Refresh the monitoring check before comparing scenarios.")
                 target = request.POST.get("target")
                 context.update(alternative=watch_delay.compare(policy, state["rows"], now.date(), target),
                                target=target)
