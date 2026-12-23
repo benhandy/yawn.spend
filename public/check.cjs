@@ -22,7 +22,7 @@ const base = "http://localhost:8770/";
     for (const width of [1440,390,320,768,1280,1920]) {
       await page.setViewportSize({width, height:900});
       await page.emulateMedia({reducedMotion: width <= 768 ? "reduce" : "no-preference"});
-      for (const route of ["", "review.html", "guide.html", "trust.html", "pilot.html"]) {
+      for (const route of ["", "review.html", "original.html", "guide.html", "trust.html", "pilot.html"]) {
         const res = await page.goto(base + route);
         assert(res.ok());
         await page.evaluate(() => document.fonts.ready);
@@ -44,6 +44,15 @@ const base = "http://localhost:8770/";
           assert.deepEqual(violations, []);
         }
         if (route === "review.html") {
+          await page.locator("summary").first().press("Enter");
+          assert.deepEqual(await page.locator(".peak > *").allTextContents(), ["17","50","5,200","23,200","+18,000"]);
+          await page.getByText("Try 50% more tasks per day").click();
+          assert(await page.getByText("$2,400", {exact:true}).isVisible());
+          await page.locator(".inputs summary").click();
+          assert.equal(await page.locator(".inputs tbody tr").count(),18);
+          assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+        }
+        if (route === "original.html") {
           await page.locator("summary").first().focus();
           await page.keyboard.press("Enter");
           assert(await page.getByText(/2026-02-03 · XLSX row 3/).isVisible());
@@ -54,6 +63,8 @@ const base = "http://localhost:8770/";
     await page.keyboard.press("Tab");
     await page.keyboard.press("Enter");
     assert.equal(await page.evaluate(() => document.activeElement.id), "content");
+    const enterprise = await (await page.request.get(base + "aster-enterprise.txt")).text();
+    assert(enterprise.includes("+64000.00") && enterprise.includes("+18000.00") && !enterprise.includes("South"));
     const brief = await (await page.request.get(base + "aster.txt")).text();
     assert(brief.includes("+89.75") && !brief.includes("South"));
     for (const path of ["build.py","home/","preview/","examples/pilot/aster.csv"])

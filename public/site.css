@@ -35,3 +35,18 @@ details { border-top: 1px solid #cccac3 }
   header,footer,.actions { display: none }
 }
 .sr { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap }
+.review h1 { font-size: clamp(42px, 5.1vw, 80px); text-wrap: balance }
+.review .line, .review .ledger summary { grid-template-columns: 26% 24% 24% 26% }
+.review :is(.ledger,.inputs) table { width: 100%; border-collapse: collapse; font-size: .92em; margin-bottom: 16px }
+.review :is(.ledger,.inputs) caption { text-align: left; margin-bottom: 14px; line-height: 1.5 }
+.review :is(.ledger,.inputs) :is(td,th) { text-align: right; padding: 7px 0 }
+.review :is(.ledger,.inputs) :is(td,th):first-child { text-align: left }
+.review .ledger tr { border-bottom: 1px solid #d7d6d0 }
+.review .ledger tr.peak { font-weight: 650; border-block: 1px solid }
+@media (max-width: 480px) {
+  .review .ledger { font-size: clamp(12px, 3.45vw, 16px) }
+}
+@media (max-width: 800px) {
+  .review section > .ledger { margin-top: 24px }
+  .review .inputs { font-size: 14px }
+}
