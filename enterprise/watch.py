@@ -26,11 +26,14 @@ def _snapshot(event):
 
 
 @transaction.atomic
-def read(seat):
+def read(seat, *, history_limit=30):
+    """Use one revision on the spending page, retain fuller history for the monitor."""
+    if not 1 <= history_limit <= 30:
+        raise ValueError("Choose from one to thirty monitoring revisions.")
     workspace = store._workspace(seat)
     schedule = BudgetWatch.objects.filter(workspace=workspace).first()
     owner = Membership.objects.filter(pk=seat.pk, workspace=workspace, role="owner").exists()
-    history = [_snapshot(event) for event in _history(workspace)[:30]]
+    history = [_snapshot(event) for event in _history(workspace)[:history_limit]]
     if not owner:
         for item in history:
             item["notice"] = item["delivery"] = ""

@@ -57,6 +57,9 @@ class Lifecycle(Rehearsal):
         self.assertNotEqual(closed["policy"]["start"], new["policy"]["start"])
         self.assertEqual(new["history"][-1]["result"]["projected"], "$215,500")
         self.assertEqual(new["history"][-1]["rows"], state["rows"])
+        summary = watch.read(self.a, history_limit=1)
+        self.assertEqual(summary["history"], new["history"][:1])
+        self.assertEqual(summary["version"], new["version"])
         self.assertFalse(new["note"])
 
     def test_correction_and_stale_evidence(self):
