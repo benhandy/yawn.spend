@@ -11,8 +11,17 @@
   {% elif report %}
     {% with r=report s=report.scenario b=report.baseline %}
       <div class="capacity-head">
+        {% if demo_url %}
+        <div>
+          <p class="label">Next {{ r.days_left }} day{{ r.days_left|pluralize }} · through {{ r.end|date:"j M Y" }}</p>
+          <h1>{{ r.tasks_left }} tasks fit</h1>
+          <p class="demo-demand"><span data-value="tasks">{{ s.tasks }}</span> projected · <span data-value="balance">{{ s.balance }}</span> credits <span data-value="direction">{{ s.direction }}</span></p>
+          <strong class="demo-cost">{% if inputs.price %}Estimated overage if allowed · USD <span data-value="cost">{{ s.cost }}</span>{% else %}Overage cost unknown · no rate supplied{% endif %}</strong>
+        </div>
+        {% else %}
         <h1>{{ r.tasks_left }} more tasks</h1>
-        <p>Within the allowance · {{ inputs.pool }}<br>
+        {% endif %}
+        <p>{% if not demo_url %}Within the allowance · {% endif %}{{ inputs.pool }}<br>
           {{ r.start|date:"j M Y" }} – {{ r.end|date:"j M Y" }}</p>
       </div>
       <div class="capacity-spread">

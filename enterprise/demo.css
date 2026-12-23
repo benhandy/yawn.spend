@@ -1,0 +1,17 @@
+.demo .sheet + .sheet { border-top:1px solid var(--line); margin-top:30px }
+.demo h2 { font-size:clamp(26px,3vw,36px) }
+.demo h2 + p { margin-top:6px }
+.demo .actions { margin-top:16px; gap:4px 22px }
+.demo button:not(.primary) { text-decoration:underline; text-underline-offset:.25em }
+.demo .sheet + .note { margin-top:24px }
+.demo .note { max-width:50ch }
+.demo-import { margin-top:16px; padding-block:16px; border-block:1px solid var(--line) }
+.demo-import .actions { margin-top:4px; gap:0 20px }
+.demo-import .actions a { display:inline-flex; align-items:center; min-height:44px }
+.demo-period { margin:12px 0; font-variant-numeric:tabular-nums; font-weight:550 }
+.capacity-head .demo-demand { margin:12px 0 4px }
+.demo-cost { display:block; font-size:clamp(16px,1.55vw,23px); letter-spacing:-.02em; font-weight:570 }
+.demo-cost span { white-space:nowrap }
+.demo-tools summary { padding-block:12px; font-size:15px; cursor:pointer }
+.demo-tools .tools { margin-top:0 }
+.capacity-head .label { margin-bottom:6px }

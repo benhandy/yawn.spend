@@ -46,6 +46,8 @@ def show(request, member, pk=None, *, error="", status=200):
     selected = periods.select(history, request.GET, pk) if not error else history[:2][::-1]
     data = [row.data for row in selected]
     context = _context(member, history)
+    if getattr(settings, "DEMO_MODE", False) and len(history) == 3:
+        context["first_pair"] = finance.review(history[2].data, history[1].data)
     owner = context["owner"]
     imports = jobs.recent(member) if owner else []
     paused = ops.paused()

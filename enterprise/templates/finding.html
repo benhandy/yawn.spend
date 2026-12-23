@@ -1,7 +1,7 @@
 {% load ledger %}
 {% with lead=result.drivers.0 %}
   {% if result.change and result.change != "0.00" and lead.change != result.drivers.1.change %}
-    <h1>Spend {% if result.change.0 == "-" %}fell{% else %}rose{% endif %} by <span class="figure">{{ periods.0.currency }} {{ result.change|slice:"1:"|amount }}.</span> <span class="contribution">{{ lead.provider }} contributed {{ periods.0.currency }} {{ lead.change|amount }}.</span></h1>
+    <h1>Spend {% if result.change.0 == "-" %}fell{% else %}rose{% endif %} by <span class="figure">{{ periods.0.currency }} {{ result.change|slice:"1:"|amount }}.</span> <span class="contribution">{% if demo_url and lead.change.0 == "-" %}Charges from {{ lead.provider }} fell by {{ periods.0.currency }} {{ lead.change|slice:"1:"|amount }}.{% else %}{{ lead.provider }} contributed {{ periods.0.currency }} {{ lead.change|amount }}.{% endif %}</span></h1>
     {% if result.drivers|length == 3 %}
       {% with a=result.drivers.1 b=result.drivers.2 %}
         {% if a.before != "Absent" and a.after != "Absent" and b.before != "Absent" and b.after != "Absent" %}

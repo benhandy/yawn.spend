@@ -8,12 +8,14 @@
   <link rel="preload" as="font" href="/inter.woff2" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/pilot.css">
   <link rel="stylesheet" href="/history.css">
+  {% url 'demo' as demo_url %}
+  {% if demo_url %}<link rel="stylesheet" href="/demo.css">{% endif %}
   {% block extra_head %}{% endblock %}
 </head>
 <body>
   <a href="#main" class="skip">Skip to content</a>
   <header>
-    <a href="/" class="brand"><img src="/mark.svg" width="29" height="28" alt="">yawn.spend</a>
+    <a href="{% if demo_url and not user.is_authenticated %}{{ demo_url }}{% else %}/{% endif %}" class="brand"><img src="/mark.svg" width="29" height="28" alt="">yawn.spend</a>
     {% if business %}
       <nav aria-label="Workspace">
         <a href="/"{% if request.path == '/' %} aria-current="page"{% endif %}>Spending</a>
@@ -35,7 +37,7 @@
           <a href="/account/"{% if request.path == '/account/' %} aria-current="page"{% endif %}>Account</a>
         </div>
       {% else %}
-        <span class="label">Local workspace</span>
+        {% if demo_url %}<a class="label" href="{{ demo_url }}">Local demo</a>{% else %}<span class="label">Local workspace</span>{% endif %}
       {% endif %}
     {% endif %}
   </header>

@@ -4,7 +4,7 @@ We rolled out ChatGPT across our company. We found out we’d gone over budget w
 
 We built **yawn.spend** to see where our AI budget goes and forecast the bill while there’s still time to act.
 
-[Try the forecast](#try-the-forecast) with Python and the included sample.
+[Run the team demo](#run-the-demo) · Python 3.11–3.14 · Apple silicon or x86-64 Linux
 
 <picture>
   <source media="(max-width: 700px) and (prefers-reduced-motion: no-preference)" srcset="docs/readme/mobile.webp">
@@ -21,28 +21,30 @@ Compare two billing exports by provider and date. Trace a change to the original
 
 At Aster Studio, charges from one provider rose **$78,000**. Two others fell by **$14,000** combined. That accounts for the **$64,000** increase. To find out why, check usage and rates.
 
-[Run the team demo](docs/business.md#start-on-a-trusted-single-user-machine) with Aster’s fictional bills. You’ll need Python 3.13 and PostgreSQL.
+The next bill fell to **$291,000**. Open Aster Studio to see what changed.
 
 ## Will we go over budget?
 
 Use daily credit totals to see when you might exceed your allowance. With a task log, [estimate how many agent tasks fit your plan](docs/agent-capacity.md) and what extra work could cost. You decide what to change. The forecast doesn’t enforce a spending limit.
 
-## Try the forecast
+## Run the demo
 
-This terminal example needs Python 3.10 or later. No account, API key or extra packages required.
+Start with five fictional bills across two businesses. The first run needs internet access and Python with venv. The launcher sets up its own PostgreSQL. No Docker or account required.
 
 ```sh
 git clone --depth 1 https://github.com/benhandy/yawn.spend.git
 cd yawn.spend
-python3 forecast.py --demo
+python3 demo.py
 ```
 
-The average so far fits the plan. At the pace of the last seven days, the team would exceed its allowance on **April 27**.
+Choose **Open as owner** under Aster Studio. Select **Compare the first two bills** to replay the $64,000 increase. Sign out to switch roles. Press Ctrl+C in the terminal to stop.
 
-[Try the interactive forecast](docs/guide.md#open-the-local-dashboard) to see how long the team can wait to act.
+For a read-only tour without downloads, run `python3 demo.py --tour` after cloning. For a quick terminal forecast, run `python3 forecast.py --demo`.
+
+[Setup, supported systems and reset](docs/demo.md) · [Forecast guide](docs/guide.md#open-the-local-dashboard)
 
 ## Your data
 
-The offline tools process files on your computer. Use de-identified exports on a trusted machine. Saved reports and downloads can remain on disk. The [team workspace in the recording](docs/business.md) is for fictional data only.
+The offline tools process files on your computer. Use de-identified exports on a trusted machine. Saved reports and downloads can remain on disk. The demo saves changes locally. Anyone on this computer can choose either role while it runs. Use fictional files only.
 
 [Product guide](docs/guide.md) · [Supported files](docs/workspace.md#choose-the-evidence-you-have) · [Contributing](CONTRIBUTING.md) · [MIT license](LICENSE)

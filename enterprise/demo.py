@@ -1,0 +1,131 @@
+"""Local fictional identities and practice exports for the dedicated demo only."""
+import csv
+from datetime import date, timedelta
+from decimal import Decimal
+import json
+import os
+import secrets
+from tempfile import NamedTemporaryFile
+
+from django.conf import settings
+from django.contrib.auth import authenticate, login
+from django.contrib.auth.decorators import login_required
+from django.contrib.auth.models import User
+from django.contrib.sessions.models import Session
+from django.core.exceptions import ImproperlyConfigured, PermissionDenied
+from django.db import transaction
+from django.http import HttpResponse
+from django.shortcuts import redirect, render
+from django.views.decorators.http import require_GET, require_POST
+
+from pilot.views import _owner
+from . import jobs, retention
+from .models import Membership, Workspace
+
+
+def require_demo():
+    if (getattr(settings, "DEMO_MODE", False) is not True
+            or settings.ROOT_URLCONF != "enterprise.demo_urls"
+            or settings.ALLOWED_HOSTS != ["127.0.0.1"]
+            or getattr(settings, "SHARED_REHEARSAL", False)
+            or os.environ.get("YAWN_ENV", "local") != "local"):
+        raise ImproperlyConfigured("Fictional entry requires the isolated local demo.")
+
+
+def _directory():
+    directory = json.loads((settings.STATE / "demo-seats.json").read_bytes())
+    if directory["lineage"] != retention.lineage():
+        raise RuntimeError("Demo identities do not match this database.")
+    return directory["seats"]
+
+
+@transaction.atomic
+def prepare():
+    """Provision once, before serving. Missing seats or bills never trigger a refill."""
+    require_demo()
+    Session.objects.all().delete()
+    if (settings.STATE / "initialized").exists() or User.objects.exists():
+        _directory()
+        return
+
+    path = settings.STATE / "demo-seats.json"
+    if path.exists():
+        # A process may have stopped just before the first DB commit.
+        _directory()
+    seats = {}
+    for slug, name, folder, files in (
+        ("aster", "Aster Studio", "enterprise-v1", ("previous.csv", "current.xlsx", "next.csv")),
+        ("birch", "Birch Works", "pilot", ("birch.csv", "birch.xlsx")),
+    ):
+        workspace = Workspace.objects.create(name=name)
+        for role in ("owner", "reviewer"):
+            address = f"{role}@{slug}.test"
+            password = secrets.token_urlsafe(24)
+            user = User.objects.create_user(address, address, password)
+            member = Membership.objects.create(user=user, workspace=workspace, role=role)
+            if role == "owner":
+                owner = member
+            seats[f"{slug}-{role}"] = dict(address=address, password=password, seat=member.pk,
+                                          workspace=workspace.pk, role=role)
+        # Only bundled, scope-matched fixtures are confirmed automatically.
+        # Use the same isolated parser, hold checks, row policies and audit as uploads.
+        for filename in files:
+            source = settings.ROOT / "examples" / folder / filename
+            workspace.refresh_from_db()
+            job = jobs.enqueue(owner, workspace.generation, source.read_bytes(), source.suffix[1:])
+            jobs.work_once()
+            if jobs.lookup(owner, job.pk).state != "ready":
+                raise RuntimeError("Could not verify a fictional bill. Check parser prerequisites.")
+            jobs.accept(owner, job.pk)
+
+    with NamedTemporaryFile(mode="w", dir=settings.STATE, delete=False) as temporary:
+        json.dump(dict(lineage=retention.lineage(), seats=seats), temporary)
+    os.replace(temporary.name, path)
+
+
+@require_GET
+def choose(request):
+    require_demo()
+    return render(request, "demo.html")
+
+
+@require_POST
+def enter(request):
+    require_demo()
+    if request.user.is_authenticated or len(request.POST.getlist("seat")) != 1:
+        raise PermissionDenied
+    profile = _directory().get(request.POST["seat"])
+    if not profile:
+        raise PermissionDenied
+    user = authenticate(request, username=profile["address"], password=profile["password"])
+    if user and Membership.objects.filter(pk=profile["seat"], workspace_id=profile["workspace"],
+                                          user=user, role=profile["role"]).exists():
+        login(request, user)
+        request.session["workspace"] = profile["workspace"]
+        if request.POST["seat"] == "aster-owner":
+            request.session["demo_practice"] = profile["workspace"]
+        return redirect("/")
+    return render(request, "demo.html", {"unavailable": True}, status=403)
+
+
+@login_required
+@require_GET
+def practice(request, held):
+    """An optional fourth exercise. Never modify the three published fixtures."""
+    require_demo()
+    member = _owner(request)
+    if member.workspace_id != _directory()["aster-owner"]["workspace"]:
+        raise PermissionDenied
+    source = settings.ROOT / "examples/enterprise-v1/next.csv"
+    header, *rows, total = csv.reader(source.read_text().splitlines())
+    response = HttpResponse(content_type="text/csv")
+    filename = "held.csv" if held else "corrected.csv"
+    response["Content-Disposition"] = f'attachment; filename="{filename}"'
+    writer = csv.writer(response)
+    writer.writerow(header)
+    for day, *charge in rows:
+        writer.writerow([date.fromisoformat(day) + timedelta(days=28), *charge])
+    if held:
+        total[2] = str(Decimal(total[2]) + Decimal("0.01"))
+    writer.writerow(total)
+    return response

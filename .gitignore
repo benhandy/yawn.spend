@@ -21,3 +21,4 @@ __pycache__/
 !examples/prior.csv
 
 node_modules/
+.yawn-demo/

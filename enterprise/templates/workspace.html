@@ -4,9 +4,12 @@
 {% block content %}
   <div class="spread {% if result %}review{% else %}welcome{% endif %}">
     <div>
-      <p class="label">{{ business }} · {% if owner %}Owner{% else %}Read-only reviewer{% endif %}</p>
+      <p class="label">{% if demo_url %}Fictional demo · {% endif %}{{ business }} · {% if owner %}Owner{% else %}Read-only reviewer{% endif %}</p>
       {% if review_due %}<p class="notice"><a href="/governance/">Retention review due →</a></p>{% endif %}
       {% if result %}
+        {% if demo_url and earlier %}
+          <p class="demo-period">{{ later.data.start|billing_date|date:"j M" }} to {{ later.data.end|billing_date|date:"j M Y" }} · {{ later.data.currency }} {{ later.data.total|amount }}</p>
+        {% endif %}
         {% include "finding.html" %}
         <div class="actions">
           {% if export_blocked %}
@@ -21,11 +24,13 @@
         </div>
         {% if not export_blocked %}{% include "brief_key.html" %}{% endif %}
         {% if earlier %}
+          {% if demo_url %}<details class="demo-tools"><summary>{% if owner %}Check the brief or plan a follow-up{% else %}Review tools{% endif %}</summary>{% endif %}
           <div class="tools">
             <a href="/check/{{ earlier.pk }}/{{ later.pk }}/">Cross-check the brief</a>
             {% if owner or later.followup %}<a href="/investigate/{{ earlier.pk }}/{{ later.pk }}/">{% if later.followup %}View follow-up{% else %}Plan follow-up{% endif %}</a>{% endif %}
             {% if investigations %}<a href="#followups">Follow-ups · {{ investigations|length }}</a>{% endif %}
           </div>
+          {% if demo_url %}</details>{% endif %}
         {% endif %}
       {% elif owner %}
         <h1>Start with one bill.</h1>
@@ -53,6 +58,13 @@
         {% endif %}
         <div class="tools">
           {% if owner and history|length > 1 %}<a href="#upload">Add or correct a bill ↓</a>{% endif %}
+          {% if demo_url and first_pair %}
+            {% if earlier.pk == history.2.pk and later.pk == history.1.pk %}
+              <a href="/">Compare the latest two bills</a>
+            {% else %}
+              <a href="/?earlier={{ history.2.pk }}&amp;later={{ history.1.pk }}">Compare the first two bills · {{ history.1.data.currency }} {{ first_pair.change|amount }}</a>
+            {% endif %}
+          {% endif %}
           <a href="#history">Saved periods · {{ history|length }}</a>
           {% if history|length > 2 %}<a href="#compare">Compare other periods</a>{% endif %}
         </div>

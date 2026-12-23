@@ -28,10 +28,14 @@
       <input type="password" id="password" name="password" autocomplete="current-password" required>
       <div class="actions"><button class="primary">Sign in <span aria-hidden="true">→</span></button></div>
       <div class="actions"><a href="/reset/">Forgot your password?</a></div>
+      {% if demo_url %}
+        <p class="note"><a href="{{ demo_url }}">Choose a fictional identity instead</a></p>
+      {% else %}
       <details>
         <summary>Where are my sign-in details?</summary>
         <p class="note">Use the owner or reviewer account for one fictional business. The local app creates these on first start in <code>private/enterprise/credentials.json</code> by default. Keep the file on this machine.</p>
       </details>
+      {% endif %}
     </form>
   </div>
 {% endblock %}

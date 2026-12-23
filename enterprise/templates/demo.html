@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}Choose a demo{% endblock %}
+{% block content %}
+<div class="spread welcome demo">
+  <div>
+    <p class="label">Fictional businesses · On this computer</p>
+    <h1>What changed on the bill?</h1>
+    <p class="lead">Start with Aster Studio. Trace a change to the original charges, download a brief or test how many agent tasks fit the plan.</p>
+  </div>
+  {% if user.is_authenticated %}
+    <form method="post" action="/logout/" class="sheet">
+      {% csrf_token %}
+      <h2>Switch roles</h2>
+      <p>Sign out of your current session to choose another demo identity.</p>
+      <div class="actions"><button class="primary">Sign out →</button><a href="/">Go back</a></div>
+    </form>
+  {% else %}
+    <form method="post" action="/login/demo/">
+      {% csrf_token %}
+      {% if unavailable %}
+        <p role="alert" class="notice">Access or sign-in details changed. Choose another role or <a href="/login/">sign in with your own password</a>.</p>
+      {% endif %}
+      <section class="sheet" aria-labelledby="aster">
+        <h2 id="aster">Aster Studio</h2>
+        <p>AI providers · US dollars</p>
+        <div class="actions">
+          <button class="primary" name="seat" value="aster-owner" aria-label="Open as owner of Aster Studio">Open as owner →</button>
+          <button name="seat" value="aster-reviewer" aria-label="Read-only reviewer at Aster Studio">Read-only reviewer</button>
+        </div>
+      </section>
+      <section class="sheet" aria-labelledby="birch">
+        <h2 id="birch">Birch Works</h2>
+        <p>Separate accounts · Euros</p>
+        <div class="actions">
+          <button name="seat" value="birch-owner" aria-label="Open as owner of Birch Works">Open as owner →</button>
+          <button name="seat" value="birch-reviewer" aria-label="Read-only reviewer at Birch Works">Read-only reviewer</button>
+        </div>
+      </section>
+      <p class="note">Owners can import and change bills. Reviewers can inspect the evidence. Sign out to switch roles.</p>
+      <p class="note">Changes persist here. Anyone with access to this demo can use either role. Use fictional files only.</p>
+    </form>
+  {% endif %}
+</div>
+{% endblock %}
