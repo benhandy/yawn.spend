@@ -8,6 +8,7 @@ from pathlib import Path
 from shutil import copyfile
 from types import SimpleNamespace
 
+from public import pace, pairs
 from enterprise.agent_math import ASTER, aster_rows, calculate
 from pilot.finance import parse, review
 from pilot.report import render_brief
@@ -21,7 +22,7 @@ ASSETS = ("inter.woff2", "mark.svg", "home/home.css", "home/interior.webp",
           "home/glass.webp", "home/vitrine.js", "home/trail.js", "home/geometry.js")
 PAGES = {
     "index": ("AI Spend Intelligence", "Compare two AI bills and trace the biggest change to the rows behind it."),
-    "review": ("Aster Studio · Sample review", "Trace $312,000 in fictional AI charges and model a change in agent workload."),
+    "review": ("Aster Studio · Sample review", "Compare three fictional AI bills, forecast an overage and see how much agent work fits."),
     "original": ("Aster Studio · Archive", "Original five-day fictional billing example."),
     "guide": ("How it works", "Prepare daily AI charges for review and learn when to pause a comparison."),
     "trust": ("Trust and privacy", "What the local workspace stores, who can see it and how to erase billing records."),
@@ -30,7 +31,9 @@ PAGES = {
 FILM = {"film.css", "film.js"} | {
     f"{size}.{ext}" for size in ("desktop", "mobile") for ext in ("webp", "webm", "mp4")
 }
-ALLOW = FILM | set(ASSETS) | {name + ".html" for name in PAGES} | {"site.css", "review.js", "aster.txt", "aster-enterprise.txt", "aster-return.txt"}
+STYLES = ("pace.css",)
+SCRIPTS = ("review.js", "pace.js", "explore.js")
+ALLOW = set(STYLES + SCRIPTS) | FILM | set(ASSETS) | {name + ".html" for name in PAGES} | {"site.css", "aster.txt", "aster-enterprise.txt", "aster-return.txt"}
 
 
 def sample():
@@ -203,7 +206,7 @@ def render(app, site):
     frame = (HERE / "frame.html").read_text(encoding="utf-8")
     files = {a: WEB / a for a in ASSETS}
     files.update({name: HERE / name for name in FILM})
-    files["review.js"] = HERE / "review.js"
+    files.update({asset: HERE / asset for asset in STYLES + SCRIPTS})
     files["site.css"] = HERE / "site.css"
     table, later = followup()
     generated = {"aster.txt": brief, "aster-enterprise.txt": current, "aster-return.txt": later}
@@ -222,7 +225,11 @@ def render(app, site):
         html = html.replace("@log", log)
         if name == "review":
             html = html.replace('id="experiment"', f'id="experiment" data-projections="{projections()}"')
-            html = html.replace("@script", '<script type="module" src="/review.js"></script>')
+            html = html.replace("@pairs", pairs.render()).replace("@hold", pairs.hold())
+            html = html.replace("@forecast", pace.render()).replace("@brief", escape(current))
+            styles = "".join(f'<link rel="stylesheet" href="/{path}">' for path in STYLES)
+            scripts = "".join(f'<script defer src="/{path}"></script>' for path in SCRIPTS)
+            html = html.replace("@script", styles + scripts)
         html = html.replace("@script", '<script type="module" src="/home/vitrine.js"></script>'
                             '<link rel="stylesheet" href="/film.css">'
                             '<script type="module" src="/film.js"></script>'
