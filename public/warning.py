@@ -48,7 +48,7 @@ See 22 April for the follow-up.</p>
 </div></div>
 <div data-snapshot="2" hidden>
 <div><h2>{later['projected']} projected</h2>
-<p>The owner asked IT to defer optional work on 15 April. The following seven days came in at $5,000 each.</p></div>
+<p>In this follow-up, the owner acted on 15 April and asked IT to defer optional work. The following seven days came in at $5,000 each.</p></div>
 <div><p class="label">22 April · Back within budget at this pace</p>
 <p>{later['used']} spent through 21 April. {later['remaining']} left for nine days.</p>
 <p class="note">The forecast assumes $5,000 a day continues. Check the close before drawing conclusions.</p></div>
