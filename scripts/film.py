@@ -52,7 +52,7 @@ shots = [
     (6.8, 'preview', 332, 302, 650, 351, ''),
     (10.6, 'preview', 332, 535, 680, 523, 'scope'),
     (12.7, 'confirmed', 332, 535, 680, 523, 'scope save'),
-    (14.8, 'saved', 640, 400, 1250, 905, 'total'),
+    (14.8, 'saved', 948, 461, 650, 905, 'total'),
     (18.6, 'returning', 948, 1165, 960, 2094, 'submit'),
     (21.7, 'second', 332, 310, 680, 351, ''),
     (23.9, 'secondConfirmed', 332, 650, 720, 628, 'scope save'),
@@ -61,7 +61,7 @@ shots = [
     (33.7, 'comparison', 948, 553, 636, 1415, 'north harbor'),
     (37.7, 'evidence', 332, 1320, 698, 1890, 'firstTues'),
     (41.7, 'evidence', 332, 1803, 698, 2365, 'secondTues'),
-    (45.7, 'comparison', 332, 620, 670, 456, 'brief'),
+    (45.7, 'comparison', 332, 642, 610, 456, 'brief'),
     (49.8, 'brief', 0, 0, 0, 0, ''),
     (54, 'close', 0, 0, 0, 0, ''),
     (57.5, 'empty', 640, 328, 1280, 372, ''),
@@ -123,6 +123,7 @@ def card(name):
 @lru_cache(4)
 def crop(name, x, y, width):
     scale = scene[name]['scale']
+    factor = W/width
     left = x-width/2
     top = y-width*VIEW/W/2
     image = screen(name).transform((W, VIEW), Image.Transform.AFFINE,
@@ -131,8 +132,20 @@ def crop(name, x, y, width):
     if not mobile and width < 1100:
         margin = int(W/2-302*W/width)
         draw = ImageDraw.Draw(image)
+        if name == 'comparison' and x == 332:
+            draw.rectangle((0, 0, W, int((509-top)*W/width)), PAPER)
         draw.rectangle((0, 0, margin, VIEW), PAPER)
         draw.rectangle((W-margin, 0, W, VIEW), PAPER)
+    # Keep neighbouring sections out of the close-ups. In particular, the
+    # previous export's row 7 note should never appear over Tuesday's row 3.
+    if mobile and name == 'evidence' and y > 2200:
+        edge = scene[name]['rects']['secondSummary']['y']
+        ImageDraw.Draw(image).rectangle((0, 0, W, int((edge-top)*factor)-2), PAPER)
+    if not mobile and name == 'saved':
+        draw.rectangle((0, 0, W, int((320-top)*factor)), PAPER)
+        draw.rectangle((0, int((616-top)*factor), W, VIEW), PAPER)
+    if not mobile and name == 'comparison' and x == 332:
+        draw.rectangle((0, int((752-top)*factor), W, VIEW), PAPER)
     # Feather the crop where an adjacent heading or paragraph leaves the shot.
     if name != 'empty' or mobile:
         for offset in (0, VIEW-60):
