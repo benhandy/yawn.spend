@@ -80,9 +80,17 @@ async function startServer() {
     const briefLink = 'a[href^="/brief/"]';
     const briefURL = () => page.locator(briefLink).getAttribute('href');
     async function downloadBrief() {
+      // An attachment need not emit another page load. Check layout on the
+      // rendered review before downloading, then verify we stayed on it.
+      const reviewURL = page.url();
+      const link = await briefURL();
       const download = page.waitForEvent('download');
       await click(briefLink);
-      return fs.readFileSync(await (await download).path(),'utf8');
+      const file = await download;
+      const text = fs.readFileSync(await file.path(),'utf8');
+      assert.equal(page.url(),reviewURL);
+      assert.equal(await briefURL(),link);
+      return text;
     }
     async function compare(earlier, later) {
       await page.selectOption('#compare select[name=earlier]',earlier);
@@ -158,9 +166,9 @@ async function startServer() {
     await save();
     assert.equal(await page.locator('#history a').count(),3);
     assert.match(await page.innerText('h1'),/fell.*32.*South.*50/);
+    await check('history');
     const latest = await briefURL();
     assert.match(await downloadBrief(),/Net change.*USD -32\.00/);
-    await check('history');
     const ids = await page.locator('#compare select[name=earlier] option')
       .evaluateAll(options=>options.map(o=>o.value).filter(Boolean));
     assert.equal(ids.length,3);
@@ -172,13 +180,13 @@ async function startServer() {
     assert.match(rows,/2026-01-27.*South.*100\.00/);
     assert.match(rows,/2026-02-10.*South.*139\.75/);
     assert.doesNotMatch(rows,/2026-02-03/);
+    await check('nonadjacent');
     const selected = await briefURL();
     const crossPeriod = await downloadBrief();
     assert.match(crossPeriod,/Net change.*USD \+48\.00/);
     assert.match(crossPeriod,/2026-01-26[\s\S]*2026-02-09/);
     assert.match(crossPeriod,/161\.25.*211\.25.*\+50\.00/);
     assert.doesNotMatch(crossPeriod,/2026-02-02|South|North|Harbor/);
-    await check('nonadjacent');
     await compare(first,second);
     assert.equal(await briefURL(),brief);
     assert.equal(await downloadBrief(),original);
