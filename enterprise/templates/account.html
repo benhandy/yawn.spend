@@ -9,7 +9,7 @@
     {% if signup %}
       <form id="sample-address" method="post">
         {% csrf_token %}
-        <div class="actions"><button name="action" value="sample">Generate a test address <span aria-hidden="true">→</span></button></div>
+        <div class="actions"><button class="primary" name="action" value="sample">Generate a test address <span aria-hidden="true">→</span></button></div>
         <p class="note">Open the verification link here in this browser.</p>
       </form>
     {% endif %}
@@ -23,12 +23,13 @@
       <form method="post">
         {% csrf_token %}
         {{ form.as_div }}
-        <div class="actions"><button class="primary">{{ submit }}</button></div>
+        <div class="actions"><button{% if not signup %} class="primary"{% endif %}>{{ submit }}</button></div>
       </form>
     {% elif sample %}
       <h2>Your local inbox</h2>
       <p class="recipient" id="sample-email">{{ sample }}</p>
-      <p>Save this address for your next sign-in. Open the link in this browser within 15 minutes.</p>
+      {% include "copy_address.html" %}
+      <p>Copy and save this address for your next sign-in. Open the link in this browser within 15 minutes.</p>
       <div class="actions"><a class="primary" id="verify-sample" href="/verify/{{ token }}/">Verify and set a password →</a></div>
     {% elif mail %}
       <h2>Open the latest matching message</h2>

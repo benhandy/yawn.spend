@@ -1,0 +1,18 @@
+<button id="copy-address" type="button" hidden>Copy address</button>
+<span role="status" id="copy-status"></span>
+<script nonce="{{ copy_nonce }}">
+  (() => {
+    const button = document.getElementById('copy-address');
+    if (!navigator.clipboard?.writeText) return;
+    button.hidden = false;
+    button.addEventListener('click', async () => {
+      const status = document.getElementById('copy-status');
+      try {
+        await navigator.clipboard.writeText(document.getElementById('sample-email').textContent);
+        status.textContent = 'Address copied.';
+      } catch {
+        status.textContent = 'Select the address above to copy it manually.';
+      }
+    });
+  })();
+</script>

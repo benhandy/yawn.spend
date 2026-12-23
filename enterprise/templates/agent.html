@@ -12,7 +12,7 @@
     {% with r=report s=report.scenario b=report.baseline %}
       <div class="capacity-head">
         <h1>{{ r.tasks_left }} more tasks</h1>
-        <p>Estimate for {{ inputs.pool }}<br>
+        <p>Within the allowance · {{ inputs.pool }}<br>
           {{ r.start|date:"j M Y" }} – {{ r.end|date:"j M Y" }}</p>
       </div>
       <div class="capacity-spread">

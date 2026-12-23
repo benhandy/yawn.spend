@@ -5,7 +5,8 @@
   <div>
     <p class="label">Free local account</p>
     <h1>Your account</h1>
-    <p class="lead recipient">{{ user.username }}</p>
+    <p class="lead recipient" id="sample-email">{{ user.username }}</p>
+    {% include "copy_address.html" %}
     <p>Your sign-in address stays the same across workspaces. Your display name appears on your workspace list.</p>
     <div class="actions"><a href="/choose/">Open a workspace →</a></div>
   </div>

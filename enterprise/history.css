@@ -158,3 +158,5 @@ main > .notice[role=status] { font-size:14px; text-wrap:pretty }
 #fresh { margin-top:24px; padding-top:4px; border-top:1px solid var(--line) }
 #fresh-limits { margin:6px 0 12px }
 #fresh-file { scroll-margin-top:110px }
+
+#sample-email { user-select: all }

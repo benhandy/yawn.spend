@@ -95,6 +95,13 @@ def signup(request):
     })
 
 
+def _address_page(request, template, context, **kwargs):
+    context["copy_nonce"] = secrets.token_urlsafe(24)
+    response = render(request, template, context, **kwargs)
+    response.progress_nonce = context["copy_nonce"]
+    return response
+
+
 @require_GET
 def mailbox(request):
     context = {"title": "Check the local mailbox", "mail": True}
@@ -108,6 +115,7 @@ def mailbox(request):
             return redirect("/signup/")
         context.update(sample=address, token=token, title="Verify your address",
                        detail="Here’s a simulated message for this browser. No email was sent.")
+        return _address_page(request, "account.html", context)
     return render(request, "account.html", context)
 
 
@@ -304,8 +312,8 @@ def account(request):
             error = "Enter your current password to sign out other sessions."
         else:
             raise PermissionDenied
-    return render(request, "account_settings.html", {"form": form, "error": error},
-                  status=422 if error or form.errors else 200)
+    return _address_page(request, "account_settings.html", {"form": form, "error": error},
+                         status=422 if error or form.errors else 200)
 
 
 @login_required

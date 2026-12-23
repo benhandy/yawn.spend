@@ -111,6 +111,15 @@ async function run(browser, width, height) {
   await click('#sample-address button');
   owner = await p.innerText('#sample-email');
   assert(owner.endsWith('.test'));
+  if (engine === 'chromium') {
+    // Keep the operating system clipboard untouched.
+    await p.evaluate(() => Object.defineProperty(navigator.clipboard, 'writeText', {
+      value: async text => { window.copiedAddress = text; }
+    }));
+    await click('#copy-address');
+    assert.equal(await p.evaluate(() => window.copiedAddress),owner);
+    assert.equal(await p.innerText('#copy-status'),'Address copied.');
+  }
   await view('mail');
   await click('#verify-sample');
   await view('verify');
@@ -167,7 +176,7 @@ async function run(browser, width, height) {
   await logout();
   await go('/signup/');
   await p.fill('[name=email]',reviewer);
-  await click('button.primary');
+  await click('.sheet button');
   await followMail(reviewer,'verify');
   await setPassword(reviewer);
   await click('[value=join]');
