@@ -67,9 +67,9 @@ def render():
 <label for="pace-wait">Start on <strong id="pace-date">15 April</strong></label>
 <input type="range" id="pace-wait" min="0" max="15" value="0" aria-valuetext="15 April">
 <div class="presets">
-<button type="button" data-rate="400">Try 400 today</button>
-<button type="button" data-wait="7">Wait a week</button>
-<button type="button" data-rate="520">Current pace</button>
+<button type="button" data-rate="400">400 today</button>
+<button type="button" data-wait="7" data-rate="400">400 in a week</button>
+<button type="button" data-rate="520">Keep 520</button>
 </div></div>
 <div role="status" aria-atomic="true">
 <span>Estimated April overage · USD</span>
