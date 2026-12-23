@@ -35,3 +35,5 @@ a[href="#followups"] {display:inline-flex;min-height:44px;align-items:center}
 #fresh input {min-width:0;max-width:100%}
 .fallback,.solution {margin:18px 0}
 .fallback summary,.solution summary,.welcome summary {min-height:44px;padding-block:10px}
+.welcome #file {scroll-margin-top:120px}
+.welcome .actions + .note,.solution + .actions + .note {margin-top:12px}

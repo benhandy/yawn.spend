@@ -86,7 +86,7 @@ async function cycle(browser,b) {
       await r.reload();
       assert.equal(await r.innerText('.drivers tfoot td'),money(b.before));
       assert.equal(await r.locator('a[href^="/check/"]').count(),0);
-      assert(!await p.locator('.fallback[open]').count());
+      assert.equal(await p.locator('.fallback[open]').count(),0);
     } else if(responsive && b.id==='opal') {
       help.push('billing reply');
       await sourceReply(p,r,b,capture);
@@ -165,6 +165,8 @@ async function cycle(browser,b) {
       assert.equal(await p.locator('.drivers').count(),0);
       if(selfServe && b.id==='elm') {
         await inspect(p,'welcome');
+        await p.locator('a[href="#file"]').press('Enter');
+        assert.equal(await p.evaluate(()=>document.activeElement.id),'file');
         await p.locator('a[href="/practice/"]').press('Enter');
         await p.locator('.solution summary').press('Enter');
         await inspect(p,'practice');

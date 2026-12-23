@@ -30,7 +30,7 @@ if [ "${1:-}" = owner ] || [ "${1:-}" = responsive ] || [ "${1:-}" = cycles ] ||
     python -m unittest "evaluation.$1.test_answers"
   fi
   if [ "$1" = owner ] || [ "$1" = cycles ] || [ "$1" = responsive ]; then
-    # Only in the verified temporary archive. Withhold the clean file from both journeys.
+    # Only in the verified temporary archive. Withhold the clean file from every condition.
     rm -- "$source_dir/evaluation/cycles/opal-2.csv"
   fi
   if [ "$1" = owner ]; then

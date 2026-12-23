@@ -10,11 +10,11 @@
     <details class="solution">
       <summary>Show the calculation</summary>
       <p>South appears on rows 3 and 6 of each export. Its charges rose from USD {{ result.drivers.0.before }} to USD {{ result.drivers.0.after }}.</p>
-      <p>North and Harbor fell by USD 15 and USD 5. Together they offset USD 20 of South’s increase. The net change was USD {{ result.change }}.</p>
-      <p>Compare the two Tuesdays on row 3. That difference accounts for USD 89.75 of the increase. Check usage and rates before drawing a conclusion about why.</p>
+      <p>North and Harbor offset part of that rise (USD {{ result.drivers.1.change }} and USD {{ result.drivers.2.change }}). The net change was USD {{ result.change }}.</p>
+      <p>Compare the two Tuesdays on row 3. {{ result.next_step }} This identifies where to look. The bill alone cannot tell you why.</p>
     </details>
-    <div class="actions"><a href="/#upload" class="primary">Back to my workspace →</a></div>
-    <p class="note">These example bills stay separate from your history. Nothing here can be saved or shared with reviewers.</p>
+    <div class="actions"><a href="#evidence">Trace both bills ↓</a><a href="/#upload" class="primary">Back to my workspace →</a></div>
+    <p class="note">This example stays out of your workspace history.</p>
   </div>
   <div class="sheet">
     {% include "drivers.html" %}

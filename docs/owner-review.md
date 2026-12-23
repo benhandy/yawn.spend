@@ -19,3 +19,21 @@ Generate each owner's entire 31-day book before opening the first bill. One sett
 | Opal | August 2024 | Shore USD 5.25 | Lark USD 70.00 | USD 227.50 |
 
 Opal's export index maps lines 13 and 14 to the same posting. Missing or mismatched references must stop the check. Without an index, identical amounts and a plausible statement cannot decide. Exercise this negative control before the successful owner path. Reed's missing date must be found in the ledger. A source gap must never be filled with an inferred zero. Lake requires an independently balanced statement. Re-export full source periods only. Keep the prior bill visible until explicit save. Require both citations, offsets, reviewer match and redacted brief for credit.
+
+## Running the study
+
+Follow [local setup](enterprise-release.md) and install the pinned Chromium tools. With the checkout committed and Python environment active, run
+
+```sh
+export CYCLE_OUTPUT="$(mktemp -d)"
+bash enterprise/rehearse.sh cycles
+bash enterprise/rehearse.sh responsive
+bash enterprise/rehearse.sh owner
+printf '%s\n' "$CYCLE_OUTPUT"
+```
+
+Read scores.json, responsive.json and owner.json independently. The existing assisted runs continue to count the prompt and any billing reply. The owner run uses only pre-existing source access, the on-screen guidance and the normal upload and preview paths. The browser driver is scripted. It can check that guidance and controls exist and function, but cannot establish how often real users will find them. The simulated books and export capability live in the test harness only. The product cannot fetch ledger records.
+
+Use **Explore a worked example** in an empty owner's workspace to inspect Aster without importing any data. On a held bill use the ledger instructions when records are available. Otherwise expand the unsent request and leave the hold unresolved. A fresh upload following a missing date or inconsistent statement is evaluated independently. It does not authenticate an export or bind it to a previous file. Duplicate resolution still requires the original source check and a fresh export with a printed total.
+
+No migration. Revert the feature commits in reverse order to remove the rehearsal and guidance. Keep the [paid pilot criteria](paid-pilot.md) intact. In any future approved study, record source access before the first bill and keep all eligible participants in the denominator, including those who lack access.
