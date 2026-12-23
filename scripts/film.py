@@ -38,13 +38,13 @@ titles = [
     (23, '04   /   Providers', 'North and Harbor offset|$14,000 of that rise.'),
     (28, '05   /   Evidence', 'Row 50: $18,000 of|South’s $78,000 rise.'),
     (31, '05   /   Evidence', 'Check usage and rates.|The cause is still open.'),
-    (35, '06   /   Capacity', 'April agent forecast.|Use credits and task logs.'),
+    (35, '06   /   Capacity', 'Plan April’s agent work|from a separate log.'),
     (39, '06   /   Capacity', 'At 60 credits each,|9,200 more tasks could fit.'),
     (42, '06   /   Capacity', 'Test a 50% increase|in daily tasks.'),
     (45, '06   /   Capacity', 'At $0.025 per credit,|that could cost $2,400.'),
-    (49, '07   /   Brief', 'Download the billing brief|for finance.'),
-    (51.5, '07   /   Brief', 'South is Provider 1.|Recheck next month.'),
-    (55, '08   /   Return', 'Explore South’s charges|below.'),
+    (49, '07   /   Brief', 'Back to March.|Download the billing brief.'),
+    (51.5, '07   /   Brief', 'Names are omitted.|South is Provider 1.'),
+    (55, '08   /   Return', 'Explore South below.|Recheck next month.'),
 ]
 font_data = io.BytesIO()
 inter = TTFont(ROOT / 'web/inter.woff2')
@@ -212,7 +212,13 @@ def breakdown(t):
     if t < 26.6:
         for i, (words, delay) in enumerate(terms):
             layer = Image.new('RGB', (W//4, 125), PAPER)
-            text(layer, (layer.width/2, 62), words, 49 if mobile else 83, 560, 'mm')
+            size = 50 if mobile else 83
+            if i:
+                op, amount = words.split()
+                text(layer, (layer.width*.115, 62), op, size, 520, 'mm')
+                text(layer, (layer.width*.59, 62), amount, size, 560, 'mm')
+            else:
+                text(layer, (layer.width*.54, 62), words, size, 560, 'mm')
             reveal(image, (layer, i*layer.width, 678 if mobile else 660), t-start-delay)
     if t >= 26.6:
         # Show how to get from the totals to the two source rows.
@@ -232,10 +238,12 @@ def evidence(t):
 def capacity(t):
     image = page()
     if t < 42:
-        headline(image, 'Separate April allowance', 92, 46 if mobile else 55, t-35)
+        headline(image, 'Agent capacity   /   April', 92, 46 if mobile else 55, t-35)
         place(image, 'capacity', 'plan', 'balance', y=173, height=420, width=700 if mobile else 980)
-        headline(image, '552,000 ÷ 60 = 9,200 tasks', 739 if mobile else 692,
-                 54 if mobile else 84, t-38.7)
+        headline(image, '648,000 credits ÷ 10,800 tasks', 659 if mobile else 640,
+                 43 if mobile else 64, t-35.35)
+        headline(image, '552,000 ÷ 60 = 9,200 tasks', 778 if mobile else 757,
+                 51 if mobile else 78, t-38.7)
     else:
         # Each of the eleven stops was calculated by the workspace and captured
         # in a browser after moving its real range control.
