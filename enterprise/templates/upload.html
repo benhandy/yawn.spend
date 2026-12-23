@@ -38,10 +38,10 @@
     <p class="note">Preview uses an encrypted temporary copy on this machine. Saved charges and row references stay until replaced or deleted. Reviewers can see saved bills and download briefs when permitted.</p>
   </details>
   <details>
-    <summary>Download fictional exports</summary>
-    <p class="note">Aster Studio · Three consecutive four-week bills. Preview and save one at a time in an empty workspace.</p>
+    <summary>Download fictional exports{% if not history %} · Next two bills{% endif %}</summary>
+    <p class="note">Aster Studio · Three consecutive four-week bills. Start with the first CSV in an empty workspace. Save each bill before adding the next.</p>
     <div class="actions">
-      <a href="/sample/previous.csv" download>First CSV ↓</a>
+      {% if history %}<a href="/sample/previous.csv" download>First CSV ↓</a>{% endif %}
       <a href="/sample/current.xlsx" download>Second XLSX ↓</a>
       <a href="/sample/next.csv" download>Third CSV ↓</a>
     </div>

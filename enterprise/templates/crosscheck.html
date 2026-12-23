@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load ledger %}
 {% block title %}Cross-check the brief{% endblock %}
 {% block content %}
 <div class="spread">
@@ -19,14 +20,15 @@
       <p>Absence from one file cannot confirm zero activity.</p>
     {% endif %}
     <div class="actions">
-      {% if matched and export_allowed %}<a class="primary" href="/brief/?revisions={{ pair.0.pk }},{{ pair.1.pk }}">Download brief ↓</a>{% endif %}
+      {% if matched and export_allowed %}<a class="primary" aria-describedby="brief-key" href="/brief/?revisions={{ pair.0.pk }},{{ pair.1.pk }}">Download brief ↓</a>{% endif %}
       <a href="/?earlier={{ pair.0.pk }}&amp;later={{ pair.1.pk }}">Back to comparison</a>
     </div>
+    {% if matched and export_allowed %}{% include "brief_key.html" %}{% endif %}
   </div>
   <div class="sheet">
     {% for r in pair %}
       <p class="label">{% if forloop.first %}Earlier{% else %}Later{% endif %} · Rev {{ r.version }}</p>
-      <p class="dates">{{ r.data.start }} to {{ r.data.end }} · {{ r.data.currency }} {{ r.data.total }}</p>
+      <p class="dates">{{ r.data.start }} to {{ r.data.end }} · {{ r.data.currency }} {{ r.data.total|amount }}</p>
       {% include "status.html" with p=r.data %}
     {% endfor %}
     {% if leaders and not matched %}

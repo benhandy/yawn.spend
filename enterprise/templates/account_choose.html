@@ -19,7 +19,7 @@
         {% csrf_token %}
         <input type="hidden" name="membership" value="{{ item.pk }}">
         <p class="label">{{ item.role|capfirst }} · Workspace {{ item.workspace_id }}</p>
-        <button name="action" value="open">Open {{ item.workspace.name }} →</button>
+        <button {% if memberships|length == 1 and not invitations %}class="primary" {% endif %}name="action" value="open">Open {{ item.workspace.name }} →</button>
       </form>
     {% empty %}
       {% if not invitations %}<p class="lead">Start with a fictional business name. You can preview a bill or explore an example before saving anything.</p>{% endif %}

@@ -1,6 +1,8 @@
-<p class="lead">Preview daily charges in one currency. Save the bill, then add a second to see what changed.</p>
-<div class="actions">
-  {% if not paused %}<a href="#file">Choose a file ↓</a>{% endif %}
-  <a href="/practice/">Explore a worked example →</a>
-</div>
-<p class="note">The fictional example stays out of your history.</p>
+<p class="lead">Save a fictional bill in one currency. Add a second to see what changed.</p>
+{% if not paused %}
+  <div class="actions">
+    <a href="/sample/previous.csv" download>Download Aster’s first CSV ↓</a>
+    <a href="#file">Choose a file ↓</a>
+  </div>
+{% endif %}
+<p class="note"><a href="/practice/">Explore a worked example →</a><br>Review two fictional bills without saving.</p>

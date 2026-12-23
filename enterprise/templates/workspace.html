@@ -13,12 +13,13 @@
             <span class="note">View only · Brief downloads are off.</span>
           {% elif owner and history|length == 1 %}
             <a class="primary" href="#upload">Compare periods <span aria-hidden="true">↓</span></a>
-            <a href="{{ brief_url }}">Download brief</a>
+            <a href="{{ brief_url }}" aria-describedby="brief-key">Download brief</a>
           {% else %}
-            <a class="primary" href="{{ brief_url }}">Download brief <span aria-hidden="true">↓</span></a>
+            <a class="primary" href="{{ brief_url }}" aria-describedby="brief-key">Download brief <span aria-hidden="true">↓</span></a>
           {% endif %}
           <a href="{% if result.match %}#matched{% else %}#evidence{% endif %}">Trace the figures</a>
         </div>
+        {% if not export_blocked %}{% include "brief_key.html" %}{% endif %}
         {% if earlier %}
           <div class="tools">
             <a href="/check/{{ earlier.pk }}/{{ later.pk }}/">Cross-check the brief</a>
@@ -47,7 +48,6 @@
           {% endfor %}
         </div>
         {% include "drivers.html" %}
-        {% if not export_blocked %}<p class="note">The brief uses provider numbers to keep aliases private.</p>{% endif %}
         {% if not earlier %}
           <p class="note">One period cannot show what changed.{% if history|length == 1 %} Keep the same accounts, aliases, currency and number of complete days. Keep unequal months separate.{% else %} <a href="/">Compare the latest two</a>{% endif %}</p>
         {% endif %}
@@ -66,6 +66,13 @@
       <div>
         {% include "matched.html" %}
         {% include "evidence.html" %}
+        {% if earlier %}
+          <section class="planning-link">
+            <h2>Will the next workload fit?</h2>
+            <p>Estimate agent capacity from a separate allowance and task log. Forecasts stay out of this billing brief.</p>
+            <a href="/capacity/?example=aster">Try Aster’s fictional workload →</a>
+          </section>
+        {% endif %}
         {% if investigations %}{% include "investigations.html" %}{% endif %}
         <section id="history">
           <h2>Saved periods</h2>
