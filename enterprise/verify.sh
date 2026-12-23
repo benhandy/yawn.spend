@@ -20,3 +20,6 @@ shasum -a 256 -c public/hero.sha256
 node public/check.cjs
 node public/film-check.cjs
 OWN_WORKSPACE_SERVER=1 node enterprise/journey.cjs
+journey_output=$(mktemp -d)
+bash scripts/film_capture.sh "$journey_output" journey
+rmdir "$journey_output"

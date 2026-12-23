@@ -1,8 +1,10 @@
 """Run python -m public.build at the repository root. No customer inputs."""
+from decimal import Decimal
 from pathlib import Path
 from shutil import copyfile
 from types import SimpleNamespace
 
+from enterprise.agent_math import ASTER, aster_rows, calculate
 from pilot.finance import parse, review
 from pilot.report import render_brief
 
@@ -15,7 +17,8 @@ ASSETS = ("inter.woff2", "mark.svg", "home/home.css", "home/interior.webp",
           "home/glass.webp", "home/vitrine.js", "home/trail.js", "home/geometry.js")
 PAGES = {
     "index": ("AI Spend Intelligence", "Compare two AI bills and trace the biggest change to the rows behind it."),
-    "review": ("Aster Studio · Sample review", "Explore a fictional USD 80 increase, inspect the evidence and take away a financial brief."),
+    "review": ("Aster Studio · Sample review", "Trace $312,000 in fictional AI charges and model a change in agent workload."),
+    "original": ("Aster Studio · Archive", "Original five-day fictional billing example."),
     "guide": ("How it works", "Prepare daily AI charges for review and learn when to pause a comparison."),
     "trust": ("Trust and privacy", "What the local workspace stores, who can see it and how to erase billing records."),
     "pilot": ("Plan a pilot", "Outline a two-cycle review for your finance and IT teams. Practice with fictional exports."),
@@ -23,7 +26,7 @@ PAGES = {
 FILM = {"film.css", "film.js"} | {
     f"{size}.{ext}" for size in ("desktop", "mobile") for ext in ("webp", "webm", "mp4")
 }
-ALLOW = FILM | set(ASSETS) | {name + ".html" for name in PAGES} | {"site.css", "aster.txt"}
+ALLOW = FILM | set(ASSETS) | {name + ".html" for name in PAGES} | {"site.css", "aster.txt", "aster-enterprise.txt"}
 
 
 def sample():
@@ -57,8 +60,67 @@ def sample():
     return "".join(rows), brief + "\nInvestigation\n" + result["next_step"].replace("South", "Provider 1") + "\n"
 
 
+def enterprise_sample():
+    """Verify every narrated figure against fixed, local fiction before publishing."""
+    folder = ROOT / "examples/enterprise-v1"
+    periods = [parse((folder / name).read_bytes(), name.split(".")[1])
+               for name in ("previous.csv", "current.xlsx")]
+    result = review(*periods)
+    if ([(p["start"], p["end"], p["total"]) for p in periods] != [
+            ("2026-02-01", "2026-02-28", "248000.00"),
+            ("2026-03-01", "2026-03-28", "312000.00")] or
+            not all(p["checked"] and p["control"] == 86 and p["currency"] == "USD"
+                    and len(p["rows"]) == 84 for p in periods) or
+            result["change"] != "+64000.00" or "+18000.00" not in result["next_step"] or
+            [(d["provider"], d["before"], d["after"], d["change"]) for d in result["drivers"]] != [
+                ("South", "122000.00", "200000.00", "+78000.00"),
+                ("North", "76000.00", "67000.00", "-9000.00"),
+                ("Harbor", "50000.00", "45000.00", "-5000.00")]):
+        raise ValueError("Recheck Aster's enterprise comparison")
+    cap = calculate(ASTER, 50)
+    if (cap["tasks_left"], cap["credits_per_task"], cap["remaining"], cap["days_left"],
+            cap["baseline"]["tasks"], cap["scenario"]["tasks"], cap["scenario"]["excess"],
+            cap["scenario"]["cost"], cap["scenario"]["first_over"]) != (
+            "9,200", "60", "552,000", 12, "7,200", "10,800", "96,000", "2,400.00", "29 Apr 2026"):
+        raise ValueError("Recheck Aster's separate capacity scenario")
+
+    def money(value, sign=False):
+        return format(Decimal(value), "+,.2f" if sign else ",.2f").removesuffix(".00").replace("-", "−")
+
+    rows = []
+    for driver in result["drivers"]:
+        name = driver["provider"]
+        groups = [[r for r in p["rows"] if r["provider"] == name] for p in periods]
+        evidence = []
+        for day, (before, after) in enumerate(zip(*groups, strict=True), 1):
+            number = before["number"]
+            if (number != after["number"] or before["date"] != f"2026-02-{day:02}"
+                    or after["date"] != f"2026-03-{day:02}"):
+                raise ValueError("Aster needs matching daily rows")
+            peak = name == "South" and day == 17
+            if peak and (number, before["amount"], after["amount"]) != (50, "5200.00", "23200.00"):
+                raise ValueError("Recheck Aster row 50")
+            delta = Decimal(after["amount"]) - Decimal(before["amount"])
+            evidence.append(f'<tr class="{"peak" if peak else ""}"><th scope="row">{day}</th>'
+                            f'<td>{number}</td><td>{money(before["amount"])}</td>'
+                            f'<td>{money(after["amount"])}</td><td>{money(delta, True)}</td></tr>')
+        rows.append(f"""<details><summary><span>{name}</span>
+            <span><span class="sr">February </span>{money(driver["before"])}</span>
+            <span><span class="sr">March </span>{money(driver["after"])}</span>
+            <strong><span class="sr">Change </span>{money(driver["change"], True)}</strong></summary>
+            <table><caption>{name} · USD · Same row in both exports</caption>
+            <thead><tr><th>Day</th><th>Row</th><th>Feb CSV</th><th>Mar XLSX</th><th>Change</th></tr></thead>
+            <tbody>{''.join(evidence)}</tbody></table></details>""")
+    log = "".join(f"<tr><th scope='row'>{date.day} Apr</th><td>{tasks:,}</td><td>{credits:,}</td></tr>"
+                  for date, tasks, credits in aster_rows())
+    revisions = [SimpleNamespace(data=p, version=1) for p in periods]
+    brief = "Aster Studio · Fictional review\n" + render_brief(revisions, result)
+    return "".join(rows), log, brief + "\n" + result["next_step"].replace("South", "Provider 1") + "\n"
+
+
 def build():
-    rows, brief = sample()
+    original, brief = sample()
+    rows, log, current = enterprise_sample()
     base = (HOME / "index.html").read_text()
     intro = base.split("<main>")[1].split('<section id="example"')[0]
     # Preserve the offline hero, including its interaction layers and two-link header.
@@ -73,14 +135,15 @@ def build():
     files = {a: WEB / a for a in ASSETS}
     files.update({name: HERE / name for name in FILM})
     files["site.css"] = HERE / "site.css"
-    generated = {"aster.txt": brief}
+    generated = {"aster.txt": brief, "aster-enterprise.txt": current}
     for name, (title, description) in PAGES.items():
         body = (HERE / (name + ".html")).read_text()
         html = frame.replace("@title", title).replace("@description", description)
         if name == "index":
             html = html[:html.index("<header>")] + hero + html[html.index("@content"):]
             html = html.replace('<body>', '<body class="home">')
-        html = html.replace("@content", body).replace("@rows", rows)
+        html = html.replace("@content", body).replace("@rows", original if name == "original" else rows)
+        html = html.replace("@log", log)
         html = html.replace("@script", '<script type="module" src="/home/vitrine.js"></script>'
                             '<link rel="stylesheet" href="/film.css">'
                             '<script type="module" src="/film.js"></script>'

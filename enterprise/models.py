@@ -82,3 +82,12 @@ class ImportJob(models.Model):
 
     class Meta:
         indexes = [models.Index(fields=["workspace", "created"], name="job_history")]
+
+
+class AgentPlan(models.Model):
+    """The single current simulation, independent of uploaded billing periods."""
+    workspace = models.OneToOneField(Workspace, primary_key=True, on_delete=models.CASCADE)
+    inputs = models.JSONField()
+    growth = models.SmallIntegerField()
+    example = models.BooleanField(default=False)
+    updated = models.DateTimeField(auto_now=True)

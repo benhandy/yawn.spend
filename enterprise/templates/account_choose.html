@@ -1,16 +1,17 @@
 {% extends "base.html" %}
 {% block title %}Your workspaces{% endblock %}
 {% block content %}
-<div class="spread">
+<div class="spread workspaces">
   <div>
     <p class="label">{{ user.username }}</p>
-    <h1>Your workspaces</h1>
+    <h1>{% if memberships or invitations %}Your workspaces{% else %}Set up your workspace{% endif %}</h1>
     {% for invitation in invitations %}
       <form method="post" class="sheet">
         {% csrf_token %}
         <input type="hidden" name="token" value="{{ invitation.token }}">
-        <p>Invitation · Read-only evidence access. The owner controls brief downloads.</p>
-        <button name="action" value="join">Join {{ invitation.workspace.name }} · Workspace {{ invitation.workspace_id }} →</button>
+        <p class="label">Reviewer invitation · Workspace {{ invitation.workspace_id }}</p>
+        <p>Read saved evidence and capacity plans. The owner controls brief downloads.</p>
+        <button name="action" value="join">Join {{ invitation.workspace.name }} →</button>
       </form>
     {% endfor %}
     {% for item in memberships %}
@@ -21,20 +22,20 @@
         <button name="action" value="open">Open {{ item.workspace.name }} →</button>
       </form>
     {% empty %}
-      {% if not invitations %}<p class="lead">Start with a business name. You’ll preview your first export before saving any figures.</p>{% endif %}
+      {% if not invitations %}<p class="lead">Start with a fictional business name. You can preview a bill or explore an example before saving anything.</p>{% endif %}
     {% endfor %}
-    <div class="actions">
-      <a href="/closure/">Close account</a>
-      <a href="/password/">Change password and sign out other sessions</a>
-      <form method="post" action="/logout/">{% csrf_token %}<button>Sign out</button></form>
-    </div>
   </div>
   <form class="sheet" method="post">
     {% csrf_token %}
-    <h2>Create a workspace</h2>
-    <p>Each business starts empty. Only you can see its bills until you invite a reviewer.</p>
+    <h2>{% if memberships or invitations %}Create a separate workspace{% else %}Create a workspace{% endif %}</h2>
+    <p>Each business starts empty. Only you can see its bills and plans until you invite a reviewer.</p>
     {{ form.as_div }}
-    <div class="actions"><button class="primary" name="action" value="create">Create workspace</button></div>
+    <div class="actions"><button {% if not memberships and not invitations %}class="primary" {% endif %}name="action" value="create">Create workspace →</button></div>
   </form>
+</div>
+<div class="tools account-tools">
+  <form method="post" action="/logout/">{% csrf_token %}<button>Sign out</button></form>
+  <a href="/password/">Change password and sign out other sessions</a>
+  <a href="/closure/">Close account</a>
 </div>
 {% endblock %}

@@ -18,10 +18,11 @@ def run():
     from django.contrib.auth.models import User
     from django.contrib.sessions.backends.db import SessionStore
     from django.http import Http404
-    from django.db import connection
+    from django.db import connection, transaction
     from . import jobs, retention
     from .fixtures import provision
-    from .models import Membership, Workspace, Invitation, Audit
+    from .agent_math import ASTER
+    from .models import AgentPlan, Membership, Workspace, Invitation, Audit
     from pilot import finance, store
     from pilot.report import render_brief
 
@@ -79,6 +80,10 @@ def run():
     session.save()
     Invitation.objects.create(workspace=b.workspace, email="pilot@sample.test", token="example")
     jobs.enqueue(a, 2, (files / "aster-third.csv").read_bytes(), "csv")
+    with transaction.atomic():
+        for owner in (a, b):
+            AgentPlan.objects.create(workspace=store._workspace(owner, write=True),
+                                     inputs=ASTER, growth=50, example=True)
     before = snapshot()
     retention.erase(a, 2)
     reader_id = reader.user_id
@@ -87,6 +92,11 @@ def run():
 
     def inspect(blocked):
         require(not store.history(a), "Deleted history returned")
+        with transaction.atomic():
+            require(not AgentPlan.objects.filter(workspace=store._workspace(a)).exists(),
+                    "Deleted capacity plan returned")
+            plan = AgentPlan.objects.get(workspace=store._workspace(b))
+            require(plan.inputs == ASTER and plan.growth == 50, "Saved capacity plan changed")
         require(not Membership.objects.filter(user_id=reader_id).exists(), "Removed seat returned")
         require(not any(user.has_usable_password() for user in User.objects.all()),
                 "Recovered local passwords are usable")

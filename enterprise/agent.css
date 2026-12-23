@@ -1,0 +1,49 @@
+.capacity { font-variant-numeric: tabular-nums }
+.capacity-head, .capacity-spread, .capacity-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 28px 7%;
+}
+.capacity-head { align-items: center; margin: 13px 0 34px }
+.capacity-head h1 { margin: 0; font-size: clamp(38px, 4.4vw, 68px) }
+.capacity-head p { margin: 0 }
+.capacity-spread section { padding-top: 22px; border-top: 1px solid var(--ink) }
+.capacity-spread h2 { font-size: clamp(23px, 2vw, 30px) }
+.capacity-spread p { max-width: 32em }
+.capacity-key, .range-scale { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 14px }
+.capacity .capacity-key { margin: 44px 0 10px }
+.capacity-key span::before { content: ""; display: inline-block; width: 10px; height: 10px; margin-right: 6px; background: #161616 }
+.capacity-key span:nth-child(2)::before { background: #76766e }
+.capacity-key span:nth-child(3)::before { background: #a73d19 }
+.capacity svg { display: block; width: 100%; height: 48px; overflow: visible }
+.capacity .credit-balance { margin-top: 12px; font-size: 18px }
+.credit-balance strong { color: var(--ink); font-weight: 560 }
+.capacity label[for=id_growth], .range-scale { display: flex; justify-content: space-between; align-items: center; gap: 4px }
+.capacity [data-value=growth] { font-size: 20px; letter-spacing: -.04em }
+.capacity #id_growth { margin: 0; padding: 0; border: 0; height: 36px; cursor: pointer }
+.range-scale { color: var(--muted); margin-top: 7px }
+.capacity #capacity-outlook { margin: 28px 0 18px; font-size: 17px }
+#capacity-outlook strong { display: block; font-size: clamp(26px, 2.6vw, 42px); line-height: 1.15; font-weight: 530; letter-spacing: -.052em }
+#capacity-outlook p { margin-top: 5px }
+.capacity th, .capacity td { padding-block: 8px }
+.capacity caption, .capacity th, .capacity td, .capacity .actions { font-size: 15px }
+.capacity-spread form caption { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+.capacity form .note { margin-top: 10px }
+#capacity-inputs { margin-top: 50px; max-width: 840px; scroll-margin-top: 30px }
+.capacity-edit #capacity-inputs { margin-top: 12px }
+.capacity-fields { gap: 0 20px }
+.capacity-fields > div, .capacity-fields input { min-width: 0; max-width: 100% }
+.capacity-fields .full { grid-column: 1 / -1 }
+.capacity-fields .errorlist { margin: 6px 0 0; padding: 0; list-style: none; color: #883114 }
+@media(max-width: 850px) {
+  .capacity-head, .capacity-spread { grid-template-columns: minmax(0, 1fr) }
+  .capacity-head { gap: 12px; margin-bottom: 24px }
+  .capacity .capacity-key { margin-top: 24px }
+  .capacity-spread section { padding-top: 16px }
+}
+@media(max-width: 560px) {
+  .capacity-fields { grid-template-columns: minmax(0, 1fr) }
+  .capacity td, .capacity th { font-size: 14px; padding-left: 5px }
+  .capacity th:first-child { padding-left: 0 }
+  .capacity-key { gap: 6px 12px }
+}

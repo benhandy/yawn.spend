@@ -109,6 +109,29 @@ video.addEventListener('timeupdate', () => {
   seek.value = Math.floor(video.currentTime);
   position(video.currentTime);
 });
+// The transcript doubles as an index. A jump never overrides a manual pause
+// or motion preference. Load on demand, including before the first Play.
+const chapters = document.querySelector('#chapters');
+chapters.hidden = false;
+chapters.addEventListener('click', event => {
+  const chapter = event.target.closest('[data-second]');
+  if (!chapter) return;
+  intent = false;
+  pause();
+  const second = Number(chapter.dataset.second);
+  if (!video.src || video.error || !video.readyState) {
+    resumeAt = second;
+    video.preload = 'auto';
+    if (!video.src || video.error) selectCut();
+  } else {
+    resumeAt = null;
+    video.currentTime = second;
+  }
+  seek.value = second;
+  position(second);
+  play.focus({preventScroll:true});
+  video.scrollIntoView({block:'center'});
+});
 document.querySelector('.transport').hidden = false;
 document.addEventListener('visibilitychange', sync);
 

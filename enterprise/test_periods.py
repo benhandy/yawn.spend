@@ -53,3 +53,24 @@ class RecurringBills(TestCase):
         raw = (DIRECTORY / BILLS[2][0]).read_bytes()
         with self.assertRaises(Hold):
             parse(raw.replace(b"570.00", b"570.01"), "csv")
+
+    def test_matched_rows_are_opt_in_and_follow_chronology(self):
+        first, second = load("aster.csv"), load("aster.xlsx")
+        result = review(second, first, include_match=True)
+        pair = result.pop("match")
+        self.assertEqual(result, review(first, second))
+        self.assertEqual(pair["change"], "+89.75")
+        self.assertEqual([(r["number"], r["date"], r["provider"], r["amount"]) for r in pair["rows"]],
+                         [(3, "2026-01-27", "South", "100.00"), (3, "2026-02-03", "South", "189.75")])
+        split = (DIRECTORY / "aster.csv").read_bytes().replace(
+            b"2026-01-27,South,100.00,USD", b"2026-01-27,South,40.00,USD\n2026-01-27,South,60.00,USD")
+        # A day with two source rows must never be presented as one charge.
+        self.assertEqual(review(parse(split, "csv"), second, include_match=True), result)
+
+    def test_summary_format_never_rounds_or_replaces_absence(self):
+        from .templatetags.ledger import amount
+
+        for raw, expected in (("Absent", "Absent"), ("0.00", "0.00"), ("+78000.00", "+78,000"),
+                              ("-999999999999999.000000000001", "-999,999,999,999,999.000000000001"),
+                              ("0.001", "0.001"), ("1000.10", "1,000.10")):
+            self.assertEqual(amount(raw), expected)

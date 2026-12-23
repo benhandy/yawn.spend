@@ -17,7 +17,7 @@ LIMIT = 50
 # Never pass through unknown action text or the external deletion ledger reference.
 ACTIONS = {
     "pilot.start", "pilot.cancel", "pilot.close", "pilot.renew", "pilot.restart", "pilot.review",
-    "duration.read", "investigation.opened", "investigation.updated",
+    "capacity.read", "capacity.saved", "duration.read", "investigation.opened", "investigation.updated",
     "export.blocked", "export.allowed", "records.exported", "retention.reviewed",
     "account.closed", "directory.provisioned", "directory.removed", "repeat.groups",
     "repeat.single", "repeat.separate",

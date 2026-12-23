@@ -2,11 +2,14 @@ from django.conf import settings
 from django.urls import path
 from pilot.urls import shared, asset
 from .accounts import urlpatterns as identity
+from . import agent
 from . import programme, followup, duration, governance, access_review, crosscheck, intake, reviews
 
 urlpatterns = identity + governance.urlpatterns + shared + [
     path("", reviews.workspace),
     path("practice/", reviews.practice),
+    path("practice/original/", reviews.practice, {"original": True}),
+    path("sample/<str:name>", reviews.sample),
     path("pilot/", programme.programme),
     path("pilot/refresh/", programme.refresh),
     path("access/", access_review.review),
@@ -24,4 +27,6 @@ urlpatterns = identity + governance.urlpatterns + shared + [
     path("delete/", reviews.delete),
     path("third.csv", reviews.third),
     path("history.css", asset, {"file": settings.ROOT / "enterprise/history.css"}),
+    path("capacity/", agent.planner),
+    path("agent.css", asset, {"file": settings.ROOT / "enterprise/agent.css"}),
 ]

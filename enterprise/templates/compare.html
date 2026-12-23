@@ -1,6 +1,6 @@
 <form id="compare" action="/" method="get">
   <h2>Compare periods</h2>
-  <p class="note">Choose any two saved periods. The workspace opens on the latest two by date.</p>
+  <p class="note">Choose two saved periods in date order.</p>
   <div class="pair">
     <label>Earlier
       <select name="earlier">
@@ -13,5 +13,5 @@
       </select>
     </label>
   </div>
-  <div class="actions"><button class="primary">Compare <span aria-hidden="true">→</span></button><a href="#history">All {{ history|length }} periods</a></div>
+  <div class="actions"><button>Compare <span aria-hidden="true">→</span></button><a href="/">Latest two</a></div>
 </form>

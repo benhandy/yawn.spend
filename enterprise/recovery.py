@@ -14,7 +14,7 @@ from uuid import UUID, uuid4
 
 from cryptography.fernet import Fernet
 from django.conf import settings
-from django.db import connection
+from django.db import connection, transaction
 from django.test import override_settings
 
 # Trusted small synthetic datasets only. No mail, local passwords, sessions,
@@ -83,7 +83,7 @@ def freshness(started, captured, now):
 def inventory():
     """Opaque comparison of immutable revision identity, evidence and amounts."""
     from pilot import store
-    from .models import Membership, Workspace
+    from .models import AgentPlan, Membership, Workspace
     owners = list(Membership.objects.filter(role="owner").order_by("workspace_id"))
     require(len(owners) == Workspace.objects.count(), "Every business requires an owner")
     digest = hashlib.sha256()
@@ -93,6 +93,10 @@ def inventory():
         policy = {f.name: f.value_from_object(workspace) for f in workspace._meta.concrete_fields
                   if f.name != "generation"}
         digest.update(json.dumps([owner.user_id, policy], sort_keys=True, default=str).encode())
+        with transaction.atomic():
+            plan = AgentPlan.objects.filter(workspace=store._workspace(owner)).values().first()
+            if plan:
+                digest.update(json.dumps(plan, sort_keys=True, default=str).encode())
         for row in store.history(owner):
             digest.update(json.dumps([row.workspace_id, row.pk, row.version, row.data,
                                       row.followup],
@@ -237,9 +241,9 @@ def verify(reference, inspect=None):
             require(count.strip() == b"0", "Transient imports present")
             with connection.cursor() as cursor:
                 cursor.execute("SELECT count(*) FROM pg_class WHERE relname IN "
-                               "('enterprise_revision','enterprise_importjob') "
+                               "('enterprise_revision','enterprise_importjob','enterprise_agentplan') "
                                "AND relrowsecurity AND relforcerowsecurity")
-                require(cursor.fetchone() == (2,), "Missing restored row policies")
+                require(cursor.fetchone() == (3,), "Missing restored row policies")
             # Activate only internal owner rows with unusable passwords during
             # reconciliation. The temporary cluster is never served.
             owners = Membership.objects.filter(role="owner")

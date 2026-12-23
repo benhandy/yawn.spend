@@ -141,7 +141,9 @@ def erase(m, generation):
     _advance(workspace, generation)
     if BUSINESSES:
         from enterprise.jobs import purge
+        from enterprise.models import AgentPlan
         purge(workspace)
+        AgentPlan.objects.filter(workspace=workspace).delete()
         if workspace.pilot:
             workspace.pilot = {}
             workspace.save(update_fields=["pilot"])

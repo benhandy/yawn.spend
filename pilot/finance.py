@@ -179,19 +179,21 @@ def _delta(row):
     return -amount if raw.startswith('-') else amount
 
 
-def _step(lead, currency):
+def _step(lead, currency, match):
     name = lead['name']
     if lead['prior'] is None or lead['now'] is None:
         return f'{name} appears in just one export. Check account filters and aliases before inferring a change.'
     same_direction = [pair for pair in lead['pairs'] if _delta(pair) * _delta(lead) > 0]
     if same_direction:
         pair = max(same_direction, key=lambda r: abs(_delta(r)))
+        match.update(provider=name, earlier=pair['earlier'], later=pair['date'],
+                     change=_signed(pair['delta']))
         return (f"Check {name} usage and rates on {pair['date']} against {pair['earlier']}. "
                 f"The change for {name} on those dates was {currency} {_signed(pair['delta'])}.")
     return f'Compare {name} usage and contract rates for these periods to investigate the difference.'
 
 
-def review(period, other=None):
+def review(period, other=None, *, include_match=False):
     """Review accepted projections. The caller must obtain matching-scope confirmation."""
     try:
         if other is None:
@@ -220,19 +222,20 @@ def review(period, other=None):
 
     rows.sort(key=importance)
     lead = rows[0]
+    match = {}
     if net == '0':
         if movement['increases'] == '0':
             finding = 'Recorded spend is flat.'
             absent = next((r for r in rows if r['prior'] is None or r['now'] is None), None)
             if absent:
-                step = _step(absent, unit)
+                step = _step(absent, unit, match)
             else:
                 finding += ' Provider totals also stayed the same.'
                 step = 'Check the daily rows for timing differences before assuming usage stayed flat.'
         else:
             finding = (f"Spend stayed flat. Increases of {unit} {_amount(movement['increases'])} "
                        'were fully offset by decreases.')
-            step = _step(lead, unit)
+            step = _step(lead, unit, match)
     else:
         direction = 'fell' if falling else 'rose'
         finding = f"Recorded spend {direction} by {unit} {_amount(net.removeprefix('-'))}."
@@ -242,9 +245,17 @@ def review(period, other=None):
             finding += f' {ties} providers tied as the main drivers at {amount} each.'
         else:
             finding += f" {lead['name']} contributed {amount}."
-        step = _step(lead, unit)
-    return dict(finding=finding, next_step=step, change=_signed(net),
+        step = _step(lead, unit, match)
+    result = dict(finding=finding, next_step=step, change=_signed(net),
                 drivers=[dict(provider=r['name'], change=_signed(r['delta']),
                               before='Absent' if r['prior'] is None else _amount(r['prior']),
                               after='Absent' if r['now'] is None else _amount(r['now']))
                          for r in rows])
+    # Use the exact pair behind the narrative. A day can include several
+    # postings, so never pass off one row as the whole day's movement.
+    if include_match and match:
+        sources = [[r for r in bill['rows'] if r['provider'] == match['provider'] and r['date'] == day]
+                   for bill, day in ((before, match['earlier']), (after, match['later']))]
+        if all(len(rows) == 1 for rows in sources):
+            result['match'] = dict(match, rows=[rows[0] for rows in sources])
+    return result
