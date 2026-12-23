@@ -2,6 +2,7 @@
 {% load ledger %}
 {% block title %}Spending · {{ business }}{% endblock %}
 {% block content %}
+  {% if budget_followup %}<p class="notice"><a href="/budget/#decision">Budget follow-up due · {{ budget_followup }}</a></p>{% endif %}
   {% if budget_notice %}<p class="notice"><a href="/budget/">Budget · {{ budget_notice }}</a></p>{% endif %}
   <div class="spread {% if result %}review{% else %}welcome{% endif %}">
     <div>

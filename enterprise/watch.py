@@ -1,5 +1,5 @@
 """One monitored contract per workspace. All timestamps and day cutoffs are UTC."""
-from datetime import timedelta
+from datetime import date, timedelta
 
 from django.db import transaction
 from django.utils import timezone
@@ -93,7 +93,10 @@ def _check(seat, schedule, old, policy, rows, action, now, corrected=False):
     changed = (policy, rows, result) != (old["policy"], old["rows"], old["result"])
     if changed:
         state = _transition(old, policy, result, corrected)
-        state.update(policy=policy, rows=rows, result=result, note=old["note"], archived=False)
+        state.update(policy=policy, rows=rows, result=result, note=old["note"], archived=False,
+                     followup=old.get("followup", ""), original=old.get("original") or (
+                         {"at": now.date().isoformat(), "value": result["projected"],
+                          "limit": policy["limit"]} if result.get("projected") else {}))
         _record(seat, action, now, state)
     elif action == "run":
         ops.audit(seat, "budget.unchanged")
@@ -153,7 +156,15 @@ def change(seat, version, action, payload, *, now=None):
             note = payload["note"].strip()
             if not 1 <= len(note) <= 500:
                 raise ValueError("Enter a follow-up of up to 500 characters.")
-            state["note"] = note
+            followup = payload.get("followup", "")
+            if followup:
+                try:
+                    day = date.fromisoformat(followup)
+                except (ValueError, TypeError):
+                    raise ValueError("Choose a valid follow-up date.") from None
+                if day < now.date() or day.isoformat() != followup:
+                    raise ValueError("Choose today or a later UTC date for the follow-up.")
+            state.update(note=note, followup=followup)
         _record(seat, action, now, state)
         return read(seat)
     elif action != "run":

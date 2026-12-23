@@ -30,6 +30,13 @@ def brief(state):
              f"Approved {policy['limit']} {policy['kind']} · warning at {policy['threshold']}%",
              "Source · " + ("simulated daily feed" if policy.get("synthetic") else "owner-confirmed daily CSV"),
              "Responsible · workspace owner", "", result["headline"], result["detail"], result["action"]]
+    if state.get("original"):
+        first = state["original"]
+        lines.append(f"First projection · {first['value']} on {first['at']} against {first['limit']} {policy['kind']}")
+    if state.get("note"):
+        lines.append("Current decision · " + state["note"])
+    if state.get("followup"):
+        lines.append("Next review · " + state["followup"] + " UTC")
     if policy["kind"] == "credits":
         lines.append("USD per excess credit · " + (policy["rate"] or "unknown"))
     for key, label in [("used", "Recorded"), ("remaining", "Remaining"), ("average", "Cycle daily average"),
