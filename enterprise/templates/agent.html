@@ -44,6 +44,7 @@
                 <p>Tasks per day<strong data-value="tasks_day">{{ s.tasks_day }}</strong></p>
                 <p>First day over<strong data-value="first_over">{{ s.first_over }}</strong></p>
               </div>
+              <p class="cycle-end">Projected at {{ r.end|date:"j M Y" }}</p>
               <strong class="capacity-result"><span data-value="balance">{{ s.balance }}</span> credits <span data-value="direction">{{ s.direction }}</span></strong>
               <p>{% if inputs.price %}Estimated overage · USD <span data-value="cost">{{ s.cost }}</span>{% else %}Overage cost unknown · no rate supplied{% endif %}</p>
             </div>

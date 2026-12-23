@@ -32,7 +32,8 @@
 .capacity #id_growth { margin: 0; padding: 0; border: 0; height: 44px; cursor: pointer }
 .range-scale { color: var(--muted); margin-top: 0 }
 .capacity #capacity-outlook { margin: 20px 0 14px; font-size: 17px }
-.capacity-result { margin-top: 16px; display: block; font-size: clamp(26px, 2.6vw, 42px); line-height: 1.15; font-weight: 530; letter-spacing: -.052em }
+.capacity .cycle-end { color: #555550; margin-top: 14px }
+.capacity-result { margin-top: 4px; display: block; font-size: clamp(26px, 2.6vw, 42px); line-height: 1.15; font-weight: 530; letter-spacing: -.052em }
 .capacity-result + p { margin-top: 5px }
 .capacity-pair { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 10px; border-block: 1px solid var(--line); padding-block: 12px }
 .capacity-pair p { margin: 0; font-size: 14px }
