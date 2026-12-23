@@ -71,7 +71,7 @@ def provision(socket):
 
 
 @contextmanager
-def cluster(tools):
+def cluster(tools, lock):
     data = STATE / "db"
     with (STATE / "startup.log").open("w") as log, tempfile.TemporaryDirectory(dir="/tmp", prefix="yawn") as socket:
         if not data.exists():
@@ -84,9 +84,10 @@ def cluster(tools):
                 fresh.rename(data)
         if (data / "PG_VERSION").read_text().strip() != "18":
             sys.exit("Incompatible demo database. Existing records left untouched.")
-        process = subprocess.Popen([tools / "postgres", "-D", data, "-k", socket, "-h", "", "-p", "5432",
-                                    "-c", "log_min_messages=panic", "-c", "log_min_error_statement=panic"],
-                                   stdout=log, stderr=log, start_new_session=True)
+        guard = Path(__file__).with_name("demo_guard.py")
+        process = subprocess.Popen([sys.executable, "-I", guard, str(lock), tools, data, socket],
+                                   stdin=subprocess.PIPE, stdout=log, stderr=log,
+                                   start_new_session=True, pass_fds=(lock,))
         try:
             for _ in range(300):
                 if process.poll() is not None:
@@ -103,9 +104,8 @@ def cluster(tools):
         finally:
             if settings.configured:
                 connections.close_all()
-            if process.poll() is None:
-                process.send_signal(signal.SIGINT)  # PostgreSQL fast shutdown, including open sessions.
-                process.wait(timeout=30)
+            process.stdin.close()
+            process.wait(timeout=30)
 
 
 def serve(database, browser, started):
@@ -154,7 +154,7 @@ def run():
     signal.signal(signal.SIGTERM, stop)
     try:
         say("Opening the private database and checking the fictional bills…")
-        with cluster(Path(bundle) / "bin") as (database, socket):
+        with cluster(Path(bundle) / "bin", int(lock)) as (database, socket):
             provision(socket)
             serve(database, bool(int(browser)), float(started))
     except KeyboardInterrupt:

@@ -56,7 +56,13 @@
         {% endif %}
         <div class="tools">
           {% if owner and history|length > 1 %}<a href="#upload">Add or correct a bill ↓</a>{% endif %}
-          {% if demo_url and history|length == 3 %}{% if later.pk == history.1.pk %}<a href="/">Compare the latest two bills</a>{% else %}<a href="/?earlier={{ history.2.pk }}&amp;later={{ history.1.pk }}">Compare the first two bills</a>{% endif %}{% endif %}
+          {% if demo_url and first_pair %}
+            {% if earlier.pk == history.2.pk and later.pk == history.1.pk %}
+              <a href="/">Compare the latest two bills</a>
+            {% else %}
+              <a href="/?earlier={{ history.2.pk }}&amp;later={{ history.1.pk }}">Compare the first two bills · {{ history.1.data.currency }} {{ first_pair.change|amount }}</a>
+            {% endif %}
+          {% endif %}
           <a href="#history">Saved periods · {{ history|length }}</a>
           {% if history|length > 2 %}<a href="#compare">Compare other periods</a>{% endif %}
         </div>
