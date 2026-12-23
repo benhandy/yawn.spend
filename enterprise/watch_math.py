@@ -68,6 +68,19 @@ def _usd(value):
     return "$" + number(value, money=True).removesuffix(".00")
 
 
+def _percent(value):
+    # Avoid displaying a crossed whole-percent threshold on either side of equality.
+    floor = (value * 100) // 1
+    if value != Fraction(floor, 100):
+        if value < Fraction(1, 100):
+            return "<0.01%"
+        if floor % 100 == 99:
+            return f"<{(floor + 1)//100:,}%"
+        if floor % 100 == 0:
+            return f">{floor//100:,}%"
+    return number(Fraction(floor, 100)) + "%"
+
+
 def evaluate(policy, rows, today):
     """Compute decisions on fractions. Round only when producing display strings."""
     plan, values, rate = _inputs(policy, rows, today)
@@ -97,7 +110,7 @@ def evaluate(policy, rows, today):
     used = sum(values)
     balance = plan.allowance - used
     result.update(used=show(used), remaining=show(max(0, balance)), through=str(through),
-                  utilized=number(100*used/plan.allowance) + "%",
+                  utilized=_percent(100*used/plan.allowance),
                   elapsed=number(Fraction(100*len(values), len(values)+left)) + "%")
     lag = (today - through).days - 1
     if left and (today > plan.end or lag > policy["freshness"]):
@@ -138,7 +151,7 @@ def evaluate(policy, rows, today):
         method = (f"Last {window} complete days through {through} averaged {result['pace']} a day. "
                   f"If that continues through {plan.end}, expect about {result['projected']}.")
         if recent.first_over:
-            result.update(crossing=str(recent.first_over), lead_days=str((recent.first_over-today).days))
+            result.update(crossing=str(recent.first_over), lead_days=str(max(0, (recent.first_over-today).days)))
         if lag:
             action = "Refresh to yesterday before choosing a new daily pace."
             method += f" Includes {lag} unobserved past days at the same pace."

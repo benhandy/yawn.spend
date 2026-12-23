@@ -51,6 +51,17 @@ class Monitoring(TestCase):
         self.assertEqual(self.check([0]*3)["projected"], "$0")
         self.assertEqual(self.check(["999999999999.99"]*3)["used"], "$2,999,999,999,999.97")
 
+    def test_visible_thresholds_and_delayed_usage(self):
+        for amount, shown in (("7499.99", "<75%"), ("7500", "75%"), ("7500.01", ">75%")):
+            result = self.check([amount], limit="10000")
+            self.assertEqual(result["utilized"], shown)
+        policy, rows, today = scenario(1)
+        delayed = evaluate(policy | dict(freshness=7, limit="88000"), rows, today+timedelta(days=3))
+        self.assertEqual(delayed["lead_days"], "0")
+        self.assertFalse(delayed["sustainable"] or delayed["deadline"])
+        self.assertIn("3 unobserved", delayed["detail"])
+        self.assertEqual(evaluate(policy | dict(freshness=7), rows, date(2026, 5, 1))["status"], "stale")
+
     def test_complete_days_only(self):
         policy, rows, today = scenario(1)
         for items in [rows[1:], rows + [rows[-1]], rows[::-1], rows + [[today.isoformat(), "0"]],
