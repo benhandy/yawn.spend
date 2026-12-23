@@ -98,6 +98,30 @@ class Lifecycle(Rehearsal):
         self.assertIn("Risk increased", changed["notice"])
         self.assertEqual(changed["history"][1]["policy"]["limit"], "180000")
 
+    def test_cost_repricing_and_missed_check_require_new_attention(self):
+        state = self.start(synthetic=False)
+        state = self.change(state, "import", {"rows": sample_rows(self.policy, self.now.date())})
+        self.now += timedelta(minutes=3)
+        with self.assertRaises(ValueError):
+            self.change(state, "ack")
+        refreshed = self.change(state, "run")
+        ack = self.change(refreshed, "ack")
+        changed = self.change(ack, "save", ack["policy"] | {"limit": "181000"})
+        self.assertEqual(changed["result"]["risk_band"], ack["result"]["risk_band"])
+        self.assertIn("Budget terms changed", changed["notice"])
+        self.assertFalse(changed["acknowledged"])
+        ack = self.change(changed, "ack")
+        interval = self.change(ack, "save", ack["policy"] | {"interval": 1440})
+        self.assertTrue(interval["acknowledged"])
+        self.assertFalse(interval["notice"])
+        self.now += timedelta(days=1)
+        closed = self.change(interval, "archive")
+        single = self.policy | {"start": "2026-04-15", "end": "2026-04-15", "synthetic": False}
+        new = self.change(closed, "save", single)
+        final = self.change(new, "import", {"rows": [["2026-04-15", "200000"]]})
+        self.assertIn("Cycle closed", final["notice"])
+        self.assertIn("$20,000 over", final["notice"])
+
     def test_retry_rollback_and_two_concurrent_workers(self):
         state = self.start()
         later = self.now + timedelta(days=7)

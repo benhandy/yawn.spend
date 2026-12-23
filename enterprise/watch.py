@@ -41,7 +41,7 @@ def read(seat):
                 error=RETRY if schedule and schedule.failures else "")
 
 
-def _transition(old, result, corrected):
+def _transition(old, policy, result, corrected):
     """Notify once per transition. Remember the high band to avoid sawtooth repeats."""
     prior = old["result"]
     status = result["status"]
@@ -51,6 +51,8 @@ def _transition(old, result, corrected):
     message = ""
     if corrected:
         message = "Corrected evidence"
+    elif status == "closed" and result["reached"] and prior.get("status") != status:
+        message = "Cycle closed"
     elif prior.get("status") != status:
         if active:
             message = "Attention needed"
@@ -58,6 +60,8 @@ def _transition(old, result, corrected):
             message = "Cycle closed" if status == "closed" else "Review updated"
     elif active and (band > old["peak"] or (result.get("reached") and not prior.get("reached"))):
         message = "Risk increased"
+    elif active and any(policy.get(k) != old["policy"].get(k) for k in ("limit", "threshold", "rate")):
+        message = "Budget terms changed"
     if message:
         message += " · " + result["headline"]
     return dict(active=active, peak=peak, notice=message,
@@ -85,7 +89,7 @@ def _check(seat, schedule, old, policy, rows, action, now, corrected=False):
     result = watch_math.evaluate(policy, rows, now.date())
     changed = (policy, rows, result) != (old["policy"], old["rows"], old["result"])
     if changed:
-        state = _transition(old, result, corrected)
+        state = _transition(old, policy, result, corrected)
         state.update(policy=policy, rows=rows, result=result, note=old["note"], archived=False)
         _record(seat, action, now, state)
     elif action == "run":
@@ -137,7 +141,9 @@ def change(seat, version, action, payload, *, now=None):
             schedule.failures = 0
             schedule.save()
         elif action == "ack":
-            if not old["active"] or old["acknowledged"] or schedule.failures:
+            if (not old["active"] or old["acknowledged"] or schedule.failures
+                    or not schedule.checked or schedule.checked.date() != now.date()
+                    or not schedule.due or now > schedule.due + timedelta(minutes=1)):
                 raise ValueError("Check the current warning before acknowledging it.")
             state["acknowledged"] = True
         else:
