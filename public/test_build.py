@@ -26,3 +26,39 @@ class Release(TestCase):
                     "https://a.localhost", "https://app.test/path", "https://name@demo.test"):
             with self.subTest(bad=bad), mock.patch.dict(os.environ, YAWN_APP_ORIGIN=bad):
                 self.assertRaises(ValueError, build.destinations)
+
+
+class PublicDemo(TestCase):
+    def test_disconnected_build_and_inventory(self):
+        from . import demo
+        with TemporaryDirectory() as tmp, mock.patch.object(demo, "OUTPUT", Path(tmp)/"candidate"), \
+                mock.patch.dict(os.environ, {"YAWN_SITE_PROFILE": "demo",
+                                             "YAWN_SITE_ORIGIN": "https://demo.studio.test"}, clear=True):
+            root = build.build()
+            self.assertEqual({p.relative_to(root).as_posix() for p in root.rglob("*") if p.is_file()}, demo.FILES)
+            self.assertIn('href="/review">Start an analysis', (root/"index.html").read_text())
+            self.assertIn('href="/access">Workspace', (root/"index.html").read_text())
+            self.assertIn("291000.00", (root/"aster-return.txt").read_text())
+            self.assertNotIn("South", (root/"aster-return.txt").read_text())
+            self.assertIn("https://demo.studio.test/review</loc>", (root/"sitemap.xml").read_text())
+            self.assertRaises(ValueError, build.build)
+            extra = root/"unrelated.txt"
+            extra.write_text("unexpected")
+            self.assertRaises(ValueError, demo.verify, root, "https://demo.studio.test")
+            extra.unlink()
+            (root/"film.js").write_text("unexpected")
+            self.assertRaises(ValueError, demo.verify, root, "https://demo.studio.test")
+            os.environ["YAWN_APP_ORIGIN"] = "https://app.studio.test"
+            self.assertRaises(ValueError, build.destinations)
+
+    def test_demo_rejects_external_resource_or_input(self):
+        from . import demo
+        for bad in ['<input type="file">', '<script src="https://outside.test/script"></script>',
+                    '<a href="/login/">Login</a>', '<a href="/guide#unknown">Help</a>']:
+            with self.subTest(bad=bad), mock.patch.object(demo, 'render', wraps=build.render) as render:
+                def changed(app, site):
+                    files, pages = build.render(app, site)
+                    pages["index.html"] += bad
+                    return files, pages
+                render.side_effect = changed
+                self.assertRaises(ValueError, demo.contents, "https://demo.studio.test")

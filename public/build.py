@@ -30,7 +30,7 @@ PAGES = {
 FILM = {"film.css", "film.js"} | {
     f"{size}.{ext}" for size in ("desktop", "mobile") for ext in ("webp", "webm", "mp4")
 }
-ALLOW = FILM | set(ASSETS) | {name + ".html" for name in PAGES} | {"site.css", "review.js", "aster.txt", "aster-enterprise.txt"}
+ALLOW = FILM | set(ASSETS) | {name + ".html" for name in PAGES} | {"site.css", "review.js", "aster.txt", "aster-enterprise.txt", "aster-return.txt"}
 
 
 def sample():
@@ -144,24 +144,49 @@ def projections():
     return escape(json.dumps(values, separators=(",", ":")))
 
 
+def followup():
+    """Keep the narrative tied to the financial engine and the two original exports."""
+    folder = ROOT / "examples/enterprise-v1"
+    periods = [parse((folder / name).read_bytes(), name.split(".")[1])
+               for name in ("current.xlsx", "next.csv")]
+    result = review(*periods)
+    last = periods[-1]
+    if (not last["checked"] or last["currency"] != "USD" or len(last["rows"]) != 84
+            or last["control"] != 86 or last["total"] != "291000.00"
+            or (last["start"], last["end"]) != ("2026-03-29", "2026-04-25")
+            or result["change"] != "-21000.00"
+            or [(r["provider"], r["change"]) for r in result["drivers"]] != [
+                ("South", "-23000.00"), ("Harbor", "+1000.00"), ("North", "+1000.00")]):
+        raise ValueError("Recheck the third Aster bill and provider key")
+    rows = []
+    for r in result["drivers"]:
+        amounts = "".join(f"<td>{Decimal(r[key]):,.0f}</td>" for key in ("before", "after", "change"))
+        rows.append(f'<tr><th scope="row">{r["provider"]}</th>{amounts}</tr>')
+    table = ('<table><caption>USD · Printed totals on row 86</caption><thead><tr>'
+             '<th>Provider</th><th>Bill 2</th><th>Bill 3</th><th>Change</th></tr></thead>'
+             '<tbody>' + "".join(rows) + '</tbody></table>')
+    revisions = [SimpleNamespace(data=p, version=1) for p in periods]
+    return table, "Aster Studio · Fictional follow-up\n" + render_brief(revisions, result)
+
+
 def destinations():
     """The local sample stays independent. Release artifacts need both origins."""
     profile = os.environ.get("YAWN_SITE_PROFILE", "local")
     app, site = (os.environ.get(f"YAWN_{name}_ORIGIN") for name in ("APP", "SITE"))
     if profile == "local" and app is None and site is None:
         return "http://127.0.0.1:8771", ""
-    if profile != "release" or not app or not site or app == site:
-        raise ValueError("Choose release with distinct HTTPS app and site origins, or local without overrides")
+    demo = profile == "demo" and app is None
+    if not site or (not demo and (profile != "release" or not app or app == site)):
+        raise ValueError("Choose demo with only a site origin, release with both origins, or local without overrides")
     label = r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?"
-    for origin in (site, app):
+    for origin in ((site,) if demo else (site, app)):
         if (len(origin) > 261 or not re.fullmatch(rf"https://(?:{label}\.)+[a-z]{{2,63}}", origin)
                 or origin.endswith((".localhost", ".local"))):
             raise ValueError("Expected a bare HTTPS DNS origin without a path")
     return app, site
 
 
-def build():
-    app, site = destinations()
+def render(app, site):
     original, brief = sample()
     rows, log, current = enterprise_sample()
     base = (HOME / "index.html").read_text()
@@ -179,9 +204,15 @@ def build():
     files.update({name: HERE / name for name in FILM})
     files["review.js"] = HERE / "review.js"
     files["site.css"] = HERE / "site.css"
-    generated = {"aster.txt": brief, "aster-enterprise.txt": current}
-    for name, (title, description) in PAGES.items():
-        body = (HERE / (name + ".html")).read_text()
+    table, later = followup()
+    generated = {"aster.txt": brief, "aster-enterprise.txt": current, "aster-return.txt": later}
+    pages = PAGES
+    if app is None:
+        from .demo import DEMO_PAGES, standalone
+        pages = DEMO_PAGES
+    for name, (title, description) in pages.items():
+        source = "demo-trust" if app is None and name == "trust" else name
+        body = (HERE / (source + ".html")).read_text()
         html = frame.replace("@title", title).replace("@description", description)
         if name == "index":
             html = html[:html.index("<header>")] + hero + html[html.index("@content"):]
@@ -195,13 +226,28 @@ def build():
                             '<link rel="stylesheet" href="/film.css">'
                             '<script type="module" src="/film.js"></script>'
                             if name == "index" else "")
-        html = html.replace("@app/", app + "/")
-        if site:
+        html = html.replace("@followup", table)
+        if app is None:
+            html = standalone(name, html, site)
+        else:
+            if name == "review":
+                html = html.replace("@start", (HERE / "start.html").read_text())
+            html = html.replace("@app/", app + "/")
+        if site and app:
             canonical = site + ("/" if name == "index" else f"/{name}.html")
             html = html.replace('content="/home/interior.webp"', f'content="{site}/home/interior.webp"')
             html = html.replace("</head>", f'<link rel="canonical" href="{canonical}">\n</head>')
         href = f'href="/{name}.html"'
         generated[name + ".html"] = html.replace(href, href + ' aria-current="page"')
+    return files, generated
+
+
+def build():
+    app, site = destinations()
+    if app is None:
+        from .demo import package
+        return package(site)
+    files, generated = render(app, site)
     if OUTPUT.is_symlink():
         raise ValueError("Build destination must be a real directory")
     OUTPUT.mkdir(parents=True, exist_ok=True)
