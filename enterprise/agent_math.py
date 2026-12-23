@@ -102,6 +102,7 @@ def calculate(data, growth):
         return dict(
             growth=f"{percent:+d}%" if percent else "0%",
             tasks_day=number(tasks_day), tasks=number(tasks_day * left),
+            outside=number(max(0, tasks_day * left - tasks_left)),
             total=number(case.end_total), excess=number(excess),
             balance=number(abs(case.end_total - pool)),
             direction="over" if excess else "left",

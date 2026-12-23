@@ -6,7 +6,9 @@ python -m evaluation.score_blind discovery
 python -m evaluation.score_blind holdout
 python -m evaluation.score_blind discovery --study provider_study
 python -m evaluation.score_blind holdout --study provider_study
-python -m unittest public.test_build
+python -m unittest public.test_build public.test_pairs public.test_demand public.test_pace public.test_portable
+python -m public.portable
+node public/interactive.cjs
 python -m public.rehearse
 bash enterprise/local.sh setup
 bash enterprise/runtime-smoke.sh

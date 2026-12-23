@@ -32,7 +32,7 @@ def standalone(name, html, site):
     html = html.replace('class="primary" href="@app/login/"', 'class="primary" href="/review"')
     html = html.replace('href="@app/login/"', 'href="/access"')
     if name == "review":
-        html = html.replace("@start", '<p>Accounts are closed. Explore the sample without uploading a bill.</p>'
+        html = html.replace("@start", '<p>Check two redacted exports against the file guide with Finance and IT. Keep them offline. Private intake is closed.</p>'
                             '<div class="actions"><a class="primary" href="/guide#formats">File guide →</a>'
                             '<a href="/trust">Data handling</a></div>')
     if name == "pilot":

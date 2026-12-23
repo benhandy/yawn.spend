@@ -1,28 +1,35 @@
 <article class="review">
-<p class="label">Aster Studio · Fictional review · USD</p>
-<h1>$312,000 in AI charges.</h1>
-<p>Up $64,000 from 1–28 February to 1–28 March 2026. South added $78,000. Lower charges at North and Harbor offset $14,000.</p>
-<section>
-<div><h2>Trace the change.</h2>
-<p>Finance and IT compare two fictional exports for the same accounts. Both sets of 84 charges match the printed totals on row 86.</p>
-<p>Open South to see the largest daily change.</p></div>
+<nav class="tools" aria-label="Demo">
+<a href="#forecast">Forecast</a><a href="#capacity">Agent tasks</a><a href="#report">Brief</a>
+<button id="restart" hidden>Reset</button></nav>
+<p class="label">Aster Studio · Fictional AI spending · USD · No account or upload</p>
+<h1 id="overview" tabindex="-1">Will we go over budget?</h1>
+<p class="lead">The invoices don’t include a budget. A separate April 2025 plan projects an overage on 27 April and $115.20 extra by month end. <a href="#forecast">See how to avoid it from 15 April</a>.</p>
+<div class="compare">
+<strong id="position" role="status">$312,000 · 1–28 Mar 2026</strong>
+<div id="choices" role="group" aria-label="Compare bills in 2026" hidden>
+<button data-show="12">Feb → Mar</button><button data-show="23">Mar → Apr</button><button data-show="13">Feb → Apr</button>
+</div></div>
+<section class="pair" data-pair="12" data-position="$312,000 · 1–28 Mar 2026" data-brief="@brief">
+<div><h2>Spend rose by $64,000.</h2>
+<p>South added $78,000. North and Harbor offset $14,000. Check South’s usage and rates on 17 March against 17 February. The bills alone can’t tell us why.</p>
+<p class="note">1–28 Feb CSV → 1–28 Mar XLSX · 2026. Each export has 84 charges matching the printed total on row 86.</p>
+<p class="key">Brief key · 1 South · 2 North · 3 Harbor</p></div>
 <div class="ledger">
 <div class="line"><span>USD</span><span>Feb</span><span>Mar</span><span>Change</span></div>
 @rows
 <div class="line"><strong>Total</strong><strong>248,000</strong><strong>312,000</strong><strong>+64,000</strong></div>
 </div>
 </section>
-<section>
-<div><h2>Finance brief</h2><p>Source rows are included. Names are omitted. The numbers follow the order above.</p><p><a href="#next">Check the next bill ↓</a> · <a href="#capacity">Plan agent work ↓</a></p></div>
-<div><p>Ask IT to compare South’s usage on 17 March and 17 February. Ask procurement to check unit rates. The cause of the increase is still open.</p>
-<p class="key">1　South　　 2　North　　 3　Harbor</p>
-<a class="primary" download href="/aster-enterprise.txt">Download billing brief · TXT ↓</a></div>
-</section>
+@pairs
+<p class="note">Open a provider to trace the charges. All three bills cover the same accounts. Matching totals don’t authenticate a bill.</p>
+@hold
+@forecast
 <section id="capacity">
 <div><h2>Agent capacity</h2>
-<p class="label">April · Inbox triage · Separate forecast</p>
+<p class="label">April 2026 · Inbox triage · Separate forecast</p>
 <p>The task log shows 10,800 completed tasks used 648,000 credits over 18 days. That’s 60 credits per task.</p>
-<p>The remaining 552,000 credits could cover <strong>9,200 similar tasks.</strong> This allowance cannot explain March’s bill.</p></div>
+<p>The remaining 552,000 credits could cover <strong>9,200 similar tasks.</strong> This pool is separate from the bills and credit plan.</p></div>
 <div>
 <div id="experiment" hidden>
 <label for="volume">Tasks per day for the next 12 days</label>
@@ -30,6 +37,7 @@
 <input type="range" id="volume" min="600" max="1200" step="30" value="600" aria-describedby="basis">
 <div class="presets"><button data-pace="600">Current pace</button><button data-pace="750">Try +25%</button><button data-pace="900">Try +50%</button></div>
 <div role="status" aria-atomic="true" class="projection">
+<p id="demand"></p>
 <strong id="balance"></strong>
 <div id="estimate"></div></div>
 <p class="note" id="working"></p>
@@ -52,7 +60,20 @@
 <p>Provider 1 is South, 2 is Harbor and 3 is North in this brief. The provider order follows the comparison.</p>
 <a download href="/aster-return.txt">Download the follow-up brief · TXT ↓</a></details>
 </div></section>
-<section><h2>Try the review.</h2>
+<section id="report">
+<div><h2>Finance brief</h2>
+<p>Take the evidence into your next review. Numbers follow the table. Use the same references across briefs. A01 is South, A02 North and A03 Harbor. Names stay out of the file.</p>
+<a href="#overview">Return to the bills ↑</a></div>
+<div>
+<div id="prepare" hidden>
+<p id="selection"></p>
+<div class="actions"><button class="primary" id="save">Download brief · TXT ↓</button>
+<button id="print">Print or save PDF</button></div>
+<details><summary>Read the brief</summary><pre id="copy"></pre></details>
+</div>
+<p id="fallback">If the controls are unavailable, <a download href="/aster-enterprise.txt">download February to March · TXT ↓</a></p>
+</div></section>
+<section id="more"><h2>Ready for a pilot?</h2>
 <div>
 @start
 <p>Evaluating this with a colleague? <a href="/pilot.html">Plan a two-cycle pilot</a> with an unsent draft.</p></div></section>

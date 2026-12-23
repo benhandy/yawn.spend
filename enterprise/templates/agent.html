@@ -54,6 +54,8 @@
                 <p>First day over<strong data-value="first_over">{{ s.first_over }}</strong></p>
               </div>
               <p class="cycle-end">Projected at {{ r.end|date:"j M Y" }}</p>
+              <p><span data-value="tasks">{{ s.tasks }}</span> tasks projected over {{ r.days_left }} days.
+                <span data-value="outside">{{ s.outside }}</span> beyond the remaining whole-task capacity at this mix.</p>
               <strong class="capacity-result"><span data-value="balance">{{ s.balance }}</span> credits <span data-value="direction">{{ s.direction }}</span></strong>
               <p>{% if inputs.price %}Estimated overage · USD <span data-value="cost">{{ s.cost }}</span><br>
                 <span class="note"><span data-value="excess_exact">{{ s.excess_exact }}</span> excess credits × USD {{ inputs.price }} if allowed</span>{% else %}Overage cost unknown · no rate supplied{% endif %}</p>

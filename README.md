@@ -39,7 +39,7 @@ python3 demo.py
 
 Choose **Open as owner** under Aster Studio. Select **Compare the first two bills** to replay the $64,000 increase. Sign out to switch roles. Press Ctrl+C in the terminal to stop.
 
-For a read-only tour without downloads, run `python3 demo.py --tour` after cloning. For a quick terminal forecast, run `python3 forecast.py --demo`.
+For a [three-bill review and overage forecast](docs/interactive-review.md) in your browser, run `python3 demo.py --tour` after cloning. For a quick terminal forecast, run `python3 forecast.py --demo`.
 
 [Setup, supported systems and reset](docs/demo.md) · [Forecast guide](docs/guide.md#open-the-local-dashboard)
 
