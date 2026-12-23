@@ -34,6 +34,14 @@ class Workflow(TestCase):
         response = self.client.post("/save/", {"token": token, "scope": "yes"})
         self.assertEqual(response.status_code, status)
 
+    def test_ambiguous_scope_keeps_preview_unsaved(self):
+        token = self.preview().context["token"]
+        for selection in (["no", "yes"], ["yes", "no"], ["yes", "yes"]):
+            response = self.client.post("/save/", {"token": token, "scope": selection})
+            self.assertEqual(response.status_code, 422)
+            self.assertFalse(Revision.objects.exists())
+        self.save(token)
+
     def test_checked_pair_reversed_and_redacted(self):
         self.save(self.preview("aster.xlsx").context["token"])
         self.save(self.preview().context["token"])
