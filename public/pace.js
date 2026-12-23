@@ -25,6 +25,7 @@
     part('value').textContent = target.value;
     part('date').textContent = date;
     wait.setAttribute('aria-valuetext', date);
+    root.querySelector('.pace-base').setAttribute('visibility', target.value === '520' ? 'hidden' : 'visible');
     part('path').setAttribute('points', model.path);
     part('cost').textContent = '$' + model.cost;
     part('outcome').textContent = result;

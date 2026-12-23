@@ -53,11 +53,11 @@ def render():
 <svg viewBox="0 0 3000 14400" preserveAspectRatio="none" aria-hidden="true">
 <path d="M0 2400H3000 M1400 0V14400" class="pace-rule"/>
 <polyline points="{history}"/>
-<polyline class="pace-base" points="{initial}"/>
+<polyline class="pace-base" visibility="hidden" points="{initial}"/>
 <polyline id="pace-path" points="{initial}"/>
 </svg></div>
 <div class="pace-axis"><span>1 Apr</span><span>14 Apr</span><span>30 Apr</span></div>
-<div class="pace-key"><span>Observed</span><span>Projected</span></div>
+<div class="pace-key"><span>Observed</span><span>Projected</span><span>Unchanged pace</span></div>
 </figure>
 </div>
 <div>
