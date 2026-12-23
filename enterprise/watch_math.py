@@ -66,3 +66,102 @@ def _usd(value):
     if value > 0 and not round(value * 100):
         return "<$0.01"
     return "$" + number(value, money=True).removesuffix(".00")
+
+
+def evaluate(policy, rows, today):
+    """Compute decisions on fractions. Round only when producing display strings."""
+    plan, values, rate = _inputs(policy, rows, today)
+    money = policy["kind"] == "USD"
+
+    def show(value):
+        return _usd(value) if money else number(value, 6) + " credits"
+
+    result = dict(status="", headline="", detail="", action="", used="", remaining="", pace="",
+                  projected="", excess="", crossing="", sustainable="", cost="", through="",
+                  reached=False, projected_risk=False, risk_band=0, excess_exact="", average="",
+                  utilized="", elapsed="", cycle_projection="", headroom="", reduction="",
+                  wait_cost="", deadline="", lead_days="", actual_excess="", projected_exact="")
+
+    def finish(status, headline, detail, action):
+        return result | dict(status=status, headline=headline, detail=detail, action=action)
+
+    if policy.get("paused"):
+        return finish("paused", "Monitoring paused.", "No new estimate was issued.",
+                      "Resume when the budget and data are ready.")
+    if not values:
+        return finish("missing", "Waiting for complete days.", "There is no usage evidence yet.",
+                      f"Start with {plan.start}. Include only complete UTC days.")
+
+    through = plan.start + (len(values) - 1) * DAY
+    left = (plan.end - through).days
+    used = sum(values)
+    balance = plan.allowance - used
+    result.update(used=show(used), remaining=show(max(0, balance)), through=str(through),
+                  utilized=number(100*used/plan.allowance) + "%",
+                  elapsed=number(Fraction(100*len(values), len(values)+left)) + "%")
+    lag = (today - through).days - 1
+    if left and (today > plan.end or lag > policy["freshness"]):
+        return finish("stale", "Evidence overdue.", f"Last complete day was {through}. Forecast withheld.",
+                      f"Refresh the export from {through + DAY}. Do not fill missing days with zero.")
+
+    limit = plan.allowance
+    reached = used * 100 >= limit * policy["threshold"]
+    result.update(reached=reached, risk_band=used * 10 // limit, actual_excess=show(max(0, -balance)))
+    if balance < 0:
+        first = next(i for i, total in enumerate(accumulate(values)) if total > limit)
+        result["crossing"] = str(plan.start + first * DAY)
+    if not left:
+        result.update(excess=result["actual_excess"], excess_exact=str(max(0, -balance)),
+                      cost=_usd(max(0, -balance)*rate) if rate is not None else "")
+        outcome = show(-balance) + " over" if balance < 0 else show(balance) + " left"
+        return finish("closed", f"Cycle closed with {outcome}.",
+                      f"{show(used)} recorded against {show(limit)} through {through}.",
+                      "Reconcile the closing statement. A change alone does not prove savings.")
+
+    actual = f"{show(used)} recorded against {show(limit)} through {through}."
+    if len(values) < 3 and not reached:
+        return finish("missing", "More evidence needed.", actual,
+                      "Supply at least three complete days to estimate the close.")
+
+    method = "Fewer than three days. No forecast yet."
+    action = "Recheck the next complete UTC day."
+    if len(values) >= 3:
+        cycle, recent = scenarios(plan, values, through + DAY)
+        excess = max(0, recent.end_total - limit)
+        result.update(average=show(cycle.pace), cycle_projection=show(cycle.end_total),
+                      projected=show(recent.end_total), projected_exact=str(recent.end_total),
+                      projected_risk=bool(recent.first_over), pace=show(recent.pace),
+                      risk_band=recent.end_total * 10 // limit, excess=show(excess),
+                      excess_exact=str(excess), headroom=show(max(0, limit - recent.end_total)),
+                      cost=_usd(recent.over_cost) if rate is not None else "")
+        window = min(7, len(values))
+        method = (f"Last {window} complete days through {through} averaged {result['pace']} a day. "
+                  f"If that continues through {plan.end}, expect about {result['projected']}.")
+        if recent.first_over:
+            result.update(crossing=str(recent.first_over), lead_days=str((recent.first_over-today).days))
+        if lag:
+            action = "Refresh to yesterday before choosing a new daily pace."
+            method += f" Includes {lag} unobserved past days at the same pace."
+        elif balance >= 0:
+            target = safe_target(balance, left) if money else Fraction((balance*10**6)//left, 10**6)
+            result["sustainable"] = show(target)
+            action = f"Stay at or below {show(target)} a day from {today} to fit."
+            if excess:
+                result["reduction"] = show(recent.pace - target)
+                offset = deadline(balance, left, recent.pace, Fraction())
+                result["deadline"] = str(today + DAY * offset)
+                if left > 7 and rate is not None:
+                    delayed = recent.pace*7 + target*(left-7)
+                    result["wait_cost"] = _usd(max(0, delayed-balance)*rate)
+
+    if balance < 0:
+        return finish("over", f"Already {show(-balance)} over.",
+                      f"First over on {result['crossing']}. {method}",
+                      "Check the source charges and contractual terms before acting.")
+    threshold = f"{policy['threshold']}% threshold reached. " if reached else ""
+    if result["projected_risk"]:
+        return finish("projected", f"Projected {result['excess']} over by cycle end.",
+                      f"{threshold}First projected over on {result['crossing']}. {method}", action)
+    if reached:
+        return finish("threshold", threshold.strip(), actual + " " + method, action)
+    return finish("watch", "On track at the recent pace.", method, action)
