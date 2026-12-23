@@ -1,11 +1,11 @@
 <article class="review">
 <p class="label">Aster Studio · Fictional review · USD</p>
 <h1>$312,000 in AI charges.</h1>
-<p>Up $64,000 over four weeks. South added $78,000. Lower charges at North and Harbor offset $14,000.</p>
+<p>Up $64,000 from February to March. South added $78,000. Lower charges at North and Harbor offset $14,000.</p>
 <section>
-<div><h2>Compare the bills.</h2>
-<p>1–28 February and 1–28 March 2026 cover the same accounts. Each export has 84 charges that match its printed total on row 86.</p>
-<p>Open a provider to compare each day with the same weekday four weeks later.</p></div>
+<div><h2>Trace the change.</h2>
+<p>1–28 February and 1–28 March 2026 cover the same accounts. Both sets of 84 charges match the printed totals on row 86.</p>
+<p>Open South to see the largest daily change.</p></div>
 <div class="ledger">
 <div class="line"><span>USD</span><span>Feb</span><span>Mar</span><span>Change</span></div>
 @rows
@@ -13,26 +13,36 @@
 </div>
 </section>
 <section>
-<h2>Start with 17 March.</h2>
-<div><p>South charged $23,200 that Tuesday, up from $5,200 on 17 February. Row 50 alone accounts for $18,000 of the increase. Ask IT to check usage and procurement to check rates. The rows show where costs changed. The cause is still open.</p>
-<p>In the brief, South is Provider 1, North is 2 and Harbor is 3. It includes the source rows and omits the names.</p>
+<div><h2>Finance brief</h2><p>Source rows are included. Names are omitted. The numbers follow the order above.</p></div>
+<div><p>Ask IT to compare South’s usage on 17 March and 17 February. Ask procurement to check unit rates. The cause of the increase is still open.</p>
+<p class="key">1　South　　 2　North　　 3　Harbor</p>
 <a class="primary" download href="/aster-enterprise.txt">Download billing brief · TXT ↓</a></div>
 </section>
-<section>
-<div><h2>Agent capacity.</h2><p>April · Inbox triage</p>
-<p>This forecast uses a separate allowance and task history. It cannot explain March’s bill.</p></div>
+<section id="capacity">
+<div><h2>Agent capacity</h2>
+<p class="label">April · Inbox triage · Separate forecast</p>
+<p>The task log shows 10,800 completed tasks used 648,000 credits over 18 days. That’s 60 credits per task.</p>
+<p>The remaining 552,000 credits could cover <strong>9,200 similar tasks.</strong> This allowance cannot explain March’s bill.</p></div>
 <div>
-<p>In 18 days, 10,800 tasks used 648,000 of 1,200,000 credits. At the same 60 credits per task, the remaining 552,000 could cover <strong>9,200 more tasks.</strong></p>
-<p>At 600 tasks a day, the next 12 days need 7,200 tasks. That leaves room for 2,000.</p>
-<details><summary>Try 50% more tasks per day</summary>
-<p>900 a day for 12 days would mean 10,800 tasks. At 60 credits each, that needs 648,000 credits against 552,000 left. The allowance would run out on 29 April. At $0.025 per excess credit, 96,000 extra credits could cost <strong>$2,400</strong>.</p>
-<p>This assumes the same task mix, no other consumers and permitted overage. Actual credit use and provider limits may vary.</p></details>
+<div id="experiment" hidden>
+<label for="volume">Tasks per day for the next 12 days</label>
+<div id="pace"><output for="volume" id="count">600</output><span id="growth">Current pace</span></div>
+<input type="range" id="volume" min="600" max="1200" step="30" value="600" aria-describedby="basis">
+<div class="presets"><button data-pace="600">Current pace</button><button data-pace="750">Try +25%</button><button data-pace="900">Try +50%</button></div>
+<div role="status" aria-atomic="true" class="projection">
+<strong id="balance"></strong>
+<div id="estimate"></div></div>
+<p class="note" id="working"></p>
+<p class="note">At +25%, 750 tasks a day fit. That’s the highest 5% step within this allowance.</p>
+</div>
+<noscript><p>At 600 tasks a day, the next 12 days need 432,000 credits. At 900 a day, demand reaches 648,000 credits. That’s 96,000 over the allowance, a potential $2,400 charge at $0.025 per credit.</p></noscript>
+<p id="basis" class="note">Assumes a dedicated pool, unchanged task mix and permitted overage at $0.025 per excess credit. Provider limits may vary.</p>
 <details class="inputs"><summary>Check the inputs</summary>
 <p>Contract S-04 · 1–30 April 2026 · 1,200,000 dedicated credits, then $0.025 per credit.</p>
 <table><caption>T-04 · Inbox triage · 18 complete days</caption>
 <thead><tr><th>Day</th><th>Tasks</th><th>Credits</th></tr></thead><tbody>@log</tbody></table></details>
 </div></section>
-<section><h2>Run a review.</h2>
-<div><p>Use fictional files only. Create a local account and try these exports in a private workspace. Return with a third bill to check whether the change persisted.</p>
-<div class="actions"><a class="primary" href="http://127.0.0.1:8771/login/">Open workspace →</a><a href="/guide.html#formats">Prepare a file</a><a href="/trust.html">Data handling</a></div></div></section>
+<section><h2>Try a third bill.</h2>
+<div><p>Create a local workspace and use the three Aster exports to check whether South’s increase persisted. Fictional files only.</p>
+<div class="actions"><a class="primary" href="http://127.0.0.1:8771/login/">Open workspace →</a><a href="/guide.html#formats">File guide</a><a href="/trust.html">Data handling</a></div></div></section>
 </article>

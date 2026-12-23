@@ -1,5 +1,7 @@
 """Run python -m public.build at the repository root. No customer inputs."""
+import json
 from decimal import Decimal
+from html import escape
 from pathlib import Path
 from shutil import copyfile
 from types import SimpleNamespace
@@ -26,7 +28,7 @@ PAGES = {
 FILM = {"film.css", "film.js"} | {
     f"{size}.{ext}" for size in ("desktop", "mobile") for ext in ("webp", "webm", "mp4")
 }
-ALLOW = FILM | set(ASSETS) | {name + ".html" for name in PAGES} | {"site.css", "aster.txt", "aster-enterprise.txt"}
+ALLOW = FILM | set(ASSETS) | {name + ".html" for name in PAGES} | {"site.css", "review.js", "aster.txt", "aster-enterprise.txt"}
 
 
 def sample():
@@ -104,18 +106,40 @@ def enterprise_sample():
             evidence.append(f'<tr class="{"peak" if peak else ""}"><th scope="row">{day}</th>'
                             f'<td>{number}</td><td>{money(before["amount"])}</td>'
                             f'<td>{money(after["amount"])}</td><td>{money(delta, True)}</td></tr>')
+        headings = ('<thead><tr><th>Day</th><th>Row</th><th>Feb CSV</th>'
+                    '<th>Mar XLSX</th><th>Change</th></tr></thead>')
+        charges = (f"<table><caption>{name} · USD · Same row in both exports</caption>"
+                   f"{headings}<tbody>{''.join(evidence)}</tbody></table>")
+        if name == "South":
+            charges = (f'<table><caption>Largest change · Tuesday 17th</caption>{headings}'
+                       f'<tbody>{evidence[16]}</tbody></table>'
+                       '<p class="note">Row 50 accounts for $18,000 of South’s $78,000 increase.</p>'
+                       '<details class="all-days"><summary>Compare all 28 days</summary>'
+                       + charges.replace('class="peak"', 'class="highlight"') + '</details>')
         rows.append(f"""<details><summary><span>{name}</span>
             <span><span class="sr">February </span>{money(driver["before"])}</span>
             <span><span class="sr">March </span>{money(driver["after"])}</span>
             <strong><span class="sr">Change </span>{money(driver["change"], True)}</strong></summary>
-            <table><caption>{name} · USD · Same row in both exports</caption>
-            <thead><tr><th>Day</th><th>Row</th><th>Feb CSV</th><th>Mar XLSX</th><th>Change</th></tr></thead>
-            <tbody>{''.join(evidence)}</tbody></table></details>""")
+            {charges}</details>""")
     log = "".join(f"<tr><th scope='row'>{date.day} Apr</th><td>{tasks:,}</td><td>{credits:,}</td></tr>"
                   for date, tasks, credits in aster_rows())
     revisions = [SimpleNamespace(data=p, version=1) for p in periods]
     brief = "Aster Studio · Fictional review\n" + render_brief(revisions, result)
     return "".join(rows), log, brief + "\n" + result["next_step"].replace("South", "Provider 1") + "\n"
+
+
+def projections():
+    """A public, non-persistent subset of the private planner's 5% stops."""
+    values = {}
+    for growth in range(0, 101, 5):
+        scenario = calculate(ASTER, growth)["scenario"]
+        item = {k: scenario[k] for k in ("tasks_day", "growth", "balance", "direction", "cost", "first_over")}
+        demand = int(scenario["exact_total"]) - int(ASTER["used"])
+        item["demand"] = f"{demand:,}"
+        values[item["tasks_day"].replace(",", "")] = item
+    if [k for k, v in values.items() if v["direction"] == "left"][-1] != "750":
+        raise ValueError("Recheck Aster's highest fitting workload step")
+    return escape(json.dumps(values, separators=(",", ":")))
 
 
 def build():
@@ -134,6 +158,7 @@ def build():
     frame = (HERE / "frame.html").read_text()
     files = {a: WEB / a for a in ASSETS}
     files.update({name: HERE / name for name in FILM})
+    files["review.js"] = HERE / "review.js"
     files["site.css"] = HERE / "site.css"
     generated = {"aster.txt": brief, "aster-enterprise.txt": current}
     for name, (title, description) in PAGES.items():
@@ -144,6 +169,9 @@ def build():
             html = html.replace('<body>', '<body class="home">')
         html = html.replace("@content", body).replace("@rows", original if name == "original" else rows)
         html = html.replace("@log", log)
+        if name == "review":
+            html = html.replace('id="experiment"', f'id="experiment" data-projections="{projections()}"')
+            html = html.replace("@script", '<script type="module" src="/review.js"></script>')
         html = html.replace("@script", '<script type="module" src="/home/vitrine.js"></script>'
                             '<link rel="stylesheet" href="/film.css">'
                             '<script type="module" src="/film.js"></script>'

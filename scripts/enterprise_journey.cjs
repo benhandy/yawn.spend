@@ -79,6 +79,9 @@ async function run(browser, width, height) {
   await click('summary');
   assert(await get('.peak').isVisible());
   if(record) await p.waitForTimeout(1200);
+  await click('[data-pace="900"]');
+  assert.match(await p.innerText('#estimate'),/2,400/);
+  await view('public-estimate');
   // Verify the production link before substituting this disposable port.
   assert.equal(await get(".login").getAttribute("href"), "http://127.0.0.1:8771/login/");
   await get(".login").evaluate((link,href)=>link.href=href,base+"/login/");
@@ -97,6 +100,7 @@ async function run(browser, width, height) {
   await accept('previous.csv');
   await accept('current.xlsx');
   assert.match(await p.innerText('h1'),/64,000[\s\S]*78,000/);
+  assert.match(await p.innerText('#brief-key'),/Provider 1 is South[\s\S]*row 50/);
   await view('review');
   await click('a[href="#matched"]');
   assert.match(await p.innerText('#matched'),/5,200[\s\S]*23,200/);
@@ -109,6 +113,7 @@ async function run(browser, width, height) {
   for(let i=0;i<10;i++) await get('#id_growth').press('ArrowRight',{delay:record?90:0});
   await get('#capacity-outlook').scrollIntoViewIfNeeded();
   assert.match(await p.innerText('#capacity-outlook'),/2,400.00/);
+  assert.match(await p.innerText('#capacity-outlook'),/Projected at 30 Apr 2026[\s\S]*96,000 credits over/);
   await view('forecast');
   await click('[value=save]');
   await p.waitForURL(base+"/capacity/");
@@ -129,6 +134,10 @@ async function run(browser, width, height) {
   await go('/capacity/');
   assert.equal(await p.inputValue('#id_growth'),'50');
   assert.equal(await p.locator('[value=save]').count(),0);
+  await click('[data-growth="25"]');
+  assert.match(await p.innerText('#capacity-outlook'),/12,000 credits left/);
+  await p.reload();
+  assert.equal(await p.inputValue('#id_growth'),'50');
   await view('readonly');
   await logout();
   await login('owner@birch.test');

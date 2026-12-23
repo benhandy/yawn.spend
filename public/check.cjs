@@ -46,8 +46,22 @@ const base = "http://localhost:8770/";
         if (route === "review.html") {
           await page.locator("summary").first().press("Enter");
           assert.deepEqual(await page.locator(".peak > *").allTextContents(), ["17","50","5,200","23,200","+18,000"]);
-          await page.getByText("Try 50% more tasks per day").click();
+          assert(await page.locator(".peak").isVisible());
+          await page.locator(".all-days summary").press("Enter");
+          assert.equal(await page.locator(".all-days tbody tr").count(),28);
+          await page.getByText("Try +25%").click();
+          assert.match(await page.innerText("#balance"), /12,000 credits left/);
+          await page.getByText("Try +50%").click();
           assert(await page.getByText("$2,400", {exact:true}).isVisible());
+          assert.match(await page.innerText("#estimate"), /29 Apr 2026/);
+          await page.locator("#volume").press("Home");
+          assert.match(await page.innerText("#balance"), /120,000 credits left/);
+          for (let i=0;i<=20;i++) {
+            if (i) await page.locator("#volume").press("ArrowRight");
+            const difference = (600+30*i)*12*60 - 552000;
+            assert.equal(await page.innerText("#balance"),
+              Math.abs(difference).toLocaleString("en-US")+" credits "+(difference>0?"over":"left")+" at month end");
+          }
           await page.locator(".inputs summary").click();
           assert.equal(await page.locator(".inputs tbody tr").count(),18);
           assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
