@@ -1,6 +1,6 @@
 #example {
   display: block;
-  width: min(100%, 1160px, 115svh);
+  width: min(100%, 1160px, min(115svh, calc(160svh - 152px)));
   margin: auto;
   padding: clamp(32px, 6svh, 78px) 0;
 }
@@ -15,17 +15,24 @@
 .transport button { border: none; padding: 12px 0; background: transparent; cursor: pointer; font-weight: 550 }
 .transport button:hover { text-decoration: underline; text-underline-offset: 4px }
 #play { min-width: 3.25em; text-align: left }
-.transport progress { height: 4px; flex: 1; width: 1em; accent-color: #161616; border: none }
+#seek { margin: 0; height: 44px; flex: 1; min-width: 32px; width: 1em; cursor: pointer;
+  appearance: none; background: linear-gradient(to right, #161616 var(--played,0%), #b6b6b0 0) center / 100% 2px no-repeat }
+#seek::-webkit-slider-thumb { appearance: none; background: #161616; border-radius: 50%; width: 12px; height: 12px }
+#seek::-moz-range-thumb { background: #161616; border: none; border-radius: 50%; width: 12px; height: 12px }
+#seek:disabled { cursor: default }
+@media (forced-colors: active) { #seek { appearance: auto } }
+#film .inspect { float: right; padding-block: 18px }
+#film summary { width: fit-content }
+@media (max-width: 374px) {
+  #film .inspect { float: none; display: block; padding-block: 12px }
+  #film summary { padding-block: 12px }
+}
 #notice:empty { display: none }
 #notice { display: block; padding-block: 12px }
 #example #story p { max-width: 38em; font-size: 17px }
 @media (max-width: 640px) and (orientation: portrait) {
-  #example { width: min(100%, 49svh) }
+  #example { width: min(100%, min(49svh, calc(67svh - 78px))) }
   #film video { aspect-ratio: 65/96 }
   .transport { gap: 12px }
   .slate span { font-size: 13px }
 }
-.transport progress { appearance: none; background: #cecdc7 }
-.transport progress::-webkit-progress-bar { background: #cecdc7 }
-.transport progress::-webkit-progress-value { background: #161616 }
-.transport progress::-moz-progress-bar { background: #161616 }

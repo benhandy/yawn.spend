@@ -1,15 +1,16 @@
-// A single local source is selected only when the film comes into view.
+// Never ask for a video while the visitor is exploring the glass.
 const video = document.querySelector('#film video');
 const play = document.querySelector('#play');
 const replay = document.querySelector('#replay');
 const notice = document.querySelector('#notice');
 const time = document.querySelector('#film time');
-const progress = document.querySelector('#film progress');
+const seek = document.querySelector('#seek');
 const narrow = matchMedia('(max-width: 640px) and (orientation: portrait)');
 const reduce = matchMedia('(prefers-reduced-motion: reduce)');
 let visible = false;
-let automatic = !reduce.matches;
+let intent = null; // null follows the OS. Explicit Play or Pause survives scrolling.
 let request = 0;
+let resumeAt = null;
 
 function source() {
   return narrow.matches ? '/mobile' : '/desktop';
@@ -22,7 +23,14 @@ function pause() {
 
 function selectCut() {
   const format = video.canPlayType('video/mp4; codecs="avc1.640028"') ? '.mp4' : '.webm';
+  seek.disabled = true;
   video.src = source() + format;
+}
+
+function failed() {
+  intent = false;
+  play.textContent = 'Play';
+  notice.textContent = 'Film unavailable. Try again or read the walkthrough.';
 }
 
 async function start() {
@@ -33,69 +41,80 @@ async function start() {
     await video.play();
   } catch {
     if (id !== request) return;
-    automatic = false;
-    play.textContent = 'Play';
-    notice.textContent = video.error ? 'Film unavailable. Try again or read the walkthrough.' : 'Select Play to start the film.';
+    failed();
+    if (!video.error) notice.textContent = 'Select Play to start the film.';
   }
 }
 
 function sync() {
-  if (!visible || document.hidden) pause();
-  else if (automatic) start();
+  if (!visible || document.hidden || !(intent ?? !reduce.matches)) pause();
+  else if (video.paused) start();
 }
 
-video.addEventListener('error', () => {
-  automatic = false;
-  play.textContent = 'Play';
-  notice.textContent = 'Film unavailable. Try again or read the walkthrough.';
-});
-
-function setPoster() {
-  video.poster = source() + '.webp';
-}
-
-let resumeAt = null;
+video.addEventListener('error', failed);
 video.addEventListener('loadedmetadata', () => {
   if (resumeAt !== null) video.currentTime = resumeAt;
   resumeAt = null;
+  seek.disabled = false;
 });
-
-setPoster();
+video.poster = source() + '.webp';
 narrow.addEventListener('change', () => {
-  setPoster();
+  video.poster = source() + '.webp';
   if (!video.src) return;
   resumeAt = resumeAt ?? video.currentTime;
   pause();
-  // Load metadata even when paused so rotation restores the evidence frame.
+  // Restore the same evidence even if the user rotated while paused.
   video.preload = 'metadata';
   selectCut();
   sync();
 });
 reduce.addEventListener('change', () => {
-  automatic = !reduce.matches;
-  if (!automatic) pause();
-  else sync();
+  if (reduce.matches && intent === true) intent = null;
+  sync();
 });
+
+function watch() {
+  intent = true;
+  if (!visible) video.scrollIntoView({block:'center'});
+  sync();
+}
+
 play.addEventListener('click', () => {
-  automatic = video.paused || Boolean(video.error);
-  if (automatic) start();
-  else pause();
+  if (video.paused || video.error) watch();
+  else {
+    intent = false;
+    pause();
+  }
 });
 replay.addEventListener('click', () => {
-  automatic = true;
   resumeAt = null;
   if (video.src && !video.error) video.currentTime = 0;
-  start();
+  watch();
 });
+
 video.addEventListener('play', () => { play.textContent = 'Pause'; });
 video.addEventListener('pause', () => { play.textContent = 'Play'; });
+function position(seconds) {
+  time.textContent = '0:' + String(Math.floor(seconds)).padStart(2, '0');
+  seek.style.setProperty('--played', (100 * Math.min(seconds / seek.max, 1)) + '%');
+  seek.setAttribute('aria-valuetext', Math.floor(seconds) + ' seconds of 58');
+}
+seek.addEventListener('input', () => {
+  video.currentTime = seek.valueAsNumber;
+  position(seek.valueAsNumber);
+});
 video.addEventListener('timeupdate', () => {
-  progress.value = video.currentTime;
-  time.textContent = '0:' + String(Math.floor(video.currentTime)).padStart(2, '0');
+  if (seek.matches(':active') || resumeAt !== null) return;
+  // End lands on the last complete second, before the seamless return.
+  seek.value = Math.floor(video.currentTime);
+  position(video.currentTime);
 });
 document.querySelector('.transport').hidden = false;
 document.addEventListener('visibilitychange', sync);
-new IntersectionObserver(([entry]) => {
-  visible = entry.intersectionRatio >= .55;
+
+// Both the picture and its bottom caption must fit. Allow rounding at the edges.
+new IntersectionObserver(entries => {
+  const entry = entries[entries.length-1];
+  visible = entry.intersectionRatio >= .995;
   sync();
-}, {threshold: [0, .55]}).observe(video);
+}, {threshold: .995}).observe(video);

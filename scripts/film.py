@@ -5,7 +5,6 @@ import subprocess
 import sys
 from functools import lru_cache
 from pathlib import Path
-from textwrap import wrap
 from xml.etree import ElementTree
 
 from fontTools.ttLib import TTFont
@@ -26,45 +25,24 @@ PAPER, INK = '#f7f6f2', '#161616'
 FPS = 25
 DURATION = 58
 
-# In seconds. Captions are part of the picture so they survive offline playback.
+# A single timeline for both cuts. The vertical bar is a deliberate phone line break.
 titles = [
-    (0, '01   /   Import', 'Start with one AI bill.'),
-    (3, '01   /   Import', 'Preview the daily charges.'),
-    (7, '02   /   Check', 'The rows match the printed total.'),
-    (11, '02   /   Check', 'Check the accounts before saving.'),
-    (15, '03   /   Review', 'Five days in January cost $522.'),
-    (19, '04   /   Compare', 'Compare another five days.'),
-    (22, '04   /   Compare', 'Same accounts and filters. Now $602.'),
-    (26, '04   /   Compare', 'The bill rose by $80. Where?'),
-    (30, '05   /   Providers', 'South alone rose by $100.'),
-    (34, '05   /   Providers', 'North and Harbor fell by $20 together.'),
-    (38, '06   /   Evidence', 'On the first Tuesday, South billed $100.'),
-    (42, '06   /   Evidence', 'Next Tuesday, $189.75. Up $89.75.'),
-    (46, '07   /   Follow up', 'What changed? Check usage and rates.'),
-    (50, '07   /   Follow up', 'Download a brief that cites the rows.'),
-    (54, '08   /   Next review', 'Come back next month.'),
-]
-
-# Camera centre and width in CSS pixels, mobile vertical centre, pointer targets.
-shots = [
-    (0, 'empty', 640, 328, 1280, 372, 'choose'),
-    (2.7, 'selected', 948, 444, 1010, 1264, 'file submit'),
-    (6.8, 'preview', 332, 302, 650, 351, ''),
-    (10.6, 'preview', 332, 535, 680, 523, 'scope'),
-    (12.7, 'confirmed', 332, 535, 680, 523, 'scope save'),
-    (14.8, 'saved', 948, 461, 650, 905, 'total'),
-    (18.6, 'returning', 948, 1165, 960, 2094, 'submit'),
-    (21.7, 'second', 332, 310, 680, 351, ''),
-    (23.9, 'secondConfirmed', 332, 650, 720, 628, 'scope save'),
-    (25.8, 'comparison', 640, 442, 1280, 454, ''),
-    (29.5, 'comparison', 948, 553, 636, 1415, 'south'),
-    (33.7, 'comparison', 948, 553, 636, 1415, 'north harbor'),
-    (37.7, 'evidence', 332, 1320, 698, 1890, 'firstTues'),
-    (41.7, 'evidence', 332, 1803, 698, 2365, 'secondTues'),
-    (45.7, 'comparison', 332, 642, 610, 456, 'brief'),
-    (49.8, 'brief', 0, 0, 0, 0, ''),
-    (54, 'close', 0, 0, 0, 0, ''),
-    (57.5, 'empty', 640, 328, 1280, 372, ''),
+    (0, '01   /   Import', 'Start with daily AI charges.'),
+    (3, '01   /   Import', 'Use a CSV or a values-only|XLSX file.'),
+    (7, '02   /   Check', 'The charges match the|printed total.'),
+    (10, '02   /   Check', 'Check the accounts|before saving.'),
+    (14, '03   /   Review', 'Five days in January|cost $522.'),
+    (17, '04   /   Compare', 'Add the next export with|the same filters.'),
+    (20, '04   /   Compare', 'Five days in February|cost $602.'),
+    (23, '04   /   Compare', 'The bill rose by $80.|Where did it change?'),
+    (27, '05   /   Providers', 'South alone rose by $100.'),
+    (31, '05   /   Providers', 'North fell by $15.|Harbor fell by $5.'),
+    (34, '05   /   Providers', 'Those two drops offset|$20 of the rise.'),
+    (37, '06   /   Evidence', 'Compare South’s charges|on two Tuesdays.'),
+    (41, '06   /   Evidence', 'Those rows explain $89.75|of South’s $100 rise.'),
+    (45, '07   /   Follow up', 'Check usage and rates.|The cause is unknown.'),
+    (49, '07   /   Follow up', 'The brief cites both exports.|South is Provider 1.'),
+    (54, '08   /   Return', 'Explore the figures below.'),
 ]
 font_data = io.BytesIO()
 inter = TTFont(ROOT / 'web/inter.woff2')
@@ -98,148 +76,275 @@ def screen(name):
     return Image.open(source / variant / (name + '.png')).convert('RGB')
 
 
+def text(image, xy, words, size, weight=520, anchor='lm', fill=INK):
+    draw = ImageDraw.Draw(image)
+    assert all(ord(c) in inter.getBestCmap() for c in words), words
+    face = font(size, weight)
+    x, y = xy
+    w = draw.textlength(words, font=face)
+    left = x - {'m': .5, 'l': 0, 'r': 1}[anchor[0]]*w
+    assert 0 <= left <= image.width-w, words
+    draw.text(xy, words, font=face, fill=fill, anchor=anchor)
+
+
+def page():
+    return Image.new('RGB', (W, VIEW), PAPER)
+
+
+def stroke(image, y, fraction, start, length):
+    if fraction > 0:
+        ImageDraw.Draw(image).line((start, y, start+length*ease(fraction), y), fill=INK, width=4)
+
+
+def reveal(image, at, delta, duration=.46):
+    """Lift a complete line off the paper. Never dissolve one amount into another."""
+    progress = ease(delta/duration)
+    if progress:
+        layer = at[0]
+        image.paste(layer, (at[1], at[2]+round(26*(1-progress))),
+                    Image.new('L', layer.size, round(progress*255)))
+
+
+def excerpt(name, top, bottom, right=False):
+    # Native-resolution CSS column from the actual owner workflow.
+    x = 21 if mobile else (686 if right else 70)
+    width = 348 if mobile else 525
+    return screen(name).crop((2*x, 2*round(top), 2*(x+width), 2*round(bottom)))
+
+
 @lru_cache
-def card(name):
-    canvas = Image.new('RGB', (W, VIEW), PAPER)
-    draw = ImageDraw.Draw(canvas)
-    if name == 'close':
-        for dot in ElementTree.parse(ROOT / 'web/mark.svg').getroot():
-            x, y, r = [float(dot.attrib[k])*5 for k in ('cx', 'cy', 'r')]
-            x += W/2 - 80
-            y += VIEW/2 - 141
-            draw.ellipse((x-r, y-r, x+r, y+r), '#000')
-        draw.text((W/2, VIEW/2+91), 'yawn.spend', fill=INK, font=font(78, 720), anchor='mm')
-    else:
-        y = 85
-        for line in brief.splitlines()[:10]:
-            face = font(34 if mobile else 43, 600 if 'USD +' in line else 460)
-            for text in wrap(line, 33 if mobile else 65) or ['']:
-                draw.text((48 if mobile else 155, y), text, fill=INK, font=face)
-                y += 51 if mobile else 68
-        assert y <= VIEW
-    return canvas
+def shot(name):
+    # Exclude adjacent headings and notes instead of zooming through them.
+    crop = {
+        'empty': ((169, 451), (192, 549)),
+        'selected': ((1028, 1497), (290, 676)),
+        'preview': ((169, 392), (161, 421)),
+        'unchecked': ((432, 661), (457, 649)),
+        'confirmed': ((432, 661), (457, 649)),
+        'saved': ((778, 1035), (326, 614)),
+        'returning': ((1846, 2338), (964, 1372)),
+        'second': ((169, 392), (161, 421)),
+        'comparison': ((451, 657), (517, 737)),
+    }
+    top, bottom = crop[name][0 if mobile else 1]
+    if name == 'unchecked':
+        name = 'preview'
+    right = name in ('selected', 'saved', 'returning')
+    image = excerpt(name, top, bottom, right)
+    omitted = 0
+    if mobile and name in ('selected', 'returning'):
+        # Stack two real excerpts. Leave worker/queue instructions to the app
+        # so the selected filename, preflight and action fit at native scale.
+        rects = scene[name]['rects']
+        first = excerpt(name, top, rects['file']['y'] + rects['file']['height'] + 11)
+        last = excerpt(name, rects['precheck']['y'] - 6, bottom)
+        joined = Image.new('RGB', (image.width, first.height + last.height + 36), PAPER)
+        joined.paste(first)
+        joined.paste(last, (0, first.height+36))
+        omitted = image.height-joined.height
+        image = joined
+    scale = min((W-(74 if mobile else 330))/image.width,
+                (VIEW-(72 if mobile else 116))/image.height)
+    width, height = round(image.width*scale), round(image.height*scale)
+    x, y = (W-width)//2, (VIEW-height)//2
+    image = image.resize((width,height), Image.Resampling.LANCZOS)
+    canvas = page()
+    canvas.paste(image, (x,y))
+
+    def target(key):
+        box = scene[name]['rects'][key]
+        dx = box['x']-(21 if mobile else 686 if right else 70)
+        dy = box['y']-top-omitted/2
+        return (x+2*scale*(dx+box['width']*.5), y+2*scale*(dy+box['height']*.55))
+
+    targets = {}
+    if name == 'confirmed':
+        # The unchecked and checked states differ only at the checkbox.
+        targets = {k:target(k) for k in ('scope','save')}
+    elif name in ('empty','selected','returning','comparison'):
+        key = {'empty':'choose', 'comparison':'brief'}.get(name, 'submit')
+        targets[key] = target(key)
+    return canvas, targets
 
 
-@lru_cache(4)
-def crop(name, x, y, width):
-    scale = scene[name]['scale']
-    factor = W/width
-    left = x-width/2
-    top = y-width*VIEW/W/2
-    image = screen(name).transform((W, VIEW), Image.Transform.AFFINE,
-                                   (width*scale/W, 0, left*scale, 0, width*scale/W, top*scale),
-                                   Image.Resampling.BICUBIC, fillcolor=PAPER)
-    if not mobile and width < 1100:
-        margin = int(W/2-302*W/width)
-        draw = ImageDraw.Draw(image)
-        if name == 'comparison' and x == 332:
-            draw.rectangle((0, 0, W, int((509-top)*W/width)), PAPER)
-        draw.rectangle((0, 0, margin, VIEW), PAPER)
-        draw.rectangle((W-margin, 0, W, VIEW), PAPER)
-    # Keep neighbouring sections out of the close-ups. In particular, the
-    # previous export's row 7 note should never appear over Tuesday's row 3.
-    if mobile and name == 'evidence' and y > 2200:
-        edge = scene[name]['rects']['secondSummary']['y']
-        ImageDraw.Draw(image).rectangle((0, 0, W, int((edge-top)*factor)-2), PAPER)
-    if not mobile and name == 'saved':
-        draw.rectangle((0, 0, W, int((320-top)*factor)), PAPER)
-        draw.rectangle((0, int((616-top)*factor), W, VIEW), PAPER)
-    if not mobile and name == 'comparison' and x == 332:
-        draw.rectangle((0, int((752-top)*factor), W, VIEW), PAPER)
-    # Feather the crop where an adjacent heading or paragraph leaves the shot.
-    if name != 'empty' or mobile:
-        for offset in (0, VIEW-60):
-            band = Image.new('RGB', (W, 60), PAPER)
-            mask = Image.new('L', (1, 60))
-            mask.putdata([round(255*ease(1-i/60)) for i in (range(60) if not offset else reversed(range(60)))])
-            image.paste(band, (0, offset), mask.resize((W, 60)))
+def pointer(image, point, elapsed):
+    # No hovering touch indicator. Desktop glides in from the nearest margin.
+    if elapsed < (-.15 if mobile else -1.1) or elapsed > .32:
+        return
+    x, y = point
+    k = ease((elapsed+1.08)/.92)
+    if mobile:
+        radius = 20+ease((elapsed+.15)/.47)*24
+        ImageDraw.Draw(image).ellipse((x-radius,y-radius,x+radius,y+radius),outline='#888882',width=4)
+        return
+    a, b = x+lerp(230, 6, k), y+lerp(-88, 2, k)
+    draw = ImageDraw.Draw(image)
+    if elapsed >= 0:
+        r = 12+25*ease(elapsed/.32)
+        draw.ellipse((x-r,y-r,x+r,y+r),outline='#888882',width=3)
+    shape = [(a+u*1.45,b+v*1.45) for u,v in
+             [(0,0),(0,28),(7,21),(13,33),(18,30),(12,19),(23,19),(0,0)]]
+    draw.polygon(shape,fill=INK)
+    draw.line(shape,fill='white',width=2)
+
+
+def workspace(name, t):
+    image, targets = shot(name)
+    if name == 'confirmed' and t < 11.5:
+        image = shot('unchecked')[0]
+    image = image.copy()
+    for key, target in targets.items():
+        click = {'choose':2.7,'submit':6.7 if name=='selected' else 19.7,
+                 'scope':11.5,'save':13.7,'brief':48.7}[key]
+        pointer(image,target,t-click)
     return image
 
 
-def view(i, t):
-    start, name, x, y, width, my, moves = shots[i]
-    if name in ('close', 'brief'):
-        return card(name)
-    previous = shots[i-1]
-    if previous[1] == name:
-        k = ease((t-start)/1.05)
-        x, y, width, my = [lerp(a, b, k) for a, b in zip(previous[2:6], shots[i][2:6])]
-    if mobile:
-        x, y, width = 195, my, {'selected': 450, 'returning': 482}.get(name, 390)
-    image = crop(name, x, y, width).copy()
-    if not moves:
+@lru_cache
+def line(words, size, weight=540):
+    layer = Image.new('RGB', (W, int(size*1.5)), PAPER)
+    text(layer,(W/2,layer.height/2),words,size,weight,'mm')
+    return layer
+
+
+def headline(canvas, words, y, size, dt):
+    layer = line(words,size)
+    reveal(canvas,(layer,0,y-layer.height//2),dt)
+
+
+@lru_cache
+def providers():
+    box = scene['comparison']['rects']['drivers']
+    raw = excerpt('comparison',box['y']-5,box['y']+box['height']+5,True)
+    width = 700 if mobile else 1060
+    return raw.resize((width,round(width*raw.height/raw.width)),Image.Resampling.LANCZOS)
+
+
+def breakdown(t):
+    image = page()
+    table = providers()
+    x, y = (W-table.width)//2, 78 if mobile else 58
+    image.paste(table,(x,y))
+    rects = scene['comparison']['rects']
+    for key, start in [('south',27.2),('north',31.1),('harbor',32.4)]:
+        box = rects[key]
+        bottom = box['y']+box['height']-rects['drivers']['y']+5
+        stroke(image,y+bottom*table.height/(rects['drivers']['height']+10)-2,
+               (t-start)/.64,x,table.width)
+    # Keep the changes aligned with their providers as the equation accumulates.
+    terms = [('$100',27.3),('− $15',31.1),('− $5',32.4),('= $80',34)]
+    size = 49 if mobile else 76
+    for j,(words,start) in enumerate(terms):
+        layer = Image.new('RGB',(table.width//4,130),PAPER)
+        text(layer,(layer.width/2,65),words,size,560,'mm')
+        reveal(image,(layer,x+j*layer.width,677 if mobile else 672),t-start)
+    return image
+
+
+@lru_cache
+def source_row(key):
+    r = scene['evidence']['rects'][key]
+    return excerpt('evidence',r['y']-1,r['y']+r['height']+1)
+
+
+def evidence(t):
+    image = page()
+    headline(image,'South   /   Tuesdays in USD',92,41 if mobile else 54,t-37)
+    for j, key in enumerate(('firstTues','secondTues')):
+        row = source_row(key)
+        y = (220 if mobile else 200)+j*202
+        x = (W-row.width)//2
+        start = 37.35+j*1.65
+        caption = Image.new('RGB',(row.width,62),PAPER)
+        text(caption,(0,29),('CSV','XLSX')[j]+'   /   Row 3',32 if mobile else 35,510,fill='#53534f')
+        reveal(image,(caption,x,y-62),t-start)
+        reveal(image,(row,x,y),t-start)
+        stroke(image,y+row.height,(t-start-.46)/.64,x,row.width)
+    headline(image,'$189.75 − $100 = $89.75',710 if mobile else 675,57 if mobile else 89,t-41)
+    return image
+
+
+def report(t):
+    image = page()
+    x = 47 if mobile else 215
+    text(image,(x,114),'Billing review · USD',52 if mobile else 73,590)
+    ImageDraw.Draw(image).line((x,184,W-x,184),fill=INK,width=2)
+    lines = brief.splitlines()
+    assert all(lines[i].strip().startswith(label) for i,label in
+               [(9,'Net change'),(12,'Provider 1 '),(13,'Export 1'),(14,'Export 2')])
+    for i,index in enumerate([9,12,13,14]):
+        layer = Image.new('RGB',(W-x*2,90),PAPER)
+        text(layer,(0,45),lines[index].strip().replace('→', 'to'),35 if mobile else 54,540 if i<2 else 430)
+        reveal(image,(layer,x,233+i*122),t-49-i*.32)
+    return image
+
+
+def view(i,t):
+    if t < 23:
+        return workspace(['empty','selected','preview','confirmed','saved','returning','second'][i],t)
+    if t < 27:
+        image = page()
+        headline(image,'26–30 Jan     /     2–6 Feb',180,41 if mobile else 53,t-23)
+        headline(image,'$522 to $602',422,100 if mobile else 162,t-23)
+        headline(image,'+$80',665,100 if mobile else 128,t-23.65)
         return image
-    draw = ImageDraw.Draw(image)
-    points = moves.split()
-    length = shots[i+1][0]-start
-    pos = None
-    for j, key in enumerate(points):
-        r = scene[name]['rects'][key]
-        factor = W/width
-        left = (r['x']-x)*factor+W/2
-        top = (r['y']-y)*factor+VIEW/2
-        w, h = r['width']*factor, r['height']*factor
-        if key in ('south', 'north', 'total', 'harbor', 'firstTues', 'secondTues'):
-            k = ease((t-start-1.05-j*.9)/.55)
-            if k:
-                draw.line((left, top+h-2, left+k*w, top+h-2), fill=INK, width=4)
-            continue
-        dest = (left+min(w*.72, 180), top+h*.57)
-        if j == 0:
-            pos = dest if name in ('confirmed', 'secondConfirmed', 'selected') else (W*.73, VIEW*.72)
-        end = start+length-.28 if j == len(points)-1 else start+.85
-        k = ease((t-end+min(1.15, length*.58))/(min(1.15, length*.58)))
-        pos = tuple(lerp(a, b, k) for a, b in zip(pos, dest))
-    if pos is None:
-        return image
-    a, b = pos
-    pulse = ease((t-end)/.28)
-    if pulse:
-        r = 9+31*pulse
-        draw.ellipse((a-r, b-r, a+r, b+r), outline='#888882', width=3)
-    cursor = [(a+u*1.45, b+v*1.45) for u,v in [(0,0),(0,28),(7,21),(13,33),(18,30),(12,19),(23,19),(0,0)]]
-    if mobile:
-        draw.ellipse((a-14, b-14, a+14, b+14), fill='#777773', outline='white', width=3)
-        return image
-    draw.polygon(cursor, fill=INK)
-    draw.line(cursor, fill='white', width=2)
+    if t < 37:
+        return breakdown(t)
+    if t < 45:
+        return evidence(t)
+    if t < 49:
+        return workspace('comparison',t)
+    if t < 54:
+        return report(t)
+    image = page()
+    for dot in ElementTree.parse(ROOT / 'web/mark.svg').getroot():
+        x, y, r = [float(dot.attrib[k])*4 for k in ('cx','cy','r')]
+        x += W/2-64
+        y += VIEW/2-168
+        ImageDraw.Draw(image).ellipse((x-r,y-r,x+r,y+r), '#000')
+    headline(image,'yawn.spend',VIEW//2+42,74,t-54)
+    headline(image,'Bring the next bill back.',VIEW//2+148,43 if mobile else 54,t-54.32)
     return image
 
 
 @lru_cache
 def caption(i):
     _, label, words = titles[i]
-    layer = Image.new('RGB', (W, H-VIEW), INK)
-    draw = ImageDraw.Draw(layer)
-    draw.text((45 if mobile else 65, 44 if mobile else 80), label, anchor='lm',
-              font=font(27), fill='#cccac3')
-    face = font(39 if mobile else 47, 510)
-    lines = wrap(words, 32) if mobile else [words]
-    for j, line in enumerate(lines):
-        x = 45 if mobile else 410
-        assert draw.textlength(line, font=face) < W-x-38, line
-        draw.text((x, 111+52*j if mobile else 80), line, anchor='lm', font=face, fill=PAPER)
+    layer = Image.new('RGB',(W,H-VIEW),INK)
+    if not mobile:
+        assert ImageDraw.Draw(layer).textlength(label,font=font(32,480)) < 260, label
+    text(layer,(42 if mobile else 66,46 if mobile else 80),label,30 if mobile else 32,480,fill='#cccac3')
+    lines = words.split('|') if mobile else [words.replace('|',' ')]
+    for j, words in enumerate(lines):
+        text(layer,(42 if mobile else 366,121+54*j if mobile else 80),words,42 if mobile else 49,fill=PAPER)
     return layer
 
 
 def frame(t):
-    i = at(shots, t)
-    image = view(i, t)
-    dt = t-shots[i][0]
-    if i and dt < .35 and shots[i][1] != shots[i-1][1]:
-        image = Image.blend(view(i-1, shots[i][0]-.001), image, ease(dt/.35))
-    canvas = Image.new('RGB', (W,H), INK)
+    i = at(titles,t)
+    # Match the paper and caption rail across cuts. No superimposed ledgers.
+    image = view(i,t)
+    if i in (1, 2, 3, 4, 5, 6, 8, 13):
+        offset = round(22*(1-ease((t-titles[i][0])/.4)))
+        if offset:
+            moving = page()
+            moving.paste(image, (0, offset))
+            image = moving
+    if t >= 57.4:
+        image = page() if t < 57.64 else workspace('empty',0)
+        if t < 57.64:
+            image = Image.blend(view(i,57.39),image,ease((t-57.4)/.24))
+        else:
+            image = Image.blend(page(),image,ease((t-57.64)/.32))
+            i = 0
+    canvas = Image.new('RGB',(W,H),INK)
     canvas.paste(image)
-    index = at(titles, t)
-    layer = caption(index)
-    if t >= 57.5:
-        layer = Image.blend(layer, caption(0), ease((t-57.5)/.35))
-    canvas.paste(layer, (0, VIEW))
+    canvas.paste(caption(i),(0,VIEW))
     return canvas
 
 
-for i, shot in enumerate(shots[:-1]):
-    frame(shot[0]+1.4).save(out/f'{variant}-{i:02}.png')
+for i, title in enumerate(titles):
+    frame(title[0]+1.8).save(out/f'{variant}-{i:02}.png')
 frame(0).resize((W//2,H//2)).save(out/f'{variant}.webp', quality=85)
 if '--proof' not in sys.argv:
     cmd = [get_ffmpeg_exe(), '-loglevel', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgb24',

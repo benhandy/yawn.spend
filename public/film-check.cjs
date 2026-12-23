@@ -126,6 +126,14 @@ const out = process.env.FILM_SHOTS;
         assert.equal(await p.locator('#art').getAttribute('data-mode'),null);
       }
       if (![390,1440].includes(width)) continue;
+      // A partial encounter must not spend the opening seconds with captions below the fold.
+      await p.locator('video').evaluate(v=>{
+        const r = v.getBoundingClientRect();
+        scrollBy(0, r.top-innerHeight+r.height*.62);
+      });
+      await p.waitForTimeout(200);
+      assert.equal(await p.locator('video').getAttribute('src'),null);
+      await p.evaluate(()=>scrollTo(0,0));
       await p.locator('a[href="#example"]').click();
       await playing();
       const v = p.locator('video');
@@ -142,7 +150,18 @@ const out = process.env.FILM_SHOTS;
       await show();
       await p.waitForTimeout(180);
       assert(await v.evaluate(el=>el.paused));
+      assert.equal(await p.locator('#film .inspect').getAttribute('href'),'/review.html');
+      const seek = p.getByRole('slider', {name:'Seek in review'});
+      await seek.press('End');
+      await until(()=>document.querySelector('video').currentTime===57);
+      assert(await v.evaluate(el=>el.paused));
+      await seek.press('Home');
+      await until(()=>document.querySelector('video').currentTime<.15);
+      await seek.press('ArrowRight');
+      await until(()=>document.querySelector('video').currentTime>0);
+      assert(await v.evaluate(el=>el.paused));
       await v.evaluate(el=>{el.currentTime=42;});
+      await until(()=>document.querySelector('#seek').valueAsNumber===42);
       await p.locator('#replay').click();
       await playing();
       assert(await v.evaluate(el=>el.currentTime<3));
