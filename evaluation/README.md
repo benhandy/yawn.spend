@@ -46,3 +46,5 @@ The first buyer is a small business with recurring, comparable provider exports 
 | Choose own memberships and recover own account | Yes | Yes | Own account only |
 
 Keep public discovery anonymous. The private application starts empty and retains only accepted fields and provenance until correction or reviewed deletion. Keep identity, access and a minimal event trail separately. Any cross-business read, stale resurrection, untraceable conclusion or silent failed control blocks the release. The project owner decides whether to progress beyond local synthetic testing.
+
+The [independent blind evaluation](../docs/blind-evaluation.md) adds 62 cases, including 14 paired comparisons and a separate first-open holdout.
