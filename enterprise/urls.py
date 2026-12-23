@@ -7,6 +7,8 @@ from . import programme, followup, duration, governance, access_review, crossche
 urlpatterns = identity + governance.urlpatterns + shared + [
     path("", reviews.workspace),
     path("practice/", reviews.practice),
+    path("practice/original/", reviews.practice, {"original": True}),
+    path("sample/<str:name>", reviews.sample),
     path("pilot/", programme.programme),
     path("pilot/refresh/", programme.refresh),
     path("access/", access_review.review),

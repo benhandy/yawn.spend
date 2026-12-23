@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% load ledger %}
+{% block title %}Preview{% endblock %}
+{% block content %}
+  <div class="spread preview" id="import-result">
+    <div>
+      <p class="label">{{ business }} · Preview</p>
+      <h1>{{ candidate.currency }} {{ candidate.total|amount }} in charges</h1>
+      <p class="lead">{{ candidate.start }}{% if candidate.start != candidate.end %} to {{ candidate.end }}{% endif %}</p>
+      {% include "status.html" with p=candidate %}
+      {% if candidate.resolution %}<p class="notice">The export matches your source decision. All other charges are unchanged. Check the row references in Source evidence before saving.</p>{% endif %}
+
+      {% if duplicate %}
+        <p role="status">This export is already saved. No new revision was created.</p>
+        <div class="actions"><a class="primary" href="/">Return to workspace <span aria-hidden="true">→</span></a></div>
+      {% else %}
+        {% if replacing %}
+          <p>Saving replaces revision {{ replacing.version }} ({{ replacing.data.currency }} {{ replacing.data.total }}) for these dates and removes its evidence. Any follow-up saved on that bill is removed. Other checks referencing it need review. You cannot undo this change.</p>
+        {% endif %}
+        <h2>Before you save</h2>
+        <p class="note">Check the payer and linked accounts. Count each charge once across parent and child bills.{% if others %} Matching totals do not prove equal coverage. If it changed, cancel and export again with the original filters.{% endif %}</p>
+        <form action="/save/" method="post">
+          {% csrf_token %}
+          <input type="hidden" name="token" value="{{ token }}">
+          <label class="check">
+            <input type="checkbox" name="scope" value="yes" required>
+            <span>This file contains only charges for {{ business }} in major currency units, such as dollars or euros.{% if others %} All saved periods and this export cover the same accounts, filters, billing terms and provider aliases.{% endif %}</span>
+          </label>
+          <div class="actions">
+            <button class="primary">{% if replacing %}Replace{% else %}Save{% endif %} period <span aria-hidden="true">→</span></button>
+            <button type="submit" formaction="/imports/{{ job.pk }}/cancel/" formnovalidate>Cancel import</button>
+          </div>
+        </form>
+        <p class="note retention">Confirm within 15 minutes of upload. We keep dates, provider aliases, amounts, currency and row references locally until replaced or deleted. We discard the file.</p>
+      {% endif %}
+    </div>
+    <div class="sheet">
+      {% include "drivers.html" %}
+      {% include "evidence.html" %}
+    </div>
+  </div>
+{% endblock %}

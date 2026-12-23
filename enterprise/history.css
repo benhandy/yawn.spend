@@ -29,9 +29,6 @@ a[href="#followups"] {display:inline-flex;min-height:44px;align-items:center}
 .source-return {padding:16px 0;margin:20px 0;border-block:1px solid var(--line)}
 .source-return p {margin:6px 0}
 .source-return a {display:flex;align-items:center;min-height:44px;font-variant-numeric:tabular-nums}
-.first-steps {list-style:none;counter-reset:step;padding:0;margin:22px 0}
-.first-steps li {position:relative;counter-increment:step;border-top:1px solid var(--line);padding:14px 0 14px 40px;line-height:1.45}
-.first-steps li::before {content:counter(step,decimal-leading-zero);position:absolute;left:0;font-size:14px;font-variant-numeric:tabular-nums;padding-top:2px}
 #fresh input {min-width:0;max-width:100%}
 .fallback,.solution {margin:18px 0}
 .fallback summary,.solution summary,.welcome summary {min-height:44px;padding-block:10px}
@@ -43,3 +40,97 @@ a[href="#followups"] {display:inline-flex;min-height:44px;align-items:center}
 #pair-check[hidden] {display:none}
 #pair-check input,#pair-check select {min-width:0;max-width:100%}
 #pair-check button:disabled {opacity:.65;cursor:default}
+
+/* Enterprise shell. The billing pilot retains its original stylesheet. */
+:root { --measure:1180px; --gutter:clamp(24px,5vw,76px) }
+body { max-width:var(--measure); min-height:100svh; display:flex; flex-direction:column }
+header { min-height:82px; border-bottom:1px solid var(--line) }
+.session,.tools { display:flex; flex-wrap:wrap; gap:0 20px; align-items:center; font-size:14px }
+.session a,.session button { text-decoration:none; font-size:inherit; font-weight:480; color:var(--muted); padding-block:12px }
+.session :is(a,button):hover, nav [aria-current] { text-decoration:underline; text-underline-offset:6px }
+nav [aria-current] { text-decoration-thickness:2px }
+main { width:100%; margin:clamp(40px,7svh,84px) auto; flex:1 }
+.spread { grid-template-columns: minmax(0,1fr) minmax(0,1fr); column-gap:var(--gutter) }
+.welcome { margin-top:clamp(12px,5svh,72px); min-height:0 }
+.welcome h1 { max-width:11ch; font-size:clamp(54px,5.8vw,80px) }
+h1 { font-size:clamp(38px,4.2vw,60px); line-height:1.055; letter-spacing:-.06em }
+.lead { max-width:36ch }
+.actions .primary { gap:20px }
+.actions .note,.tools { font-weight:450; color:var(--muted) }
+.tools { margin-top:12px }
+.tools a { display:inline-flex; align-items:center; min-height:44px }
+.sheet { padding-top:22px; border-top:2px solid var(--ink) }
+#upload h2 label { font:inherit; margin:0; letter-spacing:inherit }
+#upload #limits { margin-block:10px 18px }
+#upload input[type=file] { padding:14px; min-width:0; max-width:100% }
+#upload .actions { margin-top:18px; gap:0 18px }
+.guidance { margin-top:30px }
+.guidance details { margin:0 }
+.guidance details[open] { padding-bottom:18px }
+.guidance summary { padding-block:13px }
+.guidance .actions { margin-top:8px }
+.preview h2:not(#evidence h2) { margin-top:30px; font-size:20px }
+.preview .check { margin-top:16px }
+.preview .retention { margin-top:18px }
+.review h1 { margin-block:20px; font-size:clamp(36px,3.75vw,54px) }
+.review .figure { display:inline-block; max-width:100% }
+.review .contribution { display:inline-block; margin-top:18px; font-size:.58em; line-height:1.15; letter-spacing:-.044em }
+.review .lead { font-size:18px; max-width:45ch }
+.review .actions + .note { margin-top:14px }
+.totals { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,188px),1fr)); gap:16px; margin-bottom:30px }
+.sum { margin-top:2px; font-size:clamp(32px,3.25vw,48px); letter-spacing:-.06em; font-weight:520; color:var(--ink); line-height:1.15 }
+.totals .dates,.totals .note { font-size:14px; margin-top:6px }
+.totals .note { margin-top:2px }
+.drivers td:last-child { font-weight:550 }
+.drivers tfoot { border-top:1.5px solid var(--ink) }
+.drivers tfoot :is(th,td) { font-weight:650 }
+.records { margin-top:clamp(32px,4vw,60px) }
+#matched { scroll-margin-top:20px }
+#matched caption { font-size:16px; font-weight:480; letter-spacing:inherit; margin-top:8px }
+.sheet #matched { margin-top:28px }
+#matched + #evidence { margin-top:32px; scroll-margin-top:20rem }
+main > .notice[role=status] { font-size:14px; text-wrap:pretty }
+#evidence .source th:first-child { padding-right:8px }
+#evidence details[open] { margin-bottom:12px }
+#history a { text-decoration:none }
+#history a:hover { text-decoration:underline }
+#compare .pair { margin-top:14px }
+#compare .actions { margin-top:8px }
+#compare button { text-decoration:underline; text-underline-offset:.25em }
+@media(max-width:900px) {
+  nav { gap:18px }
+  .session { gap:14px }
+}
+@media(max-width:850px) {
+  .spread { grid-template-columns:minmax(0,1fr) }
+  .welcome { margin-top:0 }
+  header { padding-top:6px; min-height:68px; gap:0 }
+  header nav { order:3; width:100%; justify-content:space-between; gap:0 8px }
+  main { margin-block:34px }
+  .welcome h1 { font-size:clamp(46px,12vw,66px); max-width:14ch }
+  h1,.review h1 { font-size:clamp(32px,9.6vw,50px) }
+  .review .lead { font-size:17px }
+  .review .contribution { margin-top:14px; font-size:.62em }
+  .totals { grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px }
+  .totals > :only-child { grid-column:1 / -1 }
+  .totals .dates { max-width:14ch }
+  .tools { gap:0 14px }
+  .records { margin-top:24px }
+}
+@media(max-width:490px) {
+  .session { font-size:13px; gap:12px }
+  .welcome .actions { gap:0 16px; font-size:14px }
+  .sum { font-size:clamp(26px,8vw,33px) }
+  .drivers :is(th,td) { padding-left:3px; letter-spacing:-.035em }
+  .drivers th:first-child { padding-left:0 }
+  .drivers .number { font-size:11px }
+  #matched table { font-size:14px }
+}
+@media(max-width:365px) {
+  body { width:91% }
+  .session { gap:8px; font-size:12px }
+  .brand { font-size:18px; gap:4px }
+  .brand img { width:21px }
+  .drivers :is(th,td) { padding-left:2px; font-size:12px }
+  .welcome .actions { gap:0 9px; font-size:13px }
+}

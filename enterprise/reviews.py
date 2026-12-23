@@ -21,13 +21,24 @@ from . import followup, governance, jobs, ops, periods, preflight, retention
 
 @login_required
 @require_GET
-def practice(request):
+def practice(request, original=False):
     member = _owner(request)
-    folder = settings.ROOT / "examples" / "pilot"
-    bills = [finance.parse((folder / f"aster.{ext}").read_bytes(), ext) for ext in ("csv", "xlsx")]
+    folder = settings.ROOT / "examples" / ("pilot" if original else "enterprise-v1")
+    files = ("aster.csv", "aster.xlsx") if original else ("previous.csv", "current.xlsx")
+    bills = [finance.parse((folder / name).read_bytes(), name.split(".")[-1]) for name in files]
     context = _context(member, [])
-    context.update(periods=bills, result=finance.review(*bills))
+    context.update(periods=bills, original=original, result=finance.review(*bills, include_match=True))
     return render(request, "practice.html", context)
+
+
+@login_required
+@require_GET
+def sample(request, name):
+    _owner(request)
+    if name not in {"previous.csv", "current.xlsx", "next.csv"}:
+        raise Http404
+    path = settings.ROOT / "examples" / "enterprise-v1" / name
+    return FileResponse(path.open("rb"), as_attachment=True, filename=name)
 
 
 def show(request, member, pk=None, *, error="", status=200):
@@ -47,7 +58,7 @@ def show(request, member, pk=None, *, error="", status=200):
         review_due=owner and member.workspace.review_due and member.workspace.review_due <= timezone.now().date(),
         investigations=followup.records(history),
         paused=paused, recurring=True, third=member.workspace.name != "Birch Works",
-        periods=data, result=finance.review(*data) if data else None,
+        periods=data, result=finance.review(*data, include_match=True) if data else None,
         earlier=selected[0] if len(selected) == 2 else None,
         later=selected[-1] if selected else None,
         error=error, brief_url=(f"/period/{pk}/brief/" if pk else

@@ -12,6 +12,19 @@ class FirstReview(Rehearsal):
         client = self.signed_in(member)
         self.assertContains(client.get("/"), "Explore a worked example")
         page = client.get("/practice/")
+        for value in ("248,000", "312,000", "+64,000", "+78,000", "-9,000", "-5,000"):
+            self.assertContains(page, value)
+        self.assertNotContains(page, "/save/")
+        pair = page.context["result"]["match"]
+        self.assertEqual(pair["change"], "+18000.00")
+        self.assertEqual([(r["number"], r["date"], r["provider"], r["amount"]) for r in pair["rows"]],
+                         [(50, "2026-02-17", "South", "5200.00"), (50, "2026-03-17", "South", "23200.00")])
+        for name in ("previous.csv", "current.xlsx", "next.csv"):
+            download = client.get("/sample/" + name)
+            self.assertEqual(b"".join(download.streaming_content),
+                             (settings.ROOT / "examples/enterprise-v1" / name).read_bytes())
+        self.assertEqual(client.get("/sample/README.md").status_code, 404)
+        page = client.get("/practice/original/")
         for value in ("522.00", "602.00", "189.75", "89.75", "+80.00"):
             self.assertContains(page, value)
         self.assertNotContains(page, "/save/")

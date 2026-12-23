@@ -1,0 +1,50 @@
+{% if paused %}
+<section id="upload">
+  <h2>Imports paused</h2>
+  <p>Saved reviews remain available. Check with the local operator before trying again.</p>
+</section>
+{% else %}
+<form id="upload" action="/preview/" method="post" enctype="multipart/form-data">
+  {% csrf_token %}
+  <input type="hidden" name="token" value="{{ token }}">
+  <h2><label for="file">{% if history %}Add or correct a period{% else %}Billing export{% endif %}</label></h2>
+  {% if source_checks %}
+    <aside class="source-return" aria-label="Matching charges">
+      <strong>Heard back from billing?</strong>
+      <p>Open the original check to keep your decision with the replacement.</p>
+      {% for item in source_checks %}
+        <a href="/imports/{{ item.pk }}/">Resume {{ item.extension|upper }} check · {{ item.created|date:"H:i:s" }} UTC →</a>
+      {% endfor %}
+    </aside>
+  {% endif %}
+  {% if history %}
+    <p>Use <strong>{{ history.0.data.currency }} · {{ comparison_days }} complete day{{ comparison_days|pluralize }}</strong>, the same accounts and no overlap. To correct a bill, match its dates exactly.</p>
+  {% endif %}
+  <p id="limits" class="note">Fictional data only · CSV or values-only XLSX · Up to 1 MB and 500 charges</p>
+  <input id="file" type="file" name="file" required accept=".csv,.xlsx" aria-describedby="limits">
+  {% if preflight_nonce %}<div id="precheck" data-rules="{{ preflight_rules }}" data-days="{{ comparison_days|default:'' }}" data-unit="{{ history.0.data.currency }}" role="status" aria-live="polite" aria-atomic="true"></div>{% endif %}
+  <div class="actions"><button class="primary">Preview export <span aria-hidden="true">→</span></button><span class="note">15 minutes to confirm</span></div>
+</form>
+{% if preflight_nonce %}{% include "preflight.html" %}{% endif %}
+<div class="guidance">
+  <details>
+    <summary>How to prepare a file</summary>
+    <p class="note">Use UTF-8 CSV or one Excel sheet named Charges. Include every completed day in one currency. Use short, nonpersonal provider names and major units such as dollars.</p>
+    <code class="example">date,provider,amount,currency<br>2026-02-02,North,48.25,USD<br>,Total,48.25,USD</code>
+    <p class="note">Only enter zero for confirmed zero spend. Exclude formulas, payments, credits, taxes and subtotals. Keep the final Total row if the export supplies one. To compare, keep the same accounts, filters, aliases and number of days.</p>
+  </details>
+  <details>
+    <summary>What gets stored? Who can see it?</summary>
+    <p class="note">Preview uses an encrypted temporary copy on this machine. Saved charges and row references stay until replaced or deleted. Reviewers can see saved bills and download briefs when permitted.</p>
+  </details>
+  <details>
+    <summary>Download fictional exports</summary>
+    <p class="note">Aster Studio · Three consecutive four-week bills. Preview and save one at a time in an empty workspace.</p>
+    <div class="actions">
+      <a href="/sample/previous.csv" download>First CSV ↓</a>
+      <a href="/sample/current.xlsx" download>Second XLSX ↓</a>
+      <a href="/sample/next.csv" download>Third CSV ↓</a>
+    </div>
+  </details>
+</div>
+{% endif %}

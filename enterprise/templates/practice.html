@@ -1,23 +1,26 @@
 {% extends "base.html" %}
 {% block title %}Follow a charge · Fictional example{% endblock %}
 {% block content %}
-<div class="spread">
+<div class="spread review">
   <div>
-    <p class="label">Aster Studio · Fictional example</p>
-    <h1>Where did the increase come from?</h1>
-    <p class="lead">{{ result.finding }}</p>
-    <p>Start with the largest increase. Then check which providers offset it. Can you find South’s two charges in each bill?</p>
+    <p class="label">Aster Studio · Fictional example{% if original %} · Original pilot{% endif %}</p>
+    {% include "finding.html" %}
     <details class="solution">
       <summary>Show the calculation</summary>
-      <p>South appears on rows 3 and 6 of each export. Its charges rose from USD {{ result.drivers.0.before }} to USD {{ result.drivers.0.after }}.</p>
-      <p>North and Harbor offset part of that rise (USD {{ result.drivers.1.change }} and USD {{ result.drivers.2.change }}). The net change was USD {{ result.change }}.</p>
-      <p>Compare the two Tuesdays on row 3. {{ result.next_step }} This identifies where to look. The bill alone cannot tell you why.</p>
+      {% if original %}
+        <p>South appears on rows 3 and 6 of each export. Its charges rose from USD {{ result.drivers.0.before }} to USD {{ result.drivers.0.after }}.</p>
+        <p>North and Harbor offset part of that rise (USD {{ result.drivers.1.change }} and USD {{ result.drivers.2.change }}). The net change was USD {{ result.change }}.</p>
+      {% else %}
+        <p>South rose by USD 78,000. North and Harbor fell by USD 9,000 and USD 5,000, leaving a net increase of USD 64,000.</p>
+        <p>Compare South on row 50 in both exports. The two Tuesdays account for USD 18,000 of the increase. The cause remains open.</p>
+      {% endif %}
     </details>
     <div class="actions"><a href="#evidence">Trace both bills ↓</a><a href="/#upload" class="primary">Back to my workspace →</a></div>
     <p class="note">This example stays out of your workspace history.</p>
   </div>
   <div class="sheet">
     {% include "drivers.html" %}
+    {% include "matched.html" %}
     {% include "evidence.html" %}
   </div>
 </div>

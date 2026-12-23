@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% load ledger %}
+{% block title %}Spending · {{ business }}{% endblock %}
+{% block content %}
+  <div class="spread {% if result %}review{% else %}welcome{% endif %}">
+    <div>
+      <p class="label">{{ business }} · {% if owner %}Owner{% else %}Read-only reviewer{% endif %}</p>
+      {% if review_due %}<p class="notice"><a href="/governance/">Retention review due →</a></p>{% endif %}
+      {% if result %}
+        {% include "finding.html" %}
+        <div class="actions">
+          {% if export_blocked %}
+            <span class="note">View only · Brief downloads are off.</span>
+          {% elif owner and history|length == 1 %}
+            <a class="primary" href="#upload">Compare periods <span aria-hidden="true">↓</span></a>
+            <a href="{{ brief_url }}">Download brief</a>
+          {% else %}
+            <a class="primary" href="{{ brief_url }}">Download brief <span aria-hidden="true">↓</span></a>
+          {% endif %}
+          <a href="#evidence">Trace the figures</a>
+        </div>
+        {% if earlier %}
+          <div class="tools">
+            <a href="/check/{{ earlier.pk }}/{{ later.pk }}/">Cross-check the brief</a>
+            {% if owner or later.followup %}<a href="/investigate/{{ earlier.pk }}/{{ later.pk }}/">{% if later.followup %}View follow-up{% else %}Plan follow-up{% endif %}</a>{% endif %}
+            {% if investigations %}<a href="#followups">Follow-ups · {{ investigations|length }}</a>{% endif %}
+          </div>
+        {% endif %}
+      {% elif owner %}
+        <h1>Start with one bill.</h1>
+        {% include "first.html" %}
+      {% else %}
+        <h1>No saved periods yet.</h1>
+        <p class="lead">Ask your workspace owner to save the first export. Then return here to review charges{% if not export_blocked %} and download a brief{% endif %}.</p>
+      {% endif %}
+    </div>
+    {% if result %}
+      <div class="sheet ledger">
+        <div class="totals">
+          {% for p in periods %}
+            <div>
+              <p class="label">{% if earlier %}{% if forloop.first %}Earlier{% else %}Later{% endif %}{% else %}Recorded spend{% endif %} · {{ p.currency }}</p>
+              <p class="sum">{{ p.total|amount }}</p>
+              <p class="dates">{{ p.start }}{% if p.start != p.end %} to {{ p.end }}{% endif %}</p>
+              <p class="note">{{ p.format }} · Rev {% if forloop.first and earlier %}{{ earlier.version }}{% else %}{{ later.version }}{% endif %}{% if not p.checked %} · No printed total{% endif %}</p>
+            </div>
+          {% endfor %}
+        </div>
+        {% include "drivers.html" %}
+        {% if not export_blocked %}<p class="note">The brief uses provider numbers to keep aliases private.</p>{% endif %}
+        {% if not earlier %}
+          <p class="note">One period cannot show what changed.{% if history|length == 1 %} Keep the same accounts, aliases, currency and number of complete days. Keep unequal months separate.{% else %} <a href="/">Compare the latest two</a>{% endif %}</p>
+        {% endif %}
+        <div class="tools">
+          {% if owner and history|length > 1 %}<a href="#upload">Add or correct a bill ↓</a>{% endif %}
+          <a href="#history">Saved periods · {{ history|length }}</a>
+          {% if history|length > 2 %}<a href="#compare">Compare other periods</a>{% endif %}
+        </div>
+      </div>
+    {% elif owner %}
+      <div class="sheet">{% include "upload.html" %}{% include "recent.html" %}</div>
+    {% endif %}
+  </div>
+  {% if result %}
+    <div class="spread records">
+      <div>
+        {% include "matched.html" %}
+        {% include "evidence.html" %}
+        {% if investigations %}{% include "investigations.html" %}{% endif %}
+        <section id="history">
+          <h2>Saved periods</h2>
+          {% for item in history %}
+            <a href="/period/{{ item.pk }}/">
+              <span>{{ item.data.start }}{% if item.data.start != item.data.end %} to {{ item.data.end }}{% endif %} · Rev {{ item.version }}</span>
+              <span>{{ item.data.currency }} {{ item.data.total|amount }} <span aria-hidden="true">→</span></span>
+            </a>
+          {% endfor %}
+        </section>
+        {% if history|length > 2 or not earlier and history|length == 2 %}{% include "compare.html" %}{% endif %}
+      </div>
+      {% if owner %}
+        <div>
+          {% include "upload.html" %}
+          {% include "recent.html" %}
+        </div>
+      {% endif %}
+    </div>
+  {% endif %}
+{% endblock %}

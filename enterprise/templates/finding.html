@@ -1,0 +1,15 @@
+{% load ledger %}
+{% with lead=result.drivers.0 %}
+  {% if result.change and result.change != "0.00" and lead.change != result.drivers.1.change %}
+    <h1>Spend {% if result.change.0 == "-" %}fell{% else %}rose{% endif %} by <span class="figure">{{ periods.0.currency }} {{ result.change|slice:"1:"|amount }}.</span> <span class="contribution">{{ lead.provider }} contributed {{ periods.0.currency }} {{ lead.change|amount }}.</span></h1>
+  {% elif not result.change and lead.after != "0.00" and lead.after != result.drivers.1.after %}
+    <h1>{{ lead.provider }} accounts for <span class="figure">{{ periods.0.currency }} {{ lead.after|amount }}</span> of recorded spend.</h1>
+  {% else %}
+    <h1>{{ result.finding }}</h1>
+  {% endif %}
+  {% if result.match %}
+    <p class="lead">Check {{ result.match.provider }} usage and rates on {{ result.match.later|billing_date|date:"j M Y" }} against {{ result.match.earlier|billing_date|date:"j M Y" }}. The difference was {{ periods.0.currency }} {{ result.match.change|amount }}. The bills alone can’t tell us why.</p>
+  {% else %}
+    <p class="lead">{{ result.next_step }}</p>
+  {% endif %}
+{% endwith %}
