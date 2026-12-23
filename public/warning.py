@@ -31,7 +31,7 @@ def render():
 {first['remaining']} left for 23 days.</p><p class="note">Move to 15 April to see what changes.</p></div>
 </div>
 <div data-snapshot="1">
-<div><h2>{surge['excess']} projected over</h2>
+<div><h2>Projected overage · {surge['excess']}</h2>
 <p>At $8,000 a day, spending crosses the budget on
 <strong>26 April</strong> and reaches {surge['projected']} by month end.</p>
 <p class="note">Daily charges rose from $4,500 on 1–7 April to $8,000 on 8–14 April.

@@ -30,3 +30,8 @@
   #warning button { padding-inline: 8px; font-size: 14px }
   #watch-dates button { flex: 1; padding-inline: 2px }
 }
+#warning button:focus-visible { outline-color: #161616 }
+@media (forced-colors: active) {
+  #warning button[aria-pressed=true] { text-decoration: underline }
+  #warning button:focus-visible { outline-color: Highlight }
+}
