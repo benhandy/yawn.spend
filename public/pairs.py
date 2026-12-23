@@ -118,3 +118,22 @@ Both exports have 84 charges matching the printed total on row 86.</p>
 def render():
     first, second, third = (_load(*spec) for spec in BILLS)
     return _section("23", second, third) + _section("13", first, third)
+
+
+def hold():
+    """Advance only if the same importer holds a bad copy and accepts the original."""
+    _load(*BILLS[-1])
+    raw = (ROOT / BILLS[-1][0]).read_bytes()
+    changed = raw.replace(b",Total,291000.00,USD", b",Total,291000.01,USD")
+    try:
+        finance.parse(changed, "csv")
+    except finance.Hold as exc:
+        if not str(exc).startswith("Total row 86 disagrees with the charges."):
+            raise
+    else:
+        raise ValueError("The one-cent difference must block this import.")
+    return """<details class="hold"><summary>What if the bill is off by one cent?</summary>
+<p><strong>Import held.</strong> In a test copy of the third bill, row 86 says $291,000.01.
+The 84 charges add up to $291,000.00. The importer stops here.</p>
+<p>Check for missing or repeated charges and confirm the total with the provider.
+The original export passes at $291,000.00. The held copy never enters the comparison.</p></details>"""
