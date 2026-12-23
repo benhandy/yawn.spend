@@ -48,9 +48,9 @@ Use the [workspace guide](business.md), [design notes](workspace-design.md) and 
 
 ### Editorial checks
 
-- At 0–14s the opening ledger gives the outcome immediately. Inspect the CSV preflight, control total, account check and March preview. Repeated confirmation and processing time are condensed.
-- At 14–24s verify two four-week periods, USD 248,000 → 312,000 and +78,000 − 9,000 − 5,000 = +64,000. Hold the full equation with the source table.
-- At 24–35s check the two charges on row 50, 17 February and 17 March. USD 5,200 → 23,200 explains part of the change. The cause remains open. Close the review with the anonymised brief excerpt.
+- At 0–11s confirm the two four-week windows and USD 248,000 → 312,000. The provider changes reconcile to +78,000 − 9,000 − 5,000 = +64,000.
+- At 11–20s follow South to row 50 on the two 17ths. The USD 18,000 difference is partial evidence. Verify that the caption leaves cause open.
+- At 20–35s reproduce the result with the February CSV and March values-only XLSX. The amount and period remain in view for confirmation and download. The brief keeps row references and omits provider names.
 - At 35–45s verify the independent April triage log, 552,000 credits remaining, and the cost of 60 credits per comparable task. Keep the chart and workload control on matching browser states at each 5% step. Distinguish the dated forecast from today's balance.
 - At 45–58s check 900 tasks per day × 12 days × 60 credits, then projected excess of 96,000 credits at a conditional USD 0.025 per credit. The closing lockup comes from the actual workspace header. The next frame should return smoothly to the opening ledger.
 
