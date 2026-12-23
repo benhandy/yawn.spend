@@ -62,7 +62,7 @@ The [calculation](../opportunities/drivers.py) uses integer trillionths. For eac
 |---|---|
 | One completed period | Enter inclusive dates, a currency code and actual spend. A budget adds an exact over/under comparison. Optional provider amounts can leave a visible remainder. |
 | [Charge spreadsheet](../web/inbox/charges.csv) | Replace the example rows and choose the saved CSV. Check dates, rows, currency and total. The preview includes the provider breakdown and an optional budget comparison. Gaps are unknown. |
-| [Daily credits](../examples/daily-credits.csv) | One total per UTC day with no gaps or duplicate dates. The preview shows the highest daily total and identifies ties. The forecast validator checks coverage. Pricing requires a compatible [plan](../README.md#1-set-the-billing-assumptions). |
+| [Daily credits](../examples/daily-credits.csv) | One total per UTC day with no gaps or duplicate dates. The preview shows the highest daily total and identifies ties. The forecast validator checks coverage. Pricing requires a compatible [plan](guide.md#1-set-the-billing-assumptions). |
 | [Spend JSON](evidence.md) | Check the statement, ownership and supporting records. A missing agreement, stale evidence or disputed amount can limit the analysis. |
 | [Opportunity scenario](opportunities.md) | Reprice supported independent contracts, inspect quality, protect calls and rehearse changes. A [second comparable invoice](follow.md) supports a follow-up comparison. |
 | No data | [Try the fictional example](http://127.0.0.1:8765/demo#allowance). Each fixture has its own clock, units and database context. |
@@ -110,7 +110,7 @@ Reload closes browser imports. Reopen the source to resume. Sessions expire afte
 
 All existing entry points remain available. Run the commands in their original units.
 
-- [Forecast and operations](../README.md#choose-a-starting-point) cover `forecast.py`, `dashboard.py`, `backtest.py` and offline ledger or usage files.
+- [Forecast and operations](guide.md#choose-a-starting-point) cover `forecast.py`, `dashboard.py`, `backtest.py` and offline ledger or usage files.
 - [Evidence import](evidence.md), [opportunity analysis](opportunities.md), [shadow gateway](shadow.md) and [owner review](review.md) preserve their input and export contracts. The ranked standalone JSON remains available with `python3 -m opportunities`.
 - [Planner reproduction](portfolio.md) enumerates feasible combinations. [Follow-up fixtures](follow.md) generate two new synthetic windows.
 - [Stress testing](stress.md) and the [risk protocol](risk.md) preserve `stress.py`, `verify_stress.py` and `risk_study.py`.
