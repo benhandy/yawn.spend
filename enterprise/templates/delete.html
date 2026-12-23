@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load ledger %}
 {% block title %}Review deletion{% endblock %}
 {% block content %}
   <div class="spread">
@@ -15,7 +16,7 @@
       <ul class="periods">
         {% for item in history %}
           <li><span>{{ item.data.start }} to {{ item.data.end }} · Rev {{ item.version }}</span>
-            <span>{{ item.data.currency }} {{ item.data.total }}</span></li>
+            <span>{{ item.data.currency }} {{ item.data.total|amount }}</span></li>
         {% empty %}
           <li>No saved periods. Pending previews will expire.</li>
         {% endfor %}

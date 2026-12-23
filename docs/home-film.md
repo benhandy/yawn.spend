@@ -42,17 +42,17 @@ The page selects one composition, with an alternate portrait edit at up to 640px
 
 ## Enterprise edition · maintenance handoff
 
-Start with [the three enterprise exports](../examples/enterprise-v1/). From the checkout root, run `python -m scripts.aster_enterprise` to reproduce the files. Check against the independently prepared controls using `python -m unittest enterprise.test_aster`. The source rows span 28 days per file and contain 84 separate charges plus a total on row 86. Regenerate only synthetic inputs. Preserve the originals in `examples/pilot`. Historical cuts and their source are in commit `059e0a7`.
+Start with [the three enterprise exports](../examples/enterprise-v1/). From the checkout root, run `python -m scripts.aster_enterprise` to reproduce the files. Check against the independently prepared controls using `python -m unittest enterprise.test_aster`. The source rows span 28 days per file and contain 84 separate charges plus a total on row 86. Regenerate only synthetic inputs. Preserve the originals in `examples/pilot`. Earlier cuts and their sources are in commits `059e0a7` and `1d1e0a4`.
 
-Use the [workspace guide](business.md), [design notes](workspace-design.md) and [capacity method](agent-capacity.md). The static build imports the pure capacity calculation and checks the fictional contract and log, so it needs neither Django nor private storage. `python -m public.build` produces an allowlisted directory. Only the sample page exposes the two scenarios and log. The text download is a billing brief. Provider 1 is South. Do not add forecast dollars to observed spend.
+Use the [workspace guide](business.md), [design notes](workspace-design.md) and [capacity method](agent-capacity.md). The static build imports the pure capacity calculation and checks the fictional contract and log, so it needs neither Django nor private storage. `python -m public.build` produces an allowlisted directory. Only the sample page exposes the fixed task log and the 21 projections from current pace to double volume. The static range control looks up precomputed results. The private planner also supports reductions and saving a plan. The text download is a billing brief. Provider 1 is South. Do not add forecast dollars to observed spend.
 
 ### Editorial checks
 
-- At 0–14s inspect both upload paths, the total, account check and actual March preview. The cut condenses wait time and repeated confirmation.
-- At 14–28s verify the two four-week periods, USD 248,000 → 312,000 and +78,000 − 9,000 − 5,000 = +64,000. Keep the complete provider table visible.
-- At 28–35s check 17 February and 17 March, both row 50. USD 5,200 → 23,200 is one part of the change. The cause remains open.
-- At 35–49s verify that the separate April forecast starts from 552,000 credits remaining and 60 credits per comparable task. The film uses real browser states at 5% intervals. At +25% show 750 tasks per day, at +50% show 900. Projected excess is 96,000 credits at USD 0.025 per credit. No provider is connected.
-- At 49–58s check the downloaded brief, its typeset excerpt and the transition back to the opening frame. The closing lockup comes from the actual workspace header.
+- At 0–14s the opening ledger gives the outcome immediately. Inspect the CSV preflight, control total, account check and March preview. Repeated confirmation and processing time are condensed.
+- At 14–24s verify two four-week periods, USD 248,000 → 312,000 and +78,000 − 9,000 − 5,000 = +64,000. Hold the full equation with the source table.
+- At 24–35s check the two charges on row 50, 17 February and 17 March. USD 5,200 → 23,200 explains part of the change. The cause remains open. Close the review with the anonymised brief excerpt.
+- At 35–45s verify the independent April triage log, 552,000 credits remaining, and the cost of 60 credits per comparable task. Keep the chart and workload control on matching browser states at each 5% step. Distinguish the dated forecast from today's balance.
+- At 45–58s check 900 tasks per day × 12 days × 60 credits, then projected excess of 96,000 credits at a conditional USD 0.025 per credit. The closing lockup comes from the actual workspace header. The next frame should return smoothly to the opening ledger.
 
 Verify both cuts at normal speed, inspect the last frame before and the first half second after each cut, check the seek control with keyboard and touch, rotate while paused, test reduced motion and check transcript recovery. Preserve the full hero regression and historical hashes. The only heading beneath the artwork identifies the fiction.
 

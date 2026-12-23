@@ -12,7 +12,7 @@
   <tbody>
     {% for driver in result.drivers %}
       <tr{% if driver.before == "Absent" or driver.after == "Absent" %} class="absent"{% endif %}>
-        <th scope="row">{% if brief_url %}<span class="number">{{ forloop.counter }}.</span> {% endif %}{{ driver.provider }}</th>
+        <th scope="row">{% if brief_url and not export_blocked %}<span class="number">{{ forloop.counter }}.</span> {% endif %}{{ driver.provider }}</th>
         {% if periods|length == 2 %}<td>{{ driver.before|amount }}</td>{% endif %}
         <td>{{ driver.after|amount }}</td>
         {% if periods|length == 2 %}<td>{{ driver.change|amount }}</td>{% endif %}

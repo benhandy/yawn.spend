@@ -143,7 +143,9 @@
     if (note.dataset.unit && (unit!==note.dataset.unit || days.length!==Number(note.dataset.days)))
       return {kind:'scope',title:'Check comparison scope',detail:'This file covers '+days.length+' days in '+unit+'. Your saved series uses '+note.dataset.days+' days in '+note.dataset.unit+'. Keep full periods intact.'};
     return {kind:'checked',title:'Ready for the full preview',controlled:printed!==null,
-      detail:days.length+' days · '+rows.length+' charges · '+unit+' '+display(sum)+(printed===null?' · No printed total.':' · Printed total matches.')+' Confirm the dates, accounts and filters against the source.'};
+      detail:days.length+(days.length===1?' day':' days')+' · '+rows.length+(rows.length===1?' charge':' charges')+
+        ' · '+unit+' '+display(sum).replace(/\B(?=(\d{3})+\.)/g, ',')+
+        (printed===null?' · No printed total.':' · Printed total matches.')+' Check dates, accounts and filters.'};
   }
 
   const preview=byId('upload').querySelector('button');
@@ -171,7 +173,7 @@
     detail.textContent=result.detail;
     const label=document.createElement('p');
     label.className='note';
-    label.textContent='Browser check only · Nothing submitted. Preview runs all checks.';
+    label.textContent='Browser check only · Nothing submitted yet.';
     note.replaceChildren(title,detail,label);
     note.dataset.kind=result.kind;
     const paired=result.kind==='repeat' && 'FormDataEvent' in window;

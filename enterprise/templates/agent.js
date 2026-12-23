@@ -5,10 +5,18 @@
   const values = document.querySelectorAll('.capacity [data-value]');
   function update() {
     const result = estimates[slider.value];
-    slider.setAttribute('aria-valuetext', result.growth);
+    slider.setAttribute('aria-valuetext', result.growth + ', ' + result.tasks_day + ' tasks per day');
     for (const cell of values) cell.textContent = result[cell.dataset.value];
     document.getElementById('cap-total').setAttribute('width', result.width);
     document.getElementById('cap-extra').setAttribute('width', result.excess_width);
+  }
+  for (const button of document.querySelectorAll('.capacity [data-growth]')) {
+    button.hidden = false;
+    button.addEventListener('click', () => {
+      slider.value = button.dataset.growth;
+      update();
+      slider.focus();
+    });
   }
   slider.addEventListener('input', update);
   window.addEventListener('pageshow', update);

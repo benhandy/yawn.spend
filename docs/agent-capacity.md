@@ -1,6 +1,10 @@
 # Planning agent workloads
 
-In the signed-in local workspace, open **Agent capacity** and choose **Try Aster Studio**. Move daily tasks to **+50%**. Inspect **Evidence and assumptions**, save the plan, then return to **Agent capacity**. The owner can replace one plan. Reviewers can explore changes temporarily. The example is opt-in and stays separate from every uploaded bill.
+In the signed-in local workspace, open **Agent capacity** and choose **Try Aster Studio**. Move daily tasks to **+50%**. Read the new daily volume beside the first day over the allowance. Open **Evidence and assumptions** to see how the new pace changes the balance and estimated charge. The example is opt-in and stays separate from every uploaded bill.
+
+Try **+25%** to see the highest slider setting that still fits. At 750 tasks a day the model leaves 12,000 credits unused. One step higher, 780 tasks a day, first exceeds the allowance on 30 April. The slider moves in five percentage points at a time, so its highest fitting setting can be below the exact daily limit of 766 whole tasks. If the allowance was exceeded before planning began, no setting fits. Check whether the provider permits excess use before scheduling work.
+
+Select the scenario to share and choose **Save capacity plan**. Return through **Agent capacity** to see the saved change and date. Both owners and reviewers can experiment and **Reload saved plan**. Only an owner can replace the one shared plan. Use **Spending** to return to the financial review. No estimated overage is posted to the bill.
 
 ## What the estimate requires
 
@@ -15,7 +19,7 @@ South’s fictional S-04 allowance runs 1–30 April 2026, separately from close
 - 648,000 credits used out of 1,200,000 gives 54% utilization and 552,000 credits remaining.
 - 10,800 completed tasks imply 60 credits per comparable task. The remaining allowance supports an estimated 9,200 more, or 766 whole tasks per day spread evenly across 12 days.
 - At 600 tasks per day the next 7,200 tasks bring usage to 1,080,000 credits. Another 120,000 credits would remain.
-- At 900 tasks per day the next 10,800 tasks bring usage to 1,296,000 credits. Ten projected days use 540,000 credits, leaving 12,000. On 29 April the projected total first exceeds the allowance. At USD 0.025 per excess credit, 96,000 excess credits cost an estimated USD 2,400.
+- At 900 tasks per day the next 10,800 tasks bring usage to 1,296,000 credits. Ten projected days use 540,000 credits, leaving 12,000. On 29 April the projected total first exceeds the allowance. The extra credits are 900 × 12 × 60 − 552,000 = 96,000. At USD 0.025 per excess credit, that costs an estimated USD 2,400.
 
 The estimate multiplies completed tasks per elapsed day by the selected volume factor and observed mean credits per task. [forecast.pace_scenario](../forecast.py) projects that constant pace from the first unobserved day. Equality uses the last credit. Overage starts strictly above the allowance. When already over, total cycle cost includes excess credits used so far and the first historical breach day is unknown. Comparisons use exact fractions and floor the available whole tasks. Display rounding uses ties to even, with exact forecast credits and charge under the assumptions. The slider selects among 41 server-calculated results from −100% through +100%.
 

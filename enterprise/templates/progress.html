@@ -29,17 +29,22 @@
       <h1>{% if job.state == 'duplicate' %}This export is already saved.{% else %}Period saved.{% endif %}</h1>
       <p><a href="/period/{{ job.revision_id }}/">Open the saved revision</a></p>
     {% else %}
-      <h1>{% if job.state == 'held' %}Check the source.{% elif job.state == 'canceled' %}Import canceled.{% else %}Import stopped.{% endif %}</h1>
+      <h1>{% if source_request %}{% if missing_day %}A day is missing.{% else %}The totals disagree.{% endif %}{% elif job.state == 'held' %}Check the source.{% elif job.state == 'canceled' %}Import canceled.{% else %}Import stopped.{% endif %}</h1>
       <p class="lead" role="alert">{{ job.message }}</p>
-      <p>Saved periods are unchanged.</p>
+      <p>Saved periods are unchanged.{% if source_request and not missing_day %} Check for skipped or repeated charges in the ledger.{% endif %}</p>
       {% if job.source_choice == "duration" %}<p><a href="/imports/{{ job.pk }}/duration/">Inspect full bills and daily rates →</a></p>{% endif %}
       {% if retry %}
         <a href="/imports/{{ job.source_job }}/" class="primary">Return to source check</a>
       {% elif job.source_job %}
         <p>The original check is no longer current. Start again with the original file.</p>
         <a href="/#upload">Return to imports</a>
+      {% elif source_request and retry_token %}
+        <div class="tools">
+          <a href="#fresh-file">Choose the corrected file ↓</a>
+          <a href="/#upload">Try another export</a>
+        </div>
       {% else %}
-        <a href="/#upload"{% if not source_request %} class="primary"{% endif %}>Try another export</a>
+        <a href="/#upload" class="primary">Try another export</a>
       {% endif %}
     {% endif %}
   </div>

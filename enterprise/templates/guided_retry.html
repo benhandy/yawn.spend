@@ -6,7 +6,7 @@
     <li>Find the missing date in the billing ledger. Check the original accounts, filters and time zone.</li>
     <li>Export the full period again. Include a zero only with explicit evidence of no spend. A blank day is still unknown.</li>
     {% else %}
-    <li>Check the original statement against the ledger. Look for skipped rows, repeats or rounding.</li>
+    <li>Compare the individual charges with the original statement. Check rounding and account filters.</li>
     <li>Regenerate the full period with the source’s printed Total. Never edit the total or remove it to pass the check.</li>
     {% endif %}
     <li>Check the dates and total in the new preview. If the evidence is incomplete, leave the bill unresolved.</li>
@@ -15,8 +15,9 @@
   <form id="fresh" action="/preview/" method="post" enctype="multipart/form-data">
     {% csrf_token %}
     <input type="hidden" name="token" value="{{ retry_token }}">
-    <label>Fresh export<input type="file" name="file" accept=".csv,.xlsx" required></label>
-    <p class="note">Fictional CSV or XLSX · Up to 1 MB · This starts a new preview.</p>
+    <label for="fresh-file">Fresh export</label>
+    <p class="note" id="fresh-limits">Fictional CSV or values-only XLSX · Up to 1 MB and 500 charges</p>
+    <input id="fresh-file" type="file" name="file" accept=".csv,.xlsx" aria-describedby="fresh-limits" required>
     <div class="actions"><button class="primary">Preview fresh export →</button></div>
   </form>
   {% endif %}

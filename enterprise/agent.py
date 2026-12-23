@@ -33,18 +33,19 @@ def quantity(label, *, price=False):
 class Evidence(forms.Form):
     pool = forms.CharField(label="Provider and task", max_length=80,
                            widget=forms.TextInput(attrs={"placeholder": "South · Inbox triage"}))
-    source = forms.CharField(label="Contract and activity log references", max_length=120)
+    source = forms.CharField(label="Contract and activity log references", max_length=120,
+                             widget=forms.TextInput(attrs={"placeholder": "S-04 contract + T-04 task log"}))
     start = day("Cycle starts")
-    through = day("Last complete UTC day")
     end = day("Cycle ends")
     allowance = quantity("Included credits")
+    price = quantity("USD per excess credit (optional)", price=True)
+    through = day("Last complete UTC day")
     used = quantity("Credits consumed")
     completed = forms.RegexField(
         label="Tasks completed", regex=r"^[1-9][0-9]{0,11}\Z",
         widget=forms.TextInput(attrs={"inputmode": "numeric"}),
         error_messages={"invalid": "Enter a positive whole count of up to 12 digits."},
     )
-    price = quantity("USD per excess credit (optional)", price=True)
     matched = forms.BooleanField(
         label="The log covers every day from cycle start through the last complete day. "
               "All credits and completed tasks belong to this one workload.",
@@ -132,10 +133,13 @@ def planner(request):
         })
     if inputs:
         report = calculate(inputs, growth)
+        projections = {str(i): calculate(inputs, i)["scenario"] for i in range(-100, 101, 5)}
+        highest = next((i for i in reversed(projections) if projections[i]["fits"]), None)
         context.update(
             inputs=inputs, report=report, example=example, growth=growth,
             log=aster_rows() if example else None, nonce=secrets.token_urlsafe(24),
-            projections={str(i): calculate(inputs, i)["scenario"] for i in range(-100, 101, 5)},
+            projections=projections, highest=highest, fit=projections.get(highest),
+            saved_growth=f"{saved.growth:+d}%" if saved and saved.growth else "0%",
         )
     response = render(request, "agent.html", context, status=status)
     if inputs:

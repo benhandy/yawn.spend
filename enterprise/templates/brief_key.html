@@ -1,0 +1,13 @@
+<p id="brief-key" class="note">
+  {% if answer %}
+    {% for driver in matched.drivers %}{% if driver.provider == answer.provider %}<strong>Provider {{ forloop.counter }} is {{ driver.provider }}.</strong>{% endif %}{% endfor %}
+  {% else %}
+    <strong>Provider 1 is {{ result.drivers.0.provider }}.</strong>
+    {% if result.match and result.match.provider == result.drivers.0.provider %}
+      {% with first=result.match.rows.0.number second=result.match.rows.1.number %}
+        Matched charges on {% if first == second %}row {{ first }} of both exports.{% else %}row {{ first }} of the earlier export and row {{ second }} of the later one.{% endif %}
+      {% endwith %}
+    {% endif %}
+  {% endif %}
+  The brief keeps source rows and replaces names with numbers in review order.
+</p>
