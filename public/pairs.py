@@ -99,7 +99,7 @@ def _section(key, before, after):
     order = " · ".join(f"{i} {d['provider']}" for i, d in enumerate(drivers, 1))
     ledger = "".join(_provider(before, after, d, match) for d in drivers)
     brief = escape(_brief(before, after, result))
-    return f"""<section class="pair" data-pair="{key}" data-position="$291,000 · 29 Mar – 25 Apr 2026" hidden data-brief="{brief}">
+    return f"""<section class="pair" data-position="$291,000 · 29 Mar – 25 Apr 2026" data-pair="{key}" hidden data-brief="{brief}">
 <div><h2>{title}</h2>
 <p>{detail} Check South’s usage and rates on {_day(match["later"])} against {_day(match["earlier"])}.
 Charges alone cannot establish a cause or savings.</p>

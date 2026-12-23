@@ -1,0 +1,30 @@
+.review { margin-top: clamp(16px, 3vw, 52px) }
+.review [hidden] { display: none !important }
+.review button { cursor: pointer; border: none; font-weight: 520 }
+.review :is(.tools,.compare,#choices) { display: flex; flex-wrap: wrap; align-items: center }
+.review .tools { gap: 0 clamp(12px, 2vw, 32px); border-block: 1px solid #bbbcb5; margin-bottom: clamp(32px,5vw,72px) }
+.tools button { background: none; padding: 12px 0; margin-left: auto }
+.tools button:hover, .review .lead a { text-decoration: underline; text-underline-offset: .2em }
+.review .lead { max-width: 42em; margin: 0 0 clamp(32px,4vw,62px) }
+.review .lead a { padding: 0; color: #161616 }
+.review .compare { gap: 16px; justify-content: space-between; margin-bottom: 14px }
+#position { font-size: clamp(18px, 2vw, 27px); font-weight: 535; letter-spacing: -.045em }
+#choices { gap: 3px }
+#choices button { padding: 10px 14px; min-height: 44px; background: transparent; border-radius: 4px }
+#choices button:hover { background: #e7e6e1 }
+#choices [aria-pressed=true], #choices [aria-pressed=true]:hover { background: #161616; color: white }
+.review .pair { margin-top: 0; border-color: #161616 }
+.review .ledger .pair-days summary { display: block; text-align: left; text-decoration: underline; text-underline-offset: .22em }
+.review .pair p, #demand { margin-bottom: 16px }
+.review > .note { max-width: 56em; margin-bottom: 0 }
+.hold p { font-size: 16px; margin: 0 0 12px; max-width: 46em }
+.review .presets [aria-pressed=true] { font-weight: 700; text-decoration-thickness: 2px }
+.review section:focus { outline-offset: 6px }
+@media(max-width: 540px) {
+  .tools, #choices button { font-size: 13px }
+  #choices { width: 100% }
+  #choices button { flex: 1; padding-inline: 3px }
+  .review h1 { font-size: clamp(37px, 10vw, 48px); margin: 14px 0 }
+  .review .pair h2 { font-size: clamp(25px, 7.3vw, 34px); margin-bottom: 14px }
+  .review .pair .key { display: none }
+}
