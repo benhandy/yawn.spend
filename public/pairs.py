@@ -30,7 +30,7 @@ def _load(filename, start, total):
     return bill
 
 
-def _brief(before, after, result):
+def comparison_brief(before, after, result):
     revisions = [SimpleNamespace(data=bill, version=1) for bill in (before, after)]
     text = render_brief(revisions, result).replace(
         "Scope confirmed by the uploader.", "Same accounts and providers in both fictional exports.")
@@ -98,7 +98,7 @@ def _section(key, before, after):
         raise ValueError("Recheck the Aster comparison before publishing.")
     order = " · ".join(f"{i} {d['provider']}" for i, d in enumerate(drivers, 1))
     ledger = "".join(_provider(before, after, d, match) for d in drivers)
-    brief = escape(_brief(before, after, result))
+    brief = escape(comparison_brief(before, after, result))
     return f"""<section class="pair" data-position="$291,000 · 29 Mar – 25 Apr 2026" data-pair="{key}" hidden data-brief="{brief}">
 <div><h2>{title}</h2>
 <p>{detail} Check South’s usage and rates on {_day(match["later"])} against {_day(match["earlier"])}.

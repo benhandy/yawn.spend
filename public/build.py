@@ -128,9 +128,7 @@ def enterprise_sample():
             {charges}</details>""")
     log = "".join(f"<tr><th scope='row'>{date.day} Apr</th><td>{tasks:,}</td><td>{credits:,}</td></tr>"
                   for date, tasks, credits in aster_rows())
-    revisions = [SimpleNamespace(data=p, version=1) for p in periods]
-    brief = "Aster Studio · Fictional review\n" + render_brief(revisions, result)
-    return "".join(rows), log, brief + "\n" + result["next_step"].replace("South", "Provider 1") + "\n"
+    return "".join(rows), log, pairs.comparison_brief(*periods, result)
 
 
 def projections():
