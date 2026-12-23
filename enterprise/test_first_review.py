@@ -2,7 +2,7 @@ from django.conf import settings
 from django.core.files.uploadedfile import SimpleUploadedFile
 
 from pilot import store
-from . import jobs
+from . import jobs, retention
 from .test_ops import Rehearsal
 
 
@@ -34,7 +34,9 @@ class FirstReview(Rehearsal):
             jobs.work_once()
             self.assertContains(client.get(retry.url), "Saved periods are unchanged")
             self.assertFalse(store.history(member))
-        client.post("/delete/", {"token": client.get("/delete/").context["token"], "confirm": "yes"})
+        retention.initialize()
+        deleted = client.post("/delete/", {"token": client.get("/delete/").context["token"], "confirm": "yes"})
+        self.assertEqual(deleted.status_code, 302)
         result = client.post("/preview/", {"token": token, "file": SimpleUploadedFile("new.csv", held)})
         self.assertEqual(result.status_code, 409)
         self.assertFalse(jobs.recent(member))
