@@ -21,7 +21,7 @@
   const reserved = new RegExp(rules.reserved,'i');
   const compact = new RegExp('^(?:'+rules.compact+')$','i');
   const headers = {kind:'headers',title:'Check the four headings',
-    detail:'Use one column each for date, provider, amount and currency. Remove extra fields and export as comma-separated CSV.'};
+    detail:'Use one column each for date, provider, amount and currency. Request a daily charges CSV. Check coverage and units before changing columns.'};
   const calendar = {kind:'calendar',title:'Check the billing dates',
     detail:'Use real dates in YYYY-MM-DD format. Include only completed UTC days.'};
   const separator = {kind:'separator',title:'Check the number format',
@@ -70,14 +70,19 @@
     if (!/\.csv$/i.test(file.name)) return fallback;
     const text = new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer());
     const lines = text.replace(/(?:\r\n|\r|\n)$/,'').split(/\r\n|\r|\n/,rules.rows+4);
-    const labels = columns(lines.shift()).map(label=>{
+    const source = columns(lines.shift());
+    const labels = source.map(label=>{
       const name=label.replace(/^ +| +$/g,'');
       if (name.length>64 || !/^[A-Za-z][ A-Za-z0-9_.-]*$/.test(name)) return null;
       const key=name.toLowerCase().replace(/[ _-]+/g,' ');
       return Object.hasOwn(rules.aliases,key) ? rules.aliases[key] : null;
     });
     const order=['date','provider','amount','currency'].map(key=>labels.indexOf(key));
-    if (labels.length!==4 || order.includes(-1)) return headers;
+    if (labels.length!==4 || order.includes(-1)) {
+      const words = new Set(source.slice(0,64).flatMap(name =>
+        name.slice(0,128).replace(/([a-z])([A-Z])/g,'$1 $2').toLowerCase().match(/[a-z]+/g) || []));
+      return rules.guides.find(guide => guide.words.split(' ').some(word => words.has(word))) || headers;
+    }
     const rows=lines.map(line=>{
       const values=columns(line);
       if (values.length!==4) throw Error();
