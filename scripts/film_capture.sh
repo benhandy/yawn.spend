@@ -32,7 +32,14 @@ import threading
 from django.core.wsgi import get_wsgi_application
 from enterprise.cycles import CycleServer, QuietHandler
 
-with CycleServer(("127.0.0.1", 0), QuietHandler) as server:
+class RecordingHandler(QuietHandler):
+    # Allow idle browser connections during a full film plus the reading pauses.
+    # Normal tests and the workspace keep their original request timeout.
+    timeout = 180
+
+
+handler = RecordingHandler if os.environ.get("DEMO_RECORD") == "1" else QuietHandler
+with CycleServer(("127.0.0.1", 0), handler) as server:
     server.set_app(get_wsgi_application())
     from enterprise import fixtures, retention
     retention.check()

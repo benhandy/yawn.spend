@@ -176,6 +176,16 @@ const out = process.env.FILM_SHOTS;
     assert.equal(await p.locator('video').getAttribute('src'),null);
     await p.locator('#play').press('Enter');
     await playing();
+    await open(base);
+    await p.locator('#film summary').press('Enter');
+    await p.locator('[data-second="35"]').press('Enter');
+    await until(()=>{
+      const v = document.querySelector('video');
+      return v.readyState>=2 && v.paused && !v.seeking && Math.abs(v.currentTime-35)<.1;
+    });
+    assert.equal(await p.evaluate(()=>document.activeElement.id),'play');
+    await p.locator('#play').press('Enter');
+    await playing();
     const bytes = await p.request.get(base+'mobile.mp4',{headers:{Range:'bytes=0-1'}});
     assert.equal(bytes.status(),206);
     assert.equal((await bytes.body()).length,2);
