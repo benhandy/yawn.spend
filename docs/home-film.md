@@ -1,10 +1,12 @@
 # Homepage contract and film handoff
 
+[Standalone public demonstration and shared account rehearsal](demo-release.md) · Fictional data only.
+
 ## First screen
 
 Use revision `c9a6dea` as the design source. The same assets survived through PR 64. Keep the original header, question, two actions, Inter type, warm paper (#f7f6f2), black three-circle SVG, transparent etched layers, responsive proportions and interaction. Do not redraw the mark, substitute CSS circles, or turn the artwork into a video. Protect the original on future branches. Change the composition only at the owner's explicit request.
 
-The public build reads the actual offline template. Home goes to the static root. Workspace and Start an analysis lead to the existing login with local account creation. The supporting paragraph describes tracing charges because the single-total budget tool belongs to the offline workspace. See an example scrolls to the film. The footer holds the sample review and supporting pages. The offline app remains independent.
+The public build reads the actual offline template. Home goes to the static root. In the paired preview, Workspace and Start an analysis lead to local sign-in. In the standalone demo they lead to the access explanation and fictional review respectively. The supporting paragraph describes tracing charges because the single-total budget tool belongs to the offline workspace. See an example scrolls to the film. The footer holds the sample review and supporting pages. The offline app remains independent.
 
 At desktop sizes the header reserves 94px and the hero fills the remainder of the small viewport. The grid starts at 45/55, moves to 49/51 at 970px and stacks at 780px with a 72px header. At 480px Home leaves the navigation. Keep the original touch behaviour. The mark follows a fine pointer across the case and surrounding paper. Transparent layers and the distance-sampled trail in `web/home` create depth. Preserve Escape, native pointer recovery, keyboard activation, arrow movement, scrolling, touch, zoom, reduced motion and forced colours.
 
