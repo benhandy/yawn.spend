@@ -160,7 +160,8 @@ def followup():
         raise ValueError("Recheck the third Aster bill and provider key")
     rows = []
     for r in result["drivers"]:
-        amounts = "".join(f"<td>{Decimal(r[key]):,.0f}</td>" for key in ("before", "after", "change"))
+        amounts = "".join(f"<td>{Decimal(r[key]):,.0f}</td>" for key in ("before", "after"))
+        amounts += f'<td>{Decimal(r["change"]):+,.0f}</td>'.replace("-", "−")
         rows.append(f'<tr><th scope="row">{r["provider"]}</th>{amounts}</tr>')
     table = ('<table><caption>USD · Printed totals on row 86</caption><thead><tr>'
              '<th>Provider</th><th>Bill 2</th><th>Bill 3</th><th>Change</th></tr></thead>'

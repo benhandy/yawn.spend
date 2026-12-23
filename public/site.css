@@ -65,3 +65,8 @@ details { border-top: 1px solid #cccac3 }
 .presets button { background: none; border: none; font-size: 14px; min-height: 44px; padding: 6px 0; text-decoration: underline; text-underline-offset: 4px; cursor: pointer }
 .projection { border-top: 1px solid; padding: 20px 0 16px; margin-top: 16px }
 #estimate { margin-top: 9px; line-height: 1.5 }
+/* Keep the first evidence row outside the keyboard focus ring. */
+.review details[open] > summary { margin-bottom: 12px }
+@media (max-width: 800px) {
+  .review section > div + div { margin-top: 24px }
+}

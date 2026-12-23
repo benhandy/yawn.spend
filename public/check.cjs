@@ -66,7 +66,7 @@ const base = "http://localhost:8770/";
           assert.equal(await page.locator("#capacity .inputs tbody tr").count(),18);
           await page.locator("#next summary").press("Enter");
           assert.deepEqual(await page.locator("#next tbody tr").allTextContents(),
-            ["South200,000177,000-23,000","Harbor45,00046,0001,000","North67,00068,0001,000"]);
+            ["South200,000177,000−23,000","Harbor45,00046,000+1,000","North67,00068,000+1,000"]);
           assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
         }
         if (route === "original.html") {

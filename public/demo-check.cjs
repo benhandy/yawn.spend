@@ -32,6 +32,9 @@ assert(/^\d+$/.test(process.argv[2]));
           assert.match(await p.innerText('#estimate'),/2,400/);
           await p.locator('.ledger summary').first().press('Enter');
           assert(await p.locator('.peak').isVisible());
+          const gap = await p.locator('.ledger summary').first().evaluate(el=>
+            el.nextElementSibling.getBoundingClientRect().top - el.getBoundingClientRect().bottom);
+          assert(gap>=8,'The evidence touches the keyboard focus ring');
         }
         assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),width+' '+path);
         if ([390,1440].includes(width)) {
