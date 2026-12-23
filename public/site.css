@@ -15,8 +15,8 @@ details { border-top: 1px solid #cccac3 }
 .ledger { font-size: clamp(14px,1.34vw,19px); font-variant-numeric: tabular-nums }
 .ledger summary, .line { display: grid; grid-template-columns: 31% 22% 22% 25%; text-align: right }
 .ledger summary > :first-child, .line > :first-child { text-align: left }
-.ledger summary > :first-child::before { content: "+ "; font-weight: 400 }
-.ledger details[open] summary > :first-child::before { content: "− " }
+.ledger summary > :first-child::before { content: ""; display: inline-block; margin-right: .38em; border: .27em solid transparent; border-left: .39em solid currentColor; border-right: 0; vertical-align: .07em }
+.ledger details[open] summary > :first-child::before { transform: rotate(90deg) }
 .ledger ul { list-style: none; margin: 0 0 18px; padding: 0; color: #53534f; font-size: .92em }
 .ledger li { display: flex; justify-content: space-between; gap: 6px; padding: 4px 0 }
 .line { padding-bottom: 12px; color: #53534f }
