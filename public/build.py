@@ -72,7 +72,7 @@ def enterprise_sample():
     folder = ROOT / "examples/enterprise-v1"
     periods = [parse((folder / name).read_bytes(), name.split(".")[1])
                for name in ("previous.csv", "current.xlsx")]
-    result = review(*periods)
+    result = review(*periods, include_match=True)
     if ([(p["start"], p["end"], p["total"]) for p in periods] != [
             ("2026-02-01", "2026-02-28", "248000.00"),
             ("2026-03-01", "2026-03-28", "312000.00")] or
