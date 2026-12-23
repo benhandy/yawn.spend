@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Delete workspace{% endblock %}
+{% block content %}
+<div class="spread">
+  <div>
+    <p class="label recipient">{{ business }} · Workspace {{ workspace.pk }}</p>
+    <h1>Delete this workspace?</h1>
+    <p class="lead">Everyone loses access. This removes all periods, evidence, imports, plans, pilot notes, invitations and team seats.</p>
+    <p>Accounts and other workspaces remain. A workspace number, deletion receipt and activity history stay on file. This cannot recall downloads or erase older backup files.</p>
+    <div class="actions"><a href="/governance/">Review exports and retention</a><a href="/delete/">Delete data only</a></div>
+  </div>
+  {% if token %}
+    <form id="workspace-closure" method="post" class="sheet">
+      {% csrf_token %}
+      <input type="hidden" name="token" value="{{ token }}">
+      <h2>{{ periods }} saved period{{ periods|pluralize }}</h2>
+      <label>Current password<input type="password" name="password" required autocomplete="current-password"></label>
+      <label class="check"><input type="checkbox" name="confirm" value="yes" required><span>Delete {{ business }} for everyone. I understand this cannot be undone.</span></label>
+      <div class="actions"><button class="primary">Delete workspace</button><a href="/">Cancel</a></div>
+    </form>
+  {% else %}
+    <div class="actions"><a href="/workspace/close/">Review workspace again</a><a href="/choose/">View workspaces</a></div>
+  {% endif %}
+</div>
+{% endblock %}

@@ -49,7 +49,7 @@ async function startServer() {
     async function register(role) {
       await goto('signup/');
       await fill('email',address(role));
-      await click('button.primary');
+      await click('.sheet button');
       const message = fs.readdirSync(mail).map(f=>fs.readFileSync(mail+f,'utf8'))
         .find(m=>m.includes(address(role)));
       const link = message.match(/http:\/\/127\.0\.0\.1:8771\/verify\/[^\s]+/)[0];

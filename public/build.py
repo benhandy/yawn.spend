@@ -1,5 +1,7 @@
 """Run python -m public.build at the repository root. No customer inputs."""
 import json
+import os
+import re
 from decimal import Decimal
 from html import escape
 from pathlib import Path
@@ -142,7 +144,24 @@ def projections():
     return escape(json.dumps(values, separators=(",", ":")))
 
 
+def destinations():
+    """The local sample stays independent. Release artifacts need both origins."""
+    profile = os.environ.get("YAWN_SITE_PROFILE", "local")
+    app, site = (os.environ.get(f"YAWN_{name}_ORIGIN") for name in ("APP", "SITE"))
+    if profile == "local" and app is None and site is None:
+        return "http://127.0.0.1:8771", ""
+    if profile != "release" or not app or not site or app == site:
+        raise ValueError("Choose release with distinct HTTPS app and site origins, or local without overrides")
+    label = r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?"
+    for origin in (site, app):
+        if (len(origin) > 261 or not re.fullmatch(rf"https://(?:{label}\.)+[a-z]{{2,63}}", origin)
+                or origin.endswith((".localhost", ".local"))):
+            raise ValueError("Expected a bare HTTPS DNS origin without a path")
+    return app, site
+
+
 def build():
+    app, site = destinations()
     original, brief = sample()
     rows, log, current = enterprise_sample()
     base = (HOME / "index.html").read_text()
@@ -151,7 +170,7 @@ def build():
     # Only the authenticated destination and its supported task differ on the public site.
     header = base[base.index("<header>"):base.index("</header>") + len("</header>")]
     header = header.replace('href="/home"', 'href="/"')
-    login = 'href="http://127.0.0.1:8771/login/"'
+    login = 'href="@app/login/"'
     intro = intro.replace("Or enter a total to check it against your budget.",
                           "Trace each change back to the original charges.")
     hero = (header + '\n  <main id="content" tabindex="-1">' + intro).replace('href="/workspace"', login)
@@ -176,8 +195,15 @@ def build():
                             '<link rel="stylesheet" href="/film.css">'
                             '<script type="module" src="/film.js"></script>'
                             if name == "index" else "")
+        html = html.replace("@app/", app + "/")
+        if site:
+            canonical = site + ("/" if name == "index" else f"/{name}.html")
+            html = html.replace('content="/home/interior.webp"', f'content="{site}/home/interior.webp"')
+            html = html.replace("</head>", f'<link rel="canonical" href="{canonical}">\n</head>')
         href = f'href="/{name}.html"'
         generated[name + ".html"] = html.replace(href, href + ' aria-current="page"')
+    if OUTPUT.is_symlink():
+        raise ValueError("Build destination must be a real directory")
     OUTPUT.mkdir(parents=True, exist_ok=True)
     for path in OUTPUT.rglob("*"):
         if path.is_symlink() or (path.relative_to(OUTPUT).as_posix() not in ALLOW | {"home"}):

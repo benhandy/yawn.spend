@@ -12,7 +12,8 @@ def local_identity(get_response):
 
     def respond(request):
         if request.method == "POST" and request.path_info.startswith(
-                ("/login/", "/reset/", "/signup/", "/verify/", "/password/", "/closure/")):
+                ("/login/", "/reset/", "/signup/", "/verify/", "/password/", "/closure/",
+                 "/account/", "/workspace/close/")):
             with lock:
                 now = monotonic()
                 while recent and now - recent[0] >= 60:

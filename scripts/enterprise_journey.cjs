@@ -46,7 +46,25 @@ async function run(browser, width, height) {
     }
     console.log(engine,width,name);
   };
-  const login = async (who='owner@aster.test') => {
+  const password = () => require('node:crypto').randomBytes(18).toString('hex')+'G!';
+  const reviewer = 'reading'+width+'@practice.test';
+  let owner;
+  const setPassword = async who => {
+    users[who] = password();
+    for (const field of ['new_password1','new_password2']) await p.fill('[name='+field+']',users[who]);
+    await click('button.primary');
+  };
+  // Test-only file mailbox inside the disposable archive. Never log a link.
+  const followMail = async (address, purpose) => {
+    const folder = 'private/enterprise/mail';
+    const message = fs.readdirSync(folder).map(f=>fs.readFileSync(path.join(folder,f),'utf8'))
+      .find(m=>m.includes(address) && m.includes(base+'/'+purpose+'/'));
+    assert(message, 'Expected a simulated message');
+    const link = message.split(/\s+/).find(word=>word.startsWith(base+'/'+purpose+'/'));
+    assert(link);
+    await p.goto(link);
+  };
+  const login = async (who=owner) => {
     if (!p.url().includes('/login/')) await go('/login/');
     await p.fill('#username',who);
     await p.fill('#password',users[who]);
@@ -88,7 +106,28 @@ async function run(browser, width, height) {
   await click('.login');
   await p.waitForURL(base+'/login/');
   await view('signin');
-  await login();
+  await click('a[href="/signup/"]');
+  await view('signup');
+  await click('#sample-address button');
+  owner = await p.innerText('#sample-email');
+  assert(owner.endsWith('.test'));
+  if (engine === 'chromium') {
+    // Keep the operating system clipboard untouched.
+    await p.evaluate(() => Object.defineProperty(navigator.clipboard, 'writeText', {
+      value: async text => { window.copiedAddress = text; }
+    }));
+    await click('#copy-address');
+    assert.equal(await p.evaluate(() => window.copiedAddress),owner);
+    assert.equal(await p.innerText('#copy-status'),'Address copied.');
+  }
+  await view('mail');
+  await click('#verify-sample');
+  await view('verify');
+  await setPassword(owner);
+  await view('onboarding');
+  await p.fill('[name=name]','Aster Studio');
+  await click('[value=create]');
+  assert.equal(await p.locator('#history,.drivers').count(),0);
   await view('new');
   // Leave the header and every charge intact. A one-cent discrepancy must hold.
   const bytes=fs.readFileSync('examples/enterprise-v1/previous.csv','utf8');
@@ -130,8 +169,18 @@ async function run(browser, width, height) {
   await accept('next.csv');
   assert.match(await p.innerText('h1'),/21,000/);
   await view('return');
+  await go('/team/');
+  await p.fill('[name=email]',reviewer);
+  await click('[value=invite]');
+  await view('invited');
   await logout();
-  await login('reviewer@aster.test');
+  await go('/signup/');
+  await p.fill('[name=email]',reviewer);
+  await click('.sheet button');
+  await followMail(reviewer,'verify');
+  await setPassword(reviewer);
+  await click('[value=join]');
+  assert.match(await p.innerText('h1'),/21,000/);
   assert.equal(await p.locator('#file').count(),0);
   await go('/capacity/');
   assert.equal(await p.inputValue('#id_growth'),'50');
@@ -148,6 +197,28 @@ async function run(browser, width, height) {
   assert.equal(await p.locator('#id_growth').count(),0);
   await logout();
   await login();
+  await go('/team/');
+  await click('details:has([value=remove]) summary');
+  await click('[value=remove]');
+  assert.equal(await p.locator('[value=remove]').count(),0);
+  await logout();
+  await go('/reset/');
+  await view('recovery');
+  await p.fill('[name=email]',owner);
+  await click('button.primary');
+  await followMail(owner,'reset');
+  await setPassword(owner);
+  await login();
+  await go('/account/');
+  await p.fill('#profile [name=first_name]', 'Alex');
+  await click('#profile button');
+  await view('account');
+  const exported = await (await p.request.get(base+'/account/export/')).json();
+  assert.equal(exported.address,owner);
+  assert.equal(exported.workspaces.length,1);
+  assert.equal(exported.display_name,'Alex');
+  await p.fill('#revoke [name=password]',users[owner]);
+  await click('#revoke button');
   await go('/delete/');
   await view('delete');
   await p.check('[name=confirm]');
@@ -156,7 +227,22 @@ async function run(browser, width, height) {
   assert.equal((await p.request.get(base+brief)).status(),404);
   await go('/capacity/');
   assert.equal(await p.locator('#id_growth').count(),0);
-  await logout();
+  await go('/workspace/close/');
+  await view('workspace-close');
+  for (const form of ['#workspace-closure','#closure']) {
+    if (form==='#closure') {
+      await go('/closure/');
+      await view('account-close');
+    }
+    await p.fill(form+' [name=password]',users[owner]);
+    await p.check(form+' [name=confirm]');
+    await click(form+' button');
+  }
+  await p.waitForURL(base+'/login/');
+  await p.fill('#username',owner);
+  await p.fill('#password',users[owner]);
+  await click('button.primary');
+  assert(await get('[role=alert]').isVisible());
   assert.deepEqual(errors,[]);
   await p.close();
   if (video) fs.renameSync(await video.path(),path.join(dir,'review-'+width+'.webm'));

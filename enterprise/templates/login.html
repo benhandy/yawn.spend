@@ -5,7 +5,9 @@
     <div>
       <p class="label">Local preview · Fictional files only</p>
       <h1>What’s driving your AI bill?</h1>
-      <p class="lead">Trace a change in spending to the original charges. Use a separate allowance to plan agent workloads.</p>
+      <p class="lead">Compare two bills and trace the change to individual charges.</p>
+      <div class="actions"><a class="primary" href="/signup/">Create a free account <span aria-hidden="true">→</span></a></div>
+      <p class="note">Start empty with a fictional address. No card needed.</p>
     </div>
     <form action="/login/" method="post" class="sheet">
       {% csrf_token %}
@@ -18,7 +20,7 @@
       <label for="password">Password</label>
       <input type="password" id="password" name="password" autocomplete="current-password" required>
       <div class="actions"><button class="primary">Sign in <span aria-hidden="true">→</span></button></div>
-      <div class="actions"><a href="/signup/">Create an account</a><a href="/reset/">Recover access</a></div>
+      <div class="actions"><a href="/reset/">Forgot your password?</a></div>
       <details>
         <summary>Where are my sign-in details?</summary>
         <p class="note">Use the owner or reviewer account for one fictional business. The local app creates these on first start in <code>private/enterprise/credentials.json</code> by default. Keep the file on this machine.</p>

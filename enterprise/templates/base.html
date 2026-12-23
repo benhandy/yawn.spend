@@ -25,10 +25,18 @@
       </nav>
       <div class="session">
         <a href="/choose/">Workspaces</a>
+        <a href="/account/">Account</a>
         <form action="/logout/" method="post">{% csrf_token %}<button>Sign out</button></form>
       </div>
     {% else %}
-      <span class="label">Local workspace</span>
+      {% if user.is_authenticated %}
+        <div class="session">
+          <a href="/choose/">Workspaces</a>
+          <a href="/account/"{% if request.path == '/account/' %} aria-current="page"{% endif %}>Account</a>
+        </div>
+      {% else %}
+        <span class="label">Local workspace</span>
+      {% endif %}
     {% endif %}
   </header>
   <main id="main" tabindex="-1">

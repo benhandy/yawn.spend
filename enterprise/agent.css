@@ -29,8 +29,8 @@
 .credit-balance strong { color: var(--ink); font-weight: 560 }
 .capacity label[for=id_growth], .range-scale { display: flex; justify-content: space-between; align-items: center; gap: 4px }
 .capacity label [data-value=growth] { font-size: 20px; letter-spacing: -.04em }
-.capacity #id_growth { margin: 0; padding: 0; border: 0; height: 44px; cursor: pointer }
-.range-scale { color: var(--muted); margin-top: 0 }
+.capacity #id_growth { margin: 8px 0 0; padding: 0; border: 0; height: 44px; cursor: pointer }
+.range-scale { color: var(--muted); margin-top: 8px }
 .capacity #capacity-outlook { margin: 20px 0 14px; font-size: 17px }
 .capacity .cycle-end { color: #555550; margin-top: 14px }
 .capacity-result { margin-top: 4px; display: block; font-size: clamp(26px, 2.6vw, 42px); line-height: 1.15; font-weight: 530; letter-spacing: -.052em }

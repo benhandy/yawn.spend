@@ -1,5 +1,6 @@
 # From a first bill to the next decision
 
+[Online decision record, costs and release gates](launch.md) · [WSGI rehearsal](runtime.md)
 **Release decision · Local rehearsal with fictional data.** No customer intake, paid commitment, production access, message delivery or hosted service. Keep the original standalone tools available. The local enterprise preview requires extra dependencies.
 
 ## Clean start

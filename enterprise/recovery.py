@@ -83,9 +83,14 @@ def freshness(started, captured, now):
 def inventory():
     """Opaque comparison of immutable revision identity, evidence and amounts."""
     from pilot import store
-    from .models import AgentPlan, Membership, Workspace
+    from .models import AgentPlan, Audit, Membership, Workspace
+    from .retention import CLOSED
     owners = list(Membership.objects.filter(role="owner").order_by("workspace_id"))
-    require(len(owners) == Workspace.objects.count(), "Every business requires an owner")
+    closed = Audit.objects.filter(action__startswith=CLOSED).values("workspace_id")
+    require(not Membership.objects.filter(workspace_id__in=closed).exists()
+            and not Workspace.objects.filter(pk__in=closed).exclude(name="").exists()
+            and len(owners) == Workspace.objects.exclude(pk__in=closed).count(),
+            "Every open business requires an owner and every closed business a tombstone")
     digest = hashlib.sha256()
     count = 0
     for owner in owners:

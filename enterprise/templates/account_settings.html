@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}Your account{% endblock %}
+{% block content %}
+<div class="spread">
+  <div>
+    <p class="label">Free local account</p>
+    <h1>Your account</h1>
+    <p class="lead recipient" id="sample-email">{{ user.username }}</p>
+    {% include "copy_address.html" %}
+    <p>Your sign-in address stays the same across workspaces. Your display name appears on your workspace list.</p>
+    <div class="actions"><a href="/choose/">Open a workspace →</a></div>
+  </div>
+  <form class="sheet" method="post" id="profile">
+    {% csrf_token %}
+    {{ form.as_div }}
+    <div class="actions"><button class="primary" name="action" value="profile">Save display name</button></div>
+  </form>
+</div>
+<div class="spread records">
+  <section class="sheet">
+    <h2>Where you’re signed in</h2>
+    <p>Keep this browser signed in and end all other sessions on their next request. This also expires recovery links.</p>
+    <form method="post" id="revoke">
+      {% csrf_token %}
+      <label>Current password<input name="password" type="password" required autocomplete="current-password"></label>
+      <div class="actions"><button name="action" value="revoke">Sign out other sessions</button><a href="/password/">Change password</a></div>
+    </form>
+  </section>
+  <section class="sheet">
+    <h2>Your data</h2>
+    <p>Download your profile and current workspace roles as JSON. Keep the copy private.</p>
+    <p>For billing records or workspace deletion, open a business you own and choose Team, then Exports and retention.</p>
+    <div class="actions"><a id="account-export" href="/account/export/">Download account data ↓</a><a id="close-account" href="/closure/">Close account</a></div>
+    <form class="actions" method="post" action="/logout/">{% csrf_token %}<button>Sign out here</button></form>
+  </section>
+</div>
+{% endblock %}

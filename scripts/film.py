@@ -29,25 +29,24 @@ DURATION = 58
 
 # A single timeline for both cuts. The vertical bar is a deliberate phone line break.
 titles = [
-    (0, '01   /   Review', 'Finance tracks a $64,000|rise in AI charges.'),
-    (4, '02   /   Import', 'Two bills, daily charges.|CSV or values-only XLSX.'),
-    (6.6, '02   /   Import', 'February matches|the printed total.'),
-    (9, '02   /   Import', 'Confirm the accounts.|Save the bill.'),
-    (11.5, '02   /   Import', 'Add March with the same|accounts and filters.'),
-    (14, '03   /   Compare', 'Compare two four-week|billing periods.'),
-    (17, '03   /   Compare', 'South added $78,000.'),
-    (20, '03   /   Compare', 'North and Harbor offset|$14,000 of the rise.'),
-    (24, '04   /   Evidence', 'Trace $18,000 of South’s|rise to two charges.'),
-    (27, '04   /   Evidence', 'Check usage and rates.|The cause is still open.'),
-    (30, '05   /   Brief', 'Download March’s brief|with source rows.'),
+    (0, '01   /   Review', 'Aster’s AI charges rose|$64,000 between bills.'),
+    (4, '02   /   Compare', 'South alone added $78,000.'),
+    (7, '02   /   Compare', 'North and Harbor offset|$14,000 of the rise.'),
+    (11, '03   /   Evidence', 'Trace South’s change|to the original charges.'),
+    (14, '03   /   Evidence', 'Row 50 accounts for|$18,000 of the rise.'),
+    (17, '03   /   Evidence', 'Check usage and rates.|The cause is unknown.'),
+    (20, '04   /   Import', 'To try it, use two fictional|daily billing exports.'),
+    (23, '04   /   Import', 'February’s CSV matches|the printed total.'),
+    (25, '04   /   Import', 'Check the accounts.|Save the first bill.'),
+    (27.5, '04   /   Import', 'Same scope for March.|Use a values-only XLSX.'),
+    (30, '05   /   Brief', 'Download the comparison|with source rows.'),
     (32, '05   /   Brief', 'Names are omitted.|South is Provider 1.'),
-    (35, '06   /   Capacity', 'Plan April’s agent work|from a separate log.'),
+    (35, '06   /   Capacity', 'New task log. Can April fit|900 agent tasks a day?'),
     (39, '06   /   Capacity', 'At 60 credits each,|9,200 more tasks could fit.'),
-    (42, '07   /   Forecast', 'Test more than|600 tasks per day.'),
-    (43, '07   /   Forecast', '750 tasks a day still fit.'),
-    (45, '07   /   Forecast', 'At +50%, credits run short|on 29 April.'),
+    (42, '07   /   Forecast', 'Test a busier inbox.|Raise the daily task count.'),
+    (45, '07   /   Forecast', 'At +50%, 900 a day|runs over on 29 April.'),
     (49, '07   /   Forecast', 'If overage is allowed,|it could cost $2,400.'),
-    (54.5, '08   /   Return', 'Did South’s rise last?|Check the next bill.'),
+    (54.5, '08   /   Return', 'Try fictional files only.|Did South’s rise last?'),
 ]
 
 font_data = io.BytesIO()
@@ -170,23 +169,29 @@ def pointer(image, point, elapsed):
 
 def workspace(t):
     image = page()
-    if t < 6.6:
+    if t < 23:
         target = place(image, 'selected', 'upload', 'submit', height=VIEW-90)
-        pointer(image, target('submit', .86), t-6.34)
-    elif t < 9:
-        place(image, 'preview', 'headline', 'status')
-    elif t < 11.5:
-        target = place(image, 'preview' if t < 10 else 'confirmed', 'form', 'save')
-        if t < 10.3:
-            pointer(image, target('scope'), t-10)
+        pointer(image, target('submit', .86), t-22.74)
+    elif t < 25:
+        place(image, 'preview', 'headline', 'status', width=710 if mobile else 1340)
+    elif t < 27.5:
+        headline(image, '1–28 Feb    /    $248,000', 165, 52 if mobile else 80, 1)
+        stroke(image, 275, (t-25)/.42, W*.08, W*.84)
+        target = place(image, 'preview' if t < 26 else 'confirmed', 'form', 'save',
+                       y=385, height=393, width=710 if mobile else 1160)
+        if t < 26.3:
+            pointer(image, target('scope'), t-26)
         else:
             start, finish = target('scope'), target('save')
-            point = tuple(lerp(a, b, ease((t-10.3)/.76)) for a, b in zip(start, finish))
-            pointer(image, point, max(t-11.22, -.16))
-    elif t < 14:
+            point = tuple(lerp(a, b, ease((t-26.3)/.76)) for a, b in zip(start, finish))
+            pointer(image, point, max(t-27.22, -.16))
+    elif t < 30:
         place(image, 'second', 'headline', 'status')
     else:
-        target = place(image, 'comparison', 'actions', 'key')
+        headline(image, '1–28 Mar    /    $312,000', 159, 52 if mobile else 80, 1)
+        stroke(image, 261, (t-30)/.4, W*.08, W*.84)
+        target = place(image, 'comparison', 'actions', 'key', y=354, height=415,
+                       width=710 if mobile else 1300)
         pointer(image, target('brief', .89), t-31.74)
     return image
 
@@ -205,12 +210,10 @@ def headline(canvas, words, y, size, dt):
 
 def ledger(t):
     image = page()
-    # Keep the two original amounts fixed when the review returns to this spread.
-    opening = t < 4
-    headline(image, 'Aster Studio   /   Fictional   /   USD' if opening else '1–28 Feb    /    1–28 Mar 2026',
-             156, 39 if mobile else 56, 1)
+    headline(image, 'Aster Studio    /    Fictional    /    USD', 92, 36 if mobile else 50, 1)
+    headline(image, '1–28 Feb    /    1–28 Mar 2026', 208, 41 if mobile else 56, 1)
     headline(image, '$248,000 to $312,000', 350, 64 if mobile else 126, 1)
-    stroke(image, 475, t/.8 if opening else 1, W*.08, W*.84)
+    stroke(image, 475, t/.8, W*.08, W*.84)
     headline(image, '+$64,000', 644, 122 if mobile else 164, 1)
     return image
 
@@ -218,10 +221,10 @@ def ledger(t):
 def breakdown(t):
     image = page()
     target = place(image, 'comparison', 'drivers', 'drivers', y=75, height=555)
-    for key, start in [('south', 17.2), ('north', 19.7), ('harbor', 20.4)]:
+    for key, start in [('south', 4.2), ('north', 6.7), ('harbor', 7.4)]:
         x, y = target(key, 0, 1)
         stroke(image, y-2, (t-start)/.55, x, W-2*x)
-    terms = [('$78k', 17.45), (' − $9k', 19.8), (' − $5k', 20.5), (' = $64k', 21.2)]
+    terms = [('$78k', 4.45), (' − $9k', 6.8), (' − $5k', 7.5), (' = $64k', 8.2)]
     size = 51 if mobile else 96
     face = font(size, 560)
     x = round((W-sum(face.getlength(term) for term, _ in terms))/2)
@@ -235,20 +238,21 @@ def breakdown(t):
 
 def evidence(t):
     image = page()
-    if t < 25.4:
-        target = place(image, 'comparison', 'actions', 'brief')
-        pointer(image, target('trace'), t-25.16)
+    if t < 12.4:
+        headline(image, 'South    /    +$78,000', 221, 54 if mobile else 89, 1)
+        target = place(image, 'comparison', 'actions', 'brief', width=714 if mobile else 1280)
+        pointer(image, target('trace'), t-12.16)
     else:
         place(image, 'matched', 'matched', 'pair', y=90, height=520, width=734 if mobile else 1240)
         headline(image, '$23,200 − $5,200 = $18,000', 716 if mobile else 685,
-                 51 if mobile else 85, t-26.45)
+                 51 if mobile else 85, t-13.45)
     return image
 
 
 def capacity(t):
     image = page()
     if t < 42:
-        headline(image, 'April    /    Inbox triage', 86, 47 if mobile else 55, 1)
+        headline(image, 'April    /    Separate task log', 86, 47 if mobile else 55, 1)
         place(image, 'capacity', 'plan', 'balance', y=158, height=440, width=704 if mobile else 1040)
         headline(image, '1,200,000 credits included', 660 if mobile else 636,
                  43 if mobile else 64, t-35.45)
@@ -282,20 +286,20 @@ def report(t):
     image = page()
     headline(image, 'Billing review · USD', 125, 50 if mobile else 66, t-32)
     stroke(image, 211, (t-32)/.5, W*.08, W*.84)
-    for i, words in enumerate(['Net change   +$64,000', 'Provider 1   +$78,000', 'CSV + XLSX   /   Row 50']):
+    for i, words in enumerate(['Net change   +$64,000', 'Provider 1   +$78,000', 'Of that, row 50   +$18,000']):
         headline(image, words, 332+i*159, 52 if mobile else 78, t-32.15-i*.16)
     return image
 
 
 def view(t):
-    if t < 4 or 14 <= t < 17:
+    if t < 4:
         return ledger(t)
-    if t < 14 or 30 <= t < 32:
-        return workspace(t)
-    if t < 24:
+    if t < 11:
         return breakdown(t)
-    if t < 30:
+    if t < 20:
         return evidence(t)
+    if t < 32:
+        return workspace(t)
     if t < 35:
         return report(t)
     if t < 54.5:
@@ -306,7 +310,7 @@ def view(t):
     lockup = screen('empty').crop(tuple(round(v*2) for v in bounds))
     lockup = lockup.resize((round(lockup.width*1.55), round(lockup.height*1.55)), Image.Resampling.LANCZOS)
     reveal(image, (lockup, (W-lockup.width)//2, VIEW//2-110), t-54.5)
-    headline(image, 'Explore the figures below', VIEW//2+75, 43 if mobile else 55, t-54.8)
+    headline(image, 'Open South in the example', VIEW//2+75, 43 if mobile else 55, t-54.8)
     return image
 
 
@@ -327,7 +331,7 @@ def frame(t):
     i = at(titles,t)
     # Match the paper and caption rail across cuts. No superimposed ledgers.
     image = view(t)
-    if i in (1, 2, 3, 4, 6, 8, 10, 14):
+    if i in (1, 3, 6, 7, 8, 9, 10, 14):
         offset = round(22*(1-ease((t-titles[i][0])/.4)))
         if offset:
             moving = page()

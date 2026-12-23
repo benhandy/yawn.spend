@@ -3,6 +3,8 @@
 A receipt carries only a workspace ID and random audit reference. A crash
 between databases leaves an explicit pending decision, never an assumed erase.
 """
+from hashlib import sha256
+import json
 from pathlib import Path
 import sqlite3
 from uuid import uuid4
@@ -11,7 +13,9 @@ from contextlib import closing, contextmanager
 from django.conf import settings
 from django.db import connection, transaction
 from pilot import store
-from .models import Audit, Membership, Workspace
+from .models import AgentPlan, Audit, Invitation, Membership, Workspace
+
+CLOSED = "Deletion receipt closed "
 
 
 def lineage():
@@ -53,16 +57,37 @@ def _confirm(db, business, reference):
                    (business, reference))
 
 
-def erase(member, generation, *, pilot_version=None):
-    reference = "Deletion receipt " + uuid4().hex
+def closure_state(workspace):
+    """Bind owner confirmation to the saved plan, seats and invitations as well as billing."""
+    changed = AgentPlan.objects.filter(workspace=workspace).values_list("updated", flat=True).first()
+    state = [
+        workspace.pilot.get("version", 0), str(changed),
+        list(Membership.objects.filter(workspace=workspace).order_by("pk").values_list("pk", flat=True)),
+        list(Invitation.objects.filter(workspace=workspace).order_by("pk").values_list("pk", flat=True)),
+    ]
+    return sha256(json.dumps(state).encode()).hexdigest()
+
+
+def _close(business):
+    Invitation.objects.filter(workspace_id=business).delete()
+    Membership.objects.filter(workspace_id=business).delete()
+    Workspace.objects.filter(pk=business).update(name="", review_days=0, review_due=None)
+
+
+def erase(member, generation, *, pilot_version=None, closing=None):
+    reference = (CLOSED if closing is not None else "Deletion receipt ") + uuid4().hex
     business = member.workspace_id
     with ledger() as db:
         with transaction.atomic(durable=True):
+            if closing is not None and closure_state(store._workspace(member, write=True)) != closing:
+                raise store.Conflict
             if pilot_version is not None:
                 current = store._workspace(member, write=True)
                 if current.pilot.get("version", 0) != pilot_version:
                     raise store.Conflict
             store.erase(member, generation)
+            if closing is not None:
+                _close(business)
             Audit.objects.create(workspace_id=business, actor_id=member.user_id, action=reference)
             with db:
                 db.execute("INSERT INTO receipts VALUES (?, ?, 0) "
@@ -87,4 +112,6 @@ def check(*, replay=False):
                 workspace = Workspace.objects.select_for_update().get(pk=business)
                 owner = Membership.objects.get(workspace=workspace, role="owner")
                 store.erase(owner, workspace.generation)
+                if reference.startswith(CLOSED):
+                    _close(business)
                 Audit.objects.create(workspace=workspace, action=reference)

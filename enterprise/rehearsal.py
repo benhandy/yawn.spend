@@ -36,8 +36,9 @@ def run():
         location = state.parent / name
         location.mkdir(mode=0o700)
         os.environ[name] = str(location)
-    provision((("aster", "Aster Studio"), ("birch", "Birch Works"), ("pine", "Pine Studio")))
-    a, b, c = Membership.objects.filter(role="owner").order_by("pk")
+    provision((("aster", "Aster Studio"), ("birch", "Birch Works"), ("pine", "Pine Studio"),
+               ("elm", "Elm Studio")))
+    a, b, c, d = Membership.objects.filter(role="owner").order_by("pk")
     reader = Membership.objects.get(workspace=b.workspace, role="reviewer")
     files = settings.ROOT / "examples/pilot"
 
@@ -49,6 +50,7 @@ def run():
     for owner, name in ((a, "aster"), (b, "birch")):
         for i, ext in enumerate(("csv", "xlsx")):
             import_file(owner, i, (files / f"{name}.{ext}").read_bytes(), ext)
+    import_file(d, 0, (files / "aster.csv").read_bytes(), "csv")
     decision_files = settings.ROOT / "evaluation/duplicates"
     import_file(c, 0, (decision_files / "baseline.csv").read_bytes(), "csv")
     original = jobs.enqueue(c, 1, (decision_files / "ambiguous.csv").read_bytes(), "csv")
@@ -86,11 +88,18 @@ def run():
                                      inputs=ASTER, growth=50, example=True)
     before = snapshot()
     retention.erase(a, 2)
+    with transaction.atomic():
+        confirmation = retention.closure_state(store._workspace(d, write=True))
+    retention.erase(d, 1, closing=confirmation)
     reader_id = reader.user_id
     reader.delete()
     after = snapshot()
 
     def inspect(blocked):
+        require(not Membership.objects.filter(workspace_id=d.workspace_id).exists()
+                and Workspace.objects.get(pk=d.workspace_id).name == ""
+                and Audit.objects.filter(workspace_id=d.workspace_id, action__startswith=retention.CLOSED).exists(),
+                "Closed workspace returned")
         require(not store.history(a), "Deleted history returned")
         with transaction.atomic():
             require(not AgentPlan.objects.filter(workspace=store._workspace(a)).exists(),
@@ -171,6 +180,7 @@ def run():
         print("PASS · incomplete archive rejected before PostgreSQL restore")
     else:
         raise RuntimeError("Incomplete archive accepted")
+    print("PASS · closed workspace remains unnamed and inaccessible after replay")
     print("PASS · source decision and brief preserved byte for byte without temporary jobs")
     print("PASS · two isolated restores, correction preserved, deletion replayed once, "
           "access reset and source unchanged")

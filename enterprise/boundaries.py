@@ -5,9 +5,6 @@ from typing import Protocol
 from django.core.exceptions import ImproperlyConfigured, PermissionDenied
 from django.db import transaction
 
-from pilot import store
-from .models import Membership
-
 
 class ManagedIdentity(Protocol):
     """Trusted adapter must verify protocol, issuer, audience, expiry and MFA.
@@ -19,6 +16,8 @@ class ManagedIdentity(Protocol):
 
 
 def managed_member(provider: ManagedIdentity, callback, business: int):
+    from .models import Membership
+
     actor = provider.verified_user_id(callback, require_mfa=True)
     try:
         return Membership.objects.select_related("user", "workspace").get(
@@ -40,7 +39,8 @@ class ReviewTask:
     @transaction.atomic
     def run(self):
         from pilot.finance import review
-        from .models import Workspace
+        from pilot import store
+        from .models import Membership, Workspace
 
         business = Workspace.objects.select_for_update().get(pk=self.business)
         try:
