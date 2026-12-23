@@ -190,7 +190,7 @@ def destinations():
 def render(app, site):
     original, brief = sample()
     rows, log, current = enterprise_sample()
-    base = (HOME / "index.html").read_text()
+    base = (HOME / "index.html").read_text(encoding="utf-8")
     intro = base.split("<main>")[1].split('<section id="example"')[0]
     # Preserve the offline hero, including its interaction layers and two-link header.
     # Only the authenticated destination and its supported task differ on the public site.
@@ -200,7 +200,7 @@ def render(app, site):
     intro = intro.replace("Or enter a total to check it against your budget.",
                           "Trace each change back to the original charges.")
     hero = (header + '\n  <main id="content" tabindex="-1">' + intro).replace('href="/workspace"', login)
-    frame = (HERE / "frame.html").read_text()
+    frame = (HERE / "frame.html").read_text(encoding="utf-8")
     files = {a: WEB / a for a in ASSETS}
     files.update({name: HERE / name for name in FILM})
     files["review.js"] = HERE / "review.js"
@@ -213,7 +213,7 @@ def render(app, site):
         pages = DEMO_PAGES
     for name, (title, description) in pages.items():
         source = "demo-trust" if app is None and name == "trust" else name
-        body = (HERE / (source + ".html")).read_text()
+        body = (HERE / (source + ".html")).read_text(encoding="utf-8")
         html = frame.replace("@title", title).replace("@description", description)
         if name == "index":
             html = html[:html.index("<header>")] + hero + html[html.index("@content"):]
@@ -232,7 +232,7 @@ def render(app, site):
             html = standalone(name, html, site)
         else:
             if name == "review":
-                html = html.replace("@start", (HERE / "start.html").read_text())
+                html = html.replace("@start", (HERE / "start.html").read_text(encoding="utf-8"))
             html = html.replace("@app/", app + "/")
         if site and app:
             canonical = site + ("/" if name == "index" else f"/{name}.html")
@@ -259,7 +259,7 @@ def build():
     for name, source in files.items():
         copyfile(source, OUTPUT / name)
     for name, content in generated.items():
-        (OUTPUT / name).write_text(content)
+        (OUTPUT / name).write_text(content, encoding="utf-8")
     return OUTPUT
 
 

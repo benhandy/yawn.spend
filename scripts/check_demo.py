@@ -11,8 +11,8 @@ from urllib.request import urlopen
 
 
 @contextmanager
-def launch(root, env, *args, crash=False):
-    log = root / "launcher.log"
+def launch(root, env, *args, crash=False, logs=None):
+    log = (logs or root) / "launcher.log"
     start = time.monotonic()
     with log.open("w") as output:
         child = sp.Popen([sys.executable, "demo.py", "--no-browser", *args], env=env,
@@ -37,7 +37,10 @@ def launch(root, env, *args, crash=False):
         else:
             child.terminate()
         child.wait(timeout=40)
-    assert child.returncode == (-9 if crash else 0), log.read_text()[-600:]
+    expected = -9 if crash else 1 if sys.platform == "win32" else 0  # TerminateProcess on Windows
+    assert child.returncode == expected, log.read_text()[-600:]
+    if "--tour" in args:
+        return
     pid = root / "private/team-demo/db/postmaster.pid"
     for _ in range(100):
         if not pid.exists():
@@ -90,6 +93,16 @@ def exercise(root):
 
 
 if __name__ == "__main__":
+    if sys.argv[1:] == ["--tour-only"]:
+        import platform
+        print(platform.system(), platform.machine(), sys.version.split()[0])
+        with tempfile.TemporaryDirectory() as directory:
+            with launch(Path.cwd(), os.environ, "--tour", logs=Path(directory)) as url:
+                with urlopen(url.replace("/review", "/aster-return.txt"), timeout=10) as brief:
+                    assert b"-21000.00" in brief.read()
+                with urlopen(url.replace("/review", "/mobile.mp4"), timeout=10) as film:
+                    assert b"ftyp" in film.read(24)
+        sys.exit()
     with tempfile.TemporaryDirectory(prefix="yawn demo ") as directory:
         with sp.Popen(["git", "archive", "HEAD"], stdout=sp.PIPE) as git:
             sp.run(["tar", "-xf", "-", "-C", directory], stdin=git.stdout, check=True)

@@ -10,7 +10,7 @@ From the [project checkout](../README.md#run-the-demo), run `python3 demo.py` as
 | `python3 demo.py --tour` | Read-only Aster review with source rows, downloadable briefs and an interactive workload forecast | Python 3.10+, standard library only. No accounts, installs or uploads. |
 | `python3 forecast.py --demo` | Separate April credit forecast in the terminal | Python 3.10+, standard library only. |
 
-Use the tour on Intel Macs and Windows (`py demo.py --tour` on Windows). The full launcher requires a supported parser sandbox and matching binary wheels. Windows users can try the Linux path in a compatible WSL2 environment. Native Windows, Intel Mac and WSL2 have not been exercised. If Python is missing, [install Python](https://www.python.org/downloads/) first. Run on a trusted single-user computer only.
+Use the tour on Intel Macs and Windows (`py demo.py --tour` on Windows). The full launcher requires a supported parser sandbox and matching binary wheels. Windows users can try the Linux path in a compatible WSL2 environment. CI exercises the read-only tour on native Windows and Intel Mac runners. WSL2 has not been exercised. If Python is missing, [install Python](https://www.python.org/downloads/) first. Run on a trusted single-user computer only.
 
 ## Follow the money
 
