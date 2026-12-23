@@ -135,7 +135,7 @@ def projections():
     values = {}
     for growth in range(0, 101, 5):
         scenario = calculate(ASTER, growth)["scenario"]
-        item = {k: scenario[k] for k in ("tasks_day", "growth", "balance", "direction", "cost", "first_over")}
+        item = {k: scenario[k] for k in ("tasks_day", "tasks", "outside", "growth", "balance", "direction", "cost", "first_over")}
         demand = int(scenario["exact_total"]) - int(ASTER["used"])
         item["demand"] = f"{demand:,}"
         values[item["tasks_day"].replace(",", "")] = item
