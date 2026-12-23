@@ -17,7 +17,7 @@ ROOT = Path(__file__).resolve().parent
 
 
 def load(split):
-    from .blind.panel import cases
+    from .blind.panel import annotations, cases
     items = list(cases(split))
     serial = [dict(c, files=[(ext, raw.hex()) for ext, raw in c["files"]]) for c in items]
     seal = hashlib.sha256(json.dumps(serial, sort_keys=True).encode()).hexdigest()
@@ -25,7 +25,11 @@ def load(split):
         raise ValueError(f"{split} seal mismatch: {seal}")
     if len({c["id"] for c in items}) != len(items):
         raise ValueError("Duplicate case identifier")
-    return items, seal
+    metadata = annotations(split)
+    stamp = hashlib.sha256(json.dumps(metadata, sort_keys=True).encode()).hexdigest()
+    if stamp != json.loads((ROOT / "blind/annotation_seals.json").read_text())[split]:
+        raise ValueError("Annotation seal mismatch")
+    return [dict(case, **metadata[case["id"]]) for case in items], seal
 
 
 def verify(data, review):
@@ -73,7 +77,7 @@ def evaluate(case):
         try:
             data.append(parser.parse(raw, ext))
         except finance.Hold as exc:
-            return dict(actual="hold", stage="parse", message=str(exc),
+            return dict(actual="hold", stage="first" if not data else "second", message=str(exc),
                         repeat=isinstance(exc, duplicates.Repeated))
     try:
         review = finance.review(*data)
@@ -94,8 +98,10 @@ def score(case, result):
     if result["actual"] == "hold":
         if case.get("repeat") and not result.get("repeat"):
             return "repeat not identified"
-        if len(case["files"]) == 2 and result["stage"] != "comparison":
-            return "held before comparison"
+        if result["stage"] != case["hold_stage"]:
+            return "wrong hold stage"
+        if "time" in result["message"].lower() and "timed out" in result["message"].lower():
+            return "timeout"
         return "pass"
     if result["error"]:
         return result["error"]
