@@ -20,7 +20,10 @@ PAGES = {
     "trust": ("Trust and privacy", "What the local workspace stores, who can see it and how to erase billing records."),
     "pilot": ("Plan a pilot", "Outline a two-cycle review for your finance and IT teams. Practice with fictional exports."),
 }
-ALLOW = set(ASSETS) | {name + ".html" for name in PAGES} | {"site.css", "aster.txt"}
+FILM = {"film.css", "film.js"} | {
+    f"{size}.{ext}" for size in ("desktop", "mobile") for ext in ("webp", "webm", "mp4")
+}
+ALLOW = FILM | set(ASSETS) | {name + ".html" for name in PAGES} | {"site.css", "aster.txt"}
 
 
 def sample():
@@ -52,16 +55,29 @@ def build():
     rows, brief = sample()
     base = (HOME / "index.html").read_text()
     intro = base.split("<main>")[1].split('<section id="example"')[0]
-    art = intro[intro.index("<figure"):intro.index("</figure>") + 9]
+    # Preserve the offline hero, including its interaction layers and two-link header.
+    # Only the authenticated destination and its supported task differ on the public site.
+    header = base[base.index("<header>"):base.index("</header>") + len("</header>")]
+    header = header.replace('href="/home"', 'href="/"')
+    login = 'href="http://127.0.0.1:8771/login/"'
+    intro = intro.replace("Or enter a total to check it against your budget.",
+                          "Trace each change back to the original charges.")
+    hero = (header + '\n  <main id="content" tabindex="-1">' + intro).replace('href="/workspace"', login)
     frame = (HERE / "frame.html").read_text()
     files = {a: WEB / a for a in ASSETS}
+    files.update({name: HERE / name for name in FILM})
     files["site.css"] = HERE / "site.css"
     generated = {"aster.txt": brief}
     for name, (title, description) in PAGES.items():
         body = (HERE / (name + ".html")).read_text()
         html = frame.replace("@title", title).replace("@description", description)
-        html = html.replace("@content", body).replace("@art", art).replace("@rows", rows)
+        if name == "index":
+            html = html[:html.index("<header>")] + hero + html[html.index("@content"):]
+            html = html.replace('<body>', '<body class="home">')
+        html = html.replace("@content", body).replace("@rows", rows)
         html = html.replace("@script", '<script type="module" src="/home/vitrine.js"></script>'
+                            '<link rel="stylesheet" href="/film.css">'
+                            '<script type="module" src="/film.js"></script>'
                             if name == "index" else "")
         href = f'href="/{name}.html"'
         generated[name + ".html"] = html.replace(href, href + ' aria-current="page"')

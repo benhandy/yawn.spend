@@ -1,13 +1,13 @@
-header, footer, nav { flex-wrap: wrap }
+body:not(.home) header, footer, footer nav, body:not(.home) header nav { flex-wrap: wrap }
 .login { font-size: 14px }
-nav a[aria-current] { display: block; text-decoration: underline; text-underline-offset: 5px }
+body:not(.home) nav a[aria-current] { display: block; text-decoration: underline; text-underline-offset: 5px }
 article { margin: clamp(54px,8vw,130px) auto; max-width: 1160px }
 article > p { max-width: 34em }
 article section { align-items: start; border-top: 1px solid #bbbcb5; margin-top: 56px; padding-top: 36px; grid-template-columns: 42% 54%; gap: 4% }
 article h2 { font-size: clamp(29px,3vw,44px); margin-top: 0 }
 article section p { margin-top: 0; max-width: 32em }
 article section p:last-child { margin-bottom: 0 }
-article, .copy, header, footer { overflow-wrap: anywhere }
+article, body:not(.home) header, footer { overflow-wrap: anywhere }
 pre { white-space: pre-wrap; font: clamp(12px,1.2vw,18px)/1.7 monospace; border-left: 2px solid; padding-left: 12px; margin-block: 24px }
 summary { cursor: pointer; font-weight: 550; padding: 18px 0 }
 summary:hover { text-decoration: underline; text-underline-offset: .2em }
@@ -22,14 +22,14 @@ details { border-top: 1px solid #cccac3 }
 .line { padding-bottom: 12px; color: #53534f }
 .line:last-child { color: inherit; border-top: 1px solid; padding-block: 18px }
 @media(max-width: 800px) {
-  header, footer { gap: 0 12px; padding-block: 8px }
-  header nav { order: 3 }
-  header nav, footer nav { width: 100%; justify-content: space-between; font-size: 13px; gap: 0 8px }
+  body:not(.home) header, footer { gap: 0 12px; padding-block: 8px }
+  body:not(.home) header nav { order: 3 }
+  body:not(.home) header nav, footer nav { width: 100%; justify-content: space-between; font-size: 13px; gap: 0 8px }
   article section { display: block; margin-top: 36px; padding-top: 24px }
-  #intro { min-height: calc(100svh - 114px) }
+
 }
 @media(max-width: 390px) {
-  header nav, footer nav, .ledger { font-size: 12px }
+  body:not(.home) header nav, footer nav, .ledger { font-size: 12px }
 }
 @media print {
   header,footer,.actions { display: none }

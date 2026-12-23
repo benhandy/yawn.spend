@@ -102,7 +102,8 @@ async function startServer() {
       await click('form[action="/save/"] button');
     }
     await page.goto('http://localhost:8770/');
-    await click('a.primary');
+    assert.equal(await page.locator('#intro .primary').getAttribute('href'), 'http://127.0.0.1:8771/login/');
+    await click('a[href="/review.html"]');
     await click('summary');
     await click('.login');
     await check('signin');
