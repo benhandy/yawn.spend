@@ -151,3 +151,32 @@ def change(seat, version, action, payload, *, now=None):
         raise ValueError("Choose a monitoring action.")
     _check(seat, schedule, old, policy, rows, action, now, corrected)
     return read(seat)
+
+
+@transaction.atomic
+def tick(seat, *, now=None):
+    """Claim, evaluate and publish under one short workspace lock, without I/O.
+
+    No external side effects occur in this transaction. A process failure keeps
+    the old due time and no partial event. A second worker rechecks the cursor
+    after waiting for the same lock and cannot publish a stale revision.
+    """
+    workspace = store._workspace(seat, write=True)
+    now = now or timezone.now()
+    schedule = BudgetWatch.objects.filter(workspace=workspace, due__lte=now).first()
+    if schedule is None:
+        return False
+    try:
+        with transaction.atomic():
+            old = _snapshot(_history(workspace).first())
+            _check(seat, schedule, old, old["policy"], old["rows"], "scheduled", now)
+    except (ValueError, KeyError, ArithmeticError, OSError):
+        # Restore the cursor after rolling back the savepoint. Never expose
+        # raw parser exceptions or contract values as operational details.
+        schedule.refresh_from_db()
+        schedule.failures = min(7, schedule.failures + 1)
+        schedule.due = now + timedelta(minutes=min(60, 2 ** (schedule.failures - 1)))
+        schedule.save(update_fields=["due", "failures"])
+        if schedule.failures == 1:
+            ops.audit(seat, "budget.failed")
+    return True
