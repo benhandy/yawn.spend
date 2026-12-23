@@ -76,7 +76,9 @@ async function cycle(browser,b) {
     assert.deepEqual(requests,[], 'Preparation must stay in the browser');
     await p.locator(preparation.paired?'#pair-check button':'#upload button').press('Enter');
     await p.waitForSelector('#import-result',{timeout:30000});
-    assert.deepEqual(requests.filter(([method])=>method==='POST'),[['POST','/preview/']]);
+    const posts=requests.filter(([method])=>method==='POST');
+    preparation.submissions=posts.length;
+    assert.deepEqual(posts,[['POST','/preview/']]);
     if(b.eligible) assert.equal(await p.locator('[name=scope]').count(),1);
   } else await submit(p,b.hold || b.second);
   const help=[];
@@ -165,7 +167,7 @@ async function cycle(browser,b) {
     await inspect(r,'return');
   }
   await close(p); await close(r);
-  if(preflight) assert.deepEqual(requests.filter(([method,path])=>method==='POST' && path==='/preview/').length,1);
+  if(preflight) assert.equal(requests.filter(([method,path])=>method==='POST' && path==='/preview/').length,1);
   return {id:b.id,eligible:true,hold,heldAt,elapsed,matched:true,preparation,assisted:help.length>0,help,brief,check};
 }
 
@@ -215,7 +217,11 @@ async function cycle(browser,b) {
     const times = good.map(r=>r.elapsed).sort((a,b)=>a-b);
     const counts = [results.length,eligible.length,good.length,good.filter(r=>!r.assisted).length,
                     good.filter(r=>!r.hold).length,good.filter(r=>r.hold).length,eligible.filter(r=>r.hold).length];
-    assert.deepEqual(counts,preflight?[5,4,4,4,4,0,0]:selfServe?[5,4,4,4,1,3,3]:responsive?[5,4,4,2,1,3,3]:[5,4,3,2,1,2,3]);
+    const targetCounts={
+      frozen:[5,4,3,2,1,2,3], responsive:[5,4,4,2,1,3,3],
+      owner:[5,4,4,4,1,3,3], preflight:[5,4,4,4,4,0,0]
+    };
+    assert.deepEqual(counts,targetCounts[protocol]);
     if(preflight) {
       assert.deepEqual(results.map(row=>row.preparation.signal),['checked','total','gap','repeat','scope']);
       assert.equal(eligible.filter(row=>row.preparation.regenerated).length,3);
@@ -228,6 +234,7 @@ async function cycle(browser,b) {
       unassistedTargetMet:counts[3]*100>=80*eligible.length, correct:good.length, targetMet:good.length*100>=80*eligible.length,
       results:results.map(({brief,check,...facts})=>facts)};
     console.log(JSON.stringify(report));
-    if(out) fs.writeFileSync(out+(preflight?'/preflight.json':selfServe?'/owner.json':responsive?'/responsive.json':'/scores.json'),JSON.stringify(report,null,2));
+    const filename=protocol==='frozen'?'scores':protocol;
+    if(out) fs.writeFileSync(out+'/'+filename+'.json',JSON.stringify(report,null,2));
   } finally {await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

@@ -122,6 +122,8 @@ module.exports.prepare=async (p,owner,file,capture)=>{
     assert.equal(count({...book,index:{}},rows,day,label),null);
     const n=count(book,rows,day,label);
     assert(n===1 || n===2);
+    await p.locator('#upload a[href="#posting-count"]').press('Enter');
+    assert.equal(await p.evaluate(()=>document.activeElement.id),'posting-count');
     assert.equal(await p.inputValue('#pair-check select'),'');
     await p.selectOption('#pair-check select',n===1?'single':'separate');
     await p.setInputFiles('#replacement',exported(book));
@@ -133,7 +135,10 @@ module.exports.prepare=async (p,owner,file,capture)=>{
       const day=message.match(/\d{4}-\d{2}-\d{2}/)[0];
       assert(book.entries.some(e=>e.date===day));
     } else assert.match(message,/Never edit or remove/);
+    await p.locator('#upload a[href="#file"]').press('Enter');
+    assert.equal(await p.evaluate(()=>document.activeElement.id),'file');
     assert.equal(await select(p,exported(book)),'checked');
+    assert.equal(await p.locator('#upload a[href="#file"]').count(),0);
     await capture(owner+'-prepared');
   } else assert(['checked','scope'].includes(signal));
   return {signal,regenerated:['gap','total','repeat'].includes(signal),paired:signal==='repeat'};
@@ -148,7 +153,7 @@ module.exports.edgeChecks=async p=>{
     [one+two+',Total,0.200000000001,USD','checked'],
     [one+two+',Total,0.200000000002,USD','total'],
     [one+two.replace('USD','EUR'),'currency'],
-    [one+two.replace('02','04'),'gap'],
+    [one+two.replace('01-02','01-04'),'gap'],
     [one.replace('Bay','"Bay"'),'preview'],
     [one+one,'repeat']
   ]) assert.equal(await select(p,csv(lines)),signal);

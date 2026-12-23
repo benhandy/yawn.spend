@@ -67,6 +67,9 @@
       detail:days.length+' days · '+lines.length+' charges · '+unit+' '+display(sum)+(printed===null?' · No printed total.':' · Printed total matches.')+' Confirm the dates, accounts and filters against the source.'};
   }
 
+  const preview=byId('upload').querySelector('button');
+  const action=document.createElement('a');
+  action.className='primary';
   let original, fresh;
   async function check() {
     const file=input.files[0];
@@ -75,6 +78,9 @@
     pair.reset();
     submit.disabled=true;
     byId('fresh-result').textContent='';
+    action.remove();
+    preview.classList.add('primary');
+    preview.textContent='Preview export →';
     note.replaceChildren();
     delete note.dataset.kind;
     if (!file) return;
@@ -89,7 +95,15 @@
     label.textContent='Browser check only · Nothing submitted. Preview runs all checks.';
     note.replaceChildren(title,detail,label);
     note.dataset.kind=result.kind;
-    if (result.kind==='repeat' && 'FormDataEvent' in window) {
+    const paired=result.kind==='repeat' && 'FormDataEvent' in window;
+    if (paired || ['total','gap','currency','limit'].includes(result.kind)) {
+      action.href=paired?'#posting-count':'#file';
+      action.textContent=paired?'Check both postings ↓':'Choose a fresh file ↑';
+      preview.before(action);
+      preview.classList.remove('primary');
+      preview.textContent='Preview original alone';
+    }
+    if (paired) {
       original=file;
       pair.hidden=false;
       pair.elements.source_bytes.value=String(file.size);
