@@ -15,6 +15,15 @@ class Monitoring(TestCase):
         rows = [[(self.start + timedelta(days=i)).isoformat(), str(v)] for i, v in enumerate(amounts)]
         return evaluate(self.policy | changes, rows, self.start + timedelta(days=len(rows)))
 
+    def test_stale_evidence_retains_recorded_breach(self):
+        policy, rows, today = scenario(1)
+        actual = evaluate(policy | {"limit": "80000"}, rows, today + timedelta(days=1))
+        self.assertEqual(actual["status"], "stale")
+        self.assertTrue(actual["reached"])
+        self.assertEqual(actual["crossing"], "2026-04-14")
+        self.assertIn("$7,500", actual["headline"])
+        self.assertFalse(actual["projected"])
+
     def test_enterprise_fixture(self):
         expected = [
             ("watch", "$31,500", "$135,000", ""),

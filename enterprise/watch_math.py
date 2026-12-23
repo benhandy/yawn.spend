@@ -113,16 +113,21 @@ def evaluate(policy, rows, today):
                   utilized=_percent(100*used/plan.allowance),
                   elapsed=number(Fraction(100*len(values), len(values)+left)) + "%")
     lag = (today - through).days - 1
-    if left and (today > plan.end or lag > policy["freshness"]):
-        return finish("stale", "Evidence overdue.", f"Last complete day was {through}. Forecast withheld.",
-                      f"Refresh the export from {through + DAY}. Do not fill missing days with zero.")
-
     limit = plan.allowance
     reached = used * 100 >= limit * policy["threshold"]
     result.update(reached=reached, risk_band=used * 10 // limit, actual_excess=show(max(0, -balance)))
     if balance < 0:
         first = next(i for i, total in enumerate(accumulate(values)) if total > limit)
         result["crossing"] = str(plan.start + first * DAY)
+    if left and (today > plan.end or lag > policy["freshness"]):
+        known = ""
+        if balance < 0:
+            known = f" Already {show(-balance)} over as of {through}. First over on {result['crossing']}."
+        elif reached:
+            known = f" {policy['threshold']}% threshold reached by {through}."
+        return finish("stale", "Evidence overdue." + known,
+                      f"{show(used)} recorded through {through}. Forecast withheld.",
+                      f"Refresh the export from {through + DAY}. Do not fill missing days with zero.")
     if not left:
         result.update(excess=result["actual_excess"], excess_exact=str(max(0, -balance)),
                       cost=_usd(max(0, -balance)*rate) if rate is not None else "")
