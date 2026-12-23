@@ -28,8 +28,11 @@ async function register(page) {
     await p.goto(a+'/choose/');
     await p.fill('[name=name]','Studio');
     await p.click('[value=create]');
+    await p.waitForURL(a+'/');
+    await p.waitForLoadState('domcontentloaded');
     await p.setInputFiles('#file','examples/enterprise-v1/previous.csv');
     await p.waitForSelector('#precheck[data-kind]');
+    assert.equal(await p.getAttribute('#precheck','data-kind'),'checked');
     await p.click('#upload button');
     await p.waitForSelector('#import-result');
     await p.check('[name=scope]');
