@@ -1,5 +1,7 @@
 # A repeatable AI bill review
 
+[Start with five fictional bills](demo.md) using `python3 demo.py`. The separate manual setup below starts with empty workspaces.
+
 [Private beta decision, backup rehearsal and incident runbook](private-beta.md) · Customer admission remains closed.
 
 A finance owner can bring a series of daily provider exports, correct an error, trace the largest movement and hand a brief to a second reader. Start with the [acceptance contract, role matrix and independent scoring procedure](../evaluation/README.md). All exercises use fiction. The team has no participant outcomes, assurance report or evidence of realized savings.
