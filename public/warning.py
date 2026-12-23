@@ -1,0 +1,65 @@
+"""Synthetic decisions from the same complete-day snapshots as the private monitor."""
+from enterprise.watch_delay import compare
+from enterprise.watch_math import evaluate, scenario
+
+
+def render():
+    cases = [scenario(i) for i in range(4)]
+    reports = [evaluate(*case) for case in cases]
+    choices = compare(*cases[1], "5000")
+    first, surge, later, close = reports
+    # The fixed copy and the fictional daily log form one reviewed example.
+    for (policy, rows, _), count in zip(cases, (7, 14, 21, 30), strict=True):
+        expected = ["4500"] * 7 + ["8000"] * 7 + ["5000"] * 16
+        if (policy["scope"] != "Northstar / production" or policy["limit"] != "180000"
+                or policy["kind"] != "USD" or policy["end"] != "2026-04-30"
+                or rows != [[f"2026-04-{i:02d}", v] for i, v in enumerate(expected[:count], 1)]):
+            raise ValueError("Revisit the daily evidence behind the public rehearsal")
+    if ([r["status"] for r in reports] != ["watch", "projected", "watch", "closed"]
+            or surge["crossing"] != "2026-04-26" or choices["now"] != close["used"]):
+        raise ValueError("Revisit the warning and close before publishing")
+    return f"""<section id="warning" aria-label="Simulated budget monitoring">
+<div id="watch-dates" role="group" aria-label="Simulated review date" hidden>
+<button data-stage="0">8 Apr</button><button data-stage="1">15 Apr</button>
+<button data-stage="2">22 Apr</button><button data-stage="3">Close</button>
+</div>
+<div id="watch-result" role="status" aria-atomic="true">
+<div data-snapshot="0" hidden>
+<div><h2>{first['projected']} projected</h2>
+<p>The first seven days cost $4,500 each. If that pace holds, April stays within budget.</p></div>
+<div><p class="label">8 April · On track</p><p>{first['used']} spent through 7 April.
+{first['remaining']} left for 23 days.</p><p class="note">Move to 15 April to see what changes.</p></div>
+</div>
+<div data-snapshot="1">
+<div><h2>{surge['excess']} projected over</h2>
+<p>At $8,000 a day, spending crosses the budget on
+<strong>26 April</strong> and reaches {surge['projected']} by month end.</p>
+<p class="note">Daily charges rose from $4,500 on 1–7 April to $8,000 on 8–14 April.
+Check usage and rates before assigning a cause.</p></div>
+<div><p class="label">15 April · Simulated warning to the owner</p>
+<p>{surge['used']} spent through 14 April. The remaining {surge['remaining']} allows
+{surge['sustainable']} a day for 16 days.</p>
+<div class="watch-options" role="group" aria-label="Model a daily target of 5,000 dollars" hidden>
+<button data-delay="0">Try $5,000 a day</button><button data-delay="7">Wait a week</button></div>
+<p data-impact="0" hidden>Starting 15 April would bring the projection to <strong>{choices['now']}</strong>.
+See 22 April for the follow-up.</p>
+<p data-impact="7" hidden>Seven more days at $8,000 before switching to $5,000 would mean
+<strong>{choices['later']}</strong> at close. That’s {choices['difference']} more than acting now and {choices['over']} over budget.</p>
+</div></div>
+<div data-snapshot="2" hidden>
+<div><h2>{later['projected']} projected</h2>
+<p>The owner asked IT to defer optional work on 15 April. The following seven days came in at $5,000 each.</p></div>
+<div><p class="label">22 April · Back within budget at this pace</p>
+<p>{later['used']} spent through 21 April. {later['remaining']} left for nine days.</p>
+<p class="note">The forecast assumes $5,000 a day continues. Check the close before drawing conclusions.</p></div>
+</div>
+<div data-snapshot="3" hidden>
+<div><h2>{close['used']} at close</h2>
+<p>April finished {close['remaining']} under budget. The lower charges don’t establish why spending changed or prove savings.</p></div>
+<div><p class="label">1 May · All 30 days recorded</p>
+<p>On 15 April we projected {surge['projected']}. The 22 April estimate of {later['projected']} matched the close.</p>
+<p class="note">Seven days at $4,500, seven at $8,000 and sixteen at $5,000.</p></div>
+</div></div>
+<p class="note">Simulated dates · Complete UTC days · Forecast based on the last seven days.
+No messages sent or provider settings changed.</p>
+</section>"""
