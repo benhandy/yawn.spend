@@ -1,0 +1,97 @@
+// Called only against a disposable checkout by scripts/check_demo.py.
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const [url,engine='chromium',out] = process.argv.slice(2);
+const browserType = require('playwright')[engine];
+
+(async () => {
+  const browser = await browserType.launch();
+  const page = await browser.newPage({reducedMotion:'reduce',acceptDownloads:true});
+  const text = () => page.innerText('body');
+  const go = route => page.goto(new URL(route,url).href);
+  const signOut = () => page.click('form[action="/logout/"] button');
+  const login = async seat => {
+    const button = page.locator('button[value="'+seat+'"]');
+    await button.focus();
+    await page.keyboard.press('Enter');
+    await page.waitForSelector('#history');
+  };
+  async function check(name) {
+    for (const width of [320,390,768,1280,1920,1440]) {
+      await page.setViewportSize({width,height:width<500?844:960});
+      await page.evaluate(()=>document.fonts.ready);
+      assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),name+' '+width);
+      if ([390,1440].includes(width)) {
+        if(out) await page.screenshot({path:out+'/'+name+width+'.png'});
+        const issues = await page.evaluate(async()=> (await axe.run(document,{
+          runOnly:['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22aa']
+        })).violations.map(v=>[v.id,v.nodes.map(n=>n.target)]));
+        assert.deepEqual(issues,[],name+' '+JSON.stringify(issues));
+      }
+    }
+    console.log(engine,name,'6 widths and 2 axe scans passed');
+  }
+  try {
+    page.setDefaultTimeout(12000);
+    await page.addInitScript({path:require.resolve('axe-core/axe.min.js')});
+    await go('/demo/');
+    if(process.env.CHECK_RESTART) {
+      await login('aster-owner');
+      assert.match(await text(),/Saved periods · 4/);
+      return;
+    }
+    await check('choose');
+    await login('aster-owner');
+    assert.match(await text(),/Aster Studio[\s\S]*21,000[\s\S]*312,000[\s\S]*291,000/);
+    await check('review');
+    await page.getByText(/Compare the first two bills · USD \+64,000/).click();
+    assert.match(await text(),/64,000[\s\S]*78,000/);
+    const brief = await page.locator('a[href^="/brief/"]').getAttribute('href');
+    const download = page.waitForEvent('download');
+    await page.click('a[href^="/brief/"]');
+    assert.match(fs.readFileSync(await (await download).path(),'utf8'),/64000|64,000/);
+    await page.getByText('Trace the figures').click();
+    assert.match(await page.innerText('#matched'),/50[\s\S]*5,200[\s\S]*50[\s\S]*23,200/);
+    await check('trace');
+    await go('/capacity/?example=aster');
+    await page.locator('#id_growth').focus();
+    await page.keyboard.press('Home');
+    for(let i=0;i<30;i++) await page.keyboard.press('ArrowRight');
+    assert.match(await page.innerText('.capacity-head'),/9,200 tasks fit[\s\S]*10,800 projected[\s\S]*96,000 credits over[\s\S]*2,400.00/);
+    await check('capacity');
+    await signOut();
+    await login('birch-owner');
+    assert.match(await text(),/Birch Works[\s\S]*EUR[\s\S]*210/);
+    assert.doesNotMatch(await text(),/291,000/);
+    assert.ok([403,404,409].includes((await page.request.get(new URL(brief,url).href)).status()));
+    await signOut();
+    await login('aster-reviewer');
+    assert.match(await text(),/Read-only reviewer[\s\S]*291,000/);
+    assert.equal(await page.locator('#upload').count(),0);
+    assert.equal((await page.request.get(new URL('/demo/held.csv',url).href)).status(),403);
+    await check('reviewer');
+    await signOut();
+    await login('aster-owner');
+    for (const file of ['held','corrected']) {
+      await go('/#upload');
+      const pending = page.waitForEvent('download');
+      await page.click('a[href="/demo/'+file+'.csv"]');
+      const buffer = fs.readFileSync(await (await pending).path());
+      await page.setInputFiles('#file',{name:file+'.csv',mimeType:'text/csv',buffer});
+      await page.locator('#precheck .note').waitFor();
+      await page.click('#upload button');
+      await page.waitForSelector('#import-result',{timeout:30000});
+      if(file==='held') assert.match(await text(),/Saved periods are unchanged/);
+      else assert.match(await text(),/291,000 in charges/);
+      await check(file);
+    }
+    await page.check('[name=scope]');
+    await page.click('form[action="/save/"] button');
+    await go('/');
+    assert.match(await text(),/Saved periods · 4/);
+  } catch(e) {
+    console.error(page.url(), (await text()).slice(0,390)); throw e;
+  } finally {
+    await browser.close();
+  }
+})().catch(e=>{console.error(e);process.exitCode=1;});
