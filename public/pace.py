@@ -57,7 +57,7 @@ def render():
 <polyline id="pace-path" points="{initial}"/>
 </svg></div>
 <div class="pace-axis"><span>1 Apr</span><span>14 Apr</span><span>30 Apr</span></div>
-<div class="pace-key"><span>Observed</span><span>Projected</span><span>Unchanged pace</span></div>
+<div class="pace-key"><span>Observed</span><span>Projected</span><span id="pace-key-base" hidden>Unchanged pace</span></div>
 </figure>
 </div>
 <div>

@@ -11,7 +11,9 @@
 .pace :is(polyline, path) { vector-effect: non-scaling-stroke; fill: none; stroke: currentColor; stroke-width: 2.5 }
 .pace .pace-rule { stroke: #95948e; stroke-width: 1 }
 .pace-axis, .pace-key, .pace label { display: flex; flex-wrap: wrap; gap: 6px 16px; justify-content: space-between }
-.pace-axis { margin-top: 8px; color: #53534f }
+.pace-axis { display: grid; grid-template-columns: 46.667% auto 1fr; gap: 0; margin-top: 8px; color: #53534f }
+.pace-axis span:nth-child(2) { transform: translateX(-50%) }
+.pace-axis span:last-child { text-align: right }
 .pace-key { margin-top: 18px; justify-content: start }
 .pace-key span::before { content: ""; display: inline-block; width: 20px; margin-right: 7px; vertical-align: middle; border-top: 2px solid }
 .pace-key span:nth-child(2)::before { border-style: dashed none none }

@@ -25,7 +25,13 @@
     part('value').textContent = target.value;
     part('date').textContent = date;
     wait.setAttribute('aria-valuetext', date);
-    root.querySelector('.pace-base').setAttribute('visibility', target.value === '520' ? 'hidden' : 'visible');
+    const baseline = root.querySelector('.pace-base');
+    // Draw only the part that diverges, keeping the shared segment legible.
+    const bend = model.path.split(' ')[1];
+    const end = cases['520-0'].path.split(' ')[2];
+    baseline.setAttribute('points', bend + ' ' + end);
+    baseline.setAttribute('visibility', target.value === '520' ? 'hidden' : 'visible');
+    part('key-base').hidden = target.value === '520';
     part('path').setAttribute('points', model.path);
     part('cost').textContent = '$' + model.cost;
     part('outcome').textContent = result;
