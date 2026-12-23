@@ -59,3 +59,7 @@ Start with [design and accessibility](docs/clarity.md). Before submitting a UI c
 2. Keep one behavior per commit where feasible. Explain any migration, rounding policy, compatibility limit or privacy implication. Preserve existing examples and published results.
 3. Record the checks you ran and any remaining gaps. Include before and after captures for UI changes. A changed benchmark needs a new preregistered cohort and a documented version boundary.
 4. Request independent review. Wait for required checks and resolve substantive findings before merging. Do not squash unrelated changes together.
+
+## Public homepage
+
+Follow the [brand contract and film workflow](docs/home-film.md). The public site reuses the original offline artwork. Keep changes below the first screen and run both the original interaction tests and the public visual checks.

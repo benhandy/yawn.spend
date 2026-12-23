@@ -1,0 +1,141 @@
+// Run beside public/check.cjs. Compare both heroes in the same browser/font environment.
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const pw = require('playwright');
+const engine = process.argv[2] || 'chromium';
+const base = process.env.FILM_BASE || 'http://localhost:8770/';
+const out = process.env.FILM_SHOTS;
+
+(async () => {
+  const browser = await pw[engine].launch({timeout:15000});
+  try {
+    const p = await browser.newPage();
+    p.setDefaultTimeout(10000);
+    const errors = [];
+    p.on('pageerror', e => errors.push(e.message));
+    const original = fs.readFileSync('web/home/index.html','utf8');
+    await p.route(base+'reference', route => route.fulfill({contentType:'text/html',body:original}));
+    async function open(url) {
+      await p.goto(url, {waitUntil:'domcontentloaded'});
+      await p.waitForSelector('#explore:visible');
+      await p.evaluate(()=>document.fonts.ready);
+    }
+    const shot = name => out && p.screenshot({path:out+'/'+name+'.png'});
+    // Older WebKit drivers implement waitForFunction with eval, which the site forbids.
+    async function until(predicate) {
+      for (let attempt=0;attempt<160;attempt++) {
+        if (await p.evaluate(predicate)) return;
+        await p.waitForTimeout(60);
+      }
+      assert.fail(String(predicate));
+    }
+    const playing = () => until(()=> {
+      const v = document.querySelector('video');
+      return !v.paused && v.currentTime > .15;
+    });
+    const show = () => p.evaluate(()=>document.querySelector('video').scrollIntoView({block:'center'}));
+    for (const width of [1440,390,320,430,768,1024,1280,1920]) {
+      await p.setViewportSize({width,height:900});
+      const hero = async () => {
+        // Budget entry belongs to the offline app. Mask only the paragraph's text.
+        await p.evaluate(()=>document.querySelector('.copy p:not(.label)').style.visibility='hidden');
+        return p.screenshot({clip:{x:0,y:0,width,height:895}});
+      };
+      await open(base+'reference');
+      const reference = await hero();
+      await open(base);
+      await shot('restored'+width);
+      const actual = await hero();
+      if (out && !reference.equals(actual)) {
+        fs.writeFileSync(out+'/old.png',reference);
+        fs.writeFileSync(out+'/new.png',actual);
+      }
+      assert(reference.equals(actual), 'Historical hero mismatch at '+width);
+      assert.equal(await p.locator('video').getAttribute('src'), null);
+      assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+      await p.evaluate(()=>document.querySelector('.copy p:not(.label)').style.visibility='');
+      if (width===1440) {
+        await p.mouse.move(1000,380);
+        await p.waitForSelector('#art[data-mode=mouse]');
+        assert.equal(await p.locator('#explore').evaluate(e=>getComputedStyle(e).cursor),'none');
+        await shot('restored-active');
+        await p.keyboard.press('Escape');
+        assert.equal(await p.locator('#art').getAttribute('data-mode'),null);
+      }
+      if (![390,1440].includes(width)) continue;
+      await p.locator('a[href="#example"]').click();
+      await playing();
+      const v = p.locator('video');
+      const info = await v.evaluate(el=>[el.muted,el.loop,el.hasAttribute('playsinline'),el.duration,el.videoWidth]);
+      assert.deepEqual(info,[true,true,true,58,width===390?780:1600]);
+      await shot('film'+width);
+      await p.evaluate(()=>scrollTo(0,0));
+      await until(()=>document.querySelector('video').paused);
+      await show();
+      await playing();
+      await p.locator('#play').click();
+      await p.evaluate(()=>scrollTo(0,0));
+      await p.waitForTimeout(140);
+      await show();
+      await p.waitForTimeout(180);
+      assert(await v.evaluate(el=>el.paused));
+      await v.evaluate(el=>{el.currentTime=42;});
+      await p.locator('#replay').click();
+      await playing();
+      assert(await v.evaluate(el=>el.currentTime<3));
+      await v.evaluate(el=>{el.currentTime=57.6;});
+      await until(()=>document.querySelector('video').currentTime<2);
+      await p.evaluate(()=>scrollTo(0,0));
+    }
+    await p.emulateMedia({reducedMotion:'reduce'});
+    await open(base);
+    await show();
+    await p.waitForTimeout(250);
+    assert.equal(await p.locator('video').getAttribute('src'),null);
+    await p.locator('#play').press('Enter');
+    await playing();
+    const bytes = await p.request.get(base+'mobile.mp4',{headers:{Range:'bytes=0-1'}});
+    assert.equal(bytes.status(),206);
+    assert.equal((await bytes.body()).length,2);
+    if (engine === 'chromium') {
+      // Check the alternate encoder even on machines with native H.264 support.
+      await p.addInitScript(() => {
+        HTMLMediaElement.prototype.canPlayType = () => '';
+        const originalPlay = HTMLMediaElement.prototype.play;
+        HTMLMediaElement.prototype.play = function() {
+          if (!sessionStorage.getItem('blocked')) {
+            sessionStorage.setItem('blocked','once');
+            return Promise.reject(new DOMException('Blocked', 'NotAllowedError'));
+          }
+          return originalPlay.call(this);
+        };
+      });
+      await p.emulateMedia({reducedMotion:'no-preference'});
+      await open(base);
+      await show();
+      await p.getByText('Select Play to start the film.').waitFor();
+      await p.locator('#play').click();
+      await playing();
+      assert.match(await p.locator('video').getAttribute('src'), /desktop.webm$/);
+      await p.locator('#play').click();
+      await p.locator('video').evaluate(v=>{v.currentTime=44;});
+      await until(()=>!document.querySelector('video').seeking);
+      await p.setViewportSize({width:390,height:844});
+      await show();
+      await until(()=>{
+        const v = document.querySelector('video');
+        return v.videoWidth===780 && v.paused && !v.seeking && Math.abs(v.currentTime-44)<.1;
+      });
+      await p.locator('#play').click();
+      await playing();
+      await p.route('**/mobile.webm',route=>route.abort());
+      await open(base);
+      await show();
+      await p.getByText(/Film unavailable/).waitFor();
+      await p.locator('summary').click();
+      assert(await p.locator('#story').isVisible());
+    }
+    assert.deepEqual(errors,[]);
+    console.log(engine, 'hero, controls, media and motion checks passed');
+  } finally { await browser.close(); }
+})();

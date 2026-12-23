@@ -16,5 +16,7 @@ site=$!
 trap 'kill "$worker" "$site" 2>/dev/null || true' EXIT
 curl -fsS --retry 8 --retry-connrefused --retry-delay 1 http://localhost:8770/ >/dev/null
 kill -0 "$site"
+shasum -a 256 -c public/hero.sha256
 node public/check.cjs
+node public/film-check.cjs
 OWN_WORKSPACE_SERVER=1 node enterprise/journey.cjs
