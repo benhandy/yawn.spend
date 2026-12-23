@@ -32,7 +32,7 @@ FILM = {"film.css", "film.js"} | {
     f"{size}.{ext}" for size in ("desktop", "mobile") for ext in ("webp", "webm", "mp4")
 }
 STYLES = ("pace.css", "explore.css")
-SCRIPTS = ("review.js", "pace.js", "explore.js")
+SCRIPTS = ("review.js", "pace.js", "explore.js", "brief.js")
 ALLOW = set(STYLES + SCRIPTS) | FILM | set(ASSETS) | {name + ".html" for name in PAGES} | {"site.css", "aster.txt", "aster-enterprise.txt", "aster-return.txt"}
 
 

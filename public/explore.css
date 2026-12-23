@@ -28,3 +28,14 @@
   .review .pair h2 { font-size: clamp(25px, 7.3vw, 34px); margin-bottom: 14px }
   .review .pair .key { display: none }
 }
+#prepare:not([hidden]) + #fallback { display: none }
+#print { padding: 12px 0; background: none }
+#copy { font-family: inherit; font-variant-numeric: tabular-nums; font-size: 15px }
+@media print {
+  body:has(#prepare:not([hidden])) { width: 100%; background: white }
+  .review:has(#prepare:not([hidden])) > :not(#report), #prepare:not([hidden]) :is(.actions,summary),
+  #report:has(#prepare:not([hidden])) :is(a,p) { display: none }
+  #report { display: block; margin: 0; border: 0; padding: 0 }
+  #prepare details::details-content { content-visibility: visible }
+  #copy { padding: 0; border: 0; font-size: 10pt; line-height: 1.34 }
+}
