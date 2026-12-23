@@ -20,7 +20,7 @@ python -m pip install --only-binary=:all: -r enterprise/requirements.txt
 bash enterprise/start.sh
 ```
 
-Open [the public site](http://localhost:8770/) and choose **See an example**, then **Explore the figures**. Expand South. Compare the Tuesday rows. Ask IT for usage and rates before assigning a cause. Use **Sign in** to enter [the separate workspace](http://127.0.0.1:8771/login/). Keep these hostnames distinct. Browser cookies span ports.
+Open [the public site](http://localhost:8770/) and choose **See an example**, then **Explore the demo**. Expand South. Compare the Tuesday rows. Ask IT for usage and rates before assigning a cause. Use **Sign in** to enter [the separate workspace](http://127.0.0.1:8771/login/). Keep these hostnames distinct. Browser cookies span ports.
 
 1. Read the generated `private/enterprise/credentials.json` on this machine only. Use owner@aster.test and open Aster Studio. A new business starts without charges. Use the sample links, or [the disputed CSV](../examples/pilot/disputed.csv) first. The one-cent difference must stop the save.
 2. Preview [February](../examples/enterprise-v1/previous.csv), check the scope and save. Sign out, return and open the evidence. Add [March](../examples/enterprise-v1/current.xlsx). Confirm only if both bills cover the same accounts, terms, filters and aliases. Expect USD 248,000 → 312,000. South rose 78,000. North and Harbor offset 14,000. Trace row 50, then download the brief.
