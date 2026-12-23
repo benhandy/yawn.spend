@@ -30,10 +30,18 @@ def _load(filename, start, total):
     return bill
 
 
+def stable_key(drivers):
+    # Public fictional fixtures only. Never link redacted private exports across reports.
+    codes = {"South": "A01", "North": "A02", "Harbor": "A03"}
+    return "Aster references · " + " · ".join(
+        f"Provider {i} = {codes[d['provider']]}" for i, d in enumerate(drivers, 1))
+
+
 def comparison_brief(before, after, result):
     revisions = [SimpleNamespace(data=bill, version=1) for bill in (before, after)]
     text = render_brief(revisions, result).replace(
         "Scope confirmed by the uploader.", "Same accounts and providers in both fictional exports.")
+    text = text.replace("Aliases are omitted.", "Aliases are omitted.\n" + stable_key(result["drivers"]))
     match = result["match"]
     return ("Aster Studio · Fictional review\n" + text +
             f"\nProvider 1 · Row {match['rows'][0]['number']} in both exports\n"

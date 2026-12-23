@@ -150,7 +150,7 @@ def followup():
     folder = ROOT / "examples/enterprise-v1"
     periods = [parse((folder / name).read_bytes(), name.split(".")[1])
                for name in ("current.xlsx", "next.csv")]
-    result = review(*periods)
+    result = review(*periods, include_match=True)
     last = periods[-1]
     if (not last["checked"] or last["currency"] != "USD" or len(last["rows"]) != 84
             or last["control"] != 86 or last["total"] != "291000.00"
@@ -167,8 +167,7 @@ def followup():
     table = ('<table><caption>USD · Printed totals on row 86</caption><thead><tr>'
              '<th>Provider</th><th>Bill 2</th><th>Bill 3</th><th>Change</th></tr></thead>'
              '<tbody>' + "".join(rows) + '</tbody></table>')
-    revisions = [SimpleNamespace(data=p, version=1) for p in periods]
-    return table, "Aster Studio · Fictional follow-up\n" + render_brief(revisions, result)
+    return table, pairs.comparison_brief(*periods, result)
 
 
 def destinations():

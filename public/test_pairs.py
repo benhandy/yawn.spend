@@ -31,6 +31,8 @@ class ThirdBill(TestCase):
                 providers = (("South", 2, 122000, 177000), ("North", 3, 76000, 68000), ("Harbor", 4, 50000, 46000))
             for i, (provider, start, before, after) in enumerate(providers, 1):
                 self.assertIn(f"{i} {provider}", ledger)
+                code = {"South": "A01", "North": "A02", "Harbor": "A03"}[provider]
+                self.assertIn(f"Provider {i} = {code}", brief)
                 rows = list(range(start, 86, 3))
                 refs = ", ".join(map(str, rows))
                 self.assertIn(f"Provider {i}   {before}.00 → {after}.00  ({after-before:+}.00)\n"
