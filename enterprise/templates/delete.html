@@ -6,7 +6,7 @@
     <div>
       <p class="label">{{ business }} · Owner</p>
       <h1>Delete workspace data?</h1>
-      <p class="lead">This permanently removes saved periods, source evidence and comparisons from this workspace. It also clears your saved agent capacity plan, follow-ups, pilot progress, pending imports and temporary files. Older previews can no longer be saved.</p>
+      <p class="lead">This permanently removes saved periods, source evidence and comparisons from this workspace. It also clears budget schedules, daily evidence, alerts, investigation notes, your saved agent capacity plan, follow-ups, pilot progress, pending imports and temporary files. Older previews can no longer be saved.</p>
       <p>Accounts, access settings and activity history remain. Close other tabs and remove any local files or downloaded briefs separately.</p>
     </div>
     <form action="/delete/" method="post" class="sheet">
@@ -23,7 +23,7 @@
       </ul>
       <label class="check">
         <input type="checkbox" name="confirm" value="yes" required>
-        <span>Delete all billing data and the capacity plan for {{ business }}. I understand this cannot be undone.</span>
+        <span>Delete all billing data, budget history and the capacity plan for {{ business }}. I understand this cannot be undone.</span>
       </label>
       <div class="actions">
         <button class="primary">Delete workspace data</button>

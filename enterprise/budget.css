@@ -1,0 +1,36 @@
+.monitor { font-variant-numeric: tabular-nums; margin: 0 auto; max-width: 1160px }
+.monitor .split { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 36px 8%; margin-top: 32px }
+.monitor .ruled, .monitor .start { border-top: 1px solid; margin-top: 48px; padding-top: 30px }
+.monitor h1 { font-size: clamp(36px,4.1vw,62px) }
+.monitor h2 { margin-bottom: 16px; font-size: clamp(25px,2.3vw,34px) }
+.monitor .decision { color: var(--ink); font-weight: 550; margin-top: 22px; font-size: 19px }
+.monitor .facts, .monitor dl, .monitor .terms { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px 16px }
+.monitor .facts strong { display: block; font-size: clamp(22px,2.65vw,39px); font-weight: 530; letter-spacing: -.055em }
+.monitor dd { text-align: right; margin: 0; font-weight: 560 }
+.monitor figure { margin: 22px 0 }
+.monitor svg { width: 100%; stroke: currentColor; stroke-width: 3; fill: none }
+.monitor .rule { stroke-width: 1.5; stroke: #858580 }
+.monitor figcaption { font-size: 14px; color: var(--muted) }
+.monitor details { border-top: 1px solid var(--line); margin-top: 18px }
+.monitor summary { padding: 15px 0; font-weight: 540 }
+.monitor .outcome { padding: 16px 0 16px 20px; border-left: 2px solid; margin: 20px 0 }
+.monitor .outcome h3 { margin: 0 }
+.monitor .wide { grid-column: 1 / -1 }
+.monitor .primary { margin-top: 15px }
+.monitor .actions .primary { margin: 0 }
+.monitor .target { display: flex; flex-wrap: wrap; gap: 10px; margin: 12px 0 }
+.monitor .target input { margin: 0; flex: 1 1 120px; min-width: 0 }
+.monitor .target button { margin: 0 }
+.monitor select { margin-top: 6px; background: transparent; font: inherit; width: 100%; color: inherit; padding: 10px; border: 1px solid #777 }
+.monitor pre { white-space: pre-wrap; padding: 12px 0; font-size: 13px }
+.monitor input { max-width: 100% }
+.monitor .notice { margin: 20px 0 }
+@media(max-width:820px) {
+  .monitor .split { grid-template-columns: minmax(0,1fr) }
+  .monitor .position { grid-row: 2 }
+  .monitor .facts strong { font-size: clamp(21px,6vw,34px) }
+}
+@media(max-width:530px) {
+  .monitor .terms { display: block }
+  .monitor .facts { gap: 6px }
+}
