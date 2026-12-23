@@ -1,0 +1,32 @@
+.review .pace {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  gap: 24px 7%;
+  font-variant-numeric: tabular-nums;
+}
+.pace figure { margin: 32px 0 0; font-size: 14px }
+.pace-plot { position: relative; margin-top: 12px; border-bottom: 1px solid #b8b7b0 }
+.pace-plot span { position: absolute; bottom: 84%; color: #53534f }
+.pace svg { display: block; width: 100%; height: clamp(175px, 16vw, 240px); overflow: visible }
+.pace :is(polyline, path) { vector-effect: non-scaling-stroke; fill: none; stroke: currentColor; stroke-width: 2.5 }
+.pace .pace-rule { stroke: #95948e; stroke-width: 1 }
+.pace-axis, .pace-key, .pace label { display: flex; flex-wrap: wrap; gap: 6px 16px; justify-content: space-between }
+.pace-axis { margin-top: 8px; color: #53534f }
+.pace-key { margin-top: 18px; justify-content: start }
+.pace-key span::before { content: ""; display: inline-block; width: 20px; margin-right: 7px; vertical-align: middle; border-top: 2px solid }
+.pace-key span:nth-child(2)::before { border-style: dashed none none }
+.pace-key span:last-child::before { border-style: dotted none none }
+.pace .pace-base { stroke: #62625e; stroke-width: 2; stroke-dasharray: 2 5 }
+#pace-path { stroke-dasharray: 9 5 }
+.pace input { width: 100%; height: 44px; margin: 0; cursor: pointer; accent-color: #161616 }
+.pace label { align-items: baseline }
+.pace label strong { font-size: 1.35em; font-weight: 550; letter-spacing: -.04em }
+.pace [role="status"] { border-top: 1px solid; margin-top: 16px; padding-top: 18px }
+#pace-cost { display: block; font-weight: 550; letter-spacing: -.055em; font-size: clamp(40px, 4.5vw, 62px); margin: 5px 0 10px }
+#pace-extra:empty { display: none }
+.pace details { grid-column: 1 / -1 }
+.pace details p { max-width: 58em; font-size: 16px }
+@media (max-width: 800px) {
+  .review .pace { display: block }
+  .pace details { margin-top: 22px }
+}
