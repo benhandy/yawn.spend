@@ -153,7 +153,7 @@ async function run(browser, width, height) {
 (async()=>{
   const browser=await pw[engine].launch();
   try {
-    await run(browser,1440,900);
-    if (record) await run(browser,390,844);
+    if (record && process.env.DEMO_DEVICE === 'mobile') await run(browser,390,844);
+    else await run(browser,1440,900);
   } finally {await browser.close();}
 })();
