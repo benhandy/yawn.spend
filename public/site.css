@@ -6,6 +6,7 @@ article > p { max-width: 34em }
 article section { align-items: start; border-top: 1px solid #bbbcb5; margin-top: 56px; padding-top: 36px; grid-template-columns: 42% 54%; gap: 4% }
 article h2 { font-size: clamp(29px,3vw,44px); margin-top: 0 }
 article section p { margin-top: 0; max-width: 32em }
+article .actions + p { margin-top: 24px }
 article section p:last-child { margin-bottom: 0 }
 article, body:not(.home) header, footer { overflow-wrap: anywhere }
 pre { white-space: pre-wrap; font: clamp(12px,1.2vw,18px)/1.7 monospace; border-left: 2px solid; padding-left: 12px; margin-block: 24px }

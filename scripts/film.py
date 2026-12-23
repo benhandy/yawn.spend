@@ -41,13 +41,12 @@ titles = [
     (27.5, '04   /   Import', 'Same scope for March.|Use a values-only XLSX.'),
     (30, '05   /   Brief', 'Download the comparison|with source rows.'),
     (32, '05   /   Brief', 'Names are omitted.|South is Provider 1.'),
-    (35, '06   /   Capacity', 'Can we run 900 agent|tasks a day in April?'),
+    (35, '06   /   Capacity', 'New task log. Can April fit|900 agent tasks a day?'),
     (39, '06   /   Capacity', 'At 60 credits each,|9,200 more tasks could fit.'),
-    (42, '07   /   Forecast', 'Test a busier inbox.|Start at 600 tasks a day.'),
-    (43, '07   /   Forecast', '750 tasks a day still fit.'),
-    (45, '07   /   Forecast', 'At +50%, credits run short|on 29 April.'),
+    (42, '07   /   Forecast', 'Test a busier inbox.|Raise the daily task count.'),
+    (45, '07   /   Forecast', 'At +50%, 900 a day|runs over on 29 April.'),
     (49, '07   /   Forecast', 'If overage is allowed,|it could cost $2,400.'),
-    (54.5, '08   /   Return', 'Try fictional files only.|Recheck the next bill.'),
+    (54.5, '08   /   Return', 'Try fictional files only.|Did South’s rise last?'),
 ]
 
 font_data = io.BytesIO()
@@ -287,7 +286,7 @@ def report(t):
     image = page()
     headline(image, 'Billing review · USD', 125, 50 if mobile else 66, t-32)
     stroke(image, 211, (t-32)/.5, W*.08, W*.84)
-    for i, words in enumerate(['Net change   +$64,000', 'Provider 1   +$78,000', 'CSV + XLSX   /   Row 50']):
+    for i, words in enumerate(['Net change   +$64,000', 'Provider 1   +$78,000', 'Of that, row 50   +$18,000']):
         headline(image, words, 332+i*159, 52 if mobile else 78, t-32.15-i*.16)
     return image
 
