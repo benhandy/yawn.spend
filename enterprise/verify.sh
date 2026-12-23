@@ -6,7 +6,9 @@ python -m evaluation.score_blind discovery
 python -m evaluation.score_blind holdout
 python -m evaluation.score_blind discovery --study provider_study
 python -m evaluation.score_blind holdout --study provider_study
+python -m unittest public.test_build
 bash enterprise/local.sh setup
+bash enterprise/runtime-smoke.sh
 python -m enterprise makemigrations --check --dry-run
 python -m enterprise test enterprise enterprise.capacity
 python -m enterprise worker &
