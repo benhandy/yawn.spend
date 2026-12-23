@@ -3,7 +3,7 @@
 {% block title %}Agent capacity{% endblock %}
 {% block content %}
 <div class="capacity">
-  <p class="label">{{ business }}{% if example %} · Aster Studio example{% else %} · Agent capacity{% endif %}
+  <p class="label">{{ business }}{% if example %} · Fictional example{% else %} · Agent capacity{% endif %}
     {% if reopened %} · Saved at {{ saved_growth }} on {{ saved.updated|date:"j M Y" }}{% elif report %} · Preview{% endif %}</p>
   {% if expired %}
     <h1>Check the current plan.</h1>
@@ -46,7 +46,8 @@
               </div>
               <p class="cycle-end">Projected at {{ r.end|date:"j M Y" }}</p>
               <strong class="capacity-result"><span data-value="balance">{{ s.balance }}</span> credits <span data-value="direction">{{ s.direction }}</span></strong>
-              <p>{% if inputs.price %}Estimated overage · USD <span data-value="cost">{{ s.cost }}</span>{% else %}Overage cost unknown · no rate supplied{% endif %}</p>
+              <p>{% if inputs.price %}Estimated overage · USD <span data-value="cost">{{ s.cost }}</span><br>
+                <span class="note"><span data-value="excess_exact">{{ s.excess_exact }}</span> excess credits × USD {{ inputs.price }} if allowed</span>{% else %}Overage cost unknown · no rate supplied{% endif %}</p>
             </div>
             <table>
               <caption>Cycle forecast</caption>

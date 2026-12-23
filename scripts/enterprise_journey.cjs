@@ -101,6 +101,7 @@ async function run(browser, width, height) {
   await accept('current.xlsx');
   assert.match(await p.innerText('h1'),/64,000[\s\S]*78,000/);
   assert.match(await p.innerText('#brief-key'),/Provider 1 is South[\s\S]*row 50/);
+  assert.match(await p.innerText('main'),/North USD -9,000 · Harbor USD -5,000/);
   await view('review');
   await click('a[href="#matched"]');
   assert.match(await p.innerText('#matched'),/5,200[\s\S]*23,200/);
@@ -114,6 +115,7 @@ async function run(browser, width, height) {
   await get('#capacity-outlook').scrollIntoViewIfNeeded();
   assert.match(await p.innerText('#capacity-outlook'),/2,400.00/);
   assert.match(await p.innerText('#capacity-outlook'),/Projected at 30 Apr 2026[\s\S]*96,000 credits over/);
+  assert.match(await p.innerText('#capacity-outlook'),/96,000 excess credits × USD 0.025 if allowed/);
   await view('forecast');
   await click('[value=save]');
   await p.waitForURL(base+"/capacity/");
