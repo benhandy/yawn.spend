@@ -101,3 +101,63 @@ async function answer(r) {
 }
 
 module.exports={recover,answer};
+
+// The same ledgers as the owner study. Act on the visible signal, never the key.
+async function select(p,file) {
+  await p.setInputFiles('#file',file);
+  await p.waitForSelector('#precheck[data-kind]');
+  return p.getAttribute('#precheck','data-kind');
+}
+
+module.exports.prepare=async (p,owner,file,capture)=>{
+  const signal=await select(p,'evaluation/cycles/'+file);
+  const message=await p.innerText('#precheck');
+  await capture(owner+'-before');
+  const book=books[owner];
+  if(signal==='repeat') {
+    const [,first,second,day,provider,unit,amount]=message.match(
+      /Rows (\d+) and (\d+) match\s+(\S+) · (\S+) · (\S+) ([\d.]+) each/);
+    const label=provider+' · '+unit+' '+amount+' each';
+    const rows=[first,second];
+    assert.equal(count({...book,index:{}},rows,day,label),null);
+    const n=count(book,rows,day,label);
+    assert(n===1 || n===2);
+    assert.equal(await p.inputValue('#pair-check select'),'');
+    await p.selectOption('#pair-check select',n===1?'single':'separate');
+    await p.setInputFiles('#replacement',exported(book));
+    await p.waitForSelector('#pair-check button:enabled');
+    await p.check('#pair-check [name=confirmed]');
+    await capture('confirmation');
+  } else if(signal==='gap' || signal==='total') {
+    if(signal==='gap') {
+      const day=message.match(/\d{4}-\d{2}-\d{2}/)[0];
+      assert(book.entries.some(e=>e.date===day));
+    } else assert.match(message,/Never edit or remove/);
+    assert.equal(await select(p,exported(book)),'checked');
+    await capture(owner+'-prepared');
+  } else assert(['checked','scope'].includes(signal));
+  return {signal,regenerated:['gap','total','repeat'].includes(signal),paired:signal==='repeat'};
+};
+
+module.exports.edgeChecks=async p=>{
+  const head='date,provider,amount,currency\n';
+  const one='2024-01-01,Bay,0.000000000001,USD\n';
+  const two='2024-01-02,Bay,0.2,USD\n';
+  const csv=lines=>({name:'fiction.csv',mimeType:'text/csv',buffer:Buffer.from(head+lines)});
+  for(const [lines,signal] of [
+    [one+two+',Total,0.200000000001,USD','checked'],
+    [one+two+',Total,0.200000000002,USD','total'],
+    [one+two.replace('USD','EUR'),'currency'],
+    [one+two.replace('02','04'),'gap'],
+    [one.replace('Bay','"Bay"'),'preview'],
+    [one+one,'repeat']
+  ]) assert.equal(await select(p,csv(lines)),signal);
+  await p.setInputFiles('#replacement',csv(two));
+  await p.waitForFunction(()=>document.querySelector('#fresh-result').textContent.includes('printed Total'));
+  assert(await p.isDisabled('#pair-check button'));
+  await select(p,csv(one));
+  assert(await p.isHidden('#pair-check'));
+  assert.equal(await p.inputValue('#replacement'),'');
+  await p.setInputFiles('#file',[]);
+  assert.equal(await p.innerText('#precheck'),'');
+};
