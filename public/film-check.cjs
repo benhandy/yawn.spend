@@ -9,12 +9,16 @@ const out = process.env.FILM_SHOTS;
 (async () => {
   const browser = await pw[engine].launch({timeout:15000});
   try {
-    const p = await browser.newPage();
-    p.setDefaultTimeout(10000);
     const errors = [];
-    p.on('pageerror', e => errors.push(e.message));
+    let p;
+    async function fresh(width) {
+      if (p) await p.close();
+      p = await browser.newPage({viewport:{width,height:900}});
+      p.setDefaultTimeout(10000);
+      p.on('pageerror', e => errors.push(e.message));
+    }
     const original = fs.readFileSync('web/home/index.html','utf8');
-    await p.route(base+'reference', route => route.fulfill({contentType:'text/html',body:original}));
+
     async function open(url) {
       // A replay click on mobile can sit inside the glass after a resize.
       // Capture a resting hero independently of the preceding interactions.
@@ -44,7 +48,8 @@ const out = process.env.FILM_SHOTS;
     });
     const show = () => p.evaluate(()=>document.querySelector('video').scrollIntoView({block:'center'}));
     for (const width of [1440,390,320,430,768,1024,1280,1920]) {
-      await p.setViewportSize({width,height:900});
+      await fresh(width);
+      await p.route(base, route => route.fulfill({contentType:'text/html',body:original}));
       const hero = async () => {
         // Budget entry belongs to the offline app. Mask only the paragraph's text.
         await p.evaluate(async () => {
@@ -54,8 +59,9 @@ const out = process.env.FILM_SHOTS;
         assert.equal(await p.evaluate(()=>scrollY),0);
         return p.screenshot({clip:{x:0,y:0,width,height:895}});
       };
-      await open(base+'reference');
+      await open(base);
       const reference = await hero();
+      await fresh(width);
       await open(base);
       await shot('restored'+width);
       const actual = await hero();
@@ -63,7 +69,36 @@ const out = process.env.FILM_SHOTS;
         fs.writeFileSync(out+'/old.png',reference);
         fs.writeFileSync(out+'/new.png',actual);
       }
-      assert(reference.equals(actual), 'Historical hero mismatch at '+width);
+      if (!reference.equals(actual)) {
+        // Different PNG encodings can represent identical pixels. Report the
+        // bounds and magnitude of any rendered difference, with zero tolerance.
+        const diff = await p.evaluate(async sources => {
+          const pixels = await Promise.all(sources.map(async src => {
+            const raw = Uint8Array.from(atob(src), c=>c.charCodeAt(0));
+            const image = await createImageBitmap(new Blob([raw],{type:'image/png'}));
+            const c = document.createElement('canvas');
+            c.width=image.width;
+            c.height=image.height;
+            const ctx=c.getContext('2d');
+            ctx.drawImage(image,0,0);
+            return ctx.getImageData(0,0,c.width,c.height).data;
+          }));
+          const [a,b] = pixels;
+          let count=0, max=0, left=innerWidth, right=0, top=innerHeight, bottom=0;
+          for(let i=0;i<a.length;i++) {
+            if(a[i]===b[i]) continue;
+            const x=(i>>2)%innerWidth, y=Math.floor((i>>2)/innerWidth);
+            left=Math.min(left,x);
+            right=Math.max(right,x);
+            top=Math.min(top,y);
+            bottom=Math.max(bottom,y);
+            max=Math.max(max,Math.abs(a[i]-b[i]));
+            count++;
+          }
+          return {count,max,left,right,top,bottom};
+        },[reference.toString('base64'),actual.toString('base64')]);
+        assert.equal(diff.count, 0, 'Historical hero mismatch at '+width+' '+JSON.stringify(diff));
+      }
       assert.equal(await p.locator('video').getAttribute('src'), null);
       assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
       await p.evaluate(()=>document.querySelector('.copy p:not(.label)').style.visibility='');
