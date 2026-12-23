@@ -34,3 +34,12 @@
   .monitor .terms { display: block }
   .monitor .facts { gap: 6px }
 }
+/* Keep the hit area independent of font metrics and multi-row navigation. */
+header nav a, .monitor button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  min-width: 44px;
+}
+.monitor button:not(.primary) { padding-inline: 6px }
+.monitor form + form { margin-top: 8px }
