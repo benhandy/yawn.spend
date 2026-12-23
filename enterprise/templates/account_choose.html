@@ -3,7 +3,7 @@
 {% block content %}
 <div class="spread workspaces">
   <div>
-    <p class="label">{{ user.username }}</p>
+    <p class="label recipient">{{ user.first_name|default:user.username }}</p>
     <h1>{% if memberships or invitations %}Your workspaces{% else %}Set up your workspace{% endif %}</h1>
     {% for invitation in invitations %}
       <form method="post" class="sheet">
