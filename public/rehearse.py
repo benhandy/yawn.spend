@@ -22,7 +22,7 @@ def main():
         tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
         tls.load_cert_chain(cert, key)
         with serve.preview(0, demo.OUTPUT, serve.Demo) as server:
-            server.socket = tls.wrap_socket(server.socket, server_side=True, do_handshake_on_connect=False)
+            server.socket = tls.wrap_socket(server.socket, server_side=True)
             thread = Thread(target=server.serve_forever, daemon=True)
             thread.start()
             try:
