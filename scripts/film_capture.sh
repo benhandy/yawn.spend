@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+# Run from the checkout root in the enterprise test environment.
+# Capture committed UI only. The database, server and identities are disposable.
+set -euo pipefail
+umask 077
+mkdir -p "${1:?Provide a directory outside the published site for the frames}"
+export FILM_OUTPUT="$(cd "$1" && pwd -P)"
+export NODE_PATH="$PWD/node_modules${NODE_PATH:+:$NODE_PATH}"
+work="$(mktemp -d)"
+worker=
+cleanup() {
+  local state="$work/private/enterprise"
+  if [ -n "$worker" ]; then kill "$worker" 2>/dev/null || true; wait "$worker" || true; fi
+  if [ -f "$state/db/postmaster.pid" ]; then pg_ctl -D "$state/db" -m fast -w stop || return 1; fi
+  if [ -s "$state/socket" ]; then rmdir "$(cat "$state/socket")"; fi
+  rm -r -- "$work"
+}
+trap cleanup EXIT
+git archive HEAD | tar -xf - -C "$work"
+cp scripts/film_capture.cjs "$work/scripts/"
+cd "$work"
+export YAWN_DISPOSABLE="$(pwd -P)"
+bash enterprise/local.sh setup
+python -m enterprise worker &
+worker=$!
+DJANGO_SETTINGS_MODULE=enterprise.settings python - <<'PY'
+import subprocess
+import threading
+
+from django.core.wsgi import get_wsgi_application
+from enterprise.cycles import CycleServer, QuietHandler
+
+with CycleServer(("127.0.0.1", 0), QuietHandler) as server:
+    server.set_app(get_wsgi_application())
+    from enterprise import fixtures, retention
+    retention.check()
+    if fixtures.User.objects.exists():
+        raise SystemExit("Film requires a fresh cluster")
+    fixtures.provision()
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        subprocess.run(["node", "scripts/film_capture.cjs", str(server.server_port)], check=True)
+    finally:
+        server.shutdown()
+    if server.failed:
+        raise RuntimeError("Unexpected server error")
+PY
