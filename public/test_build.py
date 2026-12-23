@@ -62,3 +62,18 @@ class PublicDemo(TestCase):
                     return files, pages
                 render.side_effect = changed
                 self.assertRaises(ValueError, demo.contents, "https://demo.studio.test")
+
+    def test_reproducible_static_archive(self):
+        from zipfile import ZipFile
+        from . import archive, demo
+
+        with TemporaryDirectory() as tmp, mock.patch.object(demo, "OUTPUT", Path(tmp)/"site"):
+            site = "https://demo.studio.test"
+            root = demo.package(site)
+            one, two = Path(tmp)/"one.zip", Path(tmp)/"two.zip"
+            self.assertEqual(archive.archive(root, site, one), archive.archive(root, site, two))
+            with ZipFile(one) as bundle:
+                self.assertEqual(set(bundle.namelist()), demo.FILES)
+                self.assertIn(b"form-action 'none'", bundle.read("_headers"))
+                self.assertIn(b'href="/review"', bundle.read("index.html"))
+            self.assertRaises(ValueError, archive.archive, root, "https://other.test", Path(tmp)/"bad.zip")
