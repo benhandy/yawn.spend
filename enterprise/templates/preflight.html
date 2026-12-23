@@ -1,0 +1,20 @@
+<form id="pair-check" action="/preview/" method="post" enctype="multipart/form-data" hidden>
+  {% csrf_token %}
+  <input type="hidden" name="token" value="{{ token }}">
+  <input type="hidden" name="source_bytes">
+  <h2>Already checked the ledger?</h2>
+  <p>Keep the original file selected above. Get a fresh CSV with the source’s printed Total and every other charge unchanged. Keep posting references out of both files.</p>
+  <label>What do the posting references confirm?
+    <select name="decision" required>
+      <option value="">Choose after checking</option>
+      <option value="single">One posting repeated</option>
+      <option value="separate">Two distinct postings</option>
+    </select>
+  </label>
+  <label>Fresh CSV · 1 MB combined limit<input id="replacement" type="file" accept=".csv" required></label>
+  <p class="note" role="status" id="fresh-result"></p>
+  <label class="check"><input type="checkbox" name="confirmed" required value="yes">
+    <span>I checked both references in the original ledger. Include my decision in the review and brief.</span></label>
+  <div class="actions"><button class="primary" disabled>Preview both files →</button></div>
+</form>
+<script nonce="{{ preflight_nonce }}">{% include "preflight.js" %}</script>

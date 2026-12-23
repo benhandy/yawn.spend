@@ -1,4 +1,5 @@
 """Current snapshots only. Never silently substitute a different comparison."""
+import secrets
 import sqlite3
 from uuid import uuid4
 
@@ -36,13 +37,15 @@ def show(request, member, pk=None, *, error="", status=200):
     context = _context(member, history)
     owner = context["owner"]
     imports = jobs.recent(member) if owner else []
+    paused = ops.paused()
     context.update(
+        preflight_nonce=secrets.token_urlsafe(24) if owner and not paused else None,
         source_checks=[item for item in imports if item.repairable],
         comparison_days=(history[0].end - history[0].start).days + 1 if history else None,
         export_blocked=not governance.may_export(member),
         review_due=owner and member.workspace.review_due and member.workspace.review_due <= timezone.now().date(),
         investigations=followup.records(history),
-        paused=ops.paused(), recurring=True, third=member.workspace.name != "Birch Works",
+        paused=paused, recurring=True, third=member.workspace.name != "Birch Works",
         periods=data, result=finance.review(*data) if data else None,
         earlier=selected[0] if len(selected) == 2 else None,
         later=selected[-1] if selected else None,
@@ -52,7 +55,10 @@ def show(request, member, pk=None, *, error="", status=200):
         imports=imports,
     )
     ops.audit(member, "review.read")
-    return render(request, "workspace.html", context, status=status)
+    response = render(request, "workspace.html", context, status=status)
+    if context["preflight_nonce"]:
+        response.progress_nonce = context["preflight_nonce"]
+    return response
 
 
 @login_required
