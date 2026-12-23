@@ -35,3 +35,5 @@
   #warning button[aria-pressed=true] { text-decoration: underline }
   #warning button:focus-visible { outline-color: Highlight }
 }
+
+#warning > .bill-start { margin: 16px 0 6px }
