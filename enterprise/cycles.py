@@ -33,19 +33,19 @@ def main():
         if fixtures.User.objects.exists():
             raise SystemExit("Expected a fresh cluster.")
         mode = sys.argv[1] if len(sys.argv) > 1 else "cycles"
-        if mode not in ("cycles", "duplicates", "returning", "responsive"):
+        if mode not in ("cycles", "duplicates", "returning", "responsive", "owner"):
             raise SystemExit("Unknown panel")
         if mode == "returning":
             panel = [{"id": "summit", "name": "Summit Studio"}, {"id": "forest", "name": "Forest Design"}]
         else:
-            folder = "cycles" if mode == "responsive" else mode
+            folder = "cycles" if mode in ("responsive", "owner") else mode
             panel = json.loads((root / f"evaluation/{folder}/panel.json").read_text())
         if mode == "duplicates":
             panel = [{"id": b["id"], "name": b["id"].title() + " Studio"} for b in panel["cases"]]
         fixtures.provision([(b["id"], b["name"]) for b in panel])
         threading.Thread(target=server.serve_forever, daemon=True).start()
         try:
-            script = "cycles" if mode == "responsive" else mode
+            script = "cycles" if mode in ("responsive", "owner") else mode
             subprocess.run(["node", f"enterprise/{script}.cjs", str(server.server_port), mode], check=True)
         finally:
             server.shutdown()

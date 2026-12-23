@@ -29,3 +29,11 @@ a[href="#followups"] {display:inline-flex;min-height:44px;align-items:center}
 .source-return {padding:16px 0;margin:20px 0;border-block:1px solid var(--line)}
 .source-return p {margin:6px 0}
 .source-return a {display:flex;align-items:center;min-height:44px;font-variant-numeric:tabular-nums}
+.first-steps {list-style:none;counter-reset:step;padding:0;margin:22px 0}
+.first-steps li {position:relative;counter-increment:step;border-top:1px solid var(--line);padding:14px 0 14px 40px;line-height:1.45}
+.first-steps li::before {content:counter(step,decimal-leading-zero);position:absolute;left:0;font-size:14px;font-variant-numeric:tabular-nums;padding-top:2px}
+#fresh input {min-width:0;max-width:100%}
+.fallback,.solution {margin:18px 0}
+.fallback summary,.solution summary,.welcome summary {min-height:44px;padding-block:10px}
+.welcome #file {scroll-margin-top:120px}
+.welcome .actions + .note,.solution + .actions + .note {margin-top:12px}

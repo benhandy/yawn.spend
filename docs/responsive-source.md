@@ -39,3 +39,5 @@ Read scores.json and responsive.json separately. Both runs verify the sealed inp
 | Billing responds | 4/4 | 1/4 | 2/4 | 3/3 |
 
 Before any authorized human study, identify who can retrieve ledger references and who can regenerate a statement. Measure time waiting for evidence separately from time operating the product. Keep unanswered requests and abandoned eligible bills in the denominator. Record help from billing separately from product support. Preserve the same criteria when a buyer has no custodian.
+
+See the [owner-led recovery study](owner-review.md) for the separate condition where the owner already has ledger access.

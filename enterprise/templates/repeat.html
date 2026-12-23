@@ -7,12 +7,20 @@
     <h1>{% if case.groups %}How many charges?{% else %}One charge or two?{% endif %}</h1>
     <p class="lead" role="alert">{{ job.message }}</p>
     <p>Saved periods are unchanged. Keep this bill on hold until the ledger confirms the count.</p>
-    {% include "request.html" %}
+    <section id="owner-guide">
+      <h2>Check the original ledger</h2>
+      <ol class="first-steps">
+        <li>Match each flagged row to its original posting reference. Keep the references in your ledger.</li>
+        <li>Count distinct postings{% if case.groups %} in each group{% endif %}. One reference repeated counts once. Different references count separately. If any are missing, stop here.</li>
+        <li>Regenerate the full export with one line per group. Combine genuine charges within a group. Keep every other charge unchanged.</li>
+      </ol>
+    </section>
+    <details class="fallback"><summary>No source access? Prepare a request</summary>{% include "request.html" %}</details>
     <div class="actions"><a href="/">Leave unresolved →</a></div>
     <p class="note">Waiting for records? Reopen this check from Recent imports before {{ expires|date:"d M, H:i:s" }} UTC. After that, upload the original file again, then check the replacement here.</p>
   </div>
   <div class="sheet">
-    <p class="label">When the source replies</p>
+    <p class="label">After checking the ledger</p>
     {% if case.groups %}
     <p class="label">{{ case.format }} · {{ case.currency }}</p>
     <h2>{{ case.groups|length }} group{{ case.groups|length|pluralize }} to check</h2>

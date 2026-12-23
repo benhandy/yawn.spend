@@ -24,9 +24,10 @@
         {% if recurring and history|length > 1 %}{% include "compare.html" %}{% endif %}
       {% elif owner %}
         <h1>Start with one bill.</h1>
+        {% if recurring %}{% include "first.html" %}{% else %}
         <p class="lead">See which providers account for the most spend. Save the first period, then add a second to see what changed.</p>
         <p class="note">Preview before saving. Reviewers can read saved evidence{% if recurring %} and download briefs when permitted{% else %} and download briefs{% endif %}. Accepted charges and row references stay until you replace or delete them.</p>
-        {% if recurring %}<p><a href="/pilot/">Rehearse with a fictional feed →</a></p>{% endif %}
+        {% endif %}
       {% else %}
         <h1>No saved periods yet.</h1>
         <p class="lead">Ask your workspace owner to save the first export. Then return here to review charges{% if not export_blocked %} and download a brief{% endif %}.</p>
