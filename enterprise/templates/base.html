@@ -19,7 +19,7 @@
     {% if business %}
       <nav aria-label="Workspace">
         <a href="/"{% if request.path == '/' %} aria-current="page"{% endif %}>Spending</a>
-        <a href="/budget/"{% if request.path == x27/budget/x27 %} aria-current="page"{% endif %}>Budget</a>
+        <a href="/budget/"{% if request.path == '/budget/' %} aria-current="page"{% endif %}>Budget</a>
         <a href="/capacity/"{% if request.path == '/capacity/' %} aria-current="page"{% endif %}>Agent capacity</a>
         {% if owner %}
           <a href="/team/"{% if request.path == '/team/' %} aria-current="page"{% endif %}>Team</a>

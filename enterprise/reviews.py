@@ -46,6 +46,10 @@ def show(request, member, pk=None, *, error="", status=200):
     selected = periods.select(history, request.GET, pk) if not error else history[:2][::-1]
     data = [row.data for row in selected]
     context = _context(member, history)
+    from . import watch, monitor
+    budget = watch.read(member)
+    if budget["active"] or budget["error"] or monitor.health(budget, timezone.now()):
+        context["budget_notice"] = monitor.health(budget, timezone.now()) or budget["result"]["headline"]
     if getattr(settings, "DEMO_MODE", False) and len(history) == 3:
         context["first_pair"] = finance.review(history[2].data, history[1].data)
     owner = context["owner"]
