@@ -52,7 +52,14 @@ def build():
     rows, brief = sample()
     base = (HOME / "index.html").read_text()
     intro = base.split("<main>")[1].split('<section id="example"')[0]
-    art = intro[intro.index("<figure"):intro.index("</figure>") + 9]
+    # Preserve the offline hero, including its interaction layers and two-link header.
+    # Only the authenticated destination and its supported task differ on the public site.
+    header = base[base.index("<header>"):base.index("</header>") + len("</header>")]
+    header = header.replace('href="/home"', 'href="/"')
+    login = 'href="http://127.0.0.1:8771/login/"'
+    intro = intro.replace("Or enter a total to check it against your budget.",
+                          "Trace each change back to the original charges.")
+    hero = (header + '\n  <main id="content" tabindex="-1">' + intro).replace('href="/workspace"', login)
     frame = (HERE / "frame.html").read_text()
     files = {a: WEB / a for a in ASSETS}
     files["site.css"] = HERE / "site.css"
@@ -60,7 +67,10 @@ def build():
     for name, (title, description) in PAGES.items():
         body = (HERE / (name + ".html")).read_text()
         html = frame.replace("@title", title).replace("@description", description)
-        html = html.replace("@content", body).replace("@art", art).replace("@rows", rows)
+        if name == "index":
+            html = html[:html.index("<header>")] + hero + html[html.index("@content"):]
+            html = html.replace('<body>', '<body class="home">')
+        html = html.replace("@content", body).replace("@rows", rows)
         html = html.replace("@script", '<script type="module" src="/home/vitrine.js"></script>'
                             if name == "index" else "")
         href = f'href="/{name}.html"'
