@@ -17,7 +17,7 @@
     if (model.feasible) {
       action = 'Stay at or below ' + model.safe + ' credits a day from ' + date + ' to fit.';
     } else if (model.safe) {
-      action = 'Fitting would take ' + model.safe + ' credits a day or less, below the assumed minimum of 360. Start by 19 April instead.';
+      action = 'Fitting would take ' + model.safe + ' credits a day or less, below the assumed minimum of 360. Try 360 a day by 19 April instead.';
     } else {
       action = 'The allowance would already be exceeded. Try 360 a day by 19 April.';
     }
