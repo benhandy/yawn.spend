@@ -29,7 +29,7 @@ class Limits(TestCase):
         self.assertIsNone(entitlements.seat_limit(self.business, "another@team.test"))
 
     def test_one_reservation_per_job(self):
-        identifier = uuid4()
+        identifier = str(uuid4())
         job = jobs.enqueue(self.owner, 0, b"charges", "csv", request_id=identifier)
         self.assertEqual(jobs.enqueue(self.owner, 0, b"charges", "csv", request_id=identifier), job)
         with self.assertRaisesMessage(finance.Hold, "monthly preview limit"):
