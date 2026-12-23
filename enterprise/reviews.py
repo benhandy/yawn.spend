@@ -47,7 +47,7 @@ def show(request, member, pk=None, *, error="", status=200):
     data = [row.data for row in selected]
     context = _context(member, history)
     from . import watch, monitor
-    budget = watch.read(member)
+    budget = watch.read(member, history_limit=1)
     if budget["active"] or budget["error"] or monitor.health(budget, timezone.now()):
         context["budget_notice"] = monitor.health(budget, timezone.now()) or budget["result"]["headline"]
     if getattr(settings, "DEMO_MODE", False) and len(history) == 3:
