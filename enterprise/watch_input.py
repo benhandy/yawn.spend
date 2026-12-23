@@ -1,0 +1,85 @@
+"""One bounded daily snapshot, never inferred from invoices or payment records."""
+import csv
+from datetime import date, timedelta
+from decimal import Decimal
+from io import StringIO
+import re
+
+from django import forms
+
+from .agent import day, quantity
+
+
+class Policy(forms.Form):
+    scope = forms.RegexField(label="Provider / account / contract", max_length=72,
+                             regex=r"[A-Za-z0-9][A-Za-z0-9 ._/-]*\Z",
+                             help_text="Use a fictional reference, never a credential.")
+    kind = forms.ChoiceField(label="Measure", choices=[("USD", "USD spending"), ("credits", "Credits")])
+    limit = quantity("Approved budget or included credits")
+    rate = quantity("USD per excess credit · optional", price=True)
+    start = day("First UTC day")
+    end = day("Last UTC day")
+    threshold = forms.IntegerField(label="Warn at actual use (%)", min_value=1, max_value=100, initial=90)
+    interval = forms.TypedChoiceField(label="Check every", coerce=int, initial=60,
+        choices=[(1, "Minute"), (15, "15 minutes"), (60, "Hour"), (1440, "24 hours")])
+    freshness = forms.IntegerField(label="Allow this many days behind yesterday", min_value=0, max_value=7, initial=0)
+    agree = forms.BooleanField(label="I checked these terms for one fictional account. The workspace owner is responsible.")
+
+    def clean(self):
+        data = super().clean()
+        if data.get("kind") == "USD":
+            if data.get("rate"):
+                self.add_error("rate", "Leave this empty for a monetary budget.")
+            if len(data.get("limit", "").partition(".")[2]) > 2:
+                self.add_error("limit", "Use at most two decimal places for USD.")
+        if "limit" in data and Decimal(data["limit"]) <= 0:
+            self.add_error("limit", "Enter a positive approved amount.")
+        if "start" in data and "end" in data and not 0 <= (data["end"]-data["start"]).days <= 365:
+            self.add_error("end", "Choose a cycle of one to 366 days.")
+        return data
+
+    def values(self):
+        return {k: v.isoformat() if isinstance(v, date) else v
+                for k, v in self.cleaned_data.items() if k != "agree"}
+
+
+def sample_policy(today):
+    start = today - timedelta(days=14)
+    return dict(scope="Northstar / production", kind="USD", limit="180000", rate="",
+                start=start.isoformat(), end=(start+timedelta(days=29)).isoformat(),
+                interval=1, threshold=95, freshness=0, paused=False, synthetic=True)
+
+
+def sample_rows(policy, today):
+    start = date.fromisoformat(policy["start"])
+    return [[(start + timedelta(days=i)).isoformat(), "4500" if i < 7 else "8000" if i < 14 else "5000"]
+            for i in range(min(30, (today - start).days))]
+
+
+def snapshot(upload, policy):
+    if not upload or not upload.name.lower().endswith(".csv") or upload.size > 65536:
+        raise ValueError("Choose a UTF-8 CSV of at most 64 KiB.")
+    try:
+        reader = csv.reader(StringIO(upload.read().decode("utf-8-sig"), newline=""), strict=True)
+        if next(reader, []) != ["date", "scope", "unit", "amount"]:
+            raise ValueError("Use exactly these columns in order — date,scope,unit,amount.")
+        rows = []
+        for i, record in enumerate(reader, 2):
+            if len(record) != 4 or i > 367:
+                raise ValueError(f"Check row {i}. Use four columns and at most 366 complete days.")
+            when, scope, unit, value = record
+            if (scope, unit) != (policy["scope"], policy["kind"]):
+                raise ValueError(f"Row {i} has a different scope or unit. Keep accounts and units separate.")
+            expected = date.fromisoformat(policy["start"]) + timedelta(days=i-2)
+            if when != expected.isoformat():
+                raise ValueError(f"Expected {expected} on row {i}. Check for a gap or repeated day.")
+            places = 2 if unit == "USD" else 6
+            if not re.fullmatch(rf"[0-9]{{1,12}}(?:\.[0-9]{{1,{places}}})?", value):
+                raise ValueError(f"Check the amount on row {i}. Use unsigned daily usage in the selected unit.")
+            normalized = format(Decimal(value).normalize(), "f")
+            rows.append([when, normalized])
+    except (csv.Error, UnicodeError, OverflowError):
+        raise ValueError("Check the CSV encoding, dates and quoting.") from None
+    if not rows:
+        raise ValueError("Include at least one complete UTC day.")
+    return rows

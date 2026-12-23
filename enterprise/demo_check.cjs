@@ -9,11 +9,15 @@ const browserType = require('playwright')[engine];
   const page = await browser.newPage({reducedMotion:'reduce',acceptDownloads:true});
   const text = () => page.innerText('body');
   const go = route => page.goto(new URL(route,url).href);
-  const signOut = () => page.click('form[action="/logout/"] button');
+  const signOut = async () => {
+    await page.click('form[action="/logout/"] button');
+    await page.waitForURL(url, {waitUntil:'load'});
+  };
   const login = async seat => {
     const button = page.locator('button[value="'+seat+'"]');
     await button.focus();
     await page.keyboard.press('Enter');
+    await page.waitForURL(new URL('/',url).href, {waitUntil:'load'});
     await page.waitForSelector('#history');
   };
   async function check(name) {
@@ -83,6 +87,7 @@ const browserType = require('playwright')[engine];
       await page.setInputFiles('#file',{name:file+'.csv',mimeType:'text/csv',buffer});
       await page.locator('#precheck .note').waitFor();
       await page.click('#upload button');
+      await page.waitForURL(/\/imports\/[^/]+\/$/, {waitUntil:'domcontentloaded'});
       await page.waitForSelector('#import-result',{timeout:30000});
       if(file==='held') assert.match(await text(),/Saved periods are unchanged/);
       else assert.match(await text(),/291,000 in charges/);
@@ -93,7 +98,9 @@ const browserType = require('playwright')[engine];
     await go('/');
     assert.match(await text(),/Saved periods · 4/);
   } catch(e) {
-    console.error(page.url(), (await text()).slice(0,390)); throw e;
+    // A failed navigation may have no document. Preserve the original exception.
+    console.error('Demo step failed at', new URL(page.url()).pathname);
+    throw e;
   } finally {
     await browser.close();
   }

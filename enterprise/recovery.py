@@ -83,7 +83,7 @@ def freshness(started, captured, now):
 def inventory():
     """Opaque comparison of immutable revision identity, evidence and amounts."""
     from pilot import store
-    from .models import AgentPlan, Audit, Membership, Workspace
+    from .models import AgentPlan, Audit, BudgetEvent, BudgetWatch, Membership, Workspace
     from .retention import CLOSED
     owners = list(Membership.objects.filter(role="owner").order_by("workspace_id"))
     closed = Audit.objects.filter(action__startswith=CLOSED).values("workspace_id")
@@ -102,6 +102,10 @@ def inventory():
             plan = AgentPlan.objects.filter(workspace=store._workspace(owner)).values().first()
             if plan:
                 digest.update(json.dumps(plan, sort_keys=True, default=str).encode())
+            for model in (BudgetWatch, BudgetEvent):
+                rows = model.objects.filter(workspace=workspace).order_by("pk").values().iterator()
+                for row in rows:
+                    digest.update(json.dumps(row, sort_keys=True, default=str).encode())
         for row in store.history(owner):
             digest.update(json.dumps([row.workspace_id, row.pk, row.version, row.data,
                                       row.followup],
@@ -247,9 +251,10 @@ def verify(reference, inspect=None):
             require(count.strip() == b"0", "Transient imports present")
             with connection.cursor() as cursor:
                 cursor.execute("SELECT count(*) FROM pg_class WHERE relname IN "
-                               "('enterprise_revision','enterprise_importjob','enterprise_agentplan') "
+                               "('enterprise_revision','enterprise_importjob','enterprise_agentplan',"
+                               "'enterprise_budgetwatch','enterprise_budgetevent') "
                                "AND relrowsecurity AND relforcerowsecurity")
-                require(cursor.fetchone() == (3,), "Missing restored row policies")
+                require(cursor.fetchone() == (5,), "Missing restored row policies")
             # Activate only internal owner rows with unusable passwords during
             # reconciliation. The temporary cluster is never served.
             owners = Membership.objects.filter(role="owner")

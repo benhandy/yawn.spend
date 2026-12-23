@@ -41,7 +41,7 @@ Choose **Open as owner** under Aster Studio. Select **Compare the first two bill
 
 For a [three-bill review and overage forecast](docs/interactive-review.md) in your browser, run `python3 demo.py --tour` after cloning. For a quick terminal forecast, run `python3 forecast.py --demo`.
 
-[Setup, supported systems and reset](docs/demo.md) · [Forecast guide](docs/guide.md#open-the-local-dashboard)
+[Budget monitoring and warnings](docs/budget-monitor.md) · [Setup, supported systems and reset](docs/demo.md) · [Forecast guide](docs/guide.md#open-the-local-dashboard)
 
 ## Your data
 

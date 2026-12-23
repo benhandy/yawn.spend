@@ -13,7 +13,7 @@ from contextlib import closing, contextmanager
 from django.conf import settings
 from django.db import connection, transaction
 from pilot import store
-from .models import AgentPlan, Audit, Invitation, Membership, Workspace
+from .models import AgentPlan, Audit, BudgetEvent, Invitation, Membership, Workspace
 
 CLOSED = "Deletion receipt closed "
 
@@ -75,7 +75,9 @@ def _confirm(db, business, reference):
 def closure_state(workspace):
     """Bind owner confirmation to the saved plan, seats and invitations as well as billing."""
     changed = AgentPlan.objects.filter(workspace=workspace).values_list("updated", flat=True).first()
+    revision = BudgetEvent.objects.filter(workspace=workspace).order_by("-pk").values_list("pk", flat=True).first()
     state = [
+        revision,
         workspace.pilot.get("version", 0), str(changed),
         list(Membership.objects.filter(workspace=workspace).order_by("pk").values_list("pk", flat=True)),
         list(Invitation.objects.filter(workspace=workspace).order_by("pk").values_list("pk", flat=True)),

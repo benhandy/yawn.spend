@@ -19,7 +19,9 @@ def run():
     from django.contrib.sessions.backends.db import SessionStore
     from django.http import Http404
     from django.db import connection, transaction
-    from . import jobs, retention
+    from datetime import datetime, timezone
+    from . import jobs, retention, watch
+    from .watch_input import sample_policy
     from .fixtures import provision
     from .agent_math import ASTER
     from .models import AgentPlan, Membership, Workspace, Invitation, Audit
@@ -90,6 +92,11 @@ def run():
         for owner in (a, b):
             AgentPlan.objects.create(workspace=store._workspace(owner, write=True),
                                      inputs=ASTER, growth=50, example=True)
+    instant = datetime(2026, 4, 15, 9, tzinfo=timezone.utc)
+    for owner in (a, b):
+        watch.change(owner, 0, "save", sample_policy(instant.date()), now=instant)
+    monitoring = watch.read(b)
+    require(monitoring["active"] and monitoring["notice"], "Missing local warning")
     before = snapshot()
     retention.erase(a, 2)
     with transaction.atomic():
@@ -105,6 +112,8 @@ def run():
                 and Audit.objects.filter(workspace_id=d.workspace_id, action__startswith=retention.CLOSED).exists(),
                 "Closed workspace returned")
         require(not store.history(a), "Deleted history returned")
+        require(not watch.read(a)["history"] and not watch.read(a)["due"], "Deleted budget returned")
+        require(watch.read(b) == monitoring, "Restored budget or warning changed")
         with transaction.atomic():
             require(not AgentPlan.objects.filter(workspace=store._workspace(a)).exists(),
                     "Deleted capacity plan returned")

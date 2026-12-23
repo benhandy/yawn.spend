@@ -16,7 +16,7 @@ from django.http import Http404
 
 from pilot import finance, store
 from .models import ImportJob, Membership
-from . import duplicates, entitlements, ops
+from . import duplicates, entitlements, ops, watch
 
 TTL = timedelta(minutes=15)
 LEASE = timedelta(seconds=30)
@@ -309,12 +309,14 @@ def _parse(claim):
     return data
 
 
-def work_once():
+def work_once(*, budgets=True):
     # Only read the membership directory without a scope. The worker cannot
     # read any payload before rechecking the owner inside the transaction.
     worked = False
     for member in Membership.objects.filter(role="owner", user__is_active=True).order_by("pk"):
         try:
+            if budgets and watch.tick(member):
+                worked = True
             claim = _claim(member)
             if not claim:
                 continue
@@ -333,9 +335,15 @@ def work_once():
 
 
 def run(*, on_poll=None):
+    # Budget intervals start at one minute. Avoid doubling database traffic
+    # on every half-second import poll or when draining an import backlog.
+    next_scan = 0
     while True:
         try:
-            worked = work_once()
+            scan = time.monotonic() >= next_scan
+            worked = work_once(budgets=scan)
+            if scan:
+                next_scan = time.monotonic() + 5
             if on_poll:
                 on_poll()
             if not worked:

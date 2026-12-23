@@ -91,3 +91,22 @@ class AgentPlan(models.Model):
     growth = models.SmallIntegerField()
     example = models.BooleanField(default=False)
     updated = models.DateTimeField(auto_now=True)
+
+
+class BudgetWatch(models.Model):
+    """Due cursor for the one active budget. History survives a cycle change."""
+    workspace = models.OneToOneField(Workspace, primary_key=True, on_delete=models.CASCADE)
+    due = models.DateTimeField(null=True)
+    checked = models.DateTimeField(null=True)
+    failures = models.PositiveSmallIntegerField(default=0)
+
+
+class BudgetEvent(models.Model):
+    """Immutable evidence, evaluation and local notice for a material transition."""
+    workspace = models.ForeignKey(Workspace, on_delete=models.CASCADE)
+    at = models.DateTimeField()
+    action = models.CharField(max_length=16)
+    snapshot = models.JSONField()
+
+    class Meta:
+        indexes = [models.Index(fields=["workspace", "-id"], name="budget_history")]

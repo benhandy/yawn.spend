@@ -1,0 +1,39 @@
+#warning {
+  display: block;
+  margin: 24px 0 44px;
+  padding: 0 0 20px;
+  border-block: 1px solid #bbbcb5;
+  font-variant-numeric: tabular-nums;
+}
+#warning [data-snapshot] {
+  display: grid;
+  grid-template-columns: 48% 48%;
+  gap: 4%;
+  padding-block: 24px;
+}
+#warning h2 { margin-bottom: 16px; text-wrap: balance }
+#warning p { margin: 0 0 14px }
+#warning .label { margin: 0 0 8px }
+#warning > .note { max-width: none; margin: 0; font-size: 13px }
+#watch-dates, .watch-options { display: flex; flex-wrap: wrap; gap: 4px }
+#watch-dates { margin-top: 12px }
+#warning button { min-height: 44px; border-radius: 4px; background: none; padding: 8px 16px }
+#warning button:hover { background: #ebeae5 }
+#warning button[aria-pressed=true] { color: white; background: #161616 }
+.watch-options button { border: 1px solid #bbbcb5 }
+#warning [data-impact] { margin-top: 14px; font-size: 16px }
+.review .bill-start { margin-bottom: 12px; max-width: none }
+@media (max-width: 800px) {
+  #warning [data-snapshot] { display: block; padding-block: 18px }
+  #warning { margin-block: 16px 30px }
+  #warning h2 { font-size: clamp(25px, 7vw, 35px) }
+  #warning button { padding-inline: 8px; font-size: 14px }
+  #watch-dates button { flex: 1; padding-inline: 2px }
+}
+#warning button:focus-visible { outline-color: #161616 }
+@media (forced-colors: active) {
+  #warning button[aria-pressed=true] { text-decoration: underline }
+  #warning button:focus-visible { outline-color: Highlight }
+}
+
+#warning > .bill-start { margin: 16px 0 6px }

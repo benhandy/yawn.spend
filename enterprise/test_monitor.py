@@ -1,0 +1,95 @@
+"""Exercise the authenticated HTTP contract using two independent workspaces."""
+
+from unittest.mock import patch
+
+from django.contrib.auth.models import User
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.utils import timezone
+
+from .models import Membership
+from .test_ops import Rehearsal
+from .watch_input import sample_policy, sample_rows
+
+
+class BudgetJourney(Rehearsal):
+    def setUp(self):
+        super().setUp()
+        self.owner_seat = self.owner("East")
+        self.east = self.signed_in(self.owner_seat)
+        self.west = self.signed_in(self.owner("West"))
+        self.reviewer = Membership.objects.create(workspace=self.owner_seat.workspace,
+            user=User.objects.create_user("Reviewer"), role="reviewer", can_export=False)
+        self.reader = self.signed_in(self.reviewer)
+
+    def current(self, client=None):
+        return (client or self.east).get("/budget/").context
+
+    def submit_budget(self, action, client=None, **values):
+        client = client or self.east
+        data = {"token": self.current(client)["token"], "action": action, **values}
+        return client.post("/budget/", data)
+
+    def test_notice_outbox_and_version_bound_brief(self):
+        self.assertEqual(self.submit_budget("example").status_code, 302)
+        old = self.current()
+        self.assertContains(self.east.get("/"), "$35,500")
+        self.assertNotContains(self.west.get("/budget/"), "$35,500")
+        self.assertContains(self.reader.get("/budget/"), "$35,500")
+        self.assertNotContains(self.reader.get("/budget/"), "Local outbox")
+        for action in ["ack", "archive", "note", "pause", "export", "run"]:
+            self.assertEqual(self.submit_budget(action, self.reader).status_code, 403)
+        self.assertEqual(self.submit_budget("example", self.west, token=old["token"]).status_code, 409)
+        self.assertContains(self.submit_budget("compare", target="5000"), "$188,500")
+        with patch("enterprise.monitor.health", return_value="Check missed"):
+            self.assertEqual(self.submit_budget("compare", target="5000").status_code, 422)
+            self.assertEqual(self.submit_budget("export").status_code, 422)
+        self.assertEqual(self.submit_budget("ack").status_code, 302)
+        self.assertEqual(self.submit_budget("export", token=old["token"]).status_code, 409)
+        self.assertEqual(self.submit_budget("note", note="Check rates on Friday").status_code, 302)
+        report = self.submit_budget("export")
+        self.assertContains(report, "Check rates on Friday")
+        self.assertContains(report, "$215,500")
+        self.assertContains(report, "$35,500")
+        self.assertEqual(self.submit_budget("archive", confirm="yes").status_code, 302)
+        self.assertFalse(self.current()["policy"])
+        self.assertEqual(self.submit_budget("example").status_code, 302)
+        self.assertNotContains(self.submit_budget("export"), "Check rates on Friday")
+        self.reviewer.delete()
+        self.assertEqual(self.reader.get("/budget/").status_code, 403)
+
+    def test_followup_survives_history_window(self):
+        self.submit_budget("example")
+        today = str(timezone.now().date())
+        self.assertEqual(self.submit_budget("note", note="Review unit rates", followup=today).status_code, 302)
+        self.assertContains(self.east.get("/"), "Budget follow-up due")
+        self.assertEqual(self.submit_budget("note", note="Review", followup="yesterday").status_code, 422)
+        from .watch_report import brief
+        state = self.current()["state"]
+        report = brief(state | {"history": []})
+        self.assertIn("Current decision · Review unit rates", report)
+        self.assertIn("Next review · " + today, report)
+        self.assertIn("First projection · $215,500", report)
+
+    def test_daily_replacement_and_preservation(self):
+        today = timezone.now().date()
+        policy = sample_policy(today)
+        self.assertEqual(self.submit_budget("save", **policy, agree="on").status_code, 302)
+        rows = sample_rows(policy, today)
+        def send(entries, **values):
+            lines = ["date,scope,unit,amount"] + [f"{d},Northstar / production,USD,{v}" for d, v in entries]
+            file = SimpleUploadedFile("days.csv", "\n".join(lines).encode())
+            return self.submit_budget("import", daily=file, complete="yes", **values)
+        self.assertEqual(send(rows).status_code, 302)
+        before = self.current()["state"]["version"]
+        self.assertEqual(send(rows).status_code, 302)
+        self.assertEqual(send(rows[:-1]).status_code, 422)
+        self.assertEqual(send(rows + [[str(today), "10"]]).status_code, 422)
+        self.assertEqual(send(rows + [rows[-1]]).status_code, 422)
+        rows[-1][1] = "1"
+        self.assertEqual(send(rows).status_code, 422)
+        self.assertEqual(self.current()["state"]["version"], before)
+        self.assertEqual(send(rows, corrected="yes").status_code, 302)
+        self.assertNotEqual(self.current()["state"]["version"], before)
+        self.assertEqual(self.submit_budget("pause").status_code, 302)
+        self.assertEqual(send(rows).status_code, 422)
+        self.assertEqual(self.submit_budget("resume").status_code, 302)

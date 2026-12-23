@@ -8,7 +8,7 @@ from pathlib import Path
 from shutil import copyfile
 from types import SimpleNamespace
 
-from public import pace, pairs
+from public import pace, pairs, warning
 from enterprise.agent_math import ASTER, aster_rows, calculate
 from pilot.finance import parse, review
 from pilot.report import render_brief
@@ -31,8 +31,8 @@ PAGES = {
 FILM = {"film.css", "film.js"} | {
     f"{size}.{ext}" for size in ("desktop", "mobile") for ext in ("webp", "webm", "mp4")
 }
-STYLES = ("pace.css", "explore.css")
-SCRIPTS = ("review.js", "pace.js", "explore.js", "brief.js")
+STYLES = ("pace.css", "explore.css", "warning.css")
+SCRIPTS = ("review.js", "pace.js", "warning.js", "explore.js", "brief.js")
 ALLOW = set(STYLES + SCRIPTS) | FILM | set(ASSETS) | {name + ".html" for name in PAGES} | {"site.css", "aster.txt", "aster-enterprise.txt", "aster-return.txt"}
 
 
@@ -223,6 +223,7 @@ def render(app, site):
         if name == "review":
             html = html.replace('id="experiment"', f'id="experiment" data-projections="{projections()}"')
             html = html.replace("@pairs", pairs.render()).replace("@hold", pairs.hold())
+            html = html.replace("@warning", warning.render())
             html = html.replace("@forecast", pace.render()).replace("@brief", escape(current))
             styles = "".join(f'<link rel="stylesheet" href="/{path}">' for path in STYLES)
             scripts = "".join(f'<script defer src="/{path}"></script>' for path in SCRIPTS)
