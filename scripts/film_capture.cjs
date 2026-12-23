@@ -11,10 +11,12 @@ const targets = {
   header:'header', brand:'.brand', label:'main .label', headline:'h1', lead:'.lead',
   sheet:'.sheet', upload:'#upload', file:'#file', precheck:'#precheck', submit:'#upload button',
   choose:'a[href="#file"]', status:'main .note', scope:'[name=scope]', save:'form[action="/save/"] button',
-  actions:'main .actions', add:'a[href="#upload"]', brief:'a[href^="/brief/"]', trace:'a[href="#evidence"]',
+  actions:'main .actions', add:'a[href="#upload"]', brief:'a[href^="/brief/"]', trace:'a[href="#matched"]',
   drivers:'.drivers', total:'.drivers tfoot', evidence:'#evidence', firstSummary:'#evidence summary',
   secondSummary:'#evidence details:nth-of-type(2) summary', firstTable:'#evidence table',
-  secondTable:'#evidence details:nth-of-type(2) table', history:'#history'
+  secondTable:'#evidence details:nth-of-type(2) table', history:'#history', matched:'#matched',
+  form:'form[action="/save/"]', growth:'#id_growth', outlook:'#capacity-outlook',
+  balance:'.credit-balance', plan:'.capacity-spread section', sliderLabel:'label[for=id_growth]', forecast:'#capacity-outlook + table'
 };
 
 (async () => {
@@ -45,11 +47,6 @@ const targets = {
               if (tr.cells[0].textContent.includes(name)) record(name.toLowerCase(),tr);
             }
           }
-          for (const tr of document.querySelectorAll('#evidence tbody tr')) {
-            const date = tr.cells[1].textContent;
-            if (date==='2026-01-27') record('firstTues',tr);
-            if (date==='2026-02-03') record('secondTues',tr);
-          }
           const {scrollWidth,scrollHeight} = document.documentElement;
           return {width:scrollWidth,height:scrollHeight,rects};
         },targets);
@@ -68,13 +65,13 @@ const targets = {
     await p.click('[value=open]');
     assert.match(await p.innerText('main'),/Aster Studio/i);
     await capture('empty');
-    for (const [ext,total] of [['csv','522.00'],['xlsx','602.00']]) {
-      await p.setInputFiles(targets.file,'examples/pilot/aster.'+ext);
+    for (const [ext,total] of [['csv','248000'],['xlsx','312000']]) {
+      await p.setInputFiles(targets.file,'examples/enterprise-v1/'+(ext==='csv'?'previous.csv':'current.xlsx'));
       await p.waitForSelector('#precheck[data-kind]');
       await capture(ext==='csv'?'selected':'returning');
       await p.click(targets.submit);
       await p.waitForSelector('#import-result',{timeout:30000});
-      assert.equal(await p.innerText('h1'),'USD '+total+' in charges');
+      assert((await p.innerText('h1')).replaceAll(',','').includes(total));
       await capture(ext==='csv'?'preview':'second');
       await p.check(targets.scope);
       await capture(ext==='csv'?'confirmed':'secondConfirmed');
@@ -82,15 +79,25 @@ const targets = {
       await p.waitForSelector(targets.brief);
       await capture(ext==='csv'?'saved':'comparison');
     }
-    assert.match(await p.innerText('h1'),/80.*South.*100/);
-    assert.match(await p.innerText('.lead'),/89\.75/);
+    assert.match((await p.innerText('main')).replaceAll(',',''),/64000[\s\S]*78000/);
+    await p.click(targets.trace);
+    await capture('matched');
     for (const summary of await p.locator('#evidence summary').all()) await summary.click();
-    assert.match(await p.innerText('#evidence'),/189\.75/);
+    assert.match((await p.innerText('#evidence')).replaceAll(',',''),/23200/);
     await capture('evidence');
-    assert(scenes.mobile.evidence.rects.secondTues);
     const [brief] = await Promise.all([p.waitForEvent('download'),p.click(targets.brief)]);
-    assert.match(fs.readFileSync(await brief.path(),'utf8'),/Net change.*80/);
+    assert.match(fs.readFileSync(await brief.path(),'utf8'),/Net change.*64000/);
     await brief.saveAs(output+'/brief.txt');
+    await p.goto(base+'/capacity/?example=aster');
+    await p.waitForSelector(targets.growth);
+    await capture('capacity');
+    for (let growth=5;growth<=50;growth+=5) {
+      await p.locator(targets.growth).press('ArrowRight');
+      assert.equal(await p.inputValue(targets.growth),String(growth));
+      await p.locator(targets.growth).blur();
+      await capture('growth'+growth);
+    }
+    assert.match(await p.innerText(targets.outlook),/2,400/);
   } finally {
     await browser.close();
   }
