@@ -6,10 +6,9 @@
   const scale = 10n ** 12n;
   const limit = 1000000;
   const fallback = {kind:'preview', title:'Use the full preview',
-    detail:'This browser check covers simple, unquoted daily CSV files only. Preview checks supported CSV and XLSX formats.'};
+    detail:'This browser check covers daily CSV files with one record per line. Preview checks supported CSV and XLSX formats.'};
 
   function amount(value) {
-    if (!/^\d{1,18}(?:\.\d{1,12})?$/.test(value)) throw Error();
     const [whole, fraction=''] = value.split('.');
     return BigInt(whole)*scale + BigInt(fraction.padEnd(12,'0'));
   }
@@ -18,33 +17,81 @@
     return String(value/scale)+'.'+fraction.padEnd(2,'0');
   }
 
+  const rules = JSON.parse(note.dataset.rules);
+  const reserved = new RegExp(rules.reserved,'i');
+  const compact = new RegExp('^(?:'+rules.compact+')$','i');
+  const headers = {kind:'headers',title:'Check the four headings',
+    detail:'Use one column each for date, provider, amount and currency. Remove extra fields and export as comma-separated CSV.'};
+  const calendar = {kind:'calendar',title:'Check the billing dates',
+    detail:'Use real dates in YYYY-MM-DD format. Include only completed UTC days.'};
+  const precision = {kind:'precision',title:'Check the amounts',
+    detail:'Use plain nonnegative decimals in major units, with up to 15 whole digits per charge and 12 fractional digits. Keep the original precision.'};
+  const role = {kind:'role',title:'Separate charges from adjustments',
+    detail:'Keep payments, credits, taxes and summaries out of daily charges. Do not relabel them as providers.'};
+  const alias = {kind:'alias',title:'Check provider aliases',
+    detail:'Use consistent, short nonpersonal names. Keep capitalization and spacing identical across rows.'};
+
+  // The contract permits one physical line per record. Quoting is optional.
+  // Escaped quotes, embedded separators and multiline cells go to the reader.
+  function columns(line) {
+    if (line.length>510) throw Error();
+    return line.split(',').map(field=>{
+      if (!field.includes('"')) return field;
+      if (!/^"[^"]*"$/.test(field)) throw Error();
+      return field.slice(1,-1);
+    });
+  }
+
   async function inspect(file) {
     if (file.size > limit) return {kind:'limit',title:'File exceeds 1 MB',detail:'Request a smaller complete export.'};
     if (!/\.csv$/i.test(file.name)) return fallback;
     const text = new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer());
-    if (text.includes('"')) return fallback;
-    const lines = text.replace(/\r?\n$/,'').split(/\r?\n/,504);
-    if (lines.shift() !== 'date,provider,amount,currency' || lines.length > 501) return fallback;
-    const control = lines.at(-1)?.startsWith(',Total,') ? lines.pop().split(',') : null;
-    if (!lines.length || lines.length > 500) return fallback;
-    const dates = new Set(), seen = new Map(), repeats = [];
+    const lines = text.replace(/(?:\r\n|\r|\n)$/,'').split(/\r\n|\r|\n/,rules.rows+4);
+    const labels = columns(lines.shift()).map(label=>{
+      const name=label.replace(/^ +| +$/g,'');
+      if (name.length>64 || !/^[A-Za-z][ A-Za-z0-9_.-]*$/.test(name)) return null;
+      const key=name.toLowerCase().replace(/[ _-]+/g,' ');
+      return Object.hasOwn(rules.aliases,key) ? rules.aliases[key] : null;
+    });
+    const order=['date','provider','amount','currency'].map(key=>labels.indexOf(key));
+    if (labels.length!==4 || order.includes(-1)) return headers;
+    const rows=lines.map(line=>{
+      const values=columns(line);
+      if (values.length!==4) throw Error();
+      return order.map(index=>values[index]);
+    });
+    const control = rows.length && rows.at(-1)[0]==='' && rows.at(-1)[1]==='Total' ? rows.pop() : null;
+    if (!rows.length || rows.length>rules.rows) return {kind:'rows',title:'Check the charge rows',
+      detail:'Include 1 to '+rules.rows+' daily charges. A printed total by itself is not evidence of individual charges.'};
+    const dates = new Set(), seen = new Map(), repeats = [], providers = new Map();
+    const today=new Date().toISOString().slice(0,10);
     let unit, sum=0n;
-    for (const [index,line] of lines.entries()) {
-      const fields = line.split(',');
-      const [day,provider,value,currency] = fields;
-      if (fields.length!==4 || !provider || provider.length>80 || !/^[A-Z]{3}$/.test(currency)
-          || !/^\d{4}-\d\d-\d\d$/.test(day)) return fallback;
-      const time = Date.parse(day+'T00:00:00Z');
-      if (new Date(time).toISOString().slice(0,10)!==day) return fallback;
+    for (const [index,[day,provider,value,currency]] of rows.entries()) {
+      if (reserved.test(provider) || compact.test(provider.replace(/[ ._-]/g,''))) return role;
+      if (!/^[A-Za-z0-9][ A-Za-z0-9_.-]{0,63}$/.test(provider) || provider.endsWith(' ') ||
+          provider.includes('  ') || /(^|[ ._-])(sk[-_]|bearer[ ._-]|gh[pousr]_|github_pat_|akia|xox[baprs]-)/i.test(provider)) return alias;
+      const keyName=provider.toLowerCase();
+      if (providers.has(keyName) && providers.get(keyName)!==provider) return alias;
+      providers.set(keyName,provider);
+      if (providers.size>rules.providers) return {kind:'providers',title:'Too many providers',
+        detail:'Review the export scope. The workspace supports up to '+rules.providers+' aliases.'};
+      if (!/^\d{4}-\d\d-\d\d$/.test(day) || day<'0001-01-01' || day>=today) return calendar;
+      const time=Date.parse(day+'T00:00:00Z');
+      if (!Number.isFinite(time) || new Date(time).toISOString().slice(0,10)!==day) return calendar;
+      if (!/^[A-Z]{3}$/.test(currency)) return {kind:'currency',title:'Check the currency code',
+        detail:'Use one three-letter uppercase currency throughout the export.'};
       if (unit && unit!==currency) return {kind:'currency',title:'Different currencies',detail:'Get one currency per bill. Never add these amounts together.'};
       unit=currency;
       dates.add(time);
+      if (!/^(?:0|[1-9]\d{0,14})(?:\.\d{1,12})?$/.test(value)) return precision;
       const valueUnits=amount(value), key=JSON.stringify([day,provider,String(valueUnits)]);
       if (seen.has(key)) repeats.push({first:seen.get(key),second:index+2,day,provider,valueUnits});
       else seen.set(key,index+2);
       sum+=valueUnits;
     }
-    if (control && (control.length!==4 || control[3]!==unit)) return fallback;
+    if (control && control[3]!==unit) return {kind:'currency',title:'Check the printed currency',
+      detail:'The Total row must use the same currency as the charges. Check the source statement.'};
+    if (control && !/^(?:0|[1-9]\d{0,19})(?:\.\d{1,12})?$/.test(control[2])) return precision;
     const printed=control ? amount(control[2]) : null;
     const days=[...dates].sort((a,b)=>a-b);
     for (let i=1;i<days.length;i++) {
@@ -64,7 +111,7 @@
     if (note.dataset.unit && (unit!==note.dataset.unit || days.length!==Number(note.dataset.days)))
       return {kind:'scope',title:'Check comparison scope',detail:'This file covers '+days.length+' days in '+unit+'. Your saved series uses '+note.dataset.days+' days in '+note.dataset.unit+'. Keep full periods intact.'};
     return {kind:'checked',title:'Ready for the full preview',controlled:printed!==null,
-      detail:days.length+' days · '+lines.length+' charges · '+unit+' '+display(sum)+(printed===null?' · No printed total.':' · Printed total matches.')+' Confirm the dates, accounts and filters against the source.'};
+      detail:days.length+' days · '+rows.length+' charges · '+unit+' '+display(sum)+(printed===null?' · No printed total.':' · Printed total matches.')+' Confirm the dates, accounts and filters against the source.'};
   }
 
   const preview=byId('upload').querySelector('button');
@@ -96,7 +143,7 @@
     note.replaceChildren(title,detail,label);
     note.dataset.kind=result.kind;
     const paired=result.kind==='repeat' && 'FormDataEvent' in window;
-    if (paired || ['total','gap','currency','limit'].includes(result.kind)) {
+    if (paired || !['preview','checked','scope','groups','repeat'].includes(result.kind)) {
       action.href=paired?'#posting-count':'#file';
       action.textContent=paired?'Check both postings ↓':'Choose a fresh file ↑';
       preview.before(action);
@@ -125,7 +172,7 @@
     const result=await inspect(file).catch(()=>fallback);
     if (file!==replacement.files[0] || !original) return;
     if (!result.controlled) {
-      status.textContent=result.detail+' Use a complete, unquoted CSV with a printed Total or preview the original separately.';
+      status.textContent=result.detail+' Use a complete CSV with a printed Total or preview the original separately.';
       return;
     }
     status.textContent=result.detail;

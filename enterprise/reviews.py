@@ -16,7 +16,7 @@ from django.views.decorators.http import require_GET, require_http_methods
 from pilot import finance, store
 from pilot.report import render_brief
 from pilot.views import _context, _owner, _issue, _read, _revision_ids
-from . import followup, governance, jobs, ops, periods, retention
+from . import followup, governance, jobs, ops, periods, preflight, retention
 
 
 @login_required
@@ -39,6 +39,7 @@ def show(request, member, pk=None, *, error="", status=200):
     imports = jobs.recent(member) if owner else []
     paused = ops.paused()
     context.update(
+        preflight_rules=preflight.RULES,
         preflight_nonce=secrets.token_urlsafe(24) if owner and not paused else None,
         source_checks=[item for item in imports if item.repairable],
         comparison_days=(history[0].end - history[0].start).days + 1 if history else None,

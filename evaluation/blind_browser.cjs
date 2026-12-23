@@ -14,9 +14,11 @@ const {chromium} = require('playwright');
     const folder = path.resolve(__dirname,'../enterprise/templates');
     const form = fs.readFileSync(path.join(folder,'preflight.html'),'utf8').split('<script')[0];
     await page.setContent('<form id="upload"><input id="file" type="file"><div id="precheck"></div><button>Preview</button></form>'+form);
+    const {files,rules} = JSON.parse(fs.readFileSync(0,'utf8'));
+    await page.locator('#precheck').evaluate((el,value)=>{el.dataset.rules=value;}, rules);
     await page.addScriptTag({path:path.join(folder,'preflight.js')});
     const signals = [];
-    for(const {ext,body} of JSON.parse(fs.readFileSync(0,'utf8'))) {
+    for(const {ext,body} of files) {
       await page.setInputFiles('#file',{name:'source.'+ext,mimeType:'application/octet-stream',buffer:Buffer.from(body,'base64')});
       await page.waitForSelector('#precheck[data-kind]',{timeout:4000});
       signals.push(await page.getAttribute('#precheck','data-kind'));

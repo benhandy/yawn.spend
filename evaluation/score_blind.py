@@ -9,7 +9,7 @@ from pathlib import Path
 import subprocess
 from types import SimpleNamespace
 
-from enterprise import duplicates, parser
+from enterprise import duplicates, parser, preflight
 from pilot import finance
 from pilot.report import render_brief
 
@@ -100,7 +100,7 @@ def score(case, result):
             return "repeat not identified"
         if result["stage"] != case["hold_stage"]:
             return "wrong hold stage"
-        if "time" in result["message"].lower() and "timed out" in result["message"].lower():
+        if any(term in result["message"].lower() for term in ("timed out", "processing limit exceeded")):
             return "timeout"
         return "pass"
     if result["error"]:
@@ -115,20 +115,31 @@ def score(case, result):
     return "pass"
 
 
+def advice(case, signals):
+    if len(signals) != 1:
+        return "individual files only"
+    if signals[0] == "preview":
+        return "deferred"
+    if case["expected"] == "accept":
+        return "checked" if signals[0] == "checked" else "unnecessary warning"
+    return "missed warning" if signals[0] == "checked" else "warned"
+
+
 def run(split):
     items, seal = load(split)
     # Only the source bytes and extension cross the browser boundary.
     payload = [dict(ext=ext, body=base64.b64encode(raw).decode())
                for c in items for ext, raw in c["files"]]
     browser = subprocess.run(["node", str(ROOT / "blind_browser.cjs")], check=True,
-                             input=json.dumps(payload), text=True, stdout=subprocess.PIPE)
+                             input=json.dumps(dict(files=payload, rules=preflight.RULES)), text=True, stdout=subprocess.PIPE)
     signals = iter(json.loads(browser.stdout))
     rows = []
     for case in items:
         result = evaluate(case)
+        observed = [next(signals) for _ in case["files"]]
         rows.append(dict(id=case["id"], family=case["family"], expected=case["expected"],
                          reason=case["reason"], formats=[ext for ext, _ in case["files"]],
-                         signals=[next(signals) for _ in case["files"]],
+                         signals=observed, advice=advice(case, observed),
                          verdict=score(case, result), **result))
     if next(signals, None) is not None:
         raise ValueError("Unexpected browser result")
@@ -143,8 +154,9 @@ if __name__ == "__main__":
     report = run(args.split)
     if args.out:
         args.out.write_text(json.dumps(report, indent=2))
-    failures = [row for row in report["results"] if row["verdict"] != "pass"]
+    failures = [row for row in report["results"] if row["verdict"] != "pass"
+                or row["advice"] in ("unnecessary warning", "missed warning")]
     for row in failures:
-        print(row["id"], row["verdict"], row.get("message", ""))
+        print(row["id"], row["verdict"], row["advice"], row.get("message", ""))
     print(args.split, len(report["results"]), "cases,", len(failures), "failures")
     raise SystemExit(int(bool(failures)))

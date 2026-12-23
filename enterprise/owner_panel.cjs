@@ -154,7 +154,12 @@ module.exports.edgeChecks=async p=>{
     [one+two+',Total,0.200000000002,USD','total'],
     [one+two.replace('USD','EUR'),'currency'],
     [one+two.replace('01-02','01-04'),'gap'],
-    [one.replace('Bay','"Bay"'),'preview'],
+    [one.replace('Bay','"Bay"'),'checked'],
+    [one.replace('Bay','"Bay'),'preview'],
+    [one.replace('Bay','Payment'),'role'],
+    [one.replace('Bay','CreditMemo'),'role'],
+    [one.replace('0.000000000001','01.01'),'precision'],
+    [one.replace('2024','2999'),'calendar'],
     [one+one,'repeat']
   ]) assert.equal(await select(p,csv(lines)),signal);
   await p.setInputFiles('#replacement',csv(two));
