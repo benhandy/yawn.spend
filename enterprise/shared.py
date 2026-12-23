@@ -42,18 +42,19 @@ def _serialize(cursor, lane):
     cursor.execute("SELECT pg_advisory_xact_lock(%s, %s)", [_NAMESPACE, lane])
 
 
-def registration_available():
-    """Called in the transaction that creates the account, after verification."""
+def registration_available(*, reserve=True):
+    """Only the check in the creation transaction can reserve the final place."""
     from django.contrib.auth.models import User
-    from .entitlements import limit
+    from .limits import limit
 
     cap = limit("ACCOUNTS")
     if cap is None:
         return True
-    if not connection.in_atomic_block:
-        raise RuntimeError("Registration needs an atomic reservation")
-    with connection.cursor() as cursor:
-        _serialize(cursor, _REGISTRATION)
+    if reserve:
+        if not connection.in_atomic_block:
+            raise RuntimeError("Registration needs an atomic reservation")
+        with connection.cursor() as cursor:
+            _serialize(cursor, _REGISTRATION)
     return User.objects.filter(is_active=True).count() < cap
 
 

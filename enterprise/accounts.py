@@ -21,6 +21,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_GET, require_http_methods
 
 from .entitlements import owner_limit, seat_limit
+from .shared import registration_available
 from .models import Audit, Invitation, Membership, Workspace
 
 
@@ -83,6 +84,9 @@ def signup(request):
     if policy == "closed":
         return render(request, "account.html", _paused(
             "New accounts are closed. You can still sign in or recover an existing account."), status=503)
+    if not registration_available(reserve=False):
+        return render(request, "account.html", _paused(
+            "All places are taken. Existing accounts can still sign in."), status=503)
     if request.method == "POST":
         request.session.pop("sample_token", None)
         if not invited and request.POST.getlist("action") == ["sample"]:
@@ -158,7 +162,6 @@ def verify(request, token):
         form.save(commit=False)
         request.session.pop("sample_token", None)
         with transaction.atomic():
-            from .shared import registration_available
             if invitation_id is not None and not _pending().select_for_update().filter(
                     pk=invitation_id, email=address).exists():
                 messages.error(request, "The invitation is no longer current. Ask the owner to invite you again.")

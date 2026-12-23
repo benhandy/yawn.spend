@@ -49,6 +49,14 @@ def main():
         env["YAWN_RECEIPTS_FILE"] = str(receipts)
         command = [sys.executable, "-m", "enterprise.runtime"]
 
+        for field in ("YAWN_SECRET_KEY_FILE", "YAWN_IMPORT_KEY_FILE", "YAWN_ENROLLMENT",
+                      "YAWN_FREE_MB_PER_MINUTE", "YAWN_RECEIPTS_FILE"):
+            incomplete = dict(env)
+            del incomplete[field]
+            result = subprocess.run([*command, "check"], env=incomplete, timeout=10, capture_output=True)
+            if result.returncode != 1 or b"runtime_refused" not in result.stdout:
+                raise RuntimeError("Incomplete shared settings were not refused")
+
         def spawn(action, port):
             child = subprocess.Popen([*command, action], env=dict(env, YAWN_WEB_PORT=str(port)))
             stack.callback(child.wait, timeout=5)

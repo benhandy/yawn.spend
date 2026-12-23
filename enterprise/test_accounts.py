@@ -114,3 +114,18 @@ class Accounts(TestCase):
                 self.assertFalse(User.objects.exists())
         with self.settings(ENROLLMENT="closed"):
             self.assertEqual(self.client.post("/signup/", {"action": "sample"}).status_code, 503)
+
+    def test_capacity_changes_while_verification_pending(self):
+        import os
+        from unittest.mock import patch
+
+        with patch.dict(os.environ, YAWN_FREE_ACCOUNTS="1"):
+            self.client.post("/signup/", {"email": self.email})
+            link = self.link()
+            self.account("other@studio.test")
+            fields = {"new_password1": self.password, "new_password2": self.password}
+            self.assertEqual(self.client.post(link, fields).status_code, 503)
+            self.assertEqual(User.objects.count(), 1)
+            self.assertEqual(self.client.get("/signup/").status_code, 503)
+            self.client.post("/reset/", {"email": "other@studio.test"})
+            self.assertIn("/reset/", self.link())

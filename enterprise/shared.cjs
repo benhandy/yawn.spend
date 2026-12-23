@@ -38,7 +38,8 @@ async function register(page) {
     await p.goto(b+'/');
     assert.match(await p.innerText('main'),/248,000/);
     const q = await browser.newPage();
-    await register(q);
+    assert.equal((await q.goto(b+'/signup/')).status(),503);
+    assert.equal(await q.locator('#sample-address').count(),0);
     assert.match(await q.innerText('h1'), /Registration is paused/);
     await q.goto(b+'/login/');
     await q.fill('#username',address);
