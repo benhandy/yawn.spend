@@ -23,6 +23,7 @@
           <p>Compare with {{ p.start }} to {{ p.end }} · {{ p.currency }} {{ p.total }}.</p>
         {% endfor %}
         {% endif %}
+        <p class="note">Check the payer and linked accounts in the source. Count each charge once, even if it appears on both a parent and a child bill.{% if others %} Matching totals cannot prove the same accounts were included. If coverage changed, cancel and export again with the original filters.{% endif %}</p>
         <form action="/save/" method="post">
           {% csrf_token %}
           <input type="hidden" name="token" value="{{ token }}">

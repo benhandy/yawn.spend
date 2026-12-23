@@ -16,15 +16,22 @@ from pilot.report import render_brief
 ROOT = Path(__file__).resolve().parent
 
 
-def load(split):
-    from .blind.panel import annotations, cases
+def load(split, study="blind"):
+    if study == "provider_study":
+        from .provider_study.panel import cases
+    elif study == "blind":
+        from .blind.panel import annotations, cases
+    else:
+        raise ValueError("Unknown study")
     items = list(cases(split))
     serial = [dict(c, files=[(ext, raw.hex()) for ext, raw in c["files"]]) for c in items]
     seal = hashlib.sha256(json.dumps(serial, sort_keys=True).encode()).hexdigest()
-    if not items or seal != json.loads((ROOT / "blind/seals.json").read_text())[split]:
+    if not items or seal != json.loads((ROOT / study / "seals.json").read_text())[split]:
         raise ValueError(f"{split} seal mismatch: {seal}")
     if len({c["id"] for c in items}) != len(items):
         raise ValueError("Duplicate case identifier")
+    if study == "provider_study":
+        return items, seal
     metadata = annotations(split)
     stamp = hashlib.sha256(json.dumps(metadata, sort_keys=True).encode()).hexdigest()
     if stamp != json.loads((ROOT / "blind/annotation_seals.json").read_text())[split]:
@@ -125,8 +132,8 @@ def advice(case, signals):
     return "missed warning" if signals[0] == "checked" else "warned"
 
 
-def run(split):
-    items, seal = load(split)
+def run(split, study="blind"):
+    items, seal = load(split, study)
     # Only the source bytes and extension cross the browser boundary.
     payload = [dict(ext=ext, body=base64.b64encode(raw).decode())
                for c in items for ext, raw in c["files"]]
@@ -139,19 +146,21 @@ def run(split):
         observed = [next(signals) for _ in case["files"]]
         rows.append(dict(id=case["id"], family=case["family"], expected=case["expected"],
                          reason=case["reason"], formats=[ext for ext, _ in case["files"]],
+                         scope_unconfirmed=case.get("scope_unconfirmed", False),
                          signals=observed, advice=advice(case, observed),
                          verdict=score(case, result), **result))
     if next(signals, None) is not None:
         raise ValueError("Unexpected browser result")
-    return dict(split=split, synthetic=True, seal=seal, results=rows)
+    return dict(study=study, split=split, synthetic=True, seal=seal, results=rows)
 
 
 if __name__ == "__main__":
     cli = argparse.ArgumentParser()
     cli.add_argument("split", choices=["discovery", "holdout"])
+    cli.add_argument("--study", choices=["blind", "provider_study"], default="blind")
     cli.add_argument("--out", type=Path)
     args = cli.parse_args()
-    report = run(args.split)
+    report = run(args.split, args.study)
     if args.out:
         args.out.write_text(json.dumps(report, indent=2))
     failures = [row for row in report["results"] if row["verdict"] != "pass"

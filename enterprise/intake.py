@@ -134,7 +134,7 @@ def cancel(request, pk):
 @require_POST
 def save(request):
     member = _owner(request)
-    if request.POST.get("scope") != "yes":
+    if request.POST.getlist("scope") != ["yes"]:
         return reviews.show(request, member, error="Confirm ownership and billing scope before saving.",
                             status=422)
     try:

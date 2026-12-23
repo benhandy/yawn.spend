@@ -128,7 +128,7 @@ def preview(request):
 @require_POST
 def save(request):
     member = _owner(request)
-    if request.POST.get("scope") != "yes":
+    if request.POST.getlist("scope") != ["yes"]:
         return _workspace(request, member, status=422, error=(
             "Check who the export belongs to and confirm the billing scope before saving."))
     try:

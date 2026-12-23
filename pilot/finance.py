@@ -5,6 +5,7 @@ import re
 from evidence import tables
 from evidence.ingest import money
 from operations import utc
+from pilot.export_advice import advice
 from opportunities import intake
 
 MAX_BYTES = 1_000_000
@@ -41,7 +42,7 @@ def _read(raw, extension):
         reader = csv.reader(intake.lines(raw.decode('utf-8')), strict=True)
         header = next(reader, [])
         if reader.line_num != 1 or len(header) != 4:
-            raise Hold(HEADINGS)
+            raise Hold(advice(header, HEADINGS))
         rows = []
         for row in intake.records(reader, 4):
             if len(rows) >= MAX_ROWS + 1:
@@ -60,7 +61,8 @@ def _read(raw, extension):
         raise Hold('Choose a daily charge export with just one worksheet.')
     _, sheet = sheets[0]
     if sheet.tab_title.casefold() not in ('charges', 'daily charges', 'sheet1'):
-        raise Hold('Check the worksheet scope. Use a single Charges tab with daily charges in major units.')
+        detail = advice(sheet[0][1] if sheet else [], 'Use a single Charges tab with daily charges in major units.')
+        raise Hold('Check the worksheet scope. ' + detail)
     if len(sheet) > MAX_ROWS + 2:
         raise Hold(LIMIT)
     for expected, (number, values) in enumerate(sheet, 1):
@@ -68,6 +70,8 @@ def _read(raw, extension):
         # control date. Only the explicit final Total can pass with a blank.
         if expected == len(sheet) and expected > 1 and len(values) == 3:
             values.append('')
+        if expected == number == 1 and len(values) != 4:
+            raise Hold(advice(values, HEADINGS))
         if number != expected or len(values) != 4:
             raise Hold(f'Check row {expected}. Remove blank rows and use exactly four columns.')
     return sheet[0][1], [cells for _, cells in sheet[1:]]
@@ -94,7 +98,7 @@ def parse(raw: bytes, extension: str) -> dict:
         header, records = _read(raw, extension)
         labels = [intake.ALIASES.get(intake.header(label)) for label in header]
         if set(labels) != set(intake.FIELDS):
-            raise Hold(HEADINGS)
+            raise Hold(advice(header, HEADINGS))
         order = [labels.index(field) for field in intake.FIELDS]
         rows = [[str(row[i]) for i in order] for row in records]
         control = None
