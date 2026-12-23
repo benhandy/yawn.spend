@@ -39,7 +39,10 @@
         <p>The original check is no longer current. Start again with the original file.</p>
         <a href="/#upload">Return to imports</a>
       {% elif source_request and retry_token %}
-        <div class="tools"><a href="#fresh-file">Choose the corrected file ↓</a></div>
+        <div class="tools">
+          <a href="#fresh-file">Choose the corrected file ↓</a>
+          <a href="/#upload">Try another export</a>
+        </div>
       {% else %}
         <a href="/#upload" class="primary">Try another export</a>
       {% endif %}
