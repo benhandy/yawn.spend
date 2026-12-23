@@ -187,8 +187,12 @@ const { execFileSync } = require("node:child_process");
     await p.waitForSelector("#planPreview");
     await go("owners");
     await go("archive");
+    // A simulated invoice arrives asynchronously. Require the original
+    // approval status to remain visible after the result replaces loading.
+    await p.locator(".invoice.hasOutcome #billResult").waitFor();
     await see("Read-only");
     await see("$492 over plan");
+    assert(await p.locator(".billOriginal strong").isVisible());
     await click("brief");
     assert.equal(
       JSON.parse(await download("json")).selection.approval,
