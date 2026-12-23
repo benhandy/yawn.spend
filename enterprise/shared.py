@@ -27,6 +27,10 @@ def configure(settings):
     policy = os.getenv("YAWN_ENROLLMENT")
     if policy not in ("closed", "invited", "open"):
         raise ImproperlyConfigured("Choose a registration policy")
+    if not getattr(settings, "RECEIPT_FILE", None):
+        raise ImproperlyConfigured("Missing shared deletion ledger")
+    settings.MIDDLEWARE.insert(settings.MIDDLEWARE.index("pilot.boundary.local") + 1,
+                               "enterprise.health.require_ledger")
     settings.ENROLLMENT = policy
     settings.SECRET_KEY = key
     settings.IMPORT_CIPHER = Fernet(queue)

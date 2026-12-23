@@ -19,6 +19,7 @@ cleanup() {
 trap cleanup EXIT
 git archive HEAD | tar -xf - -C "$source_dir"
 cd "$source_dir"
+unset YAWN_RECEIPTS_FILE
 export YAWN_DISPOSABLE="$(pwd -P)"
 bash enterprise/local.sh setup
 case "${1:-}" in

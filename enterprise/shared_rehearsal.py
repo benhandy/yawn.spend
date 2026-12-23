@@ -44,6 +44,9 @@ def main():
             path.touch(mode=0o600)
             path.write_text(value)
             env[key] = str(path)
+        receipts = Path(root) / "receipts.sqlite3"
+        Path("private/enterprise/deletions.sqlite3").rename(receipts)
+        env["YAWN_RECEIPTS_FILE"] = str(receipts)
         command = [sys.executable, "-m", "enterprise.runtime"]
 
         def spawn(action, port):
@@ -63,6 +66,18 @@ def main():
         for port, web in servers.items():
             wait_ready(port, web, 200)
         subprocess.run(["node", "enterprise/shared.cjs", *map(str, servers)], check=True, timeout=90)
+        offline = receipts.with_suffix(".offline")
+        receipts.rename(offline)
+        for port, web in servers.items():
+            wait_ready(port, web, 503)
+            client = HTTPConnection("127.0.0.1", port, timeout=2)
+            client.request("GET", "/signup/")
+            assert client.getresponse().status == 503
+            client.close()
+        assert not receipts.exists()
+        offline.rename(receipts)
+        for port, web in servers.items():
+            wait_ready(port, web, 200)
         worker.terminate()
         worker.wait(timeout=5)
         for port, web in servers.items():

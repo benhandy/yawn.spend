@@ -43,17 +43,31 @@ def live(request):
     return JsonResponse({"status": "live"})
 
 
-@require_safe
-def ready(request):
+def ledger_available():
     from . import retention
 
     try:
         # The lineage comparison queries PostgreSQL and the separate ledger.
         # Never replay, confirm or repair a deletion during an HTTP request.
         with retention.ledger() as ledger:
-            ledger.execute("SELECT business FROM receipts LIMIT 1").fetchone()
-            if worker_ready():
-                return JsonResponse({"status": "ready"})
+            return ledger.execute("SELECT business FROM receipts WHERE confirmed=0 LIMIT 1").fetchone() is None
+    except (DatabaseError, sqlite3.Error, RuntimeError, OSError, TypeError):
+        return False
+
+
+def require_ledger(get_response):
+    def respond(request):
+        if request.path_info not in ("/health/live/", "/health/ready/") and not ledger_available():
+            return JsonResponse({"status": "unavailable"}, status=503)
+        return get_response(request)
+    return respond
+
+
+@require_safe
+def ready(request):
+    try:
+        if ledger_available() and worker_ready():
+            return JsonResponse({"status": "ready"})
     except (DatabaseError, sqlite3.Error, RuntimeError, OSError, TypeError):
         pass
     return JsonResponse({"status": "unavailable"}, status=503)

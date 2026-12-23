@@ -32,6 +32,10 @@ def run():
             "An empty disposable rehearsal checkout is required")
     # Always sandbox the drill, even if an operator has configured their own vault.
     state = settings.STATE
+    volume = state.parent / "receipt-volume"
+    volume.mkdir(mode=0o700)
+    receipt_file = str((state / "deletions.sqlite3").rename(volume / "ledger.sqlite3"))
+    settings.RECEIPT_FILE = receipt_file
     for name in CUSTODY:
         location = state.parent / name
         location.mkdir(mode=0o700)
@@ -149,7 +153,7 @@ def run():
                         "Wrong candidate target")
                 inspect(replayed)
 
-            with override_settings(STATE=state):
+            with override_settings(STATE=state, RECEIPT_FILE=receipt_file):
                 result = verify(after, candidate)
             print(json.dumps(result))
             require(result["restore_seconds"] <= 4*3600 and 0 <= result["snapshot_age_seconds"] <= 900,

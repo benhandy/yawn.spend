@@ -24,8 +24,23 @@ def lineage():
         return str(cursor.fetchone()[0])
 
 
+def receipt_path():
+    local = Path(settings.STATE) / "deletions.sqlite3"
+    mounted = getattr(settings, "RECEIPT_FILE", None)
+    if mounted is None:
+        return local.resolve()
+    path = Path(mounted)
+    if (not path.is_absolute() or path.is_symlink() or not path.is_file() or local.exists()
+            or path.resolve().is_relative_to(Path(settings.STATE).resolve())
+            or path.stat().st_mode & 0o077 or path.parent.stat().st_mode & 0o077):
+        raise RuntimeError("An independent private receipt file is required")
+    return path.resolve()
+
+
 def initialize():
     """Only called on first migration from the pre-lineage schema."""
+    if getattr(settings, "RECEIPT_FILE", None) is not None:
+        raise RuntimeError("Initialize on an empty cluster before moving receipts")
     path = Path(settings.STATE) / "deletions.sqlite3"
     with closing(sqlite3.connect(path)) as db, db:
         db.execute("CREATE TABLE IF NOT EXISTS receipts "
@@ -43,7 +58,7 @@ def initialize():
 
 @contextmanager
 def ledger():
-    path = (Path(settings.STATE) / "deletions.sqlite3").resolve()
+    path = receipt_path()
     # mode=rw prevents an absent file from being silently recreated.
     with closing(sqlite3.connect(path.as_uri() + "?mode=rw", uri=True)) as db:
         if db.execute("SELECT lineage FROM origin").fetchall() != [(lineage(),)]:
