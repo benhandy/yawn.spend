@@ -57,6 +57,19 @@ class BudgetJourney(Rehearsal):
         self.reviewer.delete()
         self.assertEqual(self.reader.get("/budget/").status_code, 403)
 
+    def test_followup_survives_history_window(self):
+        self.submit_budget("example")
+        today = str(timezone.now().date())
+        self.assertEqual(self.submit_budget("note", note="Review unit rates", followup=today).status_code, 302)
+        self.assertContains(self.east.get("/"), "Budget follow-up due")
+        self.assertEqual(self.submit_budget("note", note="Review", followup="yesterday").status_code, 422)
+        from .watch_report import brief
+        state = self.current()["state"]
+        report = brief(state | {"history": []})
+        self.assertIn("Current decision · Review unit rates", report)
+        self.assertIn("Next review · " + today, report)
+        self.assertIn("First projection · $215,500", report)
+
     def test_daily_replacement_and_preservation(self):
         today = timezone.now().date()
         policy = sample_policy(today)
