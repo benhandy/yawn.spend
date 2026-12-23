@@ -12,16 +12,26 @@ assert(/^http:\/\/127\.0\.0\.1:\d+\/demo\/$/.test(url));
   p.on('pageerror', e => errors.push(e.message));
   await p.addInitScript({path:require.resolve('axe-core/axe.min.js')});
   async function inspect(name) {
+   await p.waitForLoadState('load');
+   await p.locator('.monitor').waitFor();
    for (const width of [320,390,768,1280,1440,1920]) {
     await p.setViewportSize({width,height:width<500?844:960});
-    await p.evaluate(()=>document.fonts.ready);
+    const targets = await p.evaluate(async()=>{
+      await document.fonts.ready;
+      await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+      return [...document.querySelectorAll('header nav a, .monitor button')].flatMap(node=>{
+        const {width,height}=node.getBoundingClientRect();
+        return node.getClientRects().length && (width<44 || height<44) ? [[node.textContent,width,height]] : [];
+      });
+    });
+    assert.deepEqual(targets,[],name+' '+width+' target size '+JSON.stringify(targets));
     assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),name+' '+width);
     if ([390,1440].includes(width)) {
       if(out) await p.screenshot({path:out+'/'+name+width+'.png'});
       const issues = await p.evaluate(async()=> (await axe.run(document,{
         runOnly:['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22aa']
-      })).violations.map(v=>[v.id,v.nodes.map(n=>n.target)]));
-      assert.deepEqual(issues,[]);
+      })).violations.map(v=>[v.id,v.nodes.map(n=>[n.target,n.failureSummary])]));
+      assert.deepEqual(issues,[],name+" "+width+" "+JSON.stringify(issues));
     }
    }
    console.log(engine,name,'6 widths, 2 axe scans passed');
