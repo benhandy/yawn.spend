@@ -2,6 +2,8 @@
 # Run in a clean disposable checkout, using the pinned release dependencies.
 set -euo pipefail
 python -m unittest discover -s evaluation
+python -m evaluation.score_blind discovery
+python -m evaluation.score_blind holdout
 bash enterprise/local.sh setup
 python -m enterprise makemigrations --check --dry-run
 python -m enterprise test enterprise enterprise.capacity

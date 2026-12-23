@@ -156,6 +156,7 @@ module.exports.edgeChecks=async p=>{
     [one+two.replace('01-02','01-04'),'gap'],
     [one.replace('Bay','"Bay"'),'checked'],
     [one.replace('Bay','"Bay'),'preview'],
+    [one.replace('0.000000000001','"12,75"'),'separator'],
     [one.replace('Bay','Payment'),'role'],
     [one.replace('Bay','CreditMemo'),'role'],
     [one.replace('0.000000000001','01.01'),'precision'],

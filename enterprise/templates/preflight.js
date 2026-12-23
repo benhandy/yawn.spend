@@ -24,6 +24,8 @@
     detail:'Use one column each for date, provider, amount and currency. Remove extra fields and export as comma-separated CSV.'};
   const calendar = {kind:'calendar',title:'Check the billing dates',
     detail:'Use real dates in YYYY-MM-DD format. Include only completed UTC days.'};
+  const separator = {kind:'separator',title:'Check the number format',
+    detail:'A comma inside an amount can mean different things. Export from the source with a decimal point and no grouping marks. Never guess the conversion.'};
   const precision = {kind:'precision',title:'Check the amounts',
     detail:'Use plain nonnegative decimals in major units, with up to 15 whole digits per charge and 12 fractional digits. Keep the original precision.'};
   const role = {kind:'role',title:'Separate charges from adjustments',
@@ -31,19 +33,40 @@
   const alias = {kind:'alias',title:'Check provider aliases',
     detail:'Use consistent, short nonpersonal names. Keep capitalization and spacing identical across rows.'};
 
-  // The contract permits one physical line per record. Quoting is optional.
-  // Escaped quotes, embedded separators and multiline cells go to the reader.
+  // Only one physical line per row. Do not repair malformed quotes or
+  // interpret regional number separators as decimal or grouping marks.
   function columns(line) {
     if (line.length>510) throw Error();
-    return line.split(',').map(field=>{
-      if (!field.includes('"')) return field;
-      if (!/^"[^"]*"$/.test(field)) throw Error();
-      return field.slice(1,-1);
-    });
+    const fields=[];
+    let start=0;
+    while (start<=line.length) {
+      let end=start;
+      if (line[start]==='"') {
+        end++;
+        while (end<line.length) {
+          if (line[end]!=='"') end++;
+          else if (line[end+1]==='"') end+=2;
+          else break;
+        }
+        if (end===line.length) throw Error();
+        fields.push(line.slice(start+1,end).replace(/""/g,'"'));
+        end++;
+        if (end<line.length && line[end]!==',') throw Error();
+      } else {
+        while (end<line.length && line[end]!==',') end++;
+        const value=line.slice(start,end);
+        if (value.includes('"')) throw Error();
+        fields.push(value);
+      }
+      start=end+1;
+    }
+    return fields;
   }
 
   async function inspect(file) {
     if (file.size > limit) return {kind:'limit',title:'File exceeds 1 MB',detail:'Request a smaller complete export.'};
+    if (/\.xlsx$/i.test(file.name)) return {...fallback,title:'Workbook needs the full preview',
+      detail:'Use a single values-only sheet named Charges, Daily charges or Sheet1. Include one header row and no formulas. The isolated reader will check the workbook.'};
     if (!/\.csv$/i.test(file.name)) return fallback;
     const text = new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer());
     const lines = text.replace(/(?:\r\n|\r|\n)$/,'').split(/\r\n|\r|\n/,rules.rows+4);
@@ -83,6 +106,7 @@
       if (unit && unit!==currency) return {kind:'currency',title:'Different currencies',detail:'Get one currency per bill. Never add these amounts together.'};
       unit=currency;
       dates.add(time);
+      if (value.includes(',')) return separator;
       if (!/^(?:0|[1-9]\d{0,14})(?:\.\d{1,12})?$/.test(value)) return precision;
       const valueUnits=amount(value), key=JSON.stringify([day,provider,String(valueUnits)]);
       if (seen.has(key)) repeats.push({first:seen.get(key),second:index+2,day,provider,valueUnits});
@@ -91,6 +115,7 @@
     }
     if (control && control[3]!==unit) return {kind:'currency',title:'Check the printed currency',
       detail:'The Total row must use the same currency as the charges. Check the source statement.'};
+    if (control && control[2].includes(',')) return separator;
     if (control && !/^(?:0|[1-9]\d{0,19})(?:\.\d{1,12})?$/.test(control[2])) return precision;
     const printed=control ? amount(control[2]) : null;
     const days=[...dates].sort((a,b)=>a-b);

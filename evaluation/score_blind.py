@@ -119,7 +119,7 @@ def advice(case, signals):
     if len(signals) != 1:
         return "individual files only"
     if signals[0] == "preview":
-        return "deferred"
+        return "deferred" if case["files"][0][0] == "xlsx" else "CSV deferred"
     if case["expected"] == "accept":
         return "checked" if signals[0] == "checked" else "unnecessary warning"
     return "missed warning" if signals[0] == "checked" else "warned"
@@ -155,7 +155,7 @@ if __name__ == "__main__":
     if args.out:
         args.out.write_text(json.dumps(report, indent=2))
     failures = [row for row in report["results"] if row["verdict"] != "pass"
-                or row["advice"] in ("unnecessary warning", "missed warning")]
+                or row["advice"] in ("unnecessary warning", "missed warning", "CSV deferred")]
     for row in failures:
         print(row["id"], row["verdict"], row["advice"], row.get("message", ""))
     print(args.split, len(report["results"]), "cases,", len(failures), "failures")
