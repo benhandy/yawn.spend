@@ -16,7 +16,7 @@ from django.http import Http404
 
 from pilot import finance, store
 from .models import ImportJob, Membership
-from . import duplicates, ops
+from . import duplicates, entitlements, ops
 
 TTL = timedelta(minutes=15)
 LEASE = timedelta(seconds=30)
@@ -115,6 +115,8 @@ def enqueue(member, generation, raw, extension, *, request_id=None, repair=None,
         raise finance.Hold("Three imports are open. Finish or cancel a preview before uploading.")
     if rows.count() >= 50:
         raise finance.Hold("This workspace reached 50 imports in 15 minutes. Try again later.")
+    if limit := entitlements.import_limit(workspace):
+        raise finance.Hold(limit)
     job = ImportJob(workspace=workspace, seat_id=member.pk, actor_id=member.user_id,
                     generation=generation, extension=extension)
     if request_id:
