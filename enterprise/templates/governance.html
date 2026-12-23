@@ -11,12 +11,12 @@
     </div>
     <div class="sheet">
       {% if owns %}
-        <h2>Transfer ownership first</h2>
-        <p>Open each business you own. In Team, transfer ownership to a reviewer before returning here.</p>
+        <h2>Resolve ownership first</h2>
+        <p>Open each business you own. In Team, transfer ownership to a reviewer to keep its data, or choose Exports and retention to delete that workspace.</p>
         <div class="actions"><a href="/choose/">Review workspaces →</a></div>
       {% else %}
         <h2>Before you leave</h2>
-        <p>Your reviewer seats and current invitations will be removed. Other sessions lose access on their next request. Your local address stays reserved, and activity history, billing data and downloads remain.</p>
+        <p>Your reviewer seats and current invitations will be removed. Other sessions lose access on their next request. We remove your name and email from the account. A fingerprint reserves the address. Activity history, billing data, local mail, backups and downloads remain.</p>
         <form id="closure" method="post">
           {% csrf_token %}
           <label>Current password<input type="password" name="password" required autocomplete="current-password"></label>
@@ -79,6 +79,7 @@
         </label>
         <div class="actions"><button class="primary" name="action" value="review">Record review</button><a href="/delete/">Check deletion options</a></div>
       </form>
+      <div class="actions"><a id="close-workspace" href="/workspace/close/">Delete this workspace and remove all access →</a></div>
     </section>
   </div>
 {% endif %}

@@ -1,4 +1,5 @@
 """Owner controls, local directory fixture and non-owner account retirement."""
+import sqlite3
 from datetime import timedelta
 from uuid import UUID
 
@@ -7,7 +8,7 @@ from django.contrib.auth import logout
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import User
 from django.core.exceptions import PermissionDenied
-from django.db import transaction
+from django.db import DatabaseError, transaction
 from django.db.models import Q
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
@@ -16,9 +17,10 @@ from django.utils import timezone
 from django.views.decorators.http import require_GET, require_http_methods
 
 from pilot import store
-from pilot.views import _owner
-from . import ops
-from .accounts import _identifier
+from pilot.views import _issue, _owner, _read
+from . import ops, retention
+from .accounts import _identifier, retired_username
+from .entitlements import seat_limit
 from .models import Invitation, Membership, Workspace
 
 REVIEW_DAYS = (30, 90, 180, 365)
@@ -57,6 +59,8 @@ def sync_reviewer(owner, subject, resource):
             or seats.filter(directory_id=external).exclude(user=user).exists()):
         raise PermissionDenied
     if resource["active"] and not seat:
+        if seat_limit(workspace, user.username):
+            raise PermissionDenied
         Membership.objects.create(workspace=workspace, role="reviewer", user=user,
                                   directory_id=external, can_export=False)
         Invitation.objects.filter(workspace=workspace, email=user.username).delete()
@@ -126,6 +130,43 @@ def records(request):
 
 @login_required
 @require_http_methods(["GET", "POST"])
+def close_workspace(request):
+    owner = _owner(request)
+    context = {"business": owner.workspace.name, "owner": True, "workspace": owner.workspace}
+    if request.method == "GET":
+        with transaction.atomic():
+            owner.workspace = store._workspace(owner, write=True)
+            context["token"] = _issue(request, owner, "close", retention.closure_state(owner.workspace))
+            context["periods"] = len(store.history(owner))
+        return render(request, "workspace_close.html", context)
+    try:
+        generation, state = _read(request, owner, "close")
+        if not state:
+            raise store.Conflict
+        if (request.POST.getlist("confirm") != ["yes"]
+                or not request.user.check_password(request.POST.get("password", ""))):
+            return render(request, "workspace_close.html", {
+                **context, "token": request.POST["token"], "periods": len(store.history(owner)),
+                "error": "Confirm deletion and enter your current password.",
+            }, status=422)
+        retention.erase(owner, generation, closing=state)
+    except store.Conflict:
+        return render(request, "workspace_close.html", {
+            **context, "error": "This confirmation expired or the workspace changed. Review it again.",
+        }, status=409)
+    except (DatabaseError, RuntimeError, sqlite3.Error, OSError):
+        ops.observe("purge_failed")
+        return render(request, "workspace_close.html", {
+            **context, "error": "Deletion could not be confirmed. Ask the local operator to check the receipt.",
+        }, status=503)
+    ops.observe("purge_complete")
+    request.session.pop("workspace", None)
+    messages.success(request, "Workspace deleted. Your account and other workspaces are unchanged.")
+    return redirect("/choose/")
+
+
+@login_required
+@require_http_methods(["GET", "POST"])
 @transaction.atomic
 def closure(request):
     user = get_object_or_404(User.objects.select_for_update(no_key=True), pk=request.user.pk, is_active=True)
@@ -148,8 +189,10 @@ def closure(request):
         Invitation.objects.filter(email=user.username).delete()
         seats.delete()
         user.is_active = False
+        user.username = retired_username(user.username)
+        user.first_name = user.last_name = user.email = ""
         user.set_unusable_password()
-        user.save(update_fields=["password", "is_active"])
+        user.save(update_fields=["password", "is_active", "username", "first_name", "last_name", "email"])
         logout(request)
         messages.success(request, "Local account closed. Workspace billing records are unchanged.")
         return redirect("/login/")
@@ -160,4 +203,5 @@ urlpatterns = [
     path("governance/", manage),
     path("governance/records/", records),
     path("closure/", closure),
+    path("workspace/close/", close_workspace),
 ]
