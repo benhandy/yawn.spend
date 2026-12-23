@@ -16,9 +16,18 @@ const out = process.env.FILM_SHOTS;
     const original = fs.readFileSync('web/home/index.html','utf8');
     await p.route(base+'reference', route => route.fulfill({contentType:'text/html',body:original}));
     async function open(url) {
+      // A replay click on mobile can sit inside the glass after a resize.
+      // Capture a resting hero independently of the preceding interactions.
+      await p.mouse.move(1, 1);
       await p.goto(url, {waitUntil:'domcontentloaded'});
       await p.waitForSelector('#explore:visible');
-      await p.evaluate(()=>document.fonts.ready);
+      await p.evaluate(async () => {
+        scrollTo(0,0);
+        await document.fonts.ready;
+        await Promise.all(Array.from(document.querySelectorAll('header img, #art img'), img=>img.decode()));
+        await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+      });
+      assert.equal(await p.locator('#art').getAttribute('data-mode'),null);
     }
     const shot = name => out && p.screenshot({path:out+'/'+name+'.png'});
     // Older WebKit drivers implement waitForFunction with eval, which the site forbids.
@@ -38,7 +47,11 @@ const out = process.env.FILM_SHOTS;
       await p.setViewportSize({width,height:900});
       const hero = async () => {
         // Budget entry belongs to the offline app. Mask only the paragraph's text.
-        await p.evaluate(()=>document.querySelector('.copy p:not(.label)').style.visibility='hidden');
+        await p.evaluate(async () => {
+          document.querySelector('.copy p:not(.label)').style.visibility='hidden';
+          await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+        });
+        assert.equal(await p.evaluate(()=>scrollY),0);
         return p.screenshot({clip:{x:0,y:0,width,height:895}});
       };
       await open(base+'reference');
