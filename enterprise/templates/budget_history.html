@@ -1,0 +1,23 @@
+{% if state.history %}
+<section class="ruled" id="history-watch">
+<h2>Warning history</h2>
+<p>Latest 30 changes · UTC · Acknowledging a warning leaves the underlying risk open. A lower bill alone cannot prove savings.</p>
+{% for item in state.history %}
+<details>
+<summary>{{ item.at|slice:":10" }} · {{ item.at|slice:"11:19" }} · {{ item.action|capfirst }} · {% if item.archived %}Cycle archived{% else %}{{ item.result.headline }}{% endif %}</summary>
+{% if item.policy %}
+<p>Revision {{ item.version }} · {{ item.policy.scope }} · {{ item.policy.limit }} {{ item.policy.kind }} · {{ item.policy.start }} – {{ item.policy.end }}</p>
+<p>{{ item.result.detail }} {{ item.result.action }}</p>
+{% if item.note %}<p>Investigation · {{ item.note }}</p>{% endif %}
+{% if item.notice and owner %}
+<div class="outcome"><h3>Local outbox · Workspace owner</h3>
+<p>{{ item.delivery }}</p><strong>{{ item.notice }}</strong>
+<p>Open the budget review to inspect the complete days and decide what to change.</p></div>
+{% endif %}
+{% if item.rows %}<details><summary>Source days · {{ item.policy.kind }}</summary>
+{% for day, value in item.rows %}{{ day }} · {{ value }}<br>{% endfor %}</details>{% endif %}
+{% endif %}
+</details>
+{% endfor %}
+</section>
+{% endif %}

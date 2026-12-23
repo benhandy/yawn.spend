@@ -1,0 +1,29 @@
+{% if state.rows %}
+<details><summary>Inspect {{ state.rows|length }} complete days</summary>
+<table><caption>{{ policy.scope }} · daily totals</caption>
+<thead><tr><th>UTC date</th><th>{{ policy.kind }}</th></tr></thead><tbody>
+{% for day, value in state.rows %}<tr><th scope="row">{{ day }}</th><td>{{ value }}</td></tr>{% endfor %}
+</tbody></table></details>
+{% endif %}
+{% if owner %}
+{% if not policy.synthetic and not policy.paused %}
+<details {% if not state.rows or error %}open{% endif %}><summary>Import daily usage</summary>
+<p>Use a UTF-8 CSV up to 64 KiB. Include every complete UTC day from {{ policy.start }}. No partial days, totals, invoices or payments. Replace the whole snapshot each time.</p>
+<pre>date,scope,unit,amount
+{{ policy.start }},{{ policy.scope }},{{ policy.kind }},100</pre>
+<form method="post" enctype="multipart/form-data">{% include "budget_token.html" %}
+<label>Fictional CSV<input type="file" name="daily" accept=".csv" required></label>
+<label class="check"><input type="checkbox" name="complete" value="yes" required> I verified complete days, scope and units.</label>
+<label class="check"><input type="checkbox" name="corrected" value="yes"> I verified corrections to previously accepted days.</label>
+<p class="note">Daily amounts and revisions are retained. The original file is discarded.</p>
+<button class="primary" name="action" value="import">Check and save usage</button></form></details>
+{% endif %}
+<details {% if editing %}open{% endif %}><summary>Review or edit budget</summary>
+<p>Changes apply to this entire cycle and create a new review. Archive first to change dates, account or unit.</p>
+{% include "budget_policy.html" %}</details>
+<details><summary>End this cycle</summary>
+<form method="post">{% include "budget_token.html" %}
+<label class="check"><input type="checkbox" name="confirm" value="yes" required> Stop checks and retain history. I can start a new budget after archiving.</label>
+<button name="action" value="archive">Archive cycle</button></form>
+<a href="/delete/">Review workspace data deletion</a></details>
+{% endif %}
