@@ -1,7 +1,7 @@
 <section id="example" tabindex="-1" aria-labelledby="question">
   <div class="slate">
-    <h2 id="question">Aster Studio</h2>
-    <span>Fictional review · 58 seconds</span>
+    <h2 id="question">What drove the $80 rise?</h2>
+    <span>Aster Studio · Fictional walkthrough · 58s</span>
   </div>
   <figure id="film">
     <video muted playsinline loop preload="none" aria-label="Aster Studio’s billing review, silent with on-screen captions" aria-describedby="story"></video>
@@ -9,9 +9,11 @@
       <div class="transport" hidden>
         <button id="play" type="button">Play</button>
         <button id="replay" type="button">Replay</button>
-        <progress max="58" value="0" aria-label="Film progress"></progress>
+        <input id="seek" type="range" min="0" max="57" step="1" value="0" disabled
+               aria-label="Seek in review" aria-valuetext="0 seconds of 58">
         <time>0:00</time>
       </div>
+      <a class="inspect" href="/review.html">Explore the figures <span aria-hidden="true">→</span></a>
       <span role="status" id="notice"></span>
       <details>
         <summary>Read the walkthrough</summary>
