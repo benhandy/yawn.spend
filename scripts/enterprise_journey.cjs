@@ -68,8 +68,6 @@ async function run(browser, width, height) {
     await click('form[action="/save/"] button');
     await p.waitForSelector('#history');
   };
-  // Only the private destination is redirected to this run's random local port.
-  await p.route('http://127.0.0.1:8771/login/',route=>route.fulfill({status:302,headers:{location:base+'/login/'}}));
   await p.goto(site);
   if (width<500) await get('#explore').tap();
   else await p.mouse.move(960,410,{steps:25});
@@ -81,6 +79,9 @@ async function run(browser, width, height) {
   await click('summary');
   assert(await get('.peak').isVisible());
   if(record) await p.waitForTimeout(1200);
+  // Verify the production link before substituting this disposable port.
+  assert.equal(await get(".login").getAttribute("href"), "http://127.0.0.1:8771/login/");
+  await get(".login").evaluate((link,href)=>link.href=href,base+"/login/");
   await click('.login');
   await p.waitForURL(base+'/login/');
   await view('signin');
