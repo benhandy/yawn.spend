@@ -14,9 +14,9 @@ const targets = {
   actions:'main .actions', add:'a[href="#upload"]', brief:'a[href^="/brief/"]', trace:'a[href="#matched"]',
   drivers:'.drivers', total:'.drivers tfoot', evidence:'#evidence', firstSummary:'#evidence summary',
   secondSummary:'#evidence details:nth-of-type(2) summary', firstTable:'#evidence table',
-  secondTable:'#evidence details:nth-of-type(2) table', history:'#history', matched:'#matched',
+  secondTable:'#evidence details:nth-of-type(2) table', history:'#history', matched:'#matched', pair:'#matched table', key:'#brief-key',
   form:'form[action="/save/"]', growth:'#id_growth', outlook:'#capacity-outlook',
-  balance:'.credit-balance', plan:'.capacity-spread section', sliderLabel:'label[for=id_growth]', forecast:'#capacity-outlook + table'
+  balance:'.credit-balance', legend:'.capacity-key', plan:'.capacity-spread section', sliderLabel:'label[for=id_growth]', forecast:'#capacity-outlook + table'
 };
 
 (async () => {
