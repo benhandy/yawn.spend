@@ -37,7 +37,7 @@ prior_root=$(psql -d spend -At -v ON_ERROR_STOP=1 -c "SELECT to_regclass('public
 python -m enterprise migrate --noinput
 psql -v ON_ERROR_STOP=1 -d spend <<'SQL'
 GRANT USAGE ON SCHEMA public TO reader_writer;
-GRANT SELECT ON enterprise_recovery_root TO reader_writer;
+GRANT SELECT ON enterprise_recovery_root, django_migrations TO reader_writer;
 GRANT USAGE ON ALL SEQUENCES IN SCHEMA public TO reader_writer;
 GRANT SELECT, INSERT, UPDATE, DELETE ON auth_user, django_session, enterprise_workspace,
   enterprise_membership, enterprise_invitation, enterprise_revision, enterprise_importjob,

@@ -326,10 +326,13 @@ def work_once():
     return worked
 
 
-def run():
+def run(*, on_poll=None):
     while True:
         try:
-            if not work_once():
+            worked = work_once()
+            if on_poll:
+                on_poll()
+            if not worked:
                 time.sleep(0.5)
         except OperationalError:
             close_old_connections()

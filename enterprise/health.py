@@ -1,0 +1,51 @@
+"""Process and dependency probes for the single-host rehearsal."""
+from contextlib import contextmanager
+import fcntl
+import os
+import sqlite3
+import time
+
+from django.conf import settings
+from django.db import DatabaseError
+from django.http import JsonResponse
+from django.views.decorators.http import require_safe
+
+
+@contextmanager
+def worker_lease():
+    # The OS releases the lock even on an abrupt exit. A live but blocked
+    # process also loses readiness if it stops completing queue polls.
+    with settings.WORKER_LEASE.open("ab") as lease:
+        fcntl.flock(lease, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        os.utime(lease.fileno(), (0, 0))
+        yield lambda: os.utime(lease.fileno())
+
+
+def worker_ready():
+    with settings.WORKER_LEASE.open("rb") as lease:
+        try:
+            fcntl.flock(lease, fcntl.LOCK_SH | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return 0 <= time.time() - os.fstat(lease.fileno()).st_mtime < 30
+        return False
+
+
+@require_safe
+def live(request):
+    return JsonResponse({"status": "live"})
+
+
+@require_safe
+def ready(request):
+    from . import retention
+
+    try:
+        # The lineage comparison queries PostgreSQL and the separate ledger.
+        # Never replay, confirm or repair a deletion during an HTTP request.
+        with retention.ledger() as ledger:
+            ledger.execute("SELECT business FROM receipts LIMIT 1").fetchone()
+            if worker_ready():
+                return JsonResponse({"status": "ready"})
+    except (DatabaseError, sqlite3.Error, RuntimeError, OSError, TypeError):
+        pass
+    return JsonResponse({"status": "unavailable"}, status=503)
