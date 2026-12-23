@@ -17,7 +17,7 @@
           {% else %}
             <a class="primary" href="{{ brief_url }}">Download brief <span aria-hidden="true">↓</span></a>
           {% endif %}
-          <a href="#evidence">Trace the figures</a>
+          <a href="{% if result.match %}#matched{% else %}#evidence{% endif %}">Trace the figures</a>
         </div>
         {% if earlier %}
           <div class="tools">

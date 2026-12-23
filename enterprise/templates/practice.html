@@ -15,7 +15,7 @@
         <p>Compare South on row 50 in both exports. The two Tuesdays account for USD 18,000 of the increase. The cause remains open.</p>
       {% endif %}
     </details>
-    <div class="actions"><a href="#evidence">Trace both bills ↓</a><a href="/#upload" class="primary">Back to my workspace →</a></div>
+    <div class="actions"><a href="{% if result.match %}#matched{% else %}#evidence{% endif %}">Trace both bills ↓</a><a href="/#upload" class="primary">Back to my workspace →</a></div>
     <p class="note">This example stays out of your workspace history.</p>
   </div>
   <div class="sheet">

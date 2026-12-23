@@ -21,7 +21,7 @@
 .capacity label[for=id_growth], .range-scale { display: flex; justify-content: space-between; align-items: center; gap: 4px }
 .capacity [data-value=growth] { font-size: 20px; letter-spacing: -.04em }
 .capacity #id_growth { margin: 0; padding: 0; border: 0; height: 36px; cursor: pointer }
-.range-scale { color: var(--muted) }
+.range-scale { color: var(--muted); margin-top: 7px }
 .capacity #capacity-outlook { margin: 28px 0 18px; font-size: 17px }
 #capacity-outlook strong { display: block; font-size: clamp(26px, 2.6vw, 42px); line-height: 1.15; font-weight: 530; letter-spacing: -.052em }
 #capacity-outlook p { margin-top: 5px }
