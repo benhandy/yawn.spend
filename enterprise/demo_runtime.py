@@ -108,6 +108,13 @@ def cluster(tools, lock):
             process.wait(timeout=30)
 
 
+class DemoServer(LocalServer):
+    def handle_error(self, request, client_address):
+        # A browser may abandon a speculative connection during navigation.
+        if not isinstance(sys.exc_info()[1], (ConnectionResetError, BrokenPipeError)):
+            super().handle_error(request, client_address)
+
+
 def serve(database, browser, started):
     from . import jobs
 
@@ -123,7 +130,7 @@ def serve(database, browser, started):
     worker.start()
     if not first_poll.wait(30):
         raise RuntimeError("No worker")
-    with LocalServer(("127.0.0.1", 0), QuietHandler) as server:
+    with DemoServer(("127.0.0.1", 0), QuietHandler) as server:
         server.set_app(get_wsgi_application())
         web = threading.Thread(target=server.serve_forever, daemon=True)
         web.start()
