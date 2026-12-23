@@ -23,6 +23,7 @@ async function sourceReply(p,r,b,capture) {
   const held = p.url();
   assert.equal((await r.request.get(held)).status(),403);
   assert.equal(await r.locator('a[href^="/check/"]').count(),0);
+  await p.click('.fallback summary');
   const request = await p.innerText('#source-request');
   await capture('request');
   await p.click('main a[href="/"]');
@@ -38,6 +39,7 @@ async function sourceReply(p,r,b,capture) {
   assert.equal(reply.count,1);
   await p.getByRole('link',{name:/Resume CSV check/}).click();
   assert.equal(p.url(),held);
+  await p.click('.fallback summary');
   assert.equal(await p.innerText('#source-request'),request);
   assert.equal(await p.inputValue('[name=decision]'),'');
   await p.selectOption('[name=decision]','single');
@@ -80,6 +82,7 @@ async function cycle(browser,b) {
       await close(p); await close(r);
       return {id:b.id,eligible:b.eligible,hold,heldAt,elapsed,matched:false};
     } else {
+      await p.click('.fallback summary');
       const request = await p.innerText('#source-request');
       assert.match(request,b.id==='lake'?/410.01.*410.00/:/2026-08-17/);
       if(responsive) await capture(b.id+'-request');

@@ -1,0 +1,23 @@
+<section id="owner-guide">
+  <p class="label">If you have ledger access</p>
+  <h2>{% if missing_day %}Recover the missing day{% else %}Reconcile the statement{% endif %}</h2>
+  <ol class="first-steps">
+    {% if missing_day %}
+    <li>Find the missing date in the billing ledger. Check the original accounts, filters and time zone.</li>
+    <li>Export the full period again. Include a zero only with explicit evidence of no spend. A blank day is still unknown.</li>
+    {% else %}
+    <li>Check the original statement against the ledger. Look for skipped rows, repeats or rounding.</li>
+    <li>Regenerate the full period with the source’s printed Total. Never edit the total or remove it to pass the check.</li>
+    {% endif %}
+    <li>Check the dates and total in the new preview. If the evidence is incomplete, leave the bill unresolved.</li>
+  </ol>
+  {% if retry_token %}
+  <form id="fresh" action="/preview/" method="post" enctype="multipart/form-data">
+    {% csrf_token %}
+    <input type="hidden" name="token" value="{{ retry_token }}">
+    <label>Fresh export<input type="file" name="file" accept=".csv,.xlsx" required></label>
+    <p class="note">Fictional CSV or XLSX · Up to 1 MB · This starts a new preview.</p>
+    <div class="actions"><button class="primary">Preview fresh export →</button></div>
+  </form>
+  {% endif %}
+</section>

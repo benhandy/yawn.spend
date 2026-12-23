@@ -18,6 +18,17 @@ from pilot.views import _context, _owner, _issue, _read, _revision_ids
 from . import followup, governance, jobs, ops, periods, retention
 
 
+@login_required
+@require_GET
+def practice(request):
+    member = _owner(request)
+    folder = settings.ROOT / "examples" / "pilot"
+    bills = [finance.parse((folder / f"aster.{ext}").read_bytes(), ext) for ext in ("csv", "xlsx")]
+    context = _context(member, [])
+    context.update(periods=bills, result=finance.review(*bills))
+    return render(request, "practice.html", context)
+
+
 def show(request, member, pk=None, *, error="", status=200):
     history = store.history(member)
     selected = periods.select(history, request.GET, pk) if not error else history[:2][::-1]

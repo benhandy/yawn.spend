@@ -77,6 +77,8 @@ def status(request, pk):
             # Advisory copy only. The parser and repair path remain authoritative.
             if not job.source_job and job.message.startswith(("Missing charges for ", "Total row ")):
                 context.update(source_request=True, missing_day=job.message.startswith("Missing charges for "))
+                if job.generation == member.workspace.generation and not ops.paused():
+                    context["retry_token"] = _issue(request, member, "preview", str(uuid4()))
             case = jobs.repeat_case(job, member.workspace.generation)
             if case:
                 context.update(case=case, expires=job.created + jobs.TTL, paused=ops.paused(),

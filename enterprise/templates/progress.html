@@ -39,13 +39,14 @@
         <p>The original check is no longer current. Start again with the original file.</p>
         <a href="/#upload">Return to imports</a>
       {% else %}
-        <a href="/#upload" class="primary">Try another export</a>
+        <a href="/#upload"{% if not source_request %} class="primary"{% endif %}>Try another export</a>
       {% endif %}
     {% endif %}
   </div>
   <div class="sheet">
     {% if source_request %}
-      {% include "request.html" %}
+      {% include "guided_retry.html" %}
+      <details class="fallback"><summary>No source access? Prepare a request</summary>{% include "request.html" %}</details>
     {% else %}
       <h2>Next steps</h2>
     {% endif %}
