@@ -38,3 +38,83 @@ def _brief(before, after, result):
     return ("Aster Studio · Fictional review\n" + text +
             f"\nProvider 1 · Row {match['rows'][0]['number']} in both exports\n"
             + result["next_step"].replace(match["provider"], "Provider 1") + "\n")
+
+
+def _money(value, *, signed=False):
+    return format(Decimal(value), "+,.2f" if signed else ",.2f").removesuffix(".00").replace("-", "−")
+
+
+def _day(value):
+    day = date.fromisoformat(value)
+    return f"{day.day} {('Feb', 'Mar', 'Apr')[day.month - 2]}"
+
+
+def _table(title, rows):
+    return (f'<table><caption>{title}</caption><thead><tr>'
+            '<th scope="col">Dates</th><th scope="col">Row</th><th scope="col">Earlier</th>'
+            '<th scope="col">Later</th><th scope="col">Change</th></tr></thead>'
+            f'<tbody>{"".join(rows)}</tbody></table>')
+
+
+def _provider(before, after, driver, match):
+    name = driver["provider"]
+    rows = []
+    spotlight = ""
+    for a, b in zip(before["rows"], after["rows"], strict=True):
+        if a["provider"] != name:
+            continue
+        difference = Decimal(b["amount"]) - Decimal(a["amount"])
+        row = (f'<tr><th scope="row">{_day(a["date"])}<br>{_day(b["date"])}</th>'
+               f'<td>{a["number"]}</td><td>{_money(a["amount"])}</td>'
+               f'<td>{_money(b["amount"])}</td><td>{_money(difference, signed=True)}</td></tr>')
+        if name == match["provider"] and a["date"] == match["earlier"]:
+            spotlight = _table("Largest daily change · USD", [row])
+        rows.append(row)
+    charges = _table(f'{name} · USD · Same row in both exports', rows)
+    if spotlight:
+        charges = (spotlight + '<details class="pair-days"><summary>Compare all 28 days</summary>'
+                   + charges + '</details>')
+    return (f'<details><summary><span>{name}</span>'
+            f'<span><span class="sr">Earlier </span>{_money(driver["before"])}</span>'
+            f'<span><span class="sr">Later </span>{_money(driver["after"])}</span>'
+            f'<strong><span class="sr">Change </span>{_money(driver["change"], signed=True)}</strong>'
+            f'</summary>{charges}</details>')
+
+
+def _section(key, before, after):
+    result = finance.review(before, after, include_match=True)
+    match = result["match"]
+    drivers = result["drivers"]
+    changes = {d["provider"]: d["change"] for d in drivers}
+    if key == "23":
+        expected = {"South": "-23000.00", "Harbor": "+1000.00", "North": "+1000.00"}
+        title = "Spend fell by $21,000."
+        detail = "South fell $23,000. Harbor and North each rose $1,000."
+    else:
+        expected = {"South": "+55000.00", "Harbor": "-4000.00", "North": "-8000.00"}
+        title = "Spend rose by $43,000."
+        detail = "South rose $55,000. North and Harbor offset $12,000 between them."
+    if changes != expected or match["provider"] != "South" or match["rows"][0]["number"] != 50:
+        raise ValueError("Recheck the Aster comparison before publishing.")
+    order = " · ".join(f"{i} {d['provider']}" for i, d in enumerate(drivers, 1))
+    ledger = "".join(_provider(before, after, d, match) for d in drivers)
+    brief = escape(_brief(before, after, result))
+    return f"""<section class="pair" data-pair="{key}" hidden data-brief="{brief}">
+<div><h2>{title}</h2>
+<p>{detail} Check South’s usage and rates on {_day(match["later"])} against {_day(match["earlier"])}.
+Charges alone cannot establish a cause or savings.</p>
+<p class="note">{_day(before["start"])}–{_day(before["end"])} {before["format"]} →
+{_day(after["start"])}–{_day(after["end"])} {after["format"]} · 2026.
+Both exports have 84 charges matching the printed total on row 86.</p>
+<p class="key">Brief key · {order}</p></div>
+<div class="ledger">
+<div class="line"><span>USD</span><span>Earlier</span><span>Later</span><span>Change</span></div>
+{ledger}
+<div class="line"><strong>Total</strong><strong>{_money(before["total"])}</strong>
+<strong>{_money(after["total"])}</strong><strong>{_money(result["change"], signed=True)}</strong></div>
+</div></section>"""
+
+
+def render():
+    first, second, third = (_load(*spec) for spec in BILLS)
+    return _section("23", second, third) + _section("13", first, third)
