@@ -4,7 +4,7 @@ We rolled out ChatGPT across our company. We found out we’d gone over budget w
 
 We built **yawn.spend** to see where our AI budget goes and forecast the bill while there’s still time to act.
 
-[Try the forecast](#try-the-forecast) · [Run a fictional bill review](docs/business.md#start-on-a-trusted-single-user-machine)
+[Try the forecast](#try-the-forecast) with Python and the included sample.
 
 <picture>
   <source media="(max-width: 700px) and (prefers-reduced-motion: no-preference)" srcset="docs/readme/mobile.webp">
@@ -13,7 +13,7 @@ We built **yawn.spend** to see where our AI budget goes and forecast the bill wh
   <img src="public/desktop.webp" width="100%" alt="Aster Studio, a fictional company, traces a $64,000 increase to provider charges and tests whether its plan covers 900 agent tasks a day.">
 </picture>
 
-[Read the walkthrough](docs/walkthrough.md) · Download the 58s demo for [desktop](public/desktop.mp4?raw=true) or [mobile](public/mobile.mp4?raw=true)
+[Read the walkthrough](docs/walkthrough.md) · 58s MP4 for [desktop](https://raw.githubusercontent.com/benhandy/yawn.spend/main/public/desktop.mp4) or [mobile](https://raw.githubusercontent.com/benhandy/yawn.spend/main/public/mobile.mp4)
 
 ## Where did the money go?
 
@@ -21,13 +21,15 @@ Compare two billing exports by provider and date. Trace a change to the original
 
 At Aster Studio, charges from one provider rose **$78,000**. Two others fell by **$14,000** combined. That accounts for the **$64,000** increase. To find out why, check usage and rates.
 
+[Run the team demo](docs/business.md#start-on-a-trusted-single-user-machine) with Aster’s fictional bills. You’ll need Python 3.13 and PostgreSQL.
+
 ## Will we go over budget?
 
-Use daily credit totals to forecast when you’ll run out. With a task log, [test how many more agent tasks fit your plan](docs/agent-capacity.md) and what extra work could cost. You decide what to change. The forecast doesn’t enforce a spending limit.
+Use daily credit totals to see when you might exceed your allowance. With a task log, [estimate how many agent tasks fit your plan](docs/agent-capacity.md) and what extra work could cost. You decide what to change. The forecast doesn’t enforce a spending limit.
 
 ## Try the forecast
 
-Run a separate example in your terminal with Python 3.10 or later. No account, API key or extra packages required.
+This terminal example needs Python 3.10 or later. No account, API key or extra packages required.
 
 ```sh
 git clone --depth 1 https://github.com/benhandy/yawn.spend.git
