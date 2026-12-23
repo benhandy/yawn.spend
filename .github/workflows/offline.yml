@@ -49,5 +49,6 @@ jobs:
           bash enterprise/rehearse.sh cycles
           bash enterprise/rehearse.sh responsive
           bash enterprise/rehearse.sh owner
+          bash enterprise/rehearse.sh preflight
           bash enterprise/rehearse.sh duplicates
           bash enterprise/rehearse.sh returning

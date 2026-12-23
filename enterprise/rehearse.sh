@@ -21,24 +21,21 @@ git archive HEAD | tar -xf - -C "$source_dir"
 cd "$source_dir"
 export YAWN_DISPOSABLE="$(pwd -P)"
 bash enterprise/local.sh setup
-if [ "${1:-}" = owner ] || [ "${1:-}" = responsive ] || [ "${1:-}" = cycles ] || [ "${1:-}" = duplicates ] || [ "${1:-}" = returning ]; then
-  if [ "$1" = returning ]; then
-    python -m unittest evaluation.groups.test_controls evaluation.returning.test_controls
-  elif [ "$1" = owner ] || [ "$1" = responsive ]; then
+case "${1:-}" in
+  returning)
+    python -m unittest evaluation.groups.test_controls evaluation.returning.test_controls ;;
+  duplicates)
+    python -m unittest evaluation.duplicates.test_answers ;;
+  cycles|responsive|owner|preflight)
     python -m unittest evaluation.cycles.test_answers
-  else
-    python -m unittest "evaluation.$1.test_answers"
-  fi
-  if [ "$1" = owner ] || [ "$1" = cycles ] || [ "$1" = responsive ]; then
-    # Only in the verified temporary archive. Withhold the clean file from every condition.
+    # Withhold the reference files only in the verified disposable archive.
     rm -- "$source_dir/evaluation/cycles/opal-2.csv"
-  fi
-  if [ "$1" = owner ]; then
-    rm -- "$source_dir/evaluation/cycles/"{lake,reed}-2.csv
-  fi
-  python -m enterprise worker &
-  worker=$!
-  python -m enterprise.cycles "$1"
-else
-  python -m enterprise.rehearsal
-fi
+    if [ "$1" = preflight ] || [ "$1" = owner ]; then
+      rm -- "$source_dir/evaluation/cycles/"{lake,reed}-2.csv
+    fi ;;
+  "") python -m enterprise.rehearsal; exit ;;
+  *) echo "Unknown rehearsal" >&2; exit 2 ;;
+esac
+python -m enterprise worker &
+worker=$!
+python -m enterprise.cycles "$1"

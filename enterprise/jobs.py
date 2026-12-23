@@ -73,7 +73,7 @@ def _one(rows, pk):
 
 
 @transaction.atomic
-def enqueue(member, generation, raw, extension, *, request_id=None, repair=None):
+def enqueue(member, generation, raw, extension, *, request_id=None, repair=None, pair=None):
     workspace, rows = _scoped(member)
     if ops.paused():
         raise finance.Hold(PAUSED)
@@ -86,6 +86,12 @@ def enqueue(member, generation, raw, extension, *, request_id=None, repair=None)
     # The form's server-generated, session-signed UUID fences double clicks.
     # Never return the preview of a different file submitted from a stale tab.
     parent = choice = None
+    if pair:
+        boundary, choice = pair
+        if (repair or extension != "csv" or choice not in duplicates.CHOICES
+                or not 0 < boundary < len(raw)):
+            raise finance.Hold("Choose an original CSV and a separate fresh export.")
+        raw = boundary.to_bytes(4, "big") + raw
     if repair:
         parent, choice = repair
         case = repeat_case(_one(rows, parent), workspace.generation)
@@ -271,7 +277,28 @@ def _publish(member, claim, data, hold):
 
 def _parse(claim):
     from .parser import parse
-    return parse(_open(claim, "raw"), claim.extension)
+    raw = _open(claim, "raw")
+    if claim.source_job or not claim.source_choice:
+        return parse(raw, claim.extension)
+    # A preflight pair is one encrypted job, with each CSV independently
+    # re-parsed in an isolated child. Never trust a browser projection.
+    split = 4 + int.from_bytes(raw[:4], "big")
+    if claim.source_choice not in duplicates.CHOICES or not 4 < split < len(raw):
+        raise finance.Hold(duplicates.MISMATCH)
+    try:
+        parse(raw[4:split], "csv")
+    except duplicates.Repeated as original:
+        case = original.case
+    else:
+        raise finance.Hold("The original export does not identify a repeated charge.")
+    if "groups" in case:
+        raise finance.Hold("Preview the original export first to check each group separately.")
+    try:
+        data = parse(raw[split:], "csv")
+    except duplicates.Repeated:
+        raise finance.Hold("The fresh export still has repeated charges. Check the ledger again.") from None
+    duplicates.verify(data, case, claim.source_choice)
+    return data
 
 
 def work_once():

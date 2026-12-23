@@ -37,3 +37,9 @@ a[href="#followups"] {display:inline-flex;min-height:44px;align-items:center}
 .fallback summary,.solution summary,.welcome summary {min-height:44px;padding-block:10px}
 .welcome #file {scroll-margin-top:120px}
 .welcome .actions + .note,.solution + .actions + .note {margin-top:12px}
+#precheck:not(:empty),#pair-check {border-block:1px solid var(--line);padding:18px 0;margin:18px 0;overflow-wrap:anywhere}
+#precheck strong {display:block;font-size:19px;letter-spacing:-.03em}
+#precheck p {margin:8px 0 0;font-variant-numeric:tabular-nums}
+#pair-check[hidden] {display:none}
+#pair-check input,#pair-check select {min-width:0;max-width:100%}
+#pair-check button:disabled {opacity:.65;cursor:default}

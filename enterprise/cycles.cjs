@@ -6,8 +6,9 @@ assert.equal(process.cwd(), process.env.YAWN_DISPOSABLE);
 const panel = require('../evaluation/cycles/panel.json');
 const {base,out,money,signed,login,close,inspect,submit,save} = require('./panel.cjs');
 const responsive = process.argv[3]==='responsive';
-const selfServe = process.argv[3]==='owner';
-const protocol = selfServe?'owner':responsive?'responsive':'frozen';
+const preflight = process.argv[3]==='preflight';
+const selfServe = preflight || process.argv[3]==='owner';
+const protocol = preflight?'preflight':selfServe?'owner':responsive?'responsive':'frozen';
 const independent = selfServe ? require('./owner_panel.cjs') : null;
 if(selfServe) for(const id of ['reed','lake']) assert(!fs.existsSync('evaluation/cycles/'+id+'-2.csv'));
 assert(!fs.existsSync('evaluation/cycles/opal-2.csv'));
@@ -67,10 +68,22 @@ async function cycle(browser,b) {
     await inspect(p,name);
     start += performance.now()-pause;
   }
-  await submit(p,b.hold || b.second);
+  const requests=[];
+  p.on('request',request=>requests.push([request.method(),new URL(request.url()).pathname]));
+  let preparation;
+  if(preflight) {
+    preparation=await independent.prepare(p,b.id,b.hold || b.second,capture);
+    assert.deepEqual(requests,[], 'Preparation must stay in the browser');
+    await p.locator(preparation.paired?'#pair-check button':'#upload button').press('Enter');
+    await p.waitForSelector('#import-result',{timeout:30000});
+    const posts=requests.filter(([method])=>method==='POST');
+    preparation.submissions=posts.length;
+    assert.deepEqual(posts,[['POST','/preview/']]);
+    if(b.eligible) assert.equal(await p.locator('[name=scope]').count(),1);
+  } else await submit(p,b.hold || b.second);
   const help=[];
   let hold = null, heldAt = null;
-  if(b.hold || !b.eligible) {
+  if((!preflight && b.hold) || !b.eligible) {
     hold = await p.innerText('[role=alert]');
     assert.match(hold,expected[b.id]);
     heldAt = Math.round(performance.now()-start);
@@ -95,7 +108,7 @@ async function cycle(browser,b) {
       const elapsed = Math.round(performance.now()-start);
       await inspect(p,b.id);
       await close(p); await close(r);
-      return {id:b.id,eligible:b.eligible,hold,heldAt,elapsed,matched:false};
+      return {id:b.id,eligible:b.eligible,hold,heldAt,elapsed,matched:false,preparation};
     } else {
       await p.click('.fallback summary');
       const request = await p.innerText('#source-request');
@@ -154,7 +167,8 @@ async function cycle(browser,b) {
     await inspect(r,'return');
   }
   await close(p); await close(r);
-  return {id:b.id,eligible:true,hold,heldAt,elapsed,matched:true,assisted:help.length>0,help,brief,check};
+  if(preflight) assert.equal(requests.filter(([method,path])=>method==='POST' && path==='/preview/').length,1);
+  return {id:b.id,eligible:true,hold,heldAt,elapsed,matched:true,preparation,assisted:help.length>0,help,brief,check};
 }
 
 (async()=>{
@@ -163,7 +177,8 @@ async function cycle(browser,b) {
     for(const b of panel) {
       const p = await login(browser,b,'owner');
       assert.equal(await p.locator('.drivers').count(),0);
-      if(selfServe && b.id==='elm') {
+      if(preflight && b.id==='elm') await independent.edgeChecks(p);
+      if(selfServe && !preflight && b.id==='elm') {
         await inspect(p,'welcome');
         await p.locator('a[href="#file"]').press('Enter');
         assert.equal(await p.evaluate(()=>document.activeElement.id),'file');
@@ -202,13 +217,24 @@ async function cycle(browser,b) {
     const times = good.map(r=>r.elapsed).sort((a,b)=>a-b);
     const counts = [results.length,eligible.length,good.length,good.filter(r=>!r.assisted).length,
                     good.filter(r=>!r.hold).length,good.filter(r=>r.hold).length,eligible.filter(r=>r.hold).length];
-    assert.deepEqual(counts,selfServe?[5,4,4,4,1,3,3]:responsive?[5,4,4,2,1,3,3]:[5,4,3,2,1,2,3]);
+    const targetCounts={
+      frozen:[5,4,3,2,1,2,3], responsive:[5,4,4,2,1,3,3],
+      owner:[5,4,4,4,1,3,3], preflight:[5,4,4,4,4,0,0]
+    };
+    assert.deepEqual(counts,targetCounts[protocol]);
+    if(preflight) {
+      assert.deepEqual(results.map(row=>row.preparation.signal),['checked','total','gap','repeat','scope']);
+      assert.equal(eligible.filter(row=>row.preparation.regenerated).length,3);
+    }
     const median = (times[Math.floor((times.length-1)/2)]+times[Math.floor(times.length/2)])/2;
     const report = {synthetic:true, protocol, medianAutomationMs:median, unassisted:counts[3],
+      firstAttemptTargetMet:counts[4]*100>=80*eligible.length,
+      unchangedFirstPass:good.filter(row=>!row.hold&&!row.preparation?.regenerated).length,
       firstPass:counts[4], recovered:counts[5], correctable:counts[6], eligible:eligible.length,
       unassistedTargetMet:counts[3]*100>=80*eligible.length, correct:good.length, targetMet:good.length*100>=80*eligible.length,
       results:results.map(({brief,check,...facts})=>facts)};
     console.log(JSON.stringify(report));
-    if(out) fs.writeFileSync(out+(selfServe?'/owner.json':responsive?'/responsive.json':'/scores.json'),JSON.stringify(report,null,2));
+    const filename=protocol==='frozen'?'scores':protocol;
+    if(out) fs.writeFileSync(out+'/'+filename+'.json',JSON.stringify(report,null,2));
   } finally {await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

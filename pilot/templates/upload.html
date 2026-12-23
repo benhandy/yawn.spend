@@ -28,8 +28,10 @@
   <input id="file" type="file" name="file" required accept=".csv,.xlsx" aria-describedby="limits">
   <p id="limits" class="note">Fictional data only · CSV or values-only XLSX · Up to 1 MB and 500 charges</p>
   {% if recurring %}<p class="note">The local worker checks an encrypted temporary copy. Confirm within 15 minutes. Only accepted periods enter history.</p>{% endif %}
+  {% if preflight_nonce %}<div id="precheck" data-days="{{ comparison_days|default:'' }}" data-unit="{{ history.0.data.currency }}" role="status" aria-live="polite" aria-atomic="true"></div>{% endif %}
   <div class="actions"><button class="primary">Preview export <span aria-hidden="true">→</span></button></div>
 </form>
+{% if preflight_nonce %}{% include "preflight.html" %}{% endif %}
 <details>
   <summary>How to prepare a file</summary>
   <p class="note">Use UTF-8 CSV or a single Excel sheet named Charges. Start with the headings below, then add daily charges in one currency. Give providers short, nonpersonal aliases.</p>

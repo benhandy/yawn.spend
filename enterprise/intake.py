@@ -37,11 +37,20 @@ def preview(request):
             if request.POST.getlist("confirmed") != ["yes"]:
                 raise finance.Hold("Confirm the source records before checking a replacement.")
             repair = parent, request.POST.getlist("decision")
+        pair = None
+        if "source_bytes" in request.POST:
+            size = request.POST.get("source_bytes", "")
+            if (parent or len(request.POST.getlist("source_bytes")) != 1
+                    or not size.isascii() or not size.isdecimal() or len(size) > 7
+                    or request.POST.getlist("confirmed") != ["yes"]
+                    or len(request.POST.getlist("decision")) != 1):
+                raise finance.Hold("Confirm the original posting references before previewing both exports.")
+            pair = int(size), request.POST["decision"]
         file = request.FILES.get("file")
         if not file or len(request.FILES.getlist("file")) != 1:
             raise finance.Hold("Choose one billing export to preview.")
         job = jobs.enqueue(member, generation, file.read(), Path(file.name).suffix[1:].lower(),
-                           request_id=request_id, repair=repair)
+                           request_id=request_id, repair=repair, pair=pair)
     except finance.Hold as error:
         ops.observe("preview_rejected")
         if parent:
