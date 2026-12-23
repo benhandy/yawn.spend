@@ -39,3 +39,10 @@
   #prepare details::details-content { content-visibility: visible }
   #copy { padding: 0; border: 0; font-size: 10pt; line-height: 1.34 }
 }
+@page { margin: 15mm }
+@media print {
+  .review { margin: 0 }
+  #report h2 { font-size: 23pt; margin-bottom: 10pt }
+  #copy { font-size: 9pt; line-height: 1.32; color: black }
+  #copy b { font-size: 10pt; letter-spacing: -.02em; font-weight: 650 }
+}

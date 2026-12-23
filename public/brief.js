@@ -6,7 +6,17 @@
     const plan = document.getElementById('forecast').dataset.brief;
     const tasks = document.getElementById('experiment').dataset.brief;
     if (!plan || !tasks || !pair) return;
-    text.textContent = [pair.dataset.brief.trim(), plan, tasks].join('\n\n');
+    const lines = [pair.dataset.brief.trim(), plan, tasks].join('\n\n').split('\n');
+    const output = document.createDocumentFragment();
+    for (const [index, line] of lines.entries()) {
+      if (index) output.append('\n');
+      if (/^(Net change|Aster Studio|Separate |Provider [123]   )/.test(line)) {
+        const heading = document.createElement('b');
+        heading.textContent = line;
+        output.append(heading);
+      } else output.append(line);
+    }
+    text.replaceChildren(output);
     document.getElementById('selection').textContent = [
       pair.querySelector('h2').textContent, 'Credit plan · ' + document.getElementById('pace-cost').textContent,
       'Agent plan · ' + document.getElementById('count').textContent + ' tasks/day'
