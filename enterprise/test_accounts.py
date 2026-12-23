@@ -83,3 +83,34 @@ class Accounts(TestCase):
         self.client.force_login(self.account(self.email))
         join = {"action": "join", "token": Invitation.objects.get().token}
         self.assertEqual(self.client.post("/choose/", join).status_code, 404)
+
+    @override_settings(ENROLLMENT="invited")
+    def test_invitation_checked_again_when_registering(self):
+        workspace = Workspace.objects.create(name="Studio")
+        self.assertNotContains(self.client.get("/signup/"), 'id="sample-address"')
+        self.client.post("/signup/", {"action": "sample"})
+        self.assertNotIn("sample_token", self.client.session)
+        self.client.post("/signup/", {"email": self.email})
+        self.assertFalse(mail.outbox)
+        first = Invitation.objects.create(workspace=workspace, email=self.email, token="one")
+        self.client.post("/signup/", {"email": self.email})
+        old = self.link()
+        first.delete()
+        Invitation.objects.create(workspace=workspace, email=self.email, token="two")
+        fields = {"new_password1": self.password, "new_password2": self.password}
+        self.assertRedirects(self.client.post(old, fields), "/signup/")
+        self.assertFalse(User.objects.exists())
+        self.client.post("/signup/", {"email": self.email})
+        self.assertRedirects(self.client.post(self.link(), fields), "/choose/")
+        self.assertFalse(Membership.objects.exists())
+
+    def test_close_or_restrict_while_link_outstanding(self):
+        self.client.post("/signup/", {"email": self.email})
+        link = self.link()
+        fields = {"new_password1": self.password, "new_password2": self.password}
+        for policy in ("invited", "closed"):
+            with self.settings(ENROLLMENT=policy):
+                self.assertEqual(self.client.post(link, fields).url, "/signup/")
+                self.assertFalse(User.objects.exists())
+        with self.settings(ENROLLMENT="closed"):
+            self.assertEqual(self.client.post("/signup/", {"action": "sample"}).status_code, 503)

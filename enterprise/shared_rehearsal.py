@@ -35,7 +35,7 @@ def main():
     if os.environ.get("YAWN_DISPOSABLE") != str(Path.cwd()) or Path(".git").exists():
         raise RuntimeError("Use bash enterprise/rehearse.sh shared")
     with TemporaryDirectory() as root, ExitStack() as stack:
-        env = dict(os.environ, YAWN_RUNTIME="shared-test", YAWN_FREE_ACCOUNTS="1",
+        env = dict(os.environ, YAWN_RUNTIME="shared-test", YAWN_ENROLLMENT="open", YAWN_FREE_ACCOUNTS="1",
                    YAWN_FREE_WORKSPACES="2", YAWN_FREE_REVIEWERS="2",
                    YAWN_FREE_IMPORTS="50", YAWN_FREE_MB_PER_MINUTE="5")
         for key, value in [("YAWN_SECRET_KEY_FILE", secrets.token_urlsafe(64)),

@@ -6,8 +6,15 @@
       <p class="label">Local preview · Fictional files only</p>
       <h1>What’s driving your AI bill?</h1>
       <p class="lead">Compare two bills and trace the change to individual charges.</p>
+      {% if policy == "closed" %}
+      <p class="note">New registration is paused. Your existing account still works.</p>
+      {% elif policy == "invited" %}
+      <div class="actions"><a class="primary" href="/signup/">Use an invitation →</a></div>
+      <p class="note">New accounts need a current workspace invitation.</p>
+      {% else %}
       <div class="actions"><a class="primary" href="/signup/">Create a free account <span aria-hidden="true">→</span></a></div>
       <p class="note">Start empty with a fictional address. No card needed.</p>
+      {% endif %}
     </div>
     <form action="/login/" method="post" class="sheet">
       {% csrf_token %}

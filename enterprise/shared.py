@@ -24,6 +24,10 @@ def configure(settings):
     for name in ("WORKSPACES", "REVIEWERS", "IMPORTS", "ACCOUNTS", "MB_PER_MINUTE"):
         if not limit(name):
             raise ImproperlyConfigured("Missing shared usage limit")
+    policy = os.getenv("YAWN_ENROLLMENT")
+    if policy not in ("closed", "invited", "open"):
+        raise ImproperlyConfigured("Choose a registration policy")
+    settings.ENROLLMENT = policy
     settings.SECRET_KEY = key
     settings.IMPORT_CIPHER = Fernet(queue)
     settings.SHARED_REHEARSAL = True
