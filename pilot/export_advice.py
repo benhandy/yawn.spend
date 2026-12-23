@@ -2,7 +2,22 @@
 import re
 
 # Only used after rejection. Share the same ordered vocabulary with preflight.
+LAYOUT = {
+    'regional': dict(kind='regional', title='Check the export locale',
+                     detail='Export comma-separated CSV with a decimal point. Do not replace separators by hand.'),
+    'first': dict(kind='first', title='Start with the headings',
+                  detail='Choose a daily table with four headings in row 1. Keep cover pages and report titles separate.'),
+    'currency': dict(kind='currency', title='Resolve the currency columns',
+                     detail='Verify which currency belongs to each amount. Request one billing currency per export.'),
+}
+
 GUIDES = (
+    dict(kind='commitment', words='capacity commitment commitments reservation prepaid',
+         title='Check the commitment schedule',
+         detail='Request daily billed charges. Do not add an upfront fee to the usage it covers.'),
+    dict(kind='statement', words='due received debit wallet',
+         title='Separate settlement from spend',
+         detail='Request daily billed charges. Funding, balances and payments cannot establish daily spend.'),
     dict(kind='coverage', words='account accounts subaccount payer organization org workspace project subscription tenant allocation',
          title='Check which accounts are included',
          detail='Choose one verified account set in the source and export daily charges for it. '
@@ -25,6 +40,14 @@ GUIDES = (
 
 
 def advice(header, fallback):
+    layout = None
+    if len(header) == 1:
+        layout = 'regional' if ';' in str(header[0]) else 'first'
+    elif sum(str(v).strip().lower() == 'currency' for v in header[:64]) > 1:
+        layout = 'currency'
+    if layout:
+        guide = LAYOUT[layout]
+        return f"{guide['title']}. {guide['detail']}"
     words = set()
     for value in header[:64]:
         name = re.sub('([a-z])([A-Z])', r'\1 \2', str(value)[:128])

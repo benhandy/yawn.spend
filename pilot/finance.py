@@ -61,7 +61,8 @@ def _read(raw, extension):
         raise Hold('Choose a daily charge export with just one worksheet.')
     _, sheet = sheets[0]
     if sheet.tab_title.casefold() not in ('charges', 'daily charges', 'sheet1'):
-        raise Hold('Check the worksheet scope. Use a single Charges tab with daily charges in major units.')
+        detail = advice(sheet[0][1] if sheet else [], 'Use a single Charges tab with daily charges in major units.')
+        raise Hold('Check the worksheet scope. ' + detail)
     if len(sheet) > MAX_ROWS + 2:
         raise Hold(LIMIT)
     for expected, (number, values) in enumerate(sheet, 1):

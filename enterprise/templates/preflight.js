@@ -79,6 +79,8 @@
     });
     const order=['date','provider','amount','currency'].map(key=>labels.indexOf(key));
     if (labels.length!==4 || order.includes(-1)) {
+      if (source.length===1) return source[0].includes(';') ? rules.layout.regional : rules.layout.first;
+      if (labels.filter(label=>label==='currency').length>1) return rules.layout.currency;
       const words = new Set(source.slice(0,64).flatMap(name =>
         name.slice(0,128).replace(/([a-z])([A-Z])/g,'$1 $2').toLowerCase().match(/[a-z]+/g) || []));
       return rules.guides.find(guide => guide.words.split(' ').some(word => words.has(word))) || headers;

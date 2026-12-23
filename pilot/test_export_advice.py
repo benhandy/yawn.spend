@@ -18,3 +18,19 @@ class ExportAdvice(TestCase):
                 with self.assertRaisesRegex(Hold, expected) as error:
                     parse(raw.encode(), 'csv')
                 self.assertNotIn('Confidential', str(error.exception))
+
+    def test_source_specific_holds(self):
+        from evaluation.provider_study.panel import cases
+
+        expected = {
+            'holdout-rollup': 'payer total', 'holdout-regional': 'unit prices',
+            'holdout-reservation': 'upfront fee', 'holdout-wallet': 'Funding',
+            'holdout-dual-unit': 'currency columns', 'holdout-local': 'locale',
+            'holdout-banner': 'row 1',
+        }
+        for case in cases('holdout'):
+            if case['id'] in expected:
+                ext, data = case['files'][0]
+                with self.subTest(case=case['id']), self.assertRaisesRegex(Hold, expected.pop(case['id'])):
+                    parse(data, ext)
+        self.assertFalse(expected)
