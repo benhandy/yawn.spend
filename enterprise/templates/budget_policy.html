@@ -1,0 +1,11 @@
+<form method="post" class="terms">
+{% include "budget_token.html" %}
+{% for field in form %}
+<div{% if field.name == "scope" or field.name == "agree" %} class="wide"{% endif %}>
+{% if field.name == "agree" %}<label class="check">{{ field }} {{ field.label }}</label>
+{% else %}{{ field.label_tag }}{{ field }}{% endif %}
+{% if field.help_text %}<p class="note" id="{{ field.auto_id }}_helptext">{{ field.help_text }}</p>{% endif %}
+{{ field.errors }}</div>
+{% endfor %}
+<div class="wide"><p class="note">Save to share this budget and its evidence with current workspace members. Daily checks run locally. No invoice data is used.</p>
+<button class="primary" name="action" value="save">Save budget</button></div></form>
