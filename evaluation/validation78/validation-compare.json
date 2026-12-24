@@ -1,0 +1,4 @@
+{
+  "action": {"delayed": 216, "earlier": 0, "gained": [], "lost": ["2027-01-05-last_day_shock-28", "2027-01-14-pulse-34", "2027-02-01-last_day_shock-44", "2027-02-04-last_day_shock-14", "2027-03-12-weekdays-05", "2027-04-11-step_up-33", "2027-04-19-pulse-04", "2027-05-15-volatile-33", "2027-05-27-pause-19", "2027-07-07-pulse-18", "2027-07-10-last_day_shock-10", "2027-07-13-last_day_shock-26", "2027-09-06-launch-34", "2027-10-09-cluster-13", "2027-10-18-ramp-03"], "unchanged": 83},
+  "notice": {"delayed": 216, "earlier": 0, "gained": [], "lost": ["2027-01-05-last_day_shock-28", "2027-01-14-pulse-34", "2027-02-01-last_day_shock-44", "2027-02-04-last_day_shock-14", "2027-03-12-weekdays-05", "2027-04-11-step_up-33", "2027-04-19-pulse-04", "2027-05-15-volatile-33", "2027-05-27-pause-19", "2027-07-07-pulse-18", "2027-07-10-last_day_shock-10", "2027-07-13-last_day_shock-26", "2027-09-06-launch-34", "2027-10-09-cluster-13", "2027-10-18-ramp-03"], "unchanged": 83}
+}
