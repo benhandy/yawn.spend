@@ -42,7 +42,7 @@ def development():
 
 
 def replay(panel, verbose=False):
-    samples = {}
+    samples, errors_by_group = {}, {}
     fingerprint = hashlib.sha256()
     for label, path, cutoff, inputs in panel:
         policy, _, _ = inputs
@@ -63,14 +63,26 @@ def replay(panel, verbose=False):
             lead = next((t-cutoff for t in range(cutoff, len(path)) if sum(path[:t+1]) > limit), None)
             sample = (estimate - closed, label_code, lead, max(0, closed-limit))
             samples.setdefault(key, []).append(sample)
+            days = len(path)-cutoff
+            for group in (label, "1-7" if days <= 7 else "8-14" if days <= 14 else "15+"):
+                errors_by_group.setdefault(group, {}).setdefault(key, []).append(abs(estimate-closed))
             if verbose and label_code.startswith("F"):
                 print(key, label, cutoff, label_code, round(estimate), closed-limit, lead)
+        if "adaptive" in estimates:
+            warned = result["status"] == "projected"
+            assert warned == (max(estimates["adaptive"], estimates["recent"]) > limit)
+            code = ("T" if warned == (closed > limit) else "F") + ("P" if warned else "N")
+            samples.setdefault("either warning", []).append((None, code, lead, max(0, closed-limit)))
     print("panel sha256", fingerprint.hexdigest())
+    for group, methods in errors_by_group.items():
+        print(group, "n", len(methods["recent"]), "MAE", {k: round(mean(v)) for k, v in methods.items()})
     for key, group in samples.items():
-        errors = [abs(e) for e, *_ in group]
+        errors = [abs(e) for e, *_ in group if e is not None]
         hits = [lead for _, status, lead, _ in group if status == "TP"]
-        print(key, len(group), "MAE", round(mean(errors)), "median", round(median(errors)),
-              "bias", round(mean(row[0] for row in group)), "lead", round(mean(hits), 1) if hits else None,
+        if errors:
+            print(key, "MAE", round(mean(errors)), "median", round(median(errors)),
+                  "bias", round(mean(row[0] for row in group)))
+        print(key, len(group), "lead", round(mean(hits), 1) if hits else None,
               {s: sum(status == s for _, status, *_ in group) for s in ("TP", "FN", "FP", "TN")},
               "missed USD (observation weighted)", sum(amt for _, s, _, amt in group if s == "FN"))
 
