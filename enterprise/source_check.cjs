@@ -97,12 +97,24 @@ const snapshot = 'date,scope,unit,amount\n'+data.join('\n')+'\n';
   await inspect('correction');
   await p.goto(new URL('/',url).href);
   assert.match(await p.innerText('.cycle'),/Correction awaiting review/);
+  if(out) for (const width of [390,1440]) {
+    await p.setViewportSize({width,height:width===390?844:940});
+    await p.screenshot({path:path.join(out,'exception'+width+'.png')});
+  }
   await p.locator('[href="/budget/#source-review"]').press('Enter');
   await p.waitForSelector('#source-review');
   assert.match(await p.innerText('#source'),/1 revised day · 0 new days/);
+  await action('source-reject');
+  await action('source-refresh');
+  assert.equal(await p.locator('[value=source-accept]').count(),0);
+  await action('source-reconsider');
+  assert.equal(await p.locator('[value=export]').count(),0);
   await p.check('#source [name=corrected]');
   await action('source-accept');
   assert.match(await p.innerText('main'),/87,550/);
+  await p.getByText(/File exceptions ·/).click();
+  assert.match(await p.innerText('#source'),/Resolved/);
+  await inspect('resolved');
   await action('source-pause');
   await action('source-resume');
   // Resume schedules an immediate worker read. Wait for its new source revision

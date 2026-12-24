@@ -47,7 +47,7 @@ def signals(state, source, now, owner):
     elif status in ("clock", "overdue") or state["policy"].get("paused"):
         target, action = "monitoring", "Check monitoring"
     elif status == "held" and owner:
-        action = "Fix export"
+        action = "Revisit decision" if source.get("rejected") else "Fix export"
     elif status in ("stale", "delayed", "waiting") and owner:
         action = "Check delivery"
     elif not owner:

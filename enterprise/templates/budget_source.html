@@ -7,9 +7,10 @@ Last read {{ source.checked|date:"Y-m-d H:i"|default:"pending" }} · Last match 
 {% if policy.paused %}Budget paused · reads suspended{% elif source.due %}Next read {{ source.due|date:"Y-m-d H:i" }} UTC{% else %}Reads suspended{% endif %}</p>
 {% if owner %}
 <details {% if not source.success %}open{% endif %}><summary>Where to publish</summary>
-<p>Have the local exporter replace this private file with an atomic rename. Never edit it in place. Use owner-only permissions and a complete snapshot up to 64 KiB.</p>
-<code id="source-path">{{ source.path }}</code>
-<p>After your exporter finishes, run this from the same local checkout with your fictional file. Keep one publisher per source.</p>
+<p>Publish one complete file of up to 64 KiB. Use an atomic rename. Never edit the watched file in place.</p>
+<details><summary>Destination for an existing exporter</summary>
+<code id="source-path">{{ source.path }}</code></details>
+<p>Run this in the local checkout after each completed fictional export. Use one publisher per source.</p>
 <pre>python3 -m enterprise.publish daily.{{ source.kind }} {{ publish_path }}</pre>
 <p>Publication delivers the file. The worker checks it separately.</p>
 {% if source.kind == "csv" %}
