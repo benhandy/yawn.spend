@@ -54,3 +54,20 @@ header nav a, .monitor button {
 .monitor .coverage a { font-size: .9rem; display: inline-block; padding-block: 6px }
 .monitor .decision, .monitor dd, .monitor summary { overflow-wrap: anywhere }
 .monitor #practice, .monitor #monitoring { scroll-margin-top: 28px }
+
+.monitor .account-line { font-size:clamp(16px,1.6vw,22px); margin:12px 0 22px }
+.monitor .facts {
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr));
+  padding-block:18px;
+  border-block:1px solid var(--line);
+  color:var(--muted);
+  font-size:14px;
+  overflow-wrap:anywhere;
+}
+.monitor .facts strong { color:var(--ink); line-height:1.4 }
+.monitor .tools { margin-top:4px }
+.monitor .tools + .split { margin-top:18px }
+.monitor :target { scroll-margin-top:24px }
+@media(max-width:530px) {
+  .monitor .facts { grid-template-columns:repeat(auto-fit,minmax(min(100%,8rem),1fr)); gap:16px 8px }
+}

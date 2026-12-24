@@ -19,6 +19,7 @@ urlpatterns = identity + governance.urlpatterns + shared + [
     path("period/<int:pk>/", reviews.workspace),
     path("period/<int:pk>/brief/", reviews.brief),
     path("brief/", reviews.brief),
+    path("report/", reviews.brief, {"printable": True}),
     path("preview/", intake.preview),
     path("imports/<uuid:pk>/", intake.status),
     path("imports/<uuid:pk>/duration/", duration.worksheet),

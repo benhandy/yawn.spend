@@ -1,0 +1,15 @@
+{% if budget_scope or budget_notice %}
+  <aside class="cycle" aria-label="Separate budget">
+    <div>
+      <strong>{% if budget_scope.synthetic %}Simulated feed{% else %}Budget{% endif %} · {{ budget_scope.scope }}</strong>
+      <div class="note">Separate from saved bills. {% if budget_scope %}Budget cycle ends <time>{{ budget_scope.end }}</time> UTC.{% endif %}</div>
+    </div>
+    <div>
+      {% if budget_notice %}<strong>{{ budget_notice }}</strong>
+      {% elif recorded %}Last recorded · {{ recorded }}
+      {% else %}Check daily coverage{% endif %}
+      {% if budget_followup %}<div><a href="/budget/#decision">Budget follow-up due · {{ budget_followup }}</a></div>{% endif %}
+    </div>
+    <a href="/budget/">Review budget →</a>
+  </aside>
+{% endif %}

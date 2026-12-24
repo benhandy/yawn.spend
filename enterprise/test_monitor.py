@@ -33,9 +33,14 @@ class BudgetJourney(Rehearsal):
         self.assertEqual(self.submit_budget("example").status_code, 302)
         old = self.current()
         self.assertContains(self.east.get("/"), "$35,500")
-        self.assertContains(self.east.get("/"), "cycle ends " + old["policy"]["end"])
+        self.assertContains(self.east.get("/"), "cycle ends <time>" + old["policy"]["end"])
         self.assertNotContains(self.west.get("/budget/"), "$35,500")
-        self.assertContains(self.reader.get("/budget/"), "$35,500")
+        page = self.reader.get("/budget/")
+        self.assertContains(page, "$35,500")
+        self.assertContains(page, "Review start ·")
+        self.assertNotContains(page, "at the latest")
+        self.assertLess(page.content.index(b"Recorded<strong>$87,500"),
+                        page.content.index(b"Estimated close<strong>$215,500"))
         self.assertNotContains(self.reader.get("/budget/"), "Local outbox")
         for action in ["ack", "archive", "note", "pause", "export", "run"]:
             self.assertEqual(self.submit_budget(action, self.reader).status_code, 403)

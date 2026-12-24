@@ -27,7 +27,7 @@ class Governance(Rehearsal):
 
     def test_export_permission_checked_again_on_every_download(self):
         path = self.reader_client.get("/").context["brief_url"]
-        paths = [path, f"/period/{self.revision.pk}/brief/"]
+        paths = [path, f"/period/{self.revision.pk}/brief/", self.reader_client.get("/").context["report_url"]]
         fields = dict(workspace=self.workspace, membership=self.reader.pk, action="block")
         self.assertEqual(self.reader_client.post("/governance/", fields).status_code, 403)
         self.assertEqual(self.owner_client.post("/governance/", fields | {"workspace": 0}).status_code, 403)
@@ -111,3 +111,23 @@ class Governance(Rehearsal):
         self.assertEqual(response.status_code, 403)
         self.reader.refresh_from_db()
         self.assertEqual(self.reader.role, "reviewer")
+
+
+    def test_printable_is_anonymous_exact_and_bound_to_the_reviewed_pair(self):
+        second = finance.parse(b"date,provider,amount,currency\n2025-01-09,Pine,2,USD", "csv")
+        later = store.save(self.seat, 1, second)
+        url = self.owner_client.get("/").context["report_url"]
+        page = self.reader_client.get(url)
+        self.assertContains(page, "+0.999999999999")
+        self.assertContains(page, "Provider 1")
+        for hidden in ("Pine", "Origin", "local@sample.test"):
+            self.assertNotContains(page, hidden)
+        self.assertEqual(page.context["audit_text"],
+                         self.reader_client.get(page.context["download"]).content.decode())
+        store.save(self.other, 0, self.data)
+        self.assertEqual(self.signed_in(self.other).get(url).status_code, 409)
+        self.assertEqual(self.reader_client.get(url + "&revisions=1").status_code, 409)
+        self.assertEqual(self.reader_client.post(url).status_code, 405)
+        self.assertEqual(self.reader_client.get(f"/report/?revisions={later.pk}").status_code, 200)
+        store.erase(self.seat, 2)
+        self.assertEqual(self.reader_client.get(url).status_code, 404)

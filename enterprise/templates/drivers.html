@@ -1,5 +1,5 @@
 {% load ledger %}
-<table class="drivers">
+<div class="ledger-scroll" role="region" aria-label="Provider charges" tabindex="0"><table class="drivers">
   <caption>{% if periods|length == 2 %}What changed{% else %}Recorded charges{% endif %} · {{ periods.0.currency }}</caption>
   <thead>
     <tr>
@@ -30,3 +30,4 @@
 {% if periods|length == 2 %}
   <p class="note absence">“Absent” means no matching record. It does not establish zero spend.</p>
 {% endif %}
+</div>

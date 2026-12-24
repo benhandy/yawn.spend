@@ -5,7 +5,9 @@
   <div>
     <p class="label">Fictional businesses · On this computer</p>
     <h1>What changed on the bill?</h1>
-    <p class="lead">{% if study %}Study workspace · Use only the files released for this method.{% else %}Open Aster Studio as owner. Choose Budget to try an early warning, trace the latest bill or test how many agent tasks fit.{% endif %}</p>
+    <p class="lead">{% if study %}Study workspace · Use only the files released for this method.{% else %}Open Aster Studio as owner. Trace the change in Spending, then print a report for finance.{% endif %}</p>
+    {% if not study %}<p><strong>Budget</strong> · Check a separate daily feed for overruns.</p>
+    <p><strong>Agent capacity</strong> · Test how many tasks fit a credit allowance.</p>{% endif %}
   </div>
   {% if user.is_authenticated %}
     <form method="post" action="/logout/" class="sheet">

@@ -160,3 +160,53 @@ main > .notice[role=status] { font-size:14px; text-wrap:pretty }
 #fresh-file { scroll-margin-top:110px }
 
 #sample-email { user-select: all }
+
+/* Keep all precision at high text zoom. Scroll only the ledger when it cannot fit. */
+.ledger-scroll { max-width:100%; min-width:0; overflow-x:auto; overscroll-behavior-inline:contain }
+.ledger-scroll:focus-visible { outline:2px solid; outline-offset:3px }
+.ledger-scroll table { width:100% }
+
+.statement { max-width:860px }
+.statement main { margin-top:48px }
+.statement h1 { margin-block:14px; font-variant-numeric:tabular-nums }
+.statement h1 span { color:var(--muted); font-size:.56em; letter-spacing:-.04em }
+.statement .lead { max-width:none }
+.statement .ledger-scroll { margin:36px 0 }
+.statement section { border-top:1px solid var(--line); margin:28px 0; padding-top:18px }
+.statement section p { margin-top:10px; max-width:66ch }
+.statement pre { font: .94rem/1.55 Inter,sans-serif; white-space:pre-wrap; overflow-wrap:anywhere }
+.statement .print-hint { border-left:2px solid; padding-left:16px }
+@media print {
+  @page bill { margin:15mm }
+  .statement { page:bill; width:100%; color:black; background:white; font-size:10pt }
+  .statement main { margin:24px 0; max-width:none }
+  .statement nav,.statement .print-hint { display:none }
+  .statement h1 { font-size:34pt }
+  .statement .lead,.statement h2 { font-size:14pt }
+  .statement .ledger-scroll { overflow:visible }
+  .statement .drivers { table-layout:fixed; min-width:0 }
+  .statement .drivers :is(th,td) { font-size:9pt; overflow-wrap:anywhere; white-space:normal }
+  .statement tr,.statement section:not(.appendix) { break-inside:avoid }
+  .statement .appendix { break-before:page }
+}
+
+/* Keep the daily feed distinct from the saved ledger. */
+main:has(.cycle, .monitor) { margin-top:32px }
+.cycle {
+  display:grid;
+  grid-template-columns:minmax(0, 1fr) minmax(0, 1fr) auto;
+  align-items:center;
+  gap:6px 4%;
+  padding:16px 0;
+  border-block:1px solid var(--line);
+  margin:16px 0 36px;
+  font-size:15px;
+  font-variant-numeric:tabular-nums;
+  overflow-wrap:anywhere;
+}
+.cycle strong { font-weight:570 }
+.cycle a { display:inline-flex; align-items:center; min-height:44px }
+@media(max-width:850px) {
+  .cycle { grid-template-columns:minmax(0,1fr); padding:12px 0 0; margin-bottom:24px }
+}
+time { white-space:nowrap }
