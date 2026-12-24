@@ -35,3 +35,41 @@ def latest_correction(state):
         if changes:
             return dict(before=older["version"], after=newer["version"], changes=changes)
     return None
+
+
+def correction_review(state):
+    """Explain the specific replacement, never a later snapshot or a missing day."""
+    change = latest_correction(state)
+    if not change:
+        return None
+    pair = {event["version"]: event for event in state["history"]}
+    old = pair[change["before"]]
+    new = pair[change["after"]]
+    before = dict(old["rows"])
+    after = dict(new["rows"])
+    if not before.keys() <= after.keys() or any(
+            len(row["rows"]) != len(dict(row["rows"])) for row in (old, new)):
+        return change
+    kind = new["policy"]["kind"]
+    places = 2 if kind == "USD" else 6
+
+    def display(value, signed=False):
+        # Validated daily rows are already denominated in cents or microcredits.
+        units = abs(value) * 10**places
+        if units.denominator != 1:
+            raise ValueError("Unsupported precision in accepted evidence.")
+        whole, remainder = divmod(int(units), 10**places)
+        fraction = f".{remainder:0{places}d}" if remainder else ""
+        sign = "−" if value < 0 else "+" if signed and value else ""
+        return f"{sign}{whole:,}{fraction} {kind}"
+
+    original = sum(Fraction(v) for v in before.values())
+    revised = sum(Fraction(after[day]) for day in before)
+    total = sum(Fraction(v) for v in after.values())
+    extra = len(after) - len(before)
+    return change | {"summary": (
+        f"Accepted total {display(original)} → {display(total)}. "
+        f"Revised days {display(revised-original, True)}. "
+        f"New days ({extra}) {display(total-revised, True)}. "
+        f"Net change {display(total-original, True)}."
+    )}

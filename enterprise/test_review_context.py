@@ -24,3 +24,25 @@ class Context(TestCase):
         self.assertEqual(latest_correction(dict(history=[b,a])),
                          dict(before=3, after=4, changes=[("02","60","55")]))
         self.assertIsNone(latest_correction(dict(history=[b,{"policy": {}},a])))
+
+    def test_revision_breakdown_uses_only_replacement_pair(self):
+        from .review_context import correction_review
+        original = dict(action="import", policy=self.p, version=1, rows=[["01","1000"],["02","0.01"]])
+        updated = dict(original, version=2, rows=[["01","999.99"],["02","0.01"],["03","12"]])
+        later = dict(updated, version=3, rows=updated["rows"]+[["04","300"]])
+        self.assertEqual(correction_review(dict(history=[later, updated, original]))["summary"],
+                         "Accepted total 1,000.01 USD → 1,012 USD. Revised days −0.01 USD. "
+                         "New days (1) +12 USD. Net change +11.99 USD.")
+        self.assertNotIn("summary", correction_review(dict(history=[
+            dict(updated, rows=updated["rows"][:1]), original])))
+        self.assertIsNone(correction_review(dict(history=[
+            dict(updated, policy=self.p | {"scope":"Other"}), original])))
+
+    def test_offsetting_credit_corrections_are_not_savings(self):
+        from .review_context import correction_review
+        a = dict(action="import", policy=self.p | {"kind":"credits"}, version=1,
+                 rows=[["01","0.000001"],["02","1"]])
+        b = dict(a, version=2, rows=[["01","0"],["02","1.000001"]])
+        summary = correction_review(dict(history=[b,a]))["summary"]
+        self.assertIn("1.000001 credits → 1.000001 credits", summary)
+        self.assertIn("Net change 0 credits", summary)
