@@ -107,3 +107,21 @@ class BudgetJourney(Rehearsal):
         self.assertNotContains(self.west.get("/"), "Northstar / production")
         self.assertNotContains(self.reader.get("/budget/"), self.current()["source"]["path"])
         self.assertEqual(self.submit_budget("source-disconnect").status_code, 302)
+
+    def test_investigation_does_not_resolve_exposure(self):
+        self.submit_budget("example")
+        initial = self.current()["state"]
+        self.assertTrue(initial["actionable"])
+        for stage in ("investigate", "plan", "reported", "reviewed"):
+            self.assertEqual(self.submit_budget("note", note="Review usage", decision=stage).status_code, 302)
+            state = self.current()["state"]
+            self.assertEqual(state["result"], initial["result"])
+            self.assertEqual(state["decision"], stage)
+            self.assertTrue(state["active"])
+            self.assertFalse(state["notice"])
+        self.assertEqual(self.submit_budget("note", note="Review", decision="verified").status_code, 422)
+        report = self.submit_budget("export")
+        self.assertContains(report, "Owner-reported action")
+        self.assertContains(report, "Provider publication time · unknown")
+        self.assertContains(report, "Outcome reviewed")
+        self.assertNotContains(self.west.get("/budget/"), "Review usage")
