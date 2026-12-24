@@ -35,7 +35,8 @@ def signals(state, source, now, owner):
     coverage = freshness.describe(state, source, now)
     warning = source["warning"] or health(state, now)
     status = coverage["status"]
-    if status == "clock" or (source["connected"] and status == "stale" and not warning):
+    if status == "clock" or (
+            source["connected"] and status in {"paused", "overdue", "retry", "stale"}):
         warning = coverage["action"]
     if not source["connected"]:
         return coverage, warning, None
@@ -123,6 +124,7 @@ def budget(request):
                     if all(policy[k] == terms[k] for k in ("start", "end", "kind", "scope", "limit")):
                         context["practice"] = name
     if source.get("path"):
+        context["exceptions"] = freshness.file_exceptions(source["history"])
         context["publish_path"] = quote(source["path"])
     if source.get("pending"):
         accepted = dict(state["rows"])

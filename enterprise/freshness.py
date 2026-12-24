@@ -64,3 +64,20 @@ def describe(state, source, now):
     if lag:
         return describe_as("delayed", "Within tolerance, still behind", "Refresh to yesterday before changing pace.")
     return describe_as("current", "Through yesterday", "Check the next complete UTC day.")
+
+
+def file_exceptions(history):
+    """Group consecutive failed reads until a match or acceptance, within retained history."""
+    episodes = []
+    current = None
+    for event in reversed(history):
+        status = event["status"]
+        if status in {"retry", "held", "review"}:
+            if current is None:
+                current = {"first_seen": event["at"]}
+                episodes.append(current)
+            current.update(detail=event["detail"], status=status)
+        elif current and status in {"accepted", "duplicate"}:
+            current.update(resolved=event["at"], through=event["through"], revision=event["revision"])
+            current = None
+    return episodes[::-1]

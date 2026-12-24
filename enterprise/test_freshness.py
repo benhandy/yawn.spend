@@ -154,3 +154,16 @@ class DeliveryReplay(TestCase):
         self.assertFalse(correction["timely"])
         self.assertEqual(correction["polls"]["corrected"], 1)
         self.assertEqual(correction["first_observed_over"], replay("step", "backfill")["first_observed_over"]+2*HOUR)
+
+
+class Exceptions(TestCase):
+    def test_pause_and_repeated_holds_do_not_report_recovery(self):
+        events = []
+        for i, status in enumerate(("accepted", "duplicate", "retry", "held", "paused", "waiting",
+                                    "held", "review", "duplicate", "duplicate", "retry")):
+            events.insert(0, dict(status=status, at=i, detail=status, through="2028-02-29", revision=5))
+        recent, resolved = freshness.file_exceptions(events)
+        self.assertEqual(recent, dict(status="retry", first_seen=10, detail="retry"))
+        self.assertEqual(resolved, dict(first_seen=2, status="review", detail="review",
+                                        resolved=8, revision=5, through="2028-02-29"))
+        self.assertEqual(freshness.file_exceptions(events[1:3]), [])
