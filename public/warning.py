@@ -36,7 +36,11 @@ def render():
 <p>At $8,000 a day, spending crosses the budget on
 <strong>26 April</strong> and reaches {surge['projected']} by month end.</p>
 <p class="note">Daily charges rose from $4,500 on 1–7 April to $8,000 on 8–14 April.
-Check usage and rates before assigning a cause.</p></div>
+Check usage and rates before assigning a cause.</p>
+<details><summary>What if that pace changes?</summary>
+<p>{surge['lower']} to {surge['upper']} across {len(surge['scenarios'])} scenarios. Even the lowest exceeds budget.
+A bigger shift can take April outside this range.</p>
+<p>Simulated file check · 14 complete UTC days accepted. Repeated exports add no charges. Changes to earlier days wait for owner review.</p></details></div>
 <div><p class="label">15 April · Simulated warning to the owner</p>
 <p>{surge['used']} spent through 14 April. The remaining {surge['remaining']} allows
 {surge['sustainable']} a day for 16 days.</p>
@@ -58,7 +62,7 @@ See 22 April for the follow-up.</p>
 <div><h2>{close['used']} at close</h2>
 <p>April finished {close['remaining']} under budget. The lower charges don’t establish why spending changed or prove savings.</p></div>
 <div><p class="label">1 May · All 30 days recorded</p>
-<p>On 15 April we projected {surge['projected']}. The 22 April estimate of {later['projected']} matched the close.</p>
+<p>On 15 April we projected {surge['projected']}. The 22 April estimate of {later['projected']} matched the close. April ended below even the lowest 15 April scenario of {surge['lower']}.</p>
 <p class="note">Seven days at $4,500, seven at $8,000 and sixteen at $5,000.</p></div>
 </div></div>
 <p class="note">Simulated dates · Complete UTC days · Forecast based on the last seven days.
