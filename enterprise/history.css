@@ -160,3 +160,8 @@ main > .notice[role=status] { font-size:14px; text-wrap:pretty }
 #fresh-file { scroll-margin-top:110px }
 
 #sample-email { user-select: all }
+
+/* Keep all precision at high text zoom. Scroll only the ledger when it cannot fit. */
+.ledger-scroll { max-width:100%; min-width:0; overflow-x:auto; overscroll-behavior-inline:contain }
+.ledger-scroll:focus-visible { outline:2px solid; outline-offset:3px }
+.ledger-scroll table { width:100% }

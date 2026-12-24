@@ -2,7 +2,7 @@
 {% if result.match %}
   <section id="matched">
     <h2>{{ result.match.provider }} · Matched days</h2>
-    <table>
+    <div class="ledger-scroll" role="region" aria-label="Matched charges" tabindex="0"><table>
       <caption>Change on these dates · {{ periods.0.currency }} {{ result.match.change|amount }}</caption>
       <thead><tr><th scope="col">Date</th><th scope="col">Export</th><th scope="col">Row</th><th scope="col">Charge</th></tr></thead>
       <tbody>
@@ -10,7 +10,7 @@
           <tr><th scope="row">{{ row.date }}</th><td>{% if forloop.first %}{{ periods.0.format }}{% else %}{{ periods.1.format }}{% endif %}</td><td>{{ row.number }}</td><td>{{ row.amount|amount }}</td></tr>
         {% endfor %}
       </tbody>
-    </table>
+    </table></div>
     <p class="note">Same day of each billing cycle. Check usage and rates before assigning a cause.</p>
   </section>
 {% endif %}
