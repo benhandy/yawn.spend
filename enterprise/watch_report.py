@@ -1,11 +1,9 @@
 """Render only the reviewed monitoring snapshot. No inference from archived invoices."""
 from datetime import date
 from fractions import Fraction
-
-from . import intervention
 from itertools import accumulate
 
-from . import watch_math
+from . import intervention, watch_math
 
 
 def plot(policy, rows, result):
