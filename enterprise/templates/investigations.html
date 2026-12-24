@@ -1,7 +1,26 @@
 <section id="followups">
   <h2>Follow-ups</h2>
-  {% for anchor, prior in investigations %}
-    <p>{% if prior %}<a href="/investigate/{{ prior.pk }}/{{ anchor.pk }}/">{{ anchor.followup.provider }} · {{ anchor.data.start }} →</a><br><span class="note">Compare from {{ prior.data.start }} · Open the record to check current evidence</span>
-      {% else %}Original comparison corrected · Start again with current evidence.{% endif %}</p>
+  <p class="note">{{ pending_count }} open · {{ investigations|length }} total. A reviewed outcome records an assessment, not verified savings.</p>
+  {% for item in investigations %}
+    {% with bill=item.anchor prior=item.prior case=item.anchor.followup %}
+    <div class="case-row">
+      <div class="label">{{ item.label }} · {{ item.question.0 }}</div>
+      <strong>{{ case.provider }} · {{ item.question.1 }}</strong>
+      {% if prior %}
+        <div class="note">Original bills from {{ prior.data.start }} and {{ bill.data.start }} · Rev {{ prior.version }} and {{ bill.version }}</div>
+        {% if item.assessment %}<div>Assessed {{ item.target.data.start }} · Rev {{ item.target.version }} · {{ item.assessment }}</div>{% endif %}
+        <a href="/investigate/{{ prior.pk }}/{{ bill.pk }}/">{% if item.closed %}View outcome{% else %}Open follow-up{% endif %} →</a>
+      {% else %}
+        <p>Reference bill · {{ bill.data.start }} · Rev {{ bill.version }}. Check the replacement before starting again.</p>
+        {% if owner %}
+          <details><summary>Choose the earlier bill to start again</summary>
+          {% for r in history %}{% if r.end < bill.start %}
+            <a href="/investigate/{{ r.pk }}/{{ bill.pk }}/">{{ r.data.start }} · Rev {{ r.version }} → {{ bill.data.start }} · Rev {{ bill.version }}</a><br>
+          {% endif %}{% endfor %}
+          </details>
+        {% else %}<p>Ask the owner to choose a new comparison.</p>{% endif %}
+      {% endif %}
+    </div>
+    {% endwith %}
   {% endfor %}
 </section>

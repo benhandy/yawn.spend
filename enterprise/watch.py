@@ -143,15 +143,17 @@ def change(seat, version, action, payload, *, now=None, provenance=None):
             note = payload["note"].strip()
             if not 1 <= len(note) <= 500:
                 raise ValueError("Enter a follow-up of up to 500 characters.")
-            followup = payload.get("followup", "")
+            # Missing fields preserve the last decision. A deliberately blank
+            # date clears it. Retaining a past reminder must not postpone it.
+            followup = payload.get("followup", old.get("followup", ""))
             if followup:
                 try:
                     day = date.fromisoformat(followup)
                 except (ValueError, TypeError):
                     raise ValueError("Choose a valid follow-up date.") from None
-                if day < now.date() or day.isoformat() != followup:
+                if day.isoformat() != followup or (day < now.date() and followup != old.get("followup")):
                     raise ValueError("Choose today or a later UTC date for the follow-up.")
-            decision = payload.get("decision", "investigate")
+            decision = payload.get("decision", old.get("decision") or "investigate")
             if decision not in ("investigate", "plan", "reported", "reviewed"):
                 raise ValueError("Choose a review stage.")
             state.update(note=note, followup=followup, decision=decision)

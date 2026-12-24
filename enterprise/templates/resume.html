@@ -1,0 +1,32 @@
+{% load ledger %}
+{% with item=spotlight bill=spotlight.anchor new=spotlight.observed case=spotlight.anchor.followup %}
+<aside class="resume" aria-label="Open bill follow-ups">
+  <div>
+    <div class="label">{{ item.label }} · {{ item.question.0 }}</div>
+    <strong>{{ case.provider }} · {{ item.question.1 }}</strong>
+  </div>
+  <div>
+    {% if new %}
+      <div class="label">Bill starts · {{ bill.data.start }} → {{ new.data.start }}</div>
+      {% if item.driver %}
+        <strong>{{ new.data.currency }} {{ item.driver.before|amount }} → {{ item.driver.after|amount }} ({{ item.driver.change|amount }})</strong>
+      {% else %}
+        Provider missing on one or both bills. Change unknown.
+      {% endif %}
+      {% if item.threshold %}<div>Whole bill · {{ new.data.currency }} {{ new.data.total|amount }} · {{ item.threshold }} threshold of {{ case.limit|amount }}</div>{% endif %}
+    {% elif not item.prior %}
+      Check the replacement and choose a new comparison.
+    {% elif item.latest %}
+      Recheck the replacement before relying on the earlier assessment.
+    {% else %}
+      Reference · {{ bill.data.start }} to {{ bill.data.end }} · Rev {{ bill.version }}
+    {% endif %}
+  </div>
+  <div>
+    {% if item.prior %}
+      <a href="/investigate/{{ item.prior.pk }}/{{ bill.pk }}/">{% if owner %}Resume follow-up{% else %}Inspect follow-up{% endif %} →</a>
+    {% else %}<a href="#followups">Review correction ↓</a>{% endif %}
+    <a href="#followups">{{ pending_count }} open · View all ↓</a>
+  </div>
+</aside>
+{% endwith %}

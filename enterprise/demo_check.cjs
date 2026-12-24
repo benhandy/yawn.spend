@@ -23,7 +23,11 @@ const browserType = require('playwright')[engine];
   async function check(name) {
     for (const width of [320,390,768,1280,1920,1440]) {
       await page.setViewportSize({width,height:width<500?844:960});
-      await page.evaluate(()=>document.fonts.ready);
+      await page.evaluate(async()=>{
+        await document.fonts.ready;
+        // Complete responsive layout and paint before testing hit targets.
+        await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+      });
       assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),name+' '+width);
       if ([390,1440].includes(width)) {
         if(out) await page.screenshot({path:out+'/'+name+width+'.png'});
@@ -75,6 +79,12 @@ const browserType = require('playwright')[engine];
     await page.getByText('Trace the figures').click();
     assert.match(await page.innerText('#matched'),/50[\s\S]*5,200[\s\S]*50[\s\S]*23,200/);
     await check('trace');
+    await page.getByText('Plan follow-up').click();
+    await page.selectOption('#investigation [name=provider]','South');
+    await page.fill('#investigation [name=limit]','290000');
+    await page.click('#investigation button');
+    await page.waitForSelector('#outcome');
+    const question=page.url();
     await go('/capacity/?example=aster');
     await page.locator('#id_growth').focus();
     await page.keyboard.press('Home');
@@ -93,8 +103,23 @@ const browserType = require('playwright')[engine];
     assert.equal(await page.locator('#upload').count(),0);
     assert.equal((await page.request.get(new URL('/demo/held.csv',url).href)).status(),403);
     await check('reviewer');
+    assert.match(await page.innerText('.resume'),/200,000 → 177,000[\s\S]*291,000 · Above threshold of 290,000/);
+    await page.getByText('Inspect follow-up').press('Enter');
+    await page.waitForURL(question);
+    assert.equal(await page.locator('#outcome').count(),0);
     await signOut();
     await login('aster-owner');
+    await page.getByText('Resume follow-up').press('Enter');
+    await page.waitForURL(question);
+    await check('follow-up');
+    assert.equal(await page.locator('#outcome [name=revision]:checked').count(),0);
+    await page.check('#outcome [name=revision]');
+    await page.check('#outcome [value=reviewed]');
+    await page.click('#outcome button');
+    await page.waitForSelector('#assessed');
+    await go('/');
+    assert.equal(await page.locator('.resume').count(),0);
+    assert.match(await page.innerText('#followups'),/Source records reviewed/);
     for (const file of ['held','corrected']) {
       await go('/#upload');
       const pending = page.waitForEvent('download');

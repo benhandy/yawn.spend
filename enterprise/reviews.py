@@ -46,7 +46,7 @@ def show(request, member, pk=None, *, error="", status=200):
     selected = periods.select(history, request.GET, pk) if not error else history[:2][::-1]
     data = [row.data for row in selected]
     context = _context(member, history)
-    from . import ingest, watch, monitor
+    from . import ingest, watch, monitor, watch_report
     budget = watch.read(member, history_limit=1)
     warning = ingest.read(member)["warning"] or monitor.health(budget, timezone.now())
     if budget.get("policy"):
@@ -58,21 +58,27 @@ def show(request, member, pk=None, *, error="", status=200):
         context["observing"] = budget.get("priority") == "Watch" and not warning
         context["budget_notice"] = (f"{warning} Last accepted review · {headline}"
                                     if warning and budget["active"] else warning or headline)
-    if budget.get("followup") and budget["followup"] <= str(timezone.now().date()):
-        context["budget_followup"] = budget["followup"]
+    if budget.get("note"):
+        context.update(budget_stage=watch_report.stage(budget), budget_note=budget["note"],
+                       budget_followup=budget.get("followup"),
+                       budget_due=bool(budget.get("followup") and budget["followup"] <= str(timezone.now().date())))
     if getattr(settings, "DEMO_MODE", False) and len(history) == 3:
         context["first_pair"] = finance.review(history[2].data, history[1].data)
     owner = context["owner"]
     imports = jobs.recent(member) if owner else []
     paused = ops.paused()
+    items = followup.records(history)
+    landing = pk is None and "earlier" not in request.GET and not error
     context.update(
+        spotlight=followup.spotlight(items) if landing else None,
+        pending_count=sum(not item["closed"] for item in items),
         preflight_rules=preflight.RULES,
         preflight_nonce=secrets.token_urlsafe(24) if owner and not paused else None,
         source_checks=[item for item in imports if item.repairable],
         comparison_days=(history[0].end - history[0].start).days + 1 if history else None,
         export_blocked=not governance.may_export(member),
         review_due=owner and member.workspace.review_due and member.workspace.review_due <= timezone.now().date(),
-        investigations=followup.records(history),
+        investigations=items,
         paused=paused, recurring=True, third=member.workspace.name != "Birch Works",
         periods=data, result=finance.review(*data, include_match=True) if data else None,
         earlier=selected[0] if len(selected) == 2 else None,

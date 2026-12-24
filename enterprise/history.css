@@ -210,3 +210,34 @@ main:has(.cycle, .monitor) { margin-top:32px }
   .cycle { grid-template-columns:minmax(0,1fr); padding:12px 0 0; margin-bottom:24px }
 }
 time { white-space:nowrap }
+
+.resume {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;
+  gap:12px 4%;
+  align-items:center;
+  padding-block:16px;
+  margin:16px 0 36px;
+  border-block:1px solid var(--ink);
+  font-size:15px;
+  font-variant-numeric:tabular-nums;
+}
+.cycle:has(+ .resume) { margin-bottom:0; border-bottom:0 }
+.cycle + .resume { margin-top:0 }
+.resume strong,.case-row strong { display:block; font-size:18px; font-weight:550; letter-spacing:-.035em }
+.resume .label,.case-row .label { margin-bottom:4px }
+.resume a { display:flex; align-items:center; min-height:44px }
+.case-row { border-top:1px solid var(--line); margin-top:16px; padding-top:16px }
+#followups .case-row a { display:inline-flex; min-height:44px; align-items:center }
+@media(max-width:850px) {
+  .resume { grid-template-columns:minmax(0,1fr); margin-bottom:24px; padding-bottom:4px }
+  .resume > div:last-child { display:flex; flex-wrap:wrap; gap:0 20px; justify-content:space-between }
+}
+.last-decision { grid-column:1/-1; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:0 16px; border-top:1px solid var(--line); padding-top:6px }
+
+#outcome fieldset { border:0; padding:0; margin:24px 0; min-width:0 }
+#outcome legend { padding:0 0 8px; font-size:18px; font-weight:550 }
+#outcome label { display:flex; align-items:center; gap:12px; margin:0; min-height:48px; cursor:pointer }
+#outcome input[type=radio] { flex:none; width:20px; height:20px; margin:0; padding:0; cursor:pointer }
+#outcome label:has(:checked) { font-weight:680 }
+#outcome .observation:has(:checked) { border-top-color:var(--ink) }

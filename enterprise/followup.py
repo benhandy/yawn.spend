@@ -25,7 +25,49 @@ OUTCOMES = {
 
 def records(history):
     index = {r.pk: r for r in history}
-    return [(r, index.get(r.followup["prior"])) for r in history if r.followup]
+    items = []
+    for anchor in history:
+        case = anchor.followup
+        if not case:
+            continue
+        prior = index.get(case["prior"])
+        target = index.get(case.get("target"))
+        latest = history[0] if history[0].start > anchor.end else None
+        # Never transfer a decision to another revision, even for the same dates.
+        if not prior:
+            rank, label = 0, "Original comparison corrected"
+        elif case.get("target") and not target:
+            rank, label = 1, "Follow-up bill corrected"
+        elif target and case["outcome"] == "reviewed":
+            rank, label = 5, OUTCOMES["reviewed"]
+        elif latest and target != latest:
+            rank, label = 2, "Later bill available"
+        elif target:
+            rank, label = 3, OUTCOMES[case["outcome"]]
+        else:
+            rank, label = 4, "Waiting for the next bill"
+        items.append(dict(anchor=anchor, prior=prior, target=target, latest=latest,
+                          rank=rank, label=label, question=QUESTIONS[case["question"]],
+                          assessment=OUTCOMES[case["outcome"]] if prior and target else None,
+                          closed=rank == 5))
+    return sorted(items, key=lambda item: item["rank"])
+
+
+def spotlight(items):
+    """Explain only the first open question. Never infer a missing provider's spend."""
+    if not items or items[0]["closed"]:
+        return None
+    item = items[0]
+    anchor, latest = item["anchor"], item["latest"]
+    case = anchor.followup
+    if not latest or not item["prior"] or (case.get("target") and not item["target"]):
+        return item
+    driver = movement(anchor, latest, case["provider"])
+    threshold = ""
+    if case["limit"]:
+        delta = money(latest.data["total"], aggregate=True) - money(case["limit"], aggregate=True)
+        threshold = "Above" if delta > 0 else "Below" if delta < 0 else "At"
+    return dict(item, observed=latest, driver=driver, threshold=threshold)
 
 
 def movement(anchor, after, name):

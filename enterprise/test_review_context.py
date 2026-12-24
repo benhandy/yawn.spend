@@ -58,3 +58,17 @@ class Context(TestCase):
         for edit in (dict(rows=new["rows"]+[["02","3"]]), dict(result={}),
                      dict(policy=dict(self.p, limit=50))):
             self.assertNotIn("projection", compare(new | edit))
+
+    def test_decision_baseline_requires_the_same_cycle_terms_and_coverage(self):
+        from .review_context import since_decision
+        note = dict(action="note", note="Check rates", version=2, policy=self.p, result={"used": "$12"},
+                    rows=[["01", "12"]])
+        now = dict(note, action="import", version=3, result={"used": "$11"},
+                   rows=[["01", "10"], ["02", "1"]])
+        state = dict(now, history=[now, note])
+        self.assertEqual(since_decision(state)["summary"],
+                         "Revised days · 1. New days · 1. Recorded · $12 → $11.")
+        for changes in (dict(history=[now]), dict(note="Other"), dict(rows=[["02", "1"]]),
+                        dict(history=[now, dict(note, policy={}), note]),
+                        dict(policy=dict(self.p, scope="Other")), dict(rows=[["01","10"],["01","1"]])):
+            self.assertIsNone(since_decision(state | changes))

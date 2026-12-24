@@ -112,6 +112,17 @@ Outlook · {{ pace_review.outlook }} · {{ pace_review.method }}</p>
 </div></div>
 <div class="split ruled">
 <div id="decision"><h2>Next decision</h2>
+{% if state.note %}
+<div class="outcome">
+  <p><strong>{{ stage }}</strong> · {{ state.note }}</p>
+  {% if since %}
+    <p>Since <a href="#revision-{{ since.version }}">owner note · revision {{ since.version }}</a><br>{{ since.summary }}</p>
+    {% if since.changed or since.added %}<p>Check <a href="#daily">the daily evidence</a> against the plan. A change alone cannot establish its effect.</p>{% endif %}
+  {% elif not warning %}
+    <p class="note">No matching daily baseline in the latest 30 changes.</p>
+  {% endif %}
+</div>
+{% endif %}
 {% if previous_close %}
 <p>Previous recorded close · {{ previous_close.policy.start }} – {{ previous_close.policy.end }} UTC<br>
 <strong>{{ previous_close.result.used }}</strong> · {{ previous_close.result.headline }} Check for later corrections before relying on it.</p>
@@ -137,20 +148,20 @@ Outlook · {{ pace_review.outlook }} · {{ pace_review.method }}</p>
 {% if alternative %}<div class="outcome" role="status"><p>At ${{ target }} a day starting today, the cycle would close at <strong>{{ alternative.now }}</strong> ({{ alternative.now_over }} over).</p>
 <p>Waiting seven days at the recent pace would bring the close to <strong>{{ alternative.later }}</strong> ({{ alternative.over }} over). That’s {{ alternative.difference }} more spend.</p><p>Scenario only. No limits were applied.</p></div>{% endif %}
 {% endif %}
-{% if state.note %}<p>{{ stage }} · {{ state.note }}</p>{% endif %}
+
 {% if owner %}<form method="post">{% include "budget_token.html" %}
 <label for="decision-stage">Investigation stage</label>
 <select name="decision" id="decision-stage">
 <option value="investigate">Investigating</option>
-<option value="plan">Action planned</option>
-<option value="reported">Action reported by owner</option>
-<option value="reviewed">Outcome reviewed</option>
+<option value="plan"{% if state.decision == "plan" %} selected{% endif %}>Action planned</option>
+<option value="reported"{% if state.decision == "reported" %} selected{% endif %}>Action reported by owner</option>
+<option value="reviewed"{% if state.decision == "reviewed" %} selected{% endif %}>Outcome reviewed</option>
 </select>
 <label for="note">Record a decision or follow-up</label>
 <p class="note">Record what you checked and what changed. An owner report cannot establish savings or clear a financial warning. Visible to this workspace.</p>
 <input id="note" name="note" required maxlength="300">
-<label>Next review date · optional UTC<input type="date" name="followup"></label>
-<p class="note">A new note replaces the reminder. Leave the date blank to clear it.</p>
+<label>Next review date · optional UTC<input type="date" name="followup" value="{{ state.followup }}"></label>
+<p class="note">Keep the date to retain the reminder. Clear the date to remove it.</p>
 <button name="action" value="note">Save note →</button></form>{% endif %}
 {% if can_export and not warning %}<form method="post">{% include "budget_token.html" %}<button name="action" value="export">Download review · TXT ↓</button></form>{% endif %}
 </div>
