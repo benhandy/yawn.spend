@@ -39,6 +39,14 @@ const [file,engine='chromium',out] = process.argv.slice(2);
         await page.locator('#cost').scrollIntoViewIfNeeded();
         if(out) await page.screenshot({path:out+'/calculator'+width+'.png'});
       }
+      await page.fill('#retired','60');
+      assert.match(await text('estimate'),/cannot exceed/);
+      await page.fill('#sheetTime','120');
+      await page.fill('#repeat','3');
+      assert.match(await text('estimate'),/cost \$180/);
+      assert.match(await text('estimate'),/11.5%/);
+      await page.fill('#delayCost','120');
+      assert.match(await text('estimate'),/12.5%/);
       await page.fill('#false','11');
       assert.match(await text('estimate'),/must fit/);
       await select('threshold','50');
