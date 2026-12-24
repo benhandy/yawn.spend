@@ -1,0 +1,390 @@
+{
+  "A": {
+    "aster": {
+      "totals": [
+        {
+          "South": "122000.00",
+          "total": "248000.00",
+          "North": "76000.00",
+          "Harbor": "50000.00",
+          "matched": "18931.81"
+        },
+        {
+          "South": "196000.00",
+          "total": "313600.00",
+          "North": "73200.00",
+          "Harbor": "44400.00",
+          "matched": "56931.81"
+        },
+        {
+          "South": "165200.00",
+          "total": "291200.00",
+          "North": "76000.00",
+          "Harbor": "50000.00",
+          "matched": "52531.81"
+        }
+      ],
+      "changes": [
+        {
+          "South": "74000.00",
+          "total": "65600.00",
+          "North": "-2800.00",
+          "Harbor": "-5600.00",
+          "matched": "38000.00"
+        },
+        {
+          "South": "-30800.00",
+          "total": "-22400.00",
+          "North": "2800.00",
+          "Harbor": "5600.00",
+          "matched": "-4400.00"
+        }
+      ],
+      "lead": "South",
+      "weekday": "Monday",
+      "rows": [
+        5,
+        26,
+        47,
+        68
+      ],
+      "peakRow": 5
+    },
+    "cedar": {
+      "files": [
+        {
+          "actual": 162000,
+          "remaining": 18000,
+          "state": "Closed",
+          "threshold": "Reached",
+          "through": "2026-12-09"
+        },
+        {
+          "actual": 71490,
+          "remaining": 108510,
+          "state": "Stale",
+          "threshold": "Below",
+          "through": "2026-12-21"
+        },
+        {
+          "actual": 87710,
+          "remaining": 92290,
+          "state": "At risk",
+          "threshold": "Below",
+          "through": "2026-12-23",
+          "paceClose": "187950.00",
+          "recentClose": "217470.00"
+        },
+        {
+          "state": "Hold",
+          "repeated": "2026-12-15"
+        },
+        {
+          "actual": 86810,
+          "remaining": 93190,
+          "state": "At risk",
+          "threshold": "Below",
+          "through": "2026-12-23",
+          "paceClose": "186021.43",
+          "recentClose": "214512.86"
+        }
+      ],
+      "day": 9,
+      "revised": "2026-12-18",
+      "before": 8110,
+      "after": 7210,
+      "change": -900
+    }
+  },
+  "B": {
+    "aster": {
+      "totals": [
+        {
+          "South": "122000.00",
+          "total": "248000.00",
+          "North": "76000.00",
+          "Harbor": "50000.00",
+          "matched": "7173.97"
+        },
+        {
+          "South": "113600.00",
+          "total": "309600.00",
+          "North": "70400.00",
+          "Harbor": "125600.00",
+          "matched": "41973.97"
+        },
+        {
+          "South": "116400.00",
+          "total": "283000.00",
+          "North": "73200.00",
+          "Harbor": "93400.00",
+          "matched": "37373.97"
+        }
+      ],
+      "changes": [
+        {
+          "South": "-8400.00",
+          "total": "61600.00",
+          "North": "-5600.00",
+          "Harbor": "75600.00",
+          "matched": "34800.00"
+        },
+        {
+          "South": "2800.00",
+          "total": "-26600.00",
+          "North": "2800.00",
+          "Harbor": "-32200.00",
+          "matched": "-4600.00"
+        }
+      ],
+      "lead": "Harbor",
+      "weekday": "Wednesday",
+      "rows": [
+        13,
+        34,
+        55,
+        76
+      ],
+      "peakRow": 34
+    },
+    "cedar": {
+      "files": [
+        {
+          "actual": 162000,
+          "remaining": 18000,
+          "state": "Closed",
+          "threshold": "Reached",
+          "through": "2026-12-09"
+        },
+        {
+          "actual": 72070,
+          "remaining": 107930,
+          "state": "Stale",
+          "threshold": "Below",
+          "through": "2026-12-21"
+        },
+        {
+          "actual": 87990,
+          "remaining": 92010,
+          "state": "At risk",
+          "threshold": "Below",
+          "through": "2026-12-23",
+          "paceClose": "188550.00",
+          "recentClose": "215350.00"
+        },
+        {
+          "state": "Hold",
+          "repeated": "2026-12-19"
+        },
+        {
+          "actual": 88690,
+          "remaining": 91310,
+          "state": "At risk",
+          "threshold": "Below",
+          "through": "2026-12-23",
+          "paceClose": "190050.00",
+          "recentClose": "217650.00"
+        }
+      ],
+      "day": 12,
+      "revised": "2026-12-21",
+      "before": 7960,
+      "after": 8660,
+      "change": 700
+    }
+  },
+  "C": {
+    "aster": {
+      "totals": [
+        {
+          "South": "122000.00",
+          "total": "248000.00",
+          "North": "76000.00",
+          "Harbor": "50000.00",
+          "matched": "11199.10"
+        },
+        {
+          "South": "115000.00",
+          "total": "308000.00",
+          "North": "148600.00",
+          "Harbor": "44400.00",
+          "matched": "46599.10"
+        },
+        {
+          "South": "120600.00",
+          "total": "282800.00",
+          "North": "113600.00",
+          "Harbor": "48600.00",
+          "matched": "41599.10"
+        }
+      ],
+      "changes": [
+        {
+          "South": "-7000.00",
+          "total": "60000.00",
+          "North": "72600.00",
+          "Harbor": "-5600.00",
+          "matched": "35400.00"
+        },
+        {
+          "South": "5600.00",
+          "total": "-25200.00",
+          "North": "-35000.00",
+          "Harbor": "4200.00",
+          "matched": "-5000.00"
+        }
+      ],
+      "lead": "North",
+      "weekday": "Friday",
+      "rows": [
+        18,
+        39,
+        60,
+        81
+      ],
+      "peakRow": 60
+    },
+    "cedar": {
+      "files": [
+        {
+          "actual": 162000,
+          "remaining": 18000,
+          "state": "Closed",
+          "threshold": "Reached",
+          "through": "2026-12-09"
+        },
+        {
+          "actual": 72840,
+          "remaining": 107160,
+          "state": "Stale",
+          "threshold": "Below",
+          "through": "2026-12-21"
+        },
+        {
+          "actual": 89320,
+          "remaining": 90680,
+          "state": "At risk",
+          "threshold": "Below",
+          "through": "2026-12-23",
+          "paceClose": "191400.00",
+          "recentClose": "221160.00"
+        },
+        {
+          "state": "Hold",
+          "repeated": "2026-12-17"
+        },
+        {
+          "actual": 88120,
+          "remaining": 91880,
+          "state": "At risk",
+          "threshold": "Below",
+          "through": "2026-12-23",
+          "paceClose": "188828.57",
+          "recentClose": "217217.14"
+        }
+      ],
+      "day": 10,
+      "revised": "2026-12-19",
+      "before": 8240,
+      "after": 7040,
+      "change": -1200
+    }
+  },
+  "D": {
+    "aster": {
+      "totals": [
+        {
+          "South": "122000.00",
+          "total": "248000.00",
+          "North": "76000.00",
+          "Harbor": "50000.00",
+          "matched": "18494.64"
+        },
+        {
+          "South": "199200.00",
+          "total": "311200.00",
+          "North": "70400.00",
+          "Harbor": "41600.00",
+          "matched": "57294.64"
+        },
+        {
+          "South": "165600.00",
+          "total": "287400.00",
+          "North": "76000.00",
+          "Harbor": "45800.00",
+          "matched": "52494.64"
+        }
+      ],
+      "changes": [
+        {
+          "South": "77200.00",
+          "total": "63200.00",
+          "North": "-5600.00",
+          "Harbor": "-8400.00",
+          "matched": "38800.00"
+        },
+        {
+          "South": "-33600.00",
+          "total": "-23800.00",
+          "North": "5600.00",
+          "Harbor": "4200.00",
+          "matched": "-4800.00"
+        }
+      ],
+      "lead": "South",
+      "weekday": "Thursday",
+      "rows": [
+        14,
+        35,
+        56,
+        77
+      ],
+      "peakRow": 77
+    },
+    "cedar": {
+      "files": [
+        {
+          "actual": 162000,
+          "remaining": 18000,
+          "state": "Closed",
+          "threshold": "Reached",
+          "through": "2026-12-09"
+        },
+        {
+          "actual": 72070,
+          "remaining": 107930,
+          "state": "Stale",
+          "threshold": "Below",
+          "through": "2026-12-21"
+        },
+        {
+          "actual": 87710,
+          "remaining": 92290,
+          "state": "At risk",
+          "threshold": "Below",
+          "through": "2026-12-23",
+          "paceClose": "187950.00",
+          "recentClose": "212830.00"
+        },
+        {
+          "state": "Hold",
+          "repeated": "2026-12-20"
+        },
+        {
+          "actual": 88810,
+          "remaining": 91190,
+          "state": "At risk",
+          "threshold": "Below",
+          "through": "2026-12-23",
+          "paceClose": "190307.14",
+          "recentClose": "216444.29"
+        }
+      ],
+      "day": 8,
+      "revised": "2026-12-17",
+      "before": 7820,
+      "after": 8920,
+      "change": 1100
+    }
+  }
+}

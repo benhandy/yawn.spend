@@ -5,7 +5,7 @@
   <div>
     <p class="label">Fictional businesses · On this computer</p>
     <h1>What changed on the bill?</h1>
-    <p class="lead">Open Aster Studio as owner. Choose Budget to try an early warning, trace the latest bill or test how many agent tasks fit.</p>
+    <p class="lead">{% if study %}Study workspace · Use only the files released for this method.{% else %}Open Aster Studio as owner. Choose Budget to try an early warning, trace the latest bill or test how many agent tasks fit.{% endif %}</p>
   </div>
   {% if user.is_authenticated %}
     <form method="post" action="/logout/" class="sheet">
@@ -28,7 +28,7 @@
           <button name="seat" value="aster-reviewer" aria-label="Read-only reviewer at Aster Studio">Read-only reviewer</button>
         </div>
       </section>
-      <section class="sheet" aria-labelledby="birch">
+      {% if not study %}<section class="sheet" aria-labelledby="birch">
         <h2 id="birch">Birch Works</h2>
         <p>Separate accounts · Euros</p>
         <div class="actions">
@@ -36,10 +36,10 @@
           <button name="seat" value="birch-reviewer" aria-label="Read-only reviewer at Birch Works">Read-only reviewer</button>
         </div>
       </section>
-      {% if has_cedar %}
+      {% endif %}{% if has_cedar %}
       <section class="sheet" aria-labelledby="cedar">
         <h2 id="cedar">Cedar Research</h2>
-        <p>Two-cycle practice · Start or resume a saved review</p>
+        <p>{% if study %}Compute budget · US dollars{% else %}Two-cycle practice · Start or resume a saved review{% endif %}</p>
         <div class="actions">
           <button name="seat" value="cedar-owner" aria-label="Open as owner of Cedar Research">Open as owner →</button>
           <button name="seat" value="cedar-reviewer" aria-label="Read-only reviewer at Cedar Research">Read-only reviewer</button>

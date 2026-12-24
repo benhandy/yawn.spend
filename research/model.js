@@ -64,6 +64,10 @@ function validate(doc){
   requireValid(integer(r.level,evidence.length-1)&&integer(r.reason,reasons.length-1)&&bounded(r.minutes));
   requireValid(object(r.results));
   for(const [key,row] of Object.entries(r.results)){
+   if(/^[SNBY]:(?:[0-9]|1[0-2])$/.test(key)&&key.trim()===key){
+    requireValid(validStep(row));
+    continue;
+   }
    requireValid(/^[SNBY][0-7]$/.test(key)&&key.length===2 && Array.isArray(row)&&row.length===7&&
      integer(row[0],ratings.length-1)&&row.slice(1).every(bounded));
   }

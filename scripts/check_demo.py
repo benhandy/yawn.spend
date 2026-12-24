@@ -93,6 +93,11 @@ def exercise(root):
     assert not state.exists() and cache.exists()
     with launch(root, offline):
         assert (state / "initialized").exists()
+    assert "Different demo mode" in run("--study", fails=True)
+    run("--reset")
+    with launch(root, offline, "--study") as url:
+        sp.run(["node", "research/prepare.cjs", url], check=True, timeout=60)
+    assert "Different demo mode" in run(fails=True)
     run("--clean")
     assert not state.exists() and not cache.exists() and sentinel.read_text() == "untouched"
     print("Passed · isolation, tour, concurrency, cold start, offline restart, reset and cleanup")

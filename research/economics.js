@@ -28,8 +28,19 @@ function compute([current,remaining,vars]){
  const d=60*months*100;
  const room=(net*months-setupTime*rate)*100;
  const conditional=room+pool*percent*60*months;
- return {bill,before,after,gone,added,labour,tools,retired,rate,pool,percent,room,d,conditional,
-   net:conditional-price*d,first:net-(price*60)-setupTime*rate,steady:net-price*60};
+ const steady=net-price*60;
+ const setupCost=setupTime*rate;
+ const required=(added*rate+(price+disruption-retired)*60)*months+setupCost;
+ // Sensitivities scale only gross removal. Retained and added work still cost money.
+ const scenario=(grossPct,setupPct)=>
+   (steady*100+gone*rate*(grossPct-100))*months-setupCost*setupPct;
+ return {annual:steady*12-setupCost,
+   breakEven:required<=0?0:rate===0?null:Math.ceil(required/(months*rate)),
+   payback:steady<=0?null:Math.ceil(setupCost/steady),
+   cautious:scenario(50,150),central:scenario(100,100),
+   upside:scenario(100,50),half:scenario(50,100),overrun:scenario(100,150),
+   bill,before,after,gone,added,labour,tools,retired,rate,pool,percent,room,d,conditional,
+   net:conditional-price*d,first:net-(price*60)-setupTime*rate,steady};
 }
 function currency(n,d=1){
  // Cents round half up with integer division.
@@ -51,5 +62,14 @@ function scenarioText(model){
   line('Fee ceiling from operations',currency(Math.max(0,c.room),d))+
   line('Fee ceiling with assumed intervention',currency(Math.max(0,c.conditional),d))+
   line('First month · full setup¹',currency(c.first,60))+line('After setup · monthly¹',currency(c.steady,60))+
-  '<p><small>¹ Both exclude assumed avoided expenditure. Zero fee ceiling can mean the workflow loses money even at no fee.</small></p>';
+  line('Year one · full setup¹',currency(c.annual,60))+
+  line('Whole months to payback¹',c.payback===null?'No positive run rate':c.payback)+
+  line('Gross minutes needed per month¹',c.breakEven===null?'No labour offset':c.breakEven)+
+  '<h3>Monthly sensitivity¹</h3><p>Gross time removed / implementation cost, relative to your inputs. All other costs stay fixed.</p>'+
+  line('Conservative · 50% / 150%',currency(c.cautious,d))+
+  line('Central · 100% / 100%',currency(c.central,d))+
+  line('Optimistic · 100% / 50%',currency(c.upside,d))+
+  line('Half the removal only',currency(c.half,d))+
+  line('Setup overrun only',currency(c.overrun,d))+
+  '<p><small>¹ All marked measures exclude assumed avoided expenditure. Zero fee ceiling can mean the workflow loses money even at no fee.</small></p>';
 }

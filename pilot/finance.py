@@ -1,4 +1,5 @@
 """Closed daily charges only. Reuse the local readers without opening a demo session."""
+from datetime import date
 import csv
 import re
 
@@ -6,7 +7,7 @@ from evidence import tables
 from evidence.ingest import money
 from operations import utc
 from pilot.export_advice import advice
-from opportunities import intake
+from opportunities import drivers, intake
 
 MAX_BYTES = 1_000_000
 MAX_ROWS = 500
@@ -179,6 +180,24 @@ def _delta(row):
     return -amount if raw.startswith('-') else amount
 
 
+def _all_pairs(before, after, name):
+    """Only accepted files retain all daily rows. Summary previews remain bounded."""
+    def observations(period):
+        start = date.fromisoformat(period['start'])
+        amounts = {}
+        for row in period['rows']:
+            if row['provider'] == name:
+                day = row['date']
+                amounts[day] = amounts.get(day, 0) + money(row['amount'])
+        by_offset = {(date.fromisoformat(d) - start).days: (d, value)
+                     for d, value in amounts.items()}
+        return start, {name: (sum(amounts.values()), by_offset)}
+
+    earlier, left = observations(before)
+    later, right = observations(after)
+    return drivers.explain(right, left, later, earlier)['rows'][0]['pairs']
+
+
 def _step(lead, currency, match):
     name = lead['name']
     if lead['prior'] is None or lead['now'] is None:
@@ -222,6 +241,9 @@ def review(period, other=None, *, include_match=False):
 
     rows.sort(key=importance)
     lead = rows[0]
+    # A large difference need not be among the eight largest charges on both sides.
+    if lead['prior'] is not None and lead['now'] is not None and not movement['weekdayShift']:
+        lead['pairs'] = _all_pairs(before, after, lead['name'])
     match = {}
     if net == '0':
         if movement['increases'] == '0':

@@ -108,6 +108,21 @@ def day(number, **charges):
 
 
 class Reviews(unittest.TestCase):
+    def test_largest_observed_movement_can_be_outside_top_charge_days(self):
+        def bill(start, low):
+            return csv_period(''.join(
+                f'{start + timedelta(days=i)},Quartz,{low if i == 9 else 900+i},USD\n'
+                for i in range(14)))
+        first = date(2025, 1, 1)
+        a = bill(first, '1')
+        b = bill(first + timedelta(days=14), '701.000000000001')
+        match = review(b, a, include_match=True)['match']
+        self.assertEqual(match['change'], '+700.000000000001')
+        self.assertEqual([r['number'] for r in match['rows']], [11, 11])
+        self.assertNotIn('match', review(a, bill(first + timedelta(days=15), '701'), include_match=True))
+        self.assertEqual(review(bill(first, '701'), bill(first + timedelta(days=14), '1'),
+                                include_match=True)['match']['change'], '-700.00')
+
     def test_concentration_does_not_claim_movement(self):
         result = review(csv_period(FIRST + SECOND))
         self.assertEqual(result['change'], '')
