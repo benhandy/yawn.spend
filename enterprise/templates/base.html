@@ -23,7 +23,6 @@
         <a href="/capacity/"{% if request.path == '/capacity/' %} aria-current="page"{% endif %}>Agent capacity</a>
         {% if owner %}
           <a href="/team/"{% if request.path == '/team/' %} aria-current="page"{% endif %}>Team</a>
-          <a href="/pilot/"{% if request.path == '/pilot/' %} aria-current="page"{% endif %}>Pilot</a>
         {% endif %}
       </nav>
       <div class="session">
@@ -52,6 +51,7 @@
     {% block content %}{% endblock %}
   </main>
   <footer>
+    {% if business and owner %}<a href="/pilot/">Pilot checklist</a>{% endif %}
     <span>Local workspace · Fictional data only</span>
     {% if business %}<span>{{ business }} · {% if owner %}Owner{% else %}Read-only reviewer{% endif %}</span>{% endif %}
   </footer>

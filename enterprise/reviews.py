@@ -49,8 +49,9 @@ def show(request, member, pk=None, *, error="", status=200):
     from . import ingest, watch, monitor
     budget = watch.read(member, history_limit=1)
     warning = ingest.read(member)["warning"] or monitor.health(budget, timezone.now())
+    if budget.get("policy"):
+        context.update(budget_scope=budget["policy"], recorded=budget["result"].get("used"))
     if budget["active"] or budget["error"] or warning:
-        context["budget_scope"] = budget["policy"]
         headline = budget["result"]["headline"]
         if budget.get("priority"):
             headline = budget["priority"] + " · " + headline

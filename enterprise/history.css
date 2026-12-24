@@ -188,3 +188,23 @@ main > .notice[role=status] { font-size:14px; text-wrap:pretty }
   .statement tr,.statement section:not(.appendix) { break-inside:avoid }
   .statement .appendix { break-before:page }
 }
+
+/* Keep the daily feed distinct from the saved ledger. */
+main:has(.cycle, .monitor) { margin-top:32px }
+.cycle {
+  display:grid;
+  grid-template-columns:minmax(0, 1fr) minmax(0, 1fr) auto;
+  align-items:center;
+  gap:6px 4%;
+  padding:16px 0;
+  border-block:1px solid var(--line);
+  margin:16px 0 36px;
+  font-size:15px;
+  font-variant-numeric:tabular-nums;
+  overflow-wrap:anywhere;
+}
+.cycle strong { font-weight:570 }
+.cycle a { display:inline-flex; align-items:center; min-height:44px }
+@media(max-width:850px) {
+  .cycle { grid-template-columns:minmax(0,1fr); padding:12px 0 0; margin-bottom:24px }
+}
