@@ -66,3 +66,9 @@ class EvidenceTests(TestCase):
                        for v in (0, "0.1")]
         self.assertEqual(first["checks"][0][:3], last["checks"][0][:3])
         self.assertIn("<0.000001 credits", first["error"])
+
+    def test_equal_closes_can_take_different_paths(self):
+        state, coverage = snapshot([1, 7, 4, 4, 4, 4, 4]*2, 100)
+        evidence = forecast_evidence.describe(state, coverage)
+        self.assertIn("same total on different paths", evidence["basis"])
+        self.assertIn("same projection", forecast_evidence.describe(*snapshot([10]*3, 200))["basis"])

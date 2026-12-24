@@ -41,9 +41,10 @@ def describe(state, coverage):
     if (primary > limit) != (recent > limit):
         title = "Estimates disagree"
         higher = "the selected outlook" if primary > limit else "recent pace"
-        detail = f"Only {higher} exceeds budget. Check whether the latest change will persist."
+        lower = "recent pace" if primary > limit else "the selected outlook"
+        detail = f"Only {higher} exceeds budget. At {lower}, spending fits. Check whether the change will persist."
     elif primary > limit:
-        title = "Both estimates exceed budget"
+        title = "Outlook and recent pace exceed budget"
         detail = "Check upcoming workloads and approval times with the owner."
         if Fraction(low["exact"]) <= limit:
             detail += f" The {low['name'].lower()} scenario fits at {low['total']}."
@@ -71,10 +72,14 @@ def describe(state, coverage):
     if len(rows) < 7:
         basis += " Less than one week of evidence."
     if primary == recent:
-        basis += " Both estimates use the same data and give the same close."
+        # alternatives emits recent pace second unless it exactly duplicates the selected path.
+        if any(row["name"] == "Recent pace" for row in paths):
+            basis += " Outlook and recent pace reach the same total on different paths."
+        else:
+            basis += " Outlook and recent pace are the same projection."
     else:
-        basis += f" The two estimates differ by {show(abs(primary - recent))}."
+        basis += f" Outlook and recent pace use the same data and differ by {show(abs(primary - recent))}."
     return dict(title=title, detail=detail, basis=basis, error=error,
-                caution="These checks replay accepted data, including corrections. They do not measure the probability of an overrun or accuracy at cycle close.",
+                caution="Each check uses the method selected at that point on the accepted data, including corrections. This does not establish cycle-end accuracy or the probability of an overrun.",
                 checks=[(day, method, show(predicted), show(actual), show(miss))
                         for day, method, predicted, actual, miss in sample])
