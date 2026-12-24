@@ -2,6 +2,16 @@
 
 [Start the two previews](business.md). Use fictional exports only. The original two-slot SQLite pilot and CLI remain separate. The PostgreSQL workspace holds one comparable series per business. Retain up to 36 current periods. No automatic eviction.
 
+## Return to an open question
+
+In the local team demo, open Aster Studio as owner. Compare the first two bills and plan an IT follow-up for South with a whole-bill threshold of 290000. Sign out. Open Aster as a reviewer. Spending brings the original question back above the latest comparison. South went from USD 200,000 to 177,000. The whole bill came to USD 291,000, above the threshold. These are separate checks. The change cannot establish a cause or verify savings.
+
+Open the follow-up to check its original pair, then inspect the later evidence. Only an owner can choose the bill and record a status. Waiting and escalated questions stay open. Reviewing closes the check for the selected revision. A newer bill does not move that assessment.
+
+The queue uses current workspace records, without tracking visits. It puts corrections first, then available later bills, then outstanding assessments and questions awaiting another bill. Open View all for the complete list. When several bills are available, the summary compares the reference to the latest, even if the previous assessment used a different bill. Missing provider evidence suppresses the movement.
+
+A corrected follow-up bill requires a new assessment. If the earlier source changes, choose the comparison again. Replacing the reference bill itself retires its question with the superseded revision. Deleting the data removes the queue. No question, assignment or reminder sends a message.
+
 ## What changed this cycle?
 
 Use the three sample links in an empty Aster workspace. Save in any order. The opening review uses the two latest billing dates, even after a correction to an older period. Pick another pair by start date and revision. The evidence tables give complete date ranges, format, source rows, control status and amounts. Read-only reviewers can change the comparison and download its brief.
