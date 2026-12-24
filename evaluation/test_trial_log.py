@@ -1,6 +1,6 @@
 import unittest
 from io import StringIO
-from .trial_log import summarize
+from evaluation.trial_log import summarize
 
 
 class Worksheet(unittest.TestCase):
