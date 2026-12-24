@@ -25,7 +25,7 @@ The next bill fell to **$291,000**. Open Aster Studio to see what changed.
 
 ## Will we go over budget?
 
-Use daily credit totals to see when you might exceed your allowance. With a task log, [estimate how many agent tasks fit your plan](docs/agent-capacity.md) and what extra work could cost. You decide what to change. The forecast doesn’t enforce a spending limit.
+Schedule a [local daily export](docs/budget-monitor.md#schedule-a-local-file) to see when spending or credit use could exceed your budget. Warnings appear in the workspace. With a task log, [estimate how many agent tasks fit your plan](docs/agent-capacity.md) and what extra work could cost. You decide what to change. The forecast doesn’t enforce a spending limit.
 
 ## Run the demo
 
