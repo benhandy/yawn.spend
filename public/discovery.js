@@ -117,12 +117,18 @@ const assumptions=[
   ['material','Material per risk ($)',5000],['committed','Locked exposure ($)',18000],
   ['count','Alerts',10],['false','False alerts',4],['useful','Timely material risks',3],
   ['minutes','Minutes per alert',30],['rate','Labour ($/hour)',120],
-  ['capacity','Hours available',6],['impact','Disruption cost ($)',900],['fee','Tool cost ($)',0]
+  ['capacity','Hours available',6],['impact','Disruption cost ($)',900],['fee','Tool cost ($)',0],
+  ['repeat','Repeat alerts',0],['sheetTime','Sheet upkeep (min)',0],
+  ['retired','Upkeep removed (min)',0],['delayCost','Cost of delays ($)',0]
 ];
 for(const [key,title,value] of assumptions) field('inputs',key,title,value,key==='minutes'?1440:key==='count'?10000:1000000);
 function cost(){
   const result=el('estimate');
-  const [monthly,total,minimum,locked,count,falseCount,useful,minutes,rate,capacity,impact,fee]=assumptions.map(([key])=>number(key));
+  const [monthly,total,minimum,locked,count,falseCount,useful,minutes,rate,capacity,impact,fee,repeat,sheetTime,retired,delayCost]=assumptions.map(([key])=>number(key));
+  if(retired>sheetTime || repeat>count-useful){
+    result.textContent='Removed work cannot exceed current spreadsheet upkeep. Exclude repeat alerts when counting new material risks.';
+    return;
+  }
   if(!valid('inputs') || total>monthly || locked>total || useful+falseCount>count ||
      minimum*useful>total || Boolean(total)!==Boolean(useful)){
     result.textContent='Use whole numbers within limits (1,440 minutes, 10,000 alerts, otherwise 1,000,000). Timely plus false reviews must fit the alert count. Timely exposure must cover all material risks, include locked costs and fit within spend. Use zero exposure for zero timely risks.';
@@ -130,14 +136,17 @@ function cost(){
   }
   const money=(n,d=60)=>usd(Math.floor((n*100+Math.floor(d/2))/d)/100);
   const burden=count*minutes*rate;
-  const needed=burden+60*(fee+impact);
+  const avoidedWork=retired*rate;
+  const needed=Math.max(0,burden+60*(fee+impact+delayCost)-avoidedWork);
   const possible=total-locked;
-  const gap=Math.max(0,count*minutes-capacity*60);
-  result.innerHTML='<h2>'+money(burden)+' to review</h2><p>'+usd(monthly*12)+' annualised spend · '+count*minutes+' minutes of review · '+
+  const gap=Math.max(0,count*minutes+sheetTime-retired-capacity*60);
+  result.innerHTML='<h2>'+money(burden)+' to review</h2><p>'+usd(monthly*12)+' annualised spend · '+count*minutes+' minutes of review plus '+(sheetTime-retired)+' minutes of upkeep · '+
     (gap?gap+' minutes beyond capacity. Reassess how many alerts can be handled.':'Within the assumed review capacity.')+'</p>'+
     '<p>'+money(falseCount*minutes*rate)+' on false alerts · '+(useful?money(burden,60*useful)+' per timely material risk including all review time.':'No timely material risks.')+'</p>'+
+    '<p>Spreadsheet upkeep costs '+money(sheetTime*rate)+' today. Removed work offsets '+money(avoidedWork)+
+    ' in the model. Repeat reviews cost '+money(repeat*minutes*rate)+' and can overlap false alerts. Both are already included.</p>'+
     '<p>Of '+usd(total)+' flagged with time to act, '+usd(locked)+' is locked. Include prepaid, nonrefundable, contractual and essential workloads once each. At most '+usd(possible)+' remains potentially controllable.</p>'+
-    '<p>Break-even requires '+money(needed)+' of actual avoided cost including review, tooling and disruption. '+
+    '<p>Incremental break-even requires '+money(needed)+' of actual avoided cost after labour changes, tooling, disruption and delay. '+
     (needed>possible*60?'That exceeds the available pool.':possible?'That requires at least '+(Math.ceil(needed*1000/(60*possible))/10)+'% of the pool (rounded up).':'No controllable pool.')+
     ' No savings have been verified. Check lost business value before reducing use.</p>';
 }

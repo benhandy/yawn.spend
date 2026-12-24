@@ -35,6 +35,9 @@
 <br><a href="#monitoring">Last check · {{ state.checked|slice:":10" }} {{ state.checked|slice:"11:16" }} UTC ↓</a>{% if source.connected %} · <a href="#source">File {{ source.status }}</a>{% endif %}
 </div>
 <p class="lead">{{ result.detail }}</p>
+{% if pace_review and not pace_review.sheet %}
+<p class="note"><strong>{{ pace_review.title }}</strong> · {{ pace_review.message }}</p>
+{% endif %}
 <p class="decision">{{ result.action }}</p>
 {% if result.status == "projected" %}
 {% if not warning and not policy.paused %}<p><strong>Review start · {{ response.deadline }} UTC</strong><br>{{ response.detail }}</p>{% endif %}
@@ -83,6 +86,13 @@
 <p>Warnings cover both the selected outlook and recent pace. The shaded range tests different assumptions.</p>
 {% for case in result.scenarios %}<p><strong>{{ case.name }} · {{ case.total }}</strong>{% if forloop.first %} · Selected{% endif %}<br>{{ case.assumption }}{% if case.crossing %} Over on {{ case.crossing }}.{% endif %}</p>{% endfor %}
 <p class="note">{{ result.method }} · Distinct paths only. No probabilities assigned. In a synthetic replay, just 39% of 23,161 daily ranges contained the eventual close. In a separate synthetic stress test, mean absolute forecast error was 22.97% of budget. Treat these as planning examples.</p></details>
+{% endif %}
+{% if pace_review.sheet %}
+<details><summary>Compare spreadsheet pace · {{ pace_review.sheet }}</summary>
+<p><strong>{{ pace_review.title }}</strong><br>{{ pace_review.message }}</p>
+<p>Spreadsheet · {{ pace_review.math }} = {{ pace_review.sheet }}<br>
+Outlook · {{ pace_review.outlook }} · {{ pace_review.method }}</p>
+<p class="note">{{ pace_review.assumption }}</p></details>
 {% endif %}
 <details><summary>How this was calculated</summary>
 <p>Recent pace extends the average of up to seven complete days. The full cycle averages {{ result.average }} per day and would project {{ result.cycle_projection }}. Both assume steady use. Neither anticipates new workloads.</p>

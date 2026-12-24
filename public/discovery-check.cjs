@@ -39,6 +39,14 @@ const [file,engine='chromium',out] = process.argv.slice(2);
         await page.locator('#cost').scrollIntoViewIfNeeded();
         if(out) await page.screenshot({path:out+'/calculator'+width+'.png'});
       }
+      await page.fill('#retired','60');
+      assert.match(await text('estimate'),/cannot exceed/);
+      await page.fill('#sheetTime','120');
+      await page.fill('#repeat','3');
+      assert.match(await text('estimate'),/cost \$180/);
+      assert.match(await text('estimate'),/11.5%/);
+      await page.fill('#delayCost','120');
+      assert.match(await text('estimate'),/12.5%/);
       await page.fill('#false','11');
       assert.match(await text('estimate'),/must fit/);
       await select('threshold','50');
@@ -60,6 +68,25 @@ const [file,engine='chromium',out] = process.argv.slice(2);
       await page.fill('#s0','48');
       assert.match(await text('plot'),/No buffer/);
       await page.locator('#reset').press('Enter');
+      assert(await page.locator('#case').evaluate(n=>n===document.activeElement));
+      await page.locator('#switcher').press('Enter');
+      assert.match(await text('desk'),/\$156,000/);
+      assert.doesNotMatch(await text('desk'),/at close/);
+      await shot('choice',width);
+      for (const close of ['208,000','193,500','154,700','215,500','244,200','196,000']){
+        await page.locator(close==='193,500'?'#wait':'#check').press('Enter');
+        assert((await text('desk')).includes(close+' at close'));
+        assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+        if(close==='208,000'){
+          assert.match(await text('desk'),/26 Apr 00:00 · 2 days late/);
+          assert.match(await text('desk'),/start before 24 Apr 00:00 UTC/);
+          await shot('outcome',width);
+        }
+        await page.locator('#may').press('Enter');
+        assert.match(await text('desk'),/175,500/);
+        await page.locator('#again').press('Enter');
+      }
+      await page.locator('#switcher').press('Enter');
       assert(await page.locator('#case').evaluate(n=>n===document.activeElement));
     }
     assert.deepEqual(errors,[]);

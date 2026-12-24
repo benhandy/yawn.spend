@@ -13,7 +13,7 @@ from django.views.decorators.http import require_http_methods
 
 from pilot import store
 from pilot.views import _context, _issue, _read
-from . import freshness, governance, ingest, intervention, ops, watch, watch_delay, watch_input, watch_report
+from . import freshness, governance, ingest, intervention, ops, pace_review, watch, watch_delay, watch_input, watch_report
 from .models import Workspace
 
 
@@ -154,6 +154,8 @@ def budget(request):
                     context["previous_close"] = event
                 break
         context["variance"] = watch_report.variance(state)
+        if not warning:
+            context["pace_review"] = pace_review.explain(state, coverage)
         context["response"] = intervention.describe(policy, state["result"], now.date())
         context["chart"] = watch_report.plot(policy, state["rows"], state["result"])
         context["show_target"] = (policy["kind"] == "USD" and len(state["rows"]) >= 7

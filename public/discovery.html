@@ -6,10 +6,11 @@
 <style>STYLE</style></head>
 <body>
 <header><strong><img alt="" width="28" height="28" src="data:image/svg+xml;base64,MARK">yawn.spend</strong>
-<span>Fictional review · Offline</span></header>
+<button type="button" id="switcher">Rehearse a decision →</button></header>
 <main>
 <noscript>Open this local file in a browser with JavaScript enabled to replay the review.</noscript>
-<p class="label">Northstar / Production &nbsp; · &nbsp; April 2026 &nbsp; · &nbsp; $180,000 USD</p>
+<div id="desk" hidden></div><div id="timeline">
+<p class="label">Fictional · Northstar / Production &nbsp; · &nbsp; April 2026 &nbsp; · &nbsp; $180,000 USD</p>
 <h1>Can we act in time?</h1>
 <p class="intro">As the finance owner, compare a forecast with a provider spending alert. Can your team investigate and approve a change before the budget runs out?</p>
 <div class="fields">
@@ -25,7 +26,7 @@
 </section>
 <details><summary>Could a spreadsheet do this?</summary>
 <div id="benchmark"></div>
-<p>In a separate synthetic test, this simple rule gave 533 of 865 overruns time to act. The workspace gave 461. The rule also triggered fewer reviews on accounts that stayed within budget. Compare it with your own process before adding another alert.</p>
+<p>In a separate synthetic test, this simple rule gave 533 of 865 overruns time to act. The workspace gave 461. It accepted delayed rows. With the same freshness requirement it reached 460. Adding the same actual-spend thresholds brought it to 467, with 312 false cycles against 286 for the workspace. Compare it with your own process before adding another alert.</p>
 </details>
 <details><summary>Trace the first warning</summary>
 <div id="trace"></div>
@@ -38,8 +39,8 @@
 <div id="stages" class="fields"></div><p id="workflow"></p>
 </details>
 <details id="cost"><summary>Is the review worth the effort?</summary>
-<p>Model one hypothetical month in USD. These independent planning inputs do not change the April ledger. Use the same investigation effort per alert. Count only incremental reviews beyond work you already do.</p>
+<p>Model one hypothetical month in USD. These independent planning inputs do not change the April ledger. Use the same investigation effort per alert. Count only new reviews and timely exposure that existing controls would miss. Include spreadsheet upkeep in available hours. Only credit time that would actually disappear.</p>
 <div id="inputs" class="fields"></div><div id="estimate" role="status"></div>
 </details>
 <footer><button type="button" id="reset">Reset review</button><span>Local only · No data sent</span></footer>
-</main><script>SCRIPT</script></body></html>
+</div></main><script>SCRIPT</script></body></html>
