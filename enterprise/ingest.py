@@ -95,6 +95,7 @@ def read(seat, *, now=None):
                 status=latest["status"], detail=latest["detail"], warning=warning, cursor=source.cursor,
                 history=source.history if owner else [], pending=source.pending if owner else [],
                 corrected=latest.get("corrected", False),
+                rejected=owner and latest["detail"] == REJECTED,
                 path=str(_root() / source.identity.hex / FILES[source.kind]) if owner else "")
 
 
@@ -111,7 +112,8 @@ def _record(source, seat, now, status, detail, *, digest="", revision=None, thro
     previous = source.history[0] if source.history else {}
     if rejecting:
         event["declined"] = _fingerprint(source.pending)
-    elif previous.get("declined") and status != "accepted":
+    elif previous.get("declined") and status != "accepted" and not (
+            status == "review" and previous["declined"] == _fingerprint(source.pending)):
         event["declined"] = previous["declined"]
     if not source.history or any(source.history[0].get(k) != v for k, v in event.items()):
         source.version = secrets.randbits(52) + 1
@@ -122,7 +124,7 @@ def _record(source, seat, now, status, detail, *, digest="", revision=None, thro
     source.save()
 
 
-def _sync(source, seat, state, now, *, approve=False, confirmed=False):
+def _sync(source, seat, state, now, *, approve=False, confirmed=False, reconsider=False):
     policy = state["policy"]
     previous = source.history[0]
     source.checked = now
@@ -151,6 +153,8 @@ def _sync(source, seat, state, now, *, approve=False, confirmed=False):
 
     source.failures = 0
     through = rows[-1][0]
+    if reconsider and previous["digest"] != digest:
+        raise store.Conflict
     if approve and (previous["digest"] != digest or rows != source.pending):
         raise store.Conflict
     if rows == state["rows"]:
@@ -159,9 +163,9 @@ def _sync(source, seat, state, now, *, approve=False, confirmed=False):
                        digest=digest, revision=state["version"], through=through)
     records = _fingerprint(rows)
     corrected = rows[:len(state["rows"])] != state["rows"]
-    if not approve and (corrected or not source.automatic):
-        if previous.get("declined") == records or (
-                previous["detail"] == REJECTED and previous["digest"] == digest):
+    if not approve and (reconsider or corrected or not source.automatic):
+        if not reconsider and (previous.get("declined") == records or (
+                previous["detail"] == REJECTED and previous["digest"] == digest)):
             return _record(source, seat, now, "held", REJECTED, digest=digest)
         source.pending = rows
         detail = ("Prior daily amounts changed. Review the correction before accepting." if corrected
@@ -222,6 +226,8 @@ def change(seat, budget_version, source_version, action, payload, *, now=None):
         raise ValueError("Check the connection and resume monitoring before importing.")
     elif action == "refresh":
         _sync(source, seat, state, now)
+    elif action == "reconsider" and source.history[0]["detail"] == REJECTED:
+        _sync(source, seat, state, now, reconsider=True)
     elif action == "accept" and source.pending:
         _sync(source, seat, state, now, approve=True, confirmed=payload.get("corrected") == "yes")
     elif action == "reject" and source.pending:

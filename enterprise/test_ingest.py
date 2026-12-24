@@ -356,3 +356,24 @@ class Source(Rehearsal):
         self.change("accept", corrected="yes")
         self.publish(CORRECTION)
         self.assertEqual(self.change("refresh")["status"], "review")
+
+    def test_reconsideration_requires_the_same_snapshot_and_another_approval(self):
+        self.connect()
+        self.publish(TWO)
+        self.change("refresh")
+        accepted = watch.read(self.a)["version"]
+        self.publish(CORRECTION)
+        self.change("refresh")
+        self.assertTrue(self.change("reject")["rejected"])
+        self.publish(CORRECTION.replace(b"20000", b"21000"))
+        with self.assertRaises(store.Conflict):
+            self.change("reconsider")
+        self.publish(CORRECTION)
+        review = self.change("reconsider")
+        self.assertEqual(review["status"], "review")
+        self.assertEqual(self.change("refresh")["version"], review["version"])
+        with self.assertRaises(ValueError):
+            self.change("accept")
+        self.assertEqual(watch.read(self.a)["version"], accepted)
+        self.change("accept", corrected="yes")
+        self.assertEqual(watch.read(self.a)["result"]["used"], "$110,000")

@@ -32,6 +32,9 @@ Only changed or added days appear below. The current budget still uses the accep
 {% endif %}
 <form method="post" class="actions">{% include "budget_token.html" %}
 {% if not policy.paused %}
+{% if source.rejected and not source.paused and not source.operator_paused %}
+<button name="action" value="source-reconsider">Review declined file again</button>
+{% endif %}
 {% if source.paused %}<button name="action" value="source-resume">Resume reads</button>
 {% else %}<button name="action" value="source-refresh">Read file now</button><button name="action" value="source-pause">Pause reads</button>{% endif %}
 {% endif %}</form>
