@@ -45,3 +45,15 @@ class Sensitivity(TestCase):
         self.assertEqual(risk["capacity"], "1")
         self.assertEqual(cases["0"]["stress_total"], "11/6")
         self.assertEqual(cases["0"]["stress_cost"], "<0.01")
+
+    def test_planning_recency_is_independent_of_save_date(self):
+        from datetime import date
+        from .agent_sensitivity import basis
+
+        through = date(2028, 2, 29)
+        end = date(2028, 3, 3)
+        self.assertIn("Hypothetical", basis(through, end, through))
+        self.assertIn("yesterday", basis(through, end, date(2028, 3, 1)))
+        self.assertIn("1 later complete day", basis(through, end, date(2028, 3, 2)))
+        self.assertIn("2 later complete days", basis(through, end, end))
+        self.assertIn("Past cycle", basis(through, end, date(2028, 3, 4)))

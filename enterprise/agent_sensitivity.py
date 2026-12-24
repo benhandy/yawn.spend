@@ -31,3 +31,16 @@ def stress(inputs, estimates):
         "unit": exact(unit), "capacity": number(capacity),
         "highest": str(max(feasible)) if feasible else None,
     }
+
+
+def basis(through, end, today):
+    """Describe coverage relative to UTC without claiming a live provider read."""
+    if end < today:
+        return "Past cycle. Update the dates and totals before scheduling work."
+    if through >= today:
+        return "Hypothetical dates. The log includes a day that has not closed in UTC."
+    gap = (today - through).days - 1
+    if gap:
+        days = "day" if gap == 1 else "days"
+        return f"Update the log first. The estimate includes {gap} later complete {days} without observations."
+    return "Log through yesterday UTC. Confirm the pool is still dedicated to this work."
