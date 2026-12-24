@@ -71,7 +71,7 @@ function draw(){
   if(boundary===null){
     headline=name==='Hard cap'?'The cap holds.':'No overrun this month.';
     decision=name==='Hard cap'?'This ideal cap stops every extra dollar, including essential work. Keep it enabled. Review service continuity and committed costs.':
-      action===null?'Keep the existing alert. Reconcile charges at close and revisit next month.':'A temporary spike triggered a review. Verify whether the job has ended before cutting capacity.';
+      action===null?'Keep the existing alert. Reconcile charges at close and revisit next month.':(native!==null?'Both alerted without an overrun. ':'')+'A temporary spike triggered a review. Verify whether the job has ended before cutting capacity.';
   }else{
     headline=timely(action)?(timely(native)?'Both leave time to act.':'Only the forecast leaves time.'):
       (timely(native)?'The provider leaves time.':'Neither leaves time to spare.');
@@ -92,7 +92,7 @@ function draw(){
     line('yawn.spend · '+spare(action),action,action+hours,end,boundary)+
     line('Provider at source · '+spare(native),native,native+hours,end,boundary)+
     line('Same alert after export · '+spare(equal),equal,equal+hours,end,boundary)+
-    '<p><small>Simulated '+threshold+'% provider rule. '+(events.hold?'Export too late for a forecast. ':events.risk?'First risk visible '+stamp(time(events.risk))+'. ':'No projected crossing. ')+
+    '<p><small>Simulated '+threshold+'% provider rule. '+(events.hold?'Export too late for a forecast. ':events.risk?'First risk visible '+stamp(time(events.risk))+'. ':boundary!==null?'No advance projection. '+(action!==null && action>=boundary?'The review followed the overrun. ':''):'No projected crossing. ')+
     (boundary===null?'':'Finish before '+stamp(boundary)+' to leave a buffer.')+'</small></p>';
   el('next').textContent=decision;
   let elapsed=0;

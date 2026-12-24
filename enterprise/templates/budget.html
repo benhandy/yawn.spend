@@ -4,7 +4,7 @@
 {% block extra_head %}<link rel="stylesheet" href="/budget.css">{% endblock %}
 {% block content %}
 <article class="monitor">
-<p class="label">{{ business }} · Budget monitor · Fictional data only</p>
+<p class="label">{{ business }} · Budget monitor · Fictional data only{% if policy.synthetic %}<br>Simulated feed · Rolling practice cycle, separate from saved bills and the April demo{% endif %}</p>
 {% if warning %}<p class="notice" role="alert">{{ warning }}</p>{% endif %}
 {% if not policy %}
 <div class="split">
