@@ -68,14 +68,24 @@ async function launch(browser){
   await p.click('[value=renew]');
   metrics.thirdPreviewMs=await feed(p,'67.00');
   await inspect(p,'workspace');
-  await p.goto(url);
+  for (const visitor of [r,p]) {
+    await visitor.goto(base);
+    const resume=visitor.locator('.resume');
+    assert.match(await resume.innerText(),/Cedar[\s\S]*32.00 → 26.00[\s\S]*Above threshold/);
+    await resume.locator('a[href^="/investigate/"]').press('Enter');
+    await visitor.waitForURL(url);
+  }
+  assert.equal(await r.locator('#outcome').count(),0);
   assert.match(await p.innerText('main'),/Above threshold/);
   assert.match(await p.innerText('main'),/-6.00/);
   assert.equal(await p.inputValue('#outcome [name=revision]'),'');
   await p.selectOption('#outcome [name=revision]',{index:1});
   await p.selectOption('[name=outcome]','reviewed');
   await p.click('#outcome button');
-  await r.goto(url);
+  await r.goto(base);
+  assert.equal(await r.locator('.resume').count(),0);
+  await r.getByText('View outcome',{exact:false}).click();
+  await r.waitForURL(url);
   assert.match(await r.innerText('main'),/Source records reviewed/);
   assert.equal(await r.locator('#outcome').count(),0);
   await inspect(r,'outcome');

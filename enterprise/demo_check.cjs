@@ -23,7 +23,11 @@ const browserType = require('playwright')[engine];
   async function check(name) {
     for (const width of [320,390,768,1280,1920,1440]) {
       await page.setViewportSize({width,height:width<500?844:960});
-      await page.evaluate(()=>document.fonts.ready);
+      await page.evaluate(async()=>{
+        await document.fonts.ready;
+        // Complete responsive layout and paint before testing hit targets.
+        await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+      });
       assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),name+' '+width);
       if ([390,1440].includes(width)) {
         if(out) await page.screenshot({path:out+'/'+name+width+'.png'});
