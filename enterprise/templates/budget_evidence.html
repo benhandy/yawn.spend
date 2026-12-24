@@ -1,5 +1,5 @@
 {% if state.rows %}
-<details><summary>Inspect {{ state.rows|length }} complete days</summary>
+<details id="daily"><summary>Inspect {{ state.rows|length }} complete days</summary>
 <table><caption>{{ policy.scope }} · daily totals</caption>
 <thead><tr><th>UTC date</th><th>{{ policy.kind }}</th></tr></thead><tbody>
 {% for day, value in state.rows %}<tr><th scope="row">{{ day }}</th><td>{{ value }}</td></tr>{% endfor %}

@@ -9,24 +9,38 @@
 {% if not policy %}
 <div class="split">
 <div><h1>Catch an overage before the bill arrives.</h1>
-<p class="lead">Monitor one account against its budget. See projected overruns as they develop. “Review now” calls for an owner check. Keep an eye on “Watch” if you need time to act.</p>
+<p class="lead">Use complete daily totals for one USD account or one credit pool. Saved bills stay separate. This monitor flags risk but cannot stop spending.</p>
 {% if owner %}
 {% if practice %}
 <h2>Two cycles to try</h2>
 <p><a href="?cycle=close" {% if practice == "close" %}aria-current="step"{% endif %}>1 · Close last cycle</a>　<a href="?cycle=current" {% if practice == "current" %}aria-current="step"{% endif %}>2 · Catch a delay</a></p>
 <p>Use the prepared terms for Cedar’s {% if practice == "close" %}previous{% else %}current{% endif %} cycle. Check the box and save to unlock the practice files.</p>
 {% else %}<form method="post" class="start">{% include "budget_token.html" %}
-<h2>Try a $180,000 budget.</h2>
+<h2>Practice in USD · $180,000</h2>
 <p>Northstar’s fictional feed starts with 14 complete days of USD charges. It adds one day each UTC midnight at the next minute check. This is separate from saved bills.</p>
 <button class="primary" name="action" value="example">Start simulated feed →</button></form>{% endif %}
 {% else %}<p>Ask the owner to start a cycle. You can inspect the evidence here once it’s ready.</p>{% endif %}
 </div>
-{% if owner %}<div><h2>{% if practice %}Check the $180,000 budget.{% else %}Or use a daily export.{% endif %}</h2><p>Set the budget first. Next, upload once or schedule a local file. Use separate workspaces for separate accounts.</p>{% include "budget_policy.html" %}</div>{% endif %}
+{% if owner %}<div><h2>{% if practice %}Check the $180,000 budget.{% else %}Set up a daily export.{% endif %}</h2><p>Set the budget first. Next, upload once or schedule a local file. Use separate workspaces for separate accounts.</p>{% include "budget_policy.html" %}</div>{% endif %}
 </div>
 {% else %}
+<p class="account-line"><strong>{{ policy.scope }}</strong> · {{ policy.start }} – {{ policy.end }} UTC</p>
+{% if chart %}
+{% if warning %}<strong>Last accepted figures · historical only</strong>{% endif %}
+<div class="facts">
+  <div>Recorded<strong>{{ result.used }}</strong>Through {{ result.through }}</div>
+  <div>Remaining<strong>{{ result.remaining }}</strong>Of {{ policy.limit|amount }} {{ policy.kind }}</div>
+  {% if result.outlook %}<div>Estimated close<strong>{{ result.outlook }}</strong>Selected outlook</div>{% endif %}
+  {% if result.sustainable %}<div>Daily pace that fits<strong>{{ result.sustainable }}</strong>For the rest of this cycle</div>{% endif %}
+</div>
+{% endif %}
+<div class="tools">
+  <a href="#decision">Next decision ↓</a>
+  {% if state.rows %}<a href="#daily">Daily evidence ↓</a>{% endif %}
+  <a href="#monitoring">Monitoring ↓</a>
+</div>
 <div class="split">
 <div>
-<p class="label">{{ policy.scope }} · {{ policy.kind }} {{ policy.limit|amount }}<br>{{ policy.start }} – {{ policy.end }} UTC</p>
 {% if state.priority %}<p class="priority"><strong>{{ state.priority }}</strong>{% if state.rationale != result.headline %} · {{ state.rationale }}{% endif %}</p>{% endif %}
 <h1>{{ result.headline }}</h1>
 <div class="coverage" role="status">
@@ -58,7 +72,6 @@
 </div>
 <div class="position">
 {% if chart %}
-<div class="facts"><div>Recorded<strong>{{ result.used }}</strong></div><div>Remaining<strong>{{ result.remaining }}</strong></div></div>
 <figure><svg viewBox="0 0 600 200" aria-hidden="true">
 {% if chart.shade %}<polygon points="{{ chart.shade }}" fill="currentColor" fill-opacity=".12" stroke="none"/>{% endif %}
 <path class="rule" d="M0 {{ chart.boundary }} H600"/>
@@ -71,13 +84,12 @@
 {% endif %}
 {% if result.projected %}<dl>
 {% if result.outlook %}
-<dt>Estimated close</dt><dd>{{ result.outlook }}</dd>
 <dt>Scenario range</dt><dd>{{ result.lower }} – {{ result.upper }}</dd>
 {% endif %}
 {% if not result.outlook or result.outlook_exact != result.projected_exact %}<dt>Recent pace close</dt><dd>{{ result.projected }}</dd>{% endif %}
 <dt>Recent pace excess</dt><dd>{{ result.excess }}</dd>
 {% if policy.kind == "credits" %}<dt>Conditional cost</dt><dd>{{ result.cost|default:"Unknown rate" }}</dd>{% endif %}
-<dt>Daily pace that fits</dt><dd>{{ result.sustainable|default:"Unavailable" }}</dd>
+{% if not result.sustainable %}<dt>Daily pace that fits</dt><dd>Unavailable</dd>{% endif %}
 </dl>
 {% if result.outlook %}
 <p class="note">Actual spend can fall outside these scenarios.</p>
