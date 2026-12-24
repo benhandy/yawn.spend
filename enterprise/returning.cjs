@@ -71,6 +71,8 @@ async function launch(browser){
   await p.goto(url);
   assert.match(await p.innerText('main'),/Above threshold/);
   assert.match(await p.innerText('main'),/-6.00/);
+  assert.equal(await p.inputValue('#outcome [name=revision]'),'');
+  await p.selectOption('#outcome [name=revision]',{index:1});
   await p.selectOption('[name=outcome]','reviewed');
   await p.click('#outcome button');
   await r.goto(url);

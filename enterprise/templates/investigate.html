@@ -1,19 +1,21 @@
 {% extends "base.html" %}
+{% load ledger %}
 {% block title %}Follow-up{% endblock %}
 {% block content %}
 <div class="spread">
   <div>
-    <p class="label">{{ business }} · Follow-up</p>
+    <p class="label">{{ business }} · {% if owner %}Owner{% else %}Read-only reviewer{% endif %} · Follow-up</p>
     {% if case %}
       <h1 class="recipient">{{ case.provider }}<br>What happened next?</h1>
       <p class="lead">{{ question.0 }} · {{ question.1 }}</p>
-      <p>Opened {{ case.opened }} · Review on the next bill{% if case.limit %} · Whole-bill threshold {{ anchor.data.currency }} {{ case.limit }}{% endif %}</p>
+      <p>Opened {{ case.opened }} · Review on the next bill{% if case.limit %} · Whole-bill threshold {{ anchor.data.currency }} {{ case.limit|amount }}{% endif %}</p>
       {% if target %}<p role="status" class="notice">{{ status }} · {{ target.data.start }} · Rev {{ target.version }} · Updated {{ case.updated }}</p>
       {% elif case.target %}<p class="notice">The follow-up bill was corrected. Recheck the new evidence before recording an outcome.</p>{% endif %}
     {% else %}
       <h1>What should we check?</h1>
       <p class="lead">Choose one question to revisit when the next bill arrives.</p>
     {% endif %}
+    <p><a href="/{% if case %}#followups{% endif %}">← {% if case %}All follow-ups{% else %}Spending{% endif %}</a></p>
     <p>{{ result.finding }}</p>
     <p class="note">{{ first.data.start }} · Rev {{ first.version }} → {{ anchor.data.start }} · Rev {{ anchor.version }}</p>
     <a href="/?earlier={{ first.pk }}&amp;later={{ anchor.pk }}#evidence">Trace the original comparison →</a>
@@ -34,20 +36,23 @@
       {% else %}<p>Only the owner can start a follow-up.</p>{% endif %}
     {% else %}
       <h2>Since {{ anchor.data.start }}</h2>
-      <p>Reference bill · {{ anchor.data.currency }} {{ anchor.data.total }}</p>
+      <p>Reference bill · {{ anchor.data.currency }} {{ anchor.data.total|amount }}</p>
       {% for r, driver, above in observations %}
-        <div class="observation">
+        <div class="observation"{% if r.pk == target.pk %} id="assessed"{% endif %}>
+          {% if r.pk == target.pk %}<strong>{{ status }} · {{ case.updated }}</strong>{% endif %}
           <p class="label">{{ r.data.start }} to {{ r.data.end }} · Rev {{ r.version }}</p>
-          <h3>{{ r.data.currency }} {{ r.data.total }}{% if above %} · Above threshold{% endif %}</h3>
-          {% if driver %}<p>{{ case.provider }} · {{ driver.before }} → {{ driver.after }} ({{ driver.change }})</p>
+          <h3>{{ r.data.currency }} {{ r.data.total|amount }}{% if above %} · Above threshold{% endif %}</h3>
+          {% if driver %}<p>{{ case.provider }} · {{ driver.before|amount }} → {{ driver.after|amount }} ({{ driver.change|amount }})</p>
           {% else %}<p>Provider coverage differs or is missing. No two-sided movement can be confirmed.</p>{% endif %}
           <a href="/?earlier={{ anchor.pk }}&amp;later={{ r.pk }}">Inspect these two bills →</a>
         </div>
-      {% empty %}<p>Add the next comparable bill to see the recorded movement here.</p><a href="/#upload">Return to workspace →</a>{% endfor %}
+      {% empty %}<p>Add the next comparable bill to see the recorded movement here.</p>{% if owner %}<a href="/#upload">Add a bill →</a>{% else %}<a href="/">Return to Spending →</a>{% endif %}{% endfor %}
       {% if owner and subsequent and not closed %}
         <form id="outcome" method="post">
           {% csrf_token %}<input type="hidden" name="token" value="{{ token }}">
-          <label>Follow-up bill<select name="revision">{% for r in subsequent %}<option value="{{ r.pk }}">{{ r.data.start }} · Rev {{ r.version }}</option>{% endfor %}</select></label>
+          <label>Follow-up bill<select name="revision" required>
+            <option value="">Choose the bill you checked</option>
+            {% for r in subsequent %}<option value="{{ r.pk }}">{{ r.data.start }} to {{ r.data.end }} · Rev {{ r.version }} · {{ r.data.currency }} {{ r.data.total|amount }}</option>{% endfor %}</select></label>
           <label>Owner’s assessment<select name="outcome" required><option value="">Choose a status</option>{% for key, text in outcomes.items %}<option value="{{ key }}">{{ text }}</option>{% endfor %}</select></label>
           <p class="note">Marking records reviewed closes this check. Saving a status retires other open previews.</p>
           <div class="actions"><button class="primary">Record outcome</button></div>
