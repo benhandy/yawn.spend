@@ -53,3 +53,27 @@ class Intervention(TestCase):
         for status in ("paused", "missing", "closed", "stale", "over", "threshold", "watch"):
             plan = describe(self.policy, result | dict(status=status), self.today)
             self.assertFalse(plan["crossing"] or plan["deadline"] or plan["due"])
+
+    def test_response_date_advances_within_lag_tolerance_then_withholds(self):
+        policy = self.policy | dict(lead_days=6, freshness=1)
+        initial = evaluate(policy, self.rows, self.today)
+        state = transition(self.empty, policy, initial)
+        self.assertFalse(state["actionable"])
+        old = dict(state, policy=policy, result=initial)
+        later = evaluate(policy, self.rows, date(2028, 2, 27))
+        self.assertTrue(transition(old, policy, later)["notice"])
+        late_day = date(2028, 2, 28)
+        stale = evaluate(policy, self.rows, late_day)
+        self.assertEqual(stale["status"], "stale")
+        self.assertFalse(describe(policy, stale, late_day)["deadline"])
+
+    def test_change_of_preference_alone_does_not_reopen_review(self):
+        policy = self.policy | dict(lead_days=7)
+        result = evaluate(policy, self.rows, self.today)
+        old = dict(transition(self.empty, policy, result), policy=policy, result=result,
+                   acknowledged=True)
+        for lead in (0, 3, 14):
+            revised = policy | dict(lead_days=lead)
+            state = transition(old, revised, evaluate(revised, self.rows, self.today))
+            self.assertTrue(state["acknowledged"] and state["actionable"])
+            self.assertFalse(state["notice"])
