@@ -22,7 +22,16 @@ const snapshot = 'date,scope,unit,amount\n'+data.join('\n')+'\n';
    await p.locator('[value=birch-owner]').click();
    await p.goto(new URL('/budget/',url).href);
   }
-  const action = name=>p.locator('button[value="'+name+'"]').press('Enter');
+  async function action(name) {
+   const button = p.locator('button[value="'+name+'"]');
+   if(name==='export')return button.press('Enter');
+   // A keyboard press can resolve while the old document still shows a duplicate.
+   const response=p.waitForResponse(r=>r.request().method()==='POST' && r.url().endsWith('/budget/'));
+   const loaded=p.waitForEvent('load');
+   await button.press('Enter');
+   assert.equal((await response).status(),302,name);
+   await loaded;
+  }
   async function inspect(name) {
    await p.waitForLoadState();
    for (const width of [320,390,768,1280,1440,1920]) {
