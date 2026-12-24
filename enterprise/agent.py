@@ -1,4 +1,5 @@
 """Owner-entered evidence and a shared, current workload scenario."""
+from datetime import datetime, timezone
 import secrets
 
 from django import forms
@@ -13,6 +14,7 @@ from pilot import store
 from pilot.views import _context, _issue, _read
 from . import ops
 from .agent_math import ASTER, aster_rows, calculate
+from .agent_sensitivity import basis, stress
 from .models import AgentPlan
 
 
@@ -135,7 +137,11 @@ def planner(request):
         report = calculate(inputs, growth)
         projections = {str(i): calculate(inputs, i)["scenario"] for i in range(-100, 101, 5)}
         highest = next((i for i in reversed(projections) if projections[i]["fits"]), None)
+        risk = stress(inputs, projections)
         context.update(
+            stress=risk, pressure=projections[str(growth)],
+            stress_fit=projections.get(risk["highest"]),
+            basis=basis(report["through"], report["end"], datetime.now(timezone.utc).date()),
             inputs=inputs, report=report, example=example, growth=growth,
             log=aster_rows() if example else None, nonce=secrets.token_urlsafe(24),
             projections=projections, highest=highest, fit=projections.get(highest),

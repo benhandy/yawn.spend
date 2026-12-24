@@ -107,6 +107,20 @@ class Planner(Rehearsal):
             self.assertEqual(page.context["highest"], highest)
             self.assertContains(page, "Overage cost unknown")
 
+    def test_higher_usage_is_separate_from_the_shared_scenario(self):
+        response = self.session.post(self.url, self.save, follow=True)
+        self.assertContains(response, "Fictional replay")
+        self.assertContains(response, "7,360")
+        self.assertContains(response, 'data-value="stress_cost">6,450.00')
+        self.assertContains(response, 'data-value="cost">2,400.00')
+        self.assertEqual(response.context["stress_fit"]["growth"], "0%")
+        self.assertEqual(response.context["saved"].growth, 50)
+        manual = self.manual | {"token": response.context["token"]}
+        preview = self.session.post(self.url, manual)
+        self.assertNotContains(preview, 'data-value="stress_cost"')
+        self.assertContains(preview, "Separate from saved bills")
+        self.assertEqual(preview.context["saved"].growth, 50)
+
     def test_review_preview_save_reopen(self):
         self.assertEqual(self.client.get(self.url).status_code, 302)
         self.assertNotContains(self.session.get(self.url), "9,200")

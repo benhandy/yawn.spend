@@ -76,3 +76,12 @@
   .capacity-pair strong { font-size: 17px }
   .capacity td, .capacity th { font-size: 13px }
 }
+.capacity-head .demo-demand { margin: 12px 0 4px }
+.capacity-head .demo-cost { display: block; font-size: clamp(16px,1.55vw,23px); letter-spacing: -.02em; font-weight: 570 }
+.capacity-head .demo-cost span { white-space: normal }
+.capacity-scope .note { margin-top: 12px; max-width: 43ch }
+.capacity .capacity-risk { border-color: var(--line); margin-top: 20px }
+.capacity-risk .capacity-pair { margin-top: 16px }
+.capacity .capacity-risk h2 { font-size: clamp(21px,1.8vw,25px) }
+.capacity-risk .capacity-pair strong { font-size: 21px }
+.capacity-spread, .capacity-scope { overflow-wrap: anywhere }
