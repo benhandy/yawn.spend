@@ -32,6 +32,11 @@ def require_demo():
         raise ImproperlyConfigured("Fictional entry requires the isolated local demo.")
 
 
+def study():
+    require_demo()
+    return (settings.STATE / "study-mode").is_file()
+
+
 def _directory():
     directory = json.loads((settings.STATE / "demo-seats.json").read_bytes())
     if directory["lineage"] != retention.lineage():
@@ -58,6 +63,10 @@ def prepare():
         ("birch", "Birch Works", "pilot", ("birch.csv", "birch.xlsx")),
         ("cedar", "Cedar Research", "", ()),
     ):
+        if study():
+            if slug == "birch":
+                continue
+            files = files[:1]
         workspace = Workspace.objects.create(name=name)
         for role in ("owner", "reviewer"):
             address = f"{role}@{slug}.test"
@@ -87,7 +96,7 @@ def prepare():
 @require_GET
 def choose(request):
     require_demo()
-    return render(request, "demo.html", {"has_cedar": "cedar-owner" in _directory()})
+    return render(request, "demo.html", {"study": study(), "has_cedar": "cedar-owner" in _directory()})
 
 
 @require_POST
@@ -105,7 +114,7 @@ def enter(request):
         request.session["workspace"] = profile["workspace"]
         if request.POST["seat"].startswith("cedar-"):
             return redirect("/budget/")
-        if request.POST["seat"] == "aster-owner":
+        if request.POST["seat"] == "aster-owner" and not study():
             request.session["demo_practice"] = profile["workspace"]
         return redirect("/")
     return render(request, "demo.html", {"unavailable": True}, status=403)
@@ -117,7 +126,7 @@ def practice(request, held):
     """An optional fourth exercise. Never modify the three published fixtures."""
     require_demo()
     member = _owner(request)
-    if member.workspace_id != _directory()["aster-owner"]["workspace"]:
+    if study() or member.workspace_id != _directory()["aster-owner"]["workspace"]:
         raise PermissionDenied
     source = settings.ROOT / "examples/enterprise-v1/next.csv"
     header, *rows, total = csv.reader(source.read_text().splitlines())
@@ -137,7 +146,7 @@ def practice(request, held):
 def cedar(member):
     require_demo()
     profile = _directory().get("cedar-owner", {})
-    return member.workspace_id == profile.get("workspace") and member.pk == profile.get("seat")
+    return not study() and member.workspace_id == profile.get("workspace") and member.pk == profile.get("seat")
 
 
 def practice_terms(today, previous):

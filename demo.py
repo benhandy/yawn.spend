@@ -132,6 +132,7 @@ def main():
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--no-browser", action="store_true", help="print the local address only")
     mode = cli.add_mutually_exclusive_group()
+    mode.add_argument("--study", action="store_true", help="isolated study checkout with prior Aster bill only")
     mode.add_argument("--tour", action="store_true", help="read-only financial review, no setup")
     mode.add_argument("--reset", action="store_true", help="erase only this demo’s data and exit")
     mode.add_argument("--clean", action="store_true", help="erase this demo’s data and runtime and exit")
@@ -164,6 +165,8 @@ def main():
             shutil.rmtree(CACHE)
         say("Demo cleared. Run python3 demo.py to start again.")
         return
+    if has_data and (STATE / "study-mode").is_file() != args.study:
+        sys.exit("Different demo mode in this checkout. Use a fresh checkout for each study arm.")
     if sys.platform == "linux":
         import ctypes
         try:
@@ -183,6 +186,8 @@ def main():
     python = install_python()
     db = install_db(*bundle)
     create(STATE)
+    if args.study and not has_data:
+        (STATE / "study-mode").touch(exist_ok=False)
     # Keep the checkout lock through exec, never in PostgreSQL or parser children.
     os.set_inheritable(fd, True)
     boot = "import sys;sys.path.insert(0,sys.argv.pop(1));from enterprise.demo_runtime import run;run()"
