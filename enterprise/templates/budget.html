@@ -61,7 +61,6 @@
 </details>
 {% endif %}
 {% if practice %}<p><a href="#practice">{% if practice == "current" and state.rows|length >= 14 %}Practice complete{% else %}Go to the practice files{% endif %} ↓</a></p>{% endif %}
-{% if result.deadline %}<p>Even if all use could stop, act by {{ result.deadline }} at the latest.</p>{% endif %}
 {% if state.active %}
 <form method="post" class="actions">{% include "budget_token.html" %}
 {% if state.acknowledged %}<strong>Acknowledged · risk still open</strong>
