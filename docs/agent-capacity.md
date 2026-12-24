@@ -4,6 +4,8 @@ In the signed-in local workspace, open **Agent capacity** and choose **Try Aster
 
 Try **+25%** to see the highest slider setting that still fits. At 750 tasks a day the model leaves 12,000 credits unused. One step higher, 780 tasks a day, first exceeds the allowance on 30 April. The slider moves in five percentage points at a time, so its highest fitting setting can be below the exact daily limit of 766 whole tasks. If the allowance was exceeded before planning began, no setting fits. Check whether the provider permits excess use before scheduling work.
 
+The additional sensitivity keeps the selected volume and tests **25% more credits per future task**. This is an assumption to explore, not an observed retry rate. Aster at +50% volume would use 10,800 × 75 credits after the log, plus 648,000 already consumed. That is 258,000 credits above the allowance, or USD 6,450 if allowed at the supplied flat rate. With 552,000 credits left, 7,360 whole tasks fit this assumption. The shared scenario retains its original 60 credits per task. A calendar note on entered plans identifies past cycles, incomplete UTC days and gaps after the log. Refresh the evidence before scheduling.
+
 Select the scenario to share and choose **Save capacity plan**. Return through **Agent capacity** to see the saved change and date. Both owners and reviewers can experiment and **Reload saved plan**. Only an owner can replace the one shared plan. Use **Spending** to return to the financial review. No estimated overage is posted to the bill.
 
 ## What the estimate requires
