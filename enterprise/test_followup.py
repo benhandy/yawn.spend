@@ -98,3 +98,24 @@ class Followup(Rehearsal):
                 row["provider"] = "Pine"
         store.save(self.seat, 3, data)
         self.assertContains(self.client.get("/"), "Change unknown")
+
+    def test_multiple_later_bills_do_not_move_a_saved_assessment(self):
+        self.client.post(self.url, self.plan)
+        third = store.save(self.seat, 3, sample("third"))
+        payload = dict(token=self.client.get(self.url).context["token"], revision=third.pk, outcome="waiting")
+        self.assertEqual(self.client.post(self.url, payload).status_code, 302)
+        stale = self.client.get(self.url).context["token"]
+        fourth = store.save(self.seat, 5, finance.parse(
+            b"date,provider,amount,currency\n2025-06-10,Cedar,60,USD\n2025-06-11,Moss,4,USD\n"
+            b"2025-06-12,Moss,1,USD\n,Total,65,USD\n", "csv"))
+        self.assertEqual(self.client.post(self.url, dict(payload, outcome="reviewed", token=stale)).status_code, 409)
+        item = self.client.get("/").context["spotlight"]
+        self.assertEqual((item["target"], item["observed"]), (third, fourth))
+        self.assertEqual(item["threshold"], "Below")
+        page = self.client.get(self.url)
+        self.assertContains(page, "Choose the bill you checked")
+        self.assertEqual(self.client.post(self.url, dict(payload, outcome="reviewed",
+                                                      token=page.context["token"])).status_code, 302)
+        page = self.client.get("/")
+        self.assertContains(page, "Assessed 2025-06-07")
+        self.assertNotContains(page, "Assessed 2025-06-10")
