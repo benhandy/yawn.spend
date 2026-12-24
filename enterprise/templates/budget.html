@@ -27,6 +27,7 @@
 <div class="split">
 <div>
 <p class="label">{{ policy.scope }} · {{ policy.kind }} {{ policy.limit|amount }}<br>{{ policy.start }} – {{ policy.end }} UTC</p>
+{% if state.priority %}<p class="priority"><strong>{{ state.priority }}</strong> · {{ state.rationale }}</p>{% endif %}
 <h1>{{ result.headline }}</h1>
 <div class="coverage" role="status">
 <strong>{{ coverage.label }}</strong> · {{ coverage.detail }}
@@ -40,6 +41,7 @@
 {% if state.active %}
 <form method="post" class="actions">{% include "budget_token.html" %}
 {% if state.acknowledged %}<strong>Acknowledged · risk still open</strong>
+{% elif state.priority == "Watch" %}<strong>Monitoring · no acknowledgement needed</strong>
 {% elif owner and not warning %}<button class="primary" name="action" value="ack">Acknowledge warning</button>
 {% else %}<strong>Awaiting owner review</strong>{% endif %}<a href="#history-watch">Warning history ↓</a>
 </form>{% endif %}
@@ -92,10 +94,17 @@
 {% if alternative %}<div class="outcome" role="status"><p>At ${{ target }} a day starting today, the cycle would close at <strong>{{ alternative.now }}</strong> ({{ alternative.now_over }} over).</p>
 <p>Waiting seven days at the recent pace would bring the close to <strong>{{ alternative.later }}</strong> ({{ alternative.over }} over). That’s {{ alternative.difference }} more spend.</p><p>Scenario only. No limits were applied.</p></div>{% endif %}
 {% endif %}
-{% if state.note %}<p>Owner’s latest note · {{ state.note }}</p>{% endif %}
+{% if state.note %}<p>{{ stage }} · {{ state.note }}</p>{% endif %}
 {% if owner %}<form method="post">{% include "budget_token.html" %}
+<label for="decision-stage">Investigation stage</label>
+<select name="decision" id="decision-stage">
+<option value="investigate">Investigating</option>
+<option value="plan">Action planned</option>
+<option value="reported">Action reported by owner</option>
+<option value="reviewed">Outcome reviewed</option>
+</select>
 <label for="note">Record a decision or follow-up</label>
-<p class="note">Include the action, expected impact and date to check again. Visible to this workspace.</p>
+<p class="note">Record what you checked and what changed. An owner report cannot establish savings or clear a financial warning. Visible to this workspace.</p>
 <input id="note" name="note" required maxlength="300">
 <label>Next review date · optional UTC<input type="date" name="followup"></label>
 <p class="note">A new note replaces the reminder. Leave the date blank to clear it.</p>
