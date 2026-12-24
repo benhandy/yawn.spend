@@ -2,6 +2,7 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const {execFileSync} = require('node:child_process');
 const {chromium} = require('playwright');
 const [url, root, out] = process.argv.slice(2);
 assert(/^http:\/\/127\.0\.0\.1:\d+\/demo\/$/.test(url));
@@ -68,8 +69,11 @@ const snapshot = 'date,scope,unit,amount\n'+data.join('\n')+'\n';
   assert.equal(fs.realpathSync(path.dirname(file)),path.dirname(file));
   assert(!fs.existsSync(file));
   function publish(content) {
-   fs.writeFileSync(file+'.tmp',content,{mode:0o600,flag:'wx'});
-   fs.renameSync(file+'.tmp',file);
+   const input=file+'.export.csv';
+   fs.writeFileSync(input,content,{mode:0o600,flag:'wx'});
+   try {
+     execFileSync('python3',['-m','enterprise.publish',input,file],{cwd:root});
+   } finally { fs.unlinkSync(input); }
   }
   await inspect('folder');
   await p.context().close();
@@ -81,7 +85,9 @@ const snapshot = 'date,scope,unit,amount\n'+data.join('\n')+'\n';
   await inspect('scheduled');
   await action('source-refresh');
   assert.match(await p.innerText('#source'),/No charges added/);
-  publish(snapshot.trim());
+  // Bypass the producer to independently exercise the reader's truncated-file hold.
+  fs.writeFileSync(file+'.tmp',snapshot.trim(),{mode:0o600,flag:'wx'});
+  fs.renameSync(file+'.tmp',file);
   await action('source-refresh');
   assert.match(await p.innerText('#source'),/newline/);
   assert.equal(await p.locator('[value=export]').count(),0);
@@ -89,9 +95,26 @@ const snapshot = 'date,scope,unit,amount\n'+data.join('\n')+'\n';
   publish(snapshot.replace('4500','4550'));
   await action('source-refresh');
   await inspect('correction');
+  await p.goto(new URL('/',url).href);
+  assert.match(await p.innerText('.cycle'),/Correction awaiting review/);
+  if(out) for (const width of [390,1440]) {
+    await p.setViewportSize({width,height:width===390?844:940});
+    await p.screenshot({path:path.join(out,'exception'+width+'.png')});
+  }
+  await p.locator('[href="/budget/#source-review"]').press('Enter');
+  await p.waitForSelector('#source-review');
+  assert.match(await p.innerText('#source'),/1 revised day · 0 new days/);
+  await action('source-reject');
+  await action('source-refresh');
+  assert.equal(await p.locator('[value=source-accept]').count(),0);
+  await action('source-reconsider');
+  assert.equal(await p.locator('[value=export]').count(),0);
   await p.check('#source [name=corrected]');
   await action('source-accept');
   assert.match(await p.innerText('main'),/87,550/);
+  await p.getByText(/File exceptions ·/).click();
+  assert.match(await p.innerText('#source'),/Resolved/);
+  await inspect('resolved');
   await action('source-pause');
   await action('source-resume');
   // Resume schedules an immediate worker read. Wait for its new source revision

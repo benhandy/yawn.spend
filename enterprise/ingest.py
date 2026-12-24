@@ -4,7 +4,6 @@ The producer owns the file. Only a server-issued UUID and a fixed basename
 ever enter the path. Discovery and publication share the workspace lock.
 This deliberately small local reader must never be used for network I/O.
 """
-from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone as dt_timezone
 from hashlib import sha256
 import json
@@ -21,9 +20,8 @@ from pilot import store
 from . import ops, watch, watch_input, watch_math
 from .freshness import utc
 from .models import Membership, UsageSource
+from .publish import FILES, LIMIT, folder as _folder
 
-FILES = {"csv": "usage.csv", "json": "costs.json"}
-LIMIT = 65536
 WAIT = "Publish a complete snapshot in the approved folder."
 REJECTED = "Snapshot declined. Publish a replacement to continue."
 RETRY = "Could not read a stable local file. Check the folder and permissions. A retry is scheduled."
@@ -31,20 +29,6 @@ RETRY = "Could not read a stable local file. Check the folder and permissions. A
 
 def _scope(policy):
     return {key: policy.get(key, False) for key in watch.IDENTITY}
-
-
-@contextmanager
-def _folder(name, *, parent=None, create=False):
-    if create:
-        os.mkdir(name, mode=0o700, dir_fd=parent)
-    fd = os.open(name, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=parent)
-    try:
-        info = os.fstat(fd)
-        if info.st_uid != os.getuid() or info.st_mode & 0o077:
-            raise PermissionError
-        yield fd
-    finally:
-        os.close(fd)
 
 
 def _root():
@@ -111,12 +95,26 @@ def read(seat, *, now=None):
                 status=latest["status"], detail=latest["detail"], warning=warning, cursor=source.cursor,
                 history=source.history if owner else [], pending=source.pending if owner else [],
                 corrected=latest.get("corrected", False),
+                rejected=owner and latest["detail"] == REJECTED,
                 path=str(_root() / source.identity.hex / FILES[source.kind]) if owner else "")
 
 
-def _record(source, seat, now, status, detail, *, digest="", revision=None, through="", corrected=False):
+def _fingerprint(rows):
+    return sha256(json.dumps(rows, separators=(",", ":")).encode()).hexdigest()
+
+
+def _record(source, seat, now, status, detail, *, digest="", revision=None, through="", corrected=False,
+            rejecting=False):
     event = dict(status=status, detail=detail, digest=digest, revision=revision,
                  through=through, corrected=corrected)
+    # Keep the most recent declined proposal across polling errors, pauses
+    # and log rotation. Only accepting new evidence retires this decision.
+    previous = source.history[0] if source.history else {}
+    if rejecting:
+        event["declined"] = _fingerprint(source.pending)
+    elif previous.get("declined") and status != "accepted" and not (
+            status == "review" and previous["declined"] == _fingerprint(source.pending)):
+        event["declined"] = previous["declined"]
     if not source.history or any(source.history[0].get(k) != v for k, v in event.items()):
         source.version = secrets.randbits(52) + 1
         source.history = [dict(event, at=now.isoformat()), *source.history[:19]]
@@ -126,7 +124,7 @@ def _record(source, seat, now, status, detail, *, digest="", revision=None, thro
     source.save()
 
 
-def _sync(source, seat, state, now, *, approve=False, confirmed=False):
+def _sync(source, seat, state, now, *, approve=False, confirmed=False, reconsider=False):
     policy = state["policy"]
     previous = source.history[0]
     source.checked = now
@@ -149,28 +147,32 @@ def _sync(source, seat, state, now, *, approve=False, confirmed=False):
         source.due = now + timedelta(minutes=min(60, 2 ** (source.failures - 1)))
         return _record(source, seat, now, "retry", RETRY)
     except ValueError as error:
+        # Validation holds end the streak of transient read failures.
+        source.failures = 0
         return _record(source, seat, now, "held", str(error), digest=digest)
 
     source.failures = 0
     through = rows[-1][0]
+    if reconsider and previous["digest"] != digest:
+        raise store.Conflict
     if approve and (previous["digest"] != digest or rows != source.pending):
         raise store.Conflict
     if rows == state["rows"]:
         source.cursor, source.success = through, now
         return _record(source, seat, now, "duplicate", "Matches accepted evidence. No charges added.",
                        digest=digest, revision=state["version"], through=through)
+    records = _fingerprint(rows)
     corrected = rows[:len(state["rows"])] != state["rows"]
-    if not approve and (corrected or not source.automatic):
-        if previous["detail"] == REJECTED and previous["digest"] == digest:
-            source.save()
-            return
+    if not approve and (reconsider or corrected or not source.automatic):
+        if not reconsider and (previous.get("declined") == records or (
+                previous["detail"] == REJECTED and previous["digest"] == digest)):
+            return _record(source, seat, now, "held", REJECTED, digest=digest)
         source.pending = rows
         detail = ("Prior daily amounts changed. Review the correction before accepting." if corrected
                   else "Review the new days before adding them to this budget.")
         return _record(source, seat, now, "review", detail, digest=digest, through=through, corrected=corrected)
     if corrected and not confirmed:
         raise ValueError("Check and confirm the correction before accepting.")
-    records = sha256(json.dumps(rows, separators=(",", ":")).encode()).hexdigest()
     provenance = dict(kind=source.kind, source=source.identity.hex, digest=digest, records=records,
                       modified=modified, publication=None, accepted=now.isoformat(), through=through,
                       automatic=not approve, corrected=corrected)
@@ -224,10 +226,12 @@ def change(seat, budget_version, source_version, action, payload, *, now=None):
         raise ValueError("Check the connection and resume monitoring before importing.")
     elif action == "refresh":
         _sync(source, seat, state, now)
+    elif action == "reconsider" and source.history[0]["detail"] == REJECTED:
+        _sync(source, seat, state, now, reconsider=True)
     elif action == "accept" and source.pending:
         _sync(source, seat, state, now, approve=True, confirmed=payload.get("corrected") == "yes")
     elif action == "reject" and source.pending:
-        _record(source, seat, now, "held", REJECTED, digest=source.history[0]["digest"])
+        _record(source, seat, now, "held", REJECTED, digest=source.history[0]["digest"], rejecting=True)
     else:
         raise ValueError("Choose an available source action.")
     return read(seat, now=now)

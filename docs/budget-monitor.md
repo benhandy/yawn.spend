@@ -29,21 +29,26 @@ An incomplete historical cycle is stale. Never substitute today's partial usage.
 
 Choose a custom budget and **Schedule a local export**. Select CSV or [API costs replay](providers.md), verify the account, then create the private folder. Review is the default. Automatic acceptance is opt-in and only applies to valid new days. Disconnect and reconnect to change modes. Keep the application running. A closed browser is fine. The public tour has no access to this folder.
 
-For CSV, prepare the full snapshot above including a final newline. Have the exporter write a private temporary file in the destination directory, close it, then atomically replace usage.csv. Never append in place. This example assumes the printed destination belongs to your disposable workspace and the source is a fictional UTF-8 file.
+### Connect a finished export
+
+Use **Where to publish** to copy the command with the exact local destination. From that same checkout, run it once after each successful fictional export. A recurring exporter can call it as its final step. For CSV, include a final newline. For a recorded JSON bundle use a .json input and the assigned costs.json destination.
 
 ```sh
-python3 - fictional.csv /absolute/path/from/setup/usage.csv <<'PYTHON'
-import os, pathlib, sys, tempfile
-source, target = map(pathlib.Path, sys.argv[1:])
-with tempfile.NamedTemporaryFile(dir=target.parent, delete=False) as pending:
-    pending.write(source.read_bytes())
-    pending.flush()
-    os.fsync(pending.fileno())
-os.replace(pending.name, target)
-PYTHON
+python3 -m enterprise.publish daily.csv "/absolute/path/from/setup/usage.csv"
 ```
 
-Use **Read file now** or wait one interval and refresh. See **Read history** for the last 20 state changes, including the raw file digest. A retry backs off from one minute up to an hour. A rejected file stays held until replaced. Changed prior days require confirmation against the current file. A hold retains the last good snapshot and blocks export while connected. A matching file refreshes read status without creating charges or extending observed dates. The cursor is the last matched or accepted day. The worker rereads the full bounded file, including past days, to discover changes.
+The destination above is a placeholder. The publisher uses the Python standard library on the local POSIX filesystem. It expects a regular, complete file up to 64 KiB, one producer per connection, and a private source directory previously created by Budget. It writes a temporary file, flushes it and replaces the destination atomically. A failed handoff exits nonzero. Keep that failure visible in the exporter, since the reader cannot see an upstream job that never delivered a file. Check the date of accepted evidence.
+
+Publication does not validate charges, approve changes, install a scheduler, retrieve provider data or check whether an old directory is still connected. The app worker runs the schedule. Stop the producer on disconnect, restore, ownership change or deletion. Remove obsolete producer files separately.
+
+### Work by exception
+
+- **Spending** shows the last accepted date and missing closed days separately from financial risk. A matching file never advances that date. Late evidence within the chosen tolerance stays visibly delayed.
+- **Review changes** opens the new and revised days. The owner checks corrections explicitly. The reviewer can see the status and accepted evidence only. **Review declined file again** rereads the same file and reopens review without accepting it. A changed file requires a fresh read.
+- **File exceptions** groups holds, approvals awaiting review and read failures in the last 20 source changes. A match or acceptance ends the file issue. This does not clear a budget warning or prove the feed is current. Pausing a scheduled budget cannot release an export hold.
+- The worker keeps running without a browser. Refresh or reopen Spending for current status. There are no external messages.
+
+Use **Read file now** or wait one interval and refresh. See **Read history** for the last 20 state changes, including the raw file digest. A retry backs off from one minute up to an hour. The latest declined proposal stays held across retries, formatting changes and pauses until a different proposal is accepted or the owner reopens it. Changed prior days require confirmation against the current file. A hold retains the last good snapshot and blocks export while connected. A matching file refreshes read status without creating charges or extending observed dates. The cursor is the last matched or accepted day. The worker rereads the full bounded file, including past days, to discover changes.
 
 Each accepted automated revision records raw and normalized SHA-256, source identifier, timestamps, through date and review mode. Pending days, schedule and read history are transient. Disconnect, ownership transfer, archive or billing deletion retires access. Restores require reconnection. The application never manages the producer's copy. Remove that file separately. Keep one workspace per account. No cross-account totals are computed because coverage, UTC periods, units and non-overlap cannot be established by a label.
 
@@ -87,4 +92,4 @@ python3 scripts/check_demo.py
 The last command uses an isolated source archive, pinned downloads and the existing browser tools. See [the monitoring evaluation](monitor-evaluation.md) before interpreting results.
 
 
-For a timed worker rehearsal run `node enterprise/source_check.cjs http://127.0.0.1:PORT/demo/ "$PWD"` with Playwright and axe installed against a fresh demo checkout with an unused Birch budget. Allow about 80 seconds. This publishes fictional data, exercises a correction and disconnects the test file. Do not point it at an existing business.
+For a timed worker rehearsal run `node enterprise/source_check.cjs http://127.0.0.1:PORT/demo/ "$PWD"` with Playwright and axe installed against a fresh demo checkout with an unused Birch budget. Allow about 90 seconds. This publishes fictional data, exercises a correction and disconnects the test file. Do not point it at an existing business.

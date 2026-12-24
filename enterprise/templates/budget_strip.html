@@ -10,7 +10,18 @@
       {% else %}Check daily coverage{% endif %}
 
     </div>
-    <a href="/budget/">Review budget →</a>
+    {% if feed.exception %}
+      <a href="/budget/#{{ feed.target }}">{{ feed.action }} →</a>
+    {% else %}
+      <a href="/budget/">Review budget →</a>
+    {% endif %}
+    {% if feed %}
+      <div class="feed-line">
+        <span>Scheduled export · {% if feed.exception %}<strong>{{ feed.label }}</strong>{% else %}{{ feed.label }}{% endif %}</span>
+        {% if feed.cutoff %}<span>Accepted through {{ feed.cutoff }} UTC</span>{% endif %}
+        {% if feed.lag %}<span>{{ feed.lag }} missing closed day{{ feed.lag|pluralize }}</span>{% endif %}
+      </div>
+    {% endif %}
     {% if budget_note %}
       <div class="last-decision">
         <span>{{ budget_stage }} · {{ budget_note|truncatechars:100 }}</span>

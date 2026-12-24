@@ -7,8 +7,12 @@ Last read {{ source.checked|date:"Y-m-d H:i"|default:"pending" }} · Last match 
 {% if policy.paused %}Budget paused · reads suspended{% elif source.due %}Next read {{ source.due|date:"Y-m-d H:i" }} UTC{% else %}Reads suspended{% endif %}</p>
 {% if owner %}
 <details {% if not source.success %}open{% endif %}><summary>Where to publish</summary>
-<p>Have the local exporter replace this private file with an atomic rename. Never edit it in place. Use owner-only permissions and a complete snapshot up to 64 KiB.</p>
-<code id="source-path">{{ source.path }}</code>
+<p>Publish one complete file of up to 64 KiB. Use an atomic rename. Never edit the watched file in place.</p>
+<details><summary>Destination for an existing exporter</summary>
+<code id="source-path">{{ source.path }}</code></details>
+<p>Run this in the local checkout after each completed fictional export. Use one publisher per source.</p>
+<pre>python3 -m enterprise.publish daily.{{ source.kind }} {{ publish_path }}</pre>
+<p>Publication delivers the file. The worker checks it separately.</p>
 {% if source.kind == "csv" %}
 <p>Include every closed UTC day from {{ policy.start }}. End with a newline.</p>
 <pre>date,scope,unit,amount
@@ -16,7 +20,9 @@ Last read {{ source.checked|date:"Y-m-d H:i"|default:"pending" }} · Last match 
 {% else %}<p>Use a recorded organization costs bundle with the same scope and complete ungrouped USD pages. See docs/providers.md. No live connection.</p>{% endif %}
 <p class="note">The exporter owns the file. Disconnecting or deleting workspace data leaves it on disk. Remove it separately.</p></details>
 {% if source.pending and not policy.paused %}
-<h3>Review before saving</h3>
+<h3 id="source-review">Review before saving</h3>
+<p><strong>{{ revised }} revised day{{ revised|pluralize }} · {{ added }} new day{{ added|pluralize }}</strong><br>
+Only changed or added days appear below. The current budget still uses the accepted figures.</p>
 <table><caption>Daily {{ policy.kind }} · {{ policy.scope }}</caption>
 <thead><tr><th>UTC day</th><th>Accepted</th><th>Proposed</th></tr></thead>
 <tbody>{% for day, old, new in changes %}<tr><th scope="row">{{ day }}</th><td>{{ old }}</td><td>{{ new }}</td></tr>{% endfor %}</tbody></table>
@@ -27,9 +33,23 @@ Last read {{ source.checked|date:"Y-m-d H:i"|default:"pending" }} · Last match 
 {% endif %}
 <form method="post" class="actions">{% include "budget_token.html" %}
 {% if not policy.paused %}
+{% if source.rejected and not source.paused and not source.operator_paused %}
+<button name="action" value="source-reconsider">Review declined file again</button>
+{% endif %}
 {% if source.paused %}<button name="action" value="source-resume">Resume reads</button>
 {% else %}<button name="action" value="source-refresh">Read file now</button><button name="action" value="source-pause">Pause reads</button>{% endif %}
 {% endif %}</form>
+{% if exceptions %}
+<details><summary>File exceptions · {{ exceptions|length }}</summary>
+<p class="note">From the latest 20 source changes. A matching file ends a file issue. Check accepted dates and budget risk separately.</p>
+{% for issue in exceptions %}
+<div class="outcome">
+  <strong>{% if issue.resolved %}Resolved{% else %}Awaiting a valid read{% endif %}</strong> · {{ issue.first_seen|slice:":10" }} {{ issue.first_seen|slice:"11:16" }} UTC
+  <p>Last issue · {{ issue.detail }}</p>
+  {% if issue.resolved %}<p>Matched or accepted {{ issue.resolved|slice:":10" }} {{ issue.resolved|slice:"11:16" }} UTC · Through {{ issue.through }} · Revision {{ issue.revision }}</p>{% endif %}
+</div>
+{% endfor %}</details>
+{% endif %}
 <details><summary>Read history</summary>
 {% for event in source.history %}<p>{{ event.at|slice:":16" }} UTC · {{ event.status }}{% if event.revision %} · Revision {{ event.revision }}{% endif %}<br>{{ event.detail }}
 {% if event.digest %}<br><code>SHA-256 {{ event.digest }}</code>{% endif %}</p>{% endfor %}</details>
