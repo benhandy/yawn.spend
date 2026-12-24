@@ -11,6 +11,7 @@ urlpatterns = [
     path("login/demo/", demo.enter),
     path("demo/held.csv", demo.practice, {"held": True}),
     path("demo/corrected.csv", demo.practice, {"held": False}),
+    *[path(f"demo/{stage}.csv", demo.daily, {"stage": stage}) for stage in ("close", "delayed", "current")],
     path("demo.css", asset, {"file": settings.ROOT / "enterprise/demo.css"}),
     path("", include("enterprise.urls")),
 ]

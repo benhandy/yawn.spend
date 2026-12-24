@@ -11,13 +11,17 @@
 <div><h1>Catch an overage before the bill arrives.</h1>
 <p class="lead">Monitor one account against its budget. The workspace owner gets an in-app warning when a crossing is projected or actual use reaches the chosen threshold.</p>
 {% if owner %}
-<form method="post" class="start">{% include "budget_token.html" %}
+{% if practice %}
+<h2>Two cycles to try</h2>
+<p><a href="?cycle=close" {% if practice == "close" %}aria-current="step"{% endif %}>1 · Close last cycle</a>　<a href="?cycle=current" {% if practice == "current" %}aria-current="step"{% endif %}>2 · Catch a delay</a></p>
+<p>Use the prepared terms for Cedar’s {% if practice == "close" %}previous{% else %}current{% endif %} cycle. Check the box and save to unlock the practice files.</p>
+{% else %}<form method="post" class="start">{% include "budget_token.html" %}
 <h2>Try a $180,000 budget.</h2>
 <p>Northstar’s fictional feed starts with 14 complete days of USD charges. It adds one day each UTC midnight at the next minute check. This is separate from saved bills.</p>
-<button class="primary" name="action" value="example">Start simulated feed →</button></form>
+<button class="primary" name="action" value="example">Start simulated feed →</button></form>{% endif %}
 {% else %}<p>Ask the owner to start a cycle. You can inspect the evidence here once it’s ready.</p>{% endif %}
 </div>
-{% if owner %}<div><h2>Or use a daily export.</h2><p>Set the budget first. Next, upload once or schedule a local file. Use separate workspaces for separate accounts.</p>{% include "budget_policy.html" %}</div>{% endif %}
+{% if owner %}<div><h2>{% if practice %}Check the $180,000 budget.{% else %}Or use a daily export.{% endif %}</h2><p>Set the budget first. Next, upload once or schedule a local file. Use separate workspaces for separate accounts.</p>{% include "budget_policy.html" %}</div>{% endif %}
 </div>
 {% else %}
 <div class="split">
@@ -25,6 +29,7 @@
 <p class="label">{{ policy.scope }} · {{ policy.kind }} {{ policy.limit|amount }}<br>{{ policy.start }} – {{ policy.end }} UTC</p>
 <h1>{{ result.headline }}</h1>
 <p class="note"><a href="#monitoring">Monitoring ↓</a> · Checked {{ state.checked|slice:":10" }} {{ state.checked|slice:"11:16" }} UTC{% if source.connected %} · <a href="#source">File {{ source.status }}</a>{% endif %}</p>
+{% if practice %}<a href="#practice">Go to the practice files ↓</a>{% endif %}
 <p class="lead">{{ result.detail }}</p>
 <p class="decision">{{ result.action }}</p>
 {% if result.deadline %}<p>Even if all use could stop, act by {{ result.deadline }} at the latest.</p>{% endif %}
@@ -101,7 +106,7 @@
 {% if policy.paused %}<button name="action" value="resume">Resume monitoring</button>
 {% elif state.due %}<button name="action" value="run">Check now</button><button name="action" value="pause">Pause</button>{% endif %}</form>{% endif %}
 <p class="note">Leave the local worker running. Closing the browser is fine. Refresh to see new checks. No external messages are sent.</p>
-{% if not policy.synthetic %}{% include "budget_source.html" %}{% endif %}
+{% if not policy.synthetic %}{% if practice %}{% include "budget_practice.html" %}{% else %}{% include "budget_source.html" %}{% endif %}{% endif %}
 {% include "budget_evidence.html" %}
 </div></div>
 {% endif %}

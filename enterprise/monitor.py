@@ -1,6 +1,7 @@
 """One owner-managed watch per workspace. Every write and export binds to a review."""
 from datetime import date, datetime, timedelta
 
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
@@ -75,6 +76,19 @@ def budget(request):
     source = ingest.read(seat)
     context.update(source=source, state=state, policy=policy, result=state.get("result"), warning=source["warning"] or health(state, now),
                    form=watch_input.Policy(initial=policy), can_export=governance.may_export(seat))
+    if getattr(settings, "DEMO_MODE", False):
+        from . import demo
+        if demo.cedar(seat):
+            prior = demo.practice_terms(now.date(), True)
+            current = demo.practice_terms(now.date(), False)
+            if not policy:
+                context["practice"] = "current" if request.GET.get("cycle") == "current" or (
+                    state.get("archived") and "cycle" not in request.GET) else "close"
+                context["form"] = watch_input.Policy(initial=prior if context["practice"] == "close" else current)
+            elif not source["connected"] and not policy["paused"]:
+                for name, terms in [("close", prior), ("current", current)]:
+                    if all(policy[k] == terms[k] for k in ("start", "end", "kind", "scope", "limit")):
+                        context["practice"] = name
     if source.get("pending"):
         accepted = dict(state["rows"])
         context["changes"] = [(day, accepted.get(day, "—"), value) for day, value in source["pending"]

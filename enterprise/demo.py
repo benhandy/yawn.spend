@@ -55,8 +55,8 @@ def prepare():
     seats = {}
     for slug, name, folder, files in (
         ("aster", "Aster Studio", "enterprise-v1", ("previous.csv", "current.xlsx", "next.csv")),
-        ("cedar", "Cedar Research", "", ()),
         ("birch", "Birch Works", "pilot", ("birch.csv", "birch.xlsx")),
+        ("cedar", "Cedar Research", "", ()),
     ):
         workspace = Workspace.objects.create(name=name)
         for role in ("owner", "reviewer"):
@@ -131,4 +131,39 @@ def practice(request, held):
     if held:
         total[2] = str(Decimal(total[2]) + Decimal("0.01"))
     writer.writerow(total)
+    return response
+
+
+def cedar(member):
+    require_demo()
+    profile = _directory().get("cedar-owner", {})
+    return member.workspace_id == profile.get("workspace") and member.pk == profile.get("seat")
+
+
+def practice_terms(today, previous):
+    start = today - timedelta(days=44 if previous else 14)
+    return dict(scope="Cedar / compute", kind="USD", limit="180000", threshold=90,
+                start=str(start), end=str(start + timedelta(days=29)), interval=1, freshness=0)
+
+
+@login_required
+@require_GET
+def daily(request, stage):
+    from django.utils import timezone
+    from . import watch
+    member = _owner(request)
+    if not cedar(member):
+        raise PermissionDenied
+    policy = watch.read(member, history_limit=1)["policy"]
+    expected = practice_terms(timezone.now().date(), stage == "close")
+    if any(policy.get(k) != expected[k] for k in ("start", "end", "scope", "kind")):
+        raise PermissionDenied
+    start = date.fromisoformat(policy["start"])
+    series = {"close": [5400]*30, "delayed": [4500]*7 + [8000]*5, "current": [4500]*7 + [8000]*7}
+    response = HttpResponse(content_type="text/csv",
+                            headers={"Content-Disposition": f'attachment; filename="cedar-{stage}.csv"'})
+    writer = csv.writer(response, lineterminator="\n")
+    writer.writerow(["date", "scope", "unit", "amount"])
+    for offset, value in enumerate(series[stage]):
+        writer.writerow([start + timedelta(days=offset), expected["scope"], "USD", value])
     return response
