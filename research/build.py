@@ -38,7 +38,7 @@ def build():
         guide[key] = html.replace('<table>', '<div class="scroll" role="region" aria-label="Comparison" tabindex="0"><table>').replace('</table>', '</table></div>')
     assets = dict(titles=TOPICS, guide=guide, cases=json.loads((HERE / 'scenarios.json').read_text()))
     code = 'const {titles,guide,cases}=' + json.dumps(assets).replace('<', r'\u003c') + ';\n'
-    code += '\n'.join((HERE / (name + '.js')).read_text() for name in ('model', 'economics', 'desk'))
+    code += '\n'.join((HERE / (name + '.js')).read_text() for name in ('model', 'productivity', 'economics', 'desk'))
     style = (HERE / 'desk.css').read_text().replace('FONT', encode((ROOT / 'web/inter.woff2').read_bytes()))
     policy = ("default-src 'none'; base-uri 'none'; form-action 'none'; connect-src 'none'; "
               f"img-src data:; font-src data:; style-src {digest(style)}; script-src {digest(code)}")
