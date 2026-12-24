@@ -9,7 +9,7 @@
 {% if not policy %}
 <div class="split">
 <div><h1>Catch an overage before the bill arrives.</h1>
-<p class="lead">Monitor one account against its budget. The workspace owner gets an in-app warning when a crossing is projected or actual use reaches the chosen threshold.</p>
+<p class="lead">Monitor one account against its budget. See projected overruns as they develop. “Review now” calls for an owner check. Keep an eye on “Watch” if you need time to act.</p>
 {% if owner %}
 {% if practice %}
 <h2>Two cycles to try</h2>
@@ -27,21 +27,27 @@
 <div class="split">
 <div>
 <p class="label">{{ policy.scope }} · {{ policy.kind }} {{ policy.limit|amount }}<br>{{ policy.start }} – {{ policy.end }} UTC</p>
-{% if state.priority %}<p class="priority"><strong>{{ state.priority }}</strong> · {{ state.rationale }}</p>{% endif %}
+{% if state.priority %}<p class="priority"><strong>{{ state.priority }}</strong>{% if state.rationale != result.headline %} · {{ state.rationale }}{% endif %}</p>{% endif %}
 <h1>{{ result.headline }}</h1>
 <div class="coverage" role="status">
-<strong>{{ coverage.label }}</strong> · {{ coverage.detail }}
-{% if coverage.lag or warning %}<br>{{ coverage.action }}{% endif %}
+{% if coverage.status != "stale" %}<strong>{{ coverage.label }}</strong> · {% endif %}{{ coverage.detail }}
+{% if coverage.status == "delayed" or warning %}<br>{{ coverage.action }}{% endif %}
 <br><a href="#monitoring">Last check · {{ state.checked|slice:":10" }} {{ state.checked|slice:"11:16" }} UTC ↓</a>{% if source.connected %} · <a href="#source">File {{ source.status }}</a>{% endif %}
 </div>
-{% if practice %}<a href="#practice">Go to the practice files ↓</a>{% endif %}
+{% if practice %}<a href="#practice">Go to the practice files ↓</a><br>{% endif %}
 <p class="lead">{{ result.detail }}</p>
 <p class="decision">{{ result.action }}</p>
+{% if result.status == "projected" %}
+<details><summary>How soon should I act?</summary>
+<p>Start with the time you need to change workloads or obtain approval. If that takes several days, investigate while the risk is on watch. Waiting for a stronger signal can leave too little time.</p>
+<p>In a synthetic test, asking owners to review fewer projections cut false alarm cycles by 30%. Median advance notice fell from 15 days to 8. Check the daily charges and keep native provider alerts enabled.</p>
+</details>
+{% endif %}
 {% if result.deadline %}<p>Even if all use could stop, act by {{ result.deadline }} at the latest.</p>{% endif %}
 {% if state.active %}
 <form method="post" class="actions">{% include "budget_token.html" %}
 {% if state.acknowledged %}<strong>Acknowledged · risk still open</strong>
-{% elif state.priority == "Watch" %}<strong>Monitoring · no acknowledgement needed</strong>
+{% elif state.priority == "Watch" %}<strong>Watch · check again tomorrow</strong>
 {% elif owner and not warning %}<button class="primary" name="action" value="ack">Acknowledge warning</button>
 {% else %}<strong>Awaiting owner review</strong>{% endif %}<a href="#history-watch">Warning history ↓</a>
 </form>{% endif %}
