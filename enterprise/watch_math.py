@@ -201,7 +201,7 @@ def evaluate(policy, rows, today):
         threshold = "Budget exhausted. "
     if result["outlook_risk"] and (result["outlook_exact"] != result["projected_exact"]
                                    or result["outlook_crossing"] != result["crossing"]):
-        return finish("projected", f"Projected {result['outlook_excess']} over under the outlook.",
+        return finish("projected", f"Outlook · {result['outlook']} at close, {result['outlook_excess']} over budget.",
                       f"{threshold}First over on {result['outlook_crossing']} under the outlook. {method}", action)
     if result["projected_risk"] and not result["outlook_risk"]:
         return finish("projected", f"Recent pace alone puts you {result['excess']} over.",

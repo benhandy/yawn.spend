@@ -3,7 +3,7 @@ from datetime import date
 from fractions import Fraction
 from itertools import accumulate
 
-from . import intervention, pace_review, watch_math
+from . import intervention, pace_review, review_context, watch_math
 
 
 def plot(policy, rows, result):
@@ -92,6 +92,17 @@ def brief(state, coverage=None):
         lines += [comparison["title"], comparison["message"]]
         if "sheet" in comparison:
             lines += [f"Spreadsheet · {comparison['math']} = {comparison['sheet']}", comparison["assumption"]]
+    prior = review_context.adjacent_close(state)
+    if prior:
+        lines += [f"Previous close · revision {prior['version']} · {prior['policy']['start']} to "
+                  f"{prior['policy']['end']} UTC · {prior['result']['used']}"]
+        if prior.get("note"):
+            lines.append(f"Previous {stage(prior)} · {prior['note']}")
+    correction = review_context.latest_correction(state)
+    if correction:
+        lines += [f"Latest correction · revisions {correction['before']} to {correction['after']} "
+                  f"· revised days only · {policy['kind']}"]
+        lines += [f"{day} · {before} → {after}" for day, before, after in correction["changes"]]
     if variance(state):
         lines.append(variance(state))
     if state.get("original"):
@@ -106,7 +117,8 @@ def brief(state, coverage=None):
         lines.append("USD per excess credit · " + (policy["rate"] or "unknown"))
     for key, label in [("used", "Recorded"), ("remaining", "Remaining"), ("average", "Cycle daily average"),
                        ("cycle_projection", "Close at cycle average"), ("projected", "Recent pace close"),
-                       ("cost", "USD exposure"), ("sustainable", "Daily amount that fits")]:
+                       ("cost", "USD exposure at recent pace" if result["status"] != "closed" else "USD exposure at close"),
+                       ("sustainable", "Daily amount that fits")]:
         if result.get(key):
             lines.append(f"{label} · {result[key]}")
     lines += ["", "Monitoring history · newest first · retained revisions of this cycle"]
@@ -114,7 +126,8 @@ def brief(state, coverage=None):
         if not item.get("policy") or item["action"] == "archive":
             break
         prev = item["result"]
-        lines.append(f"{item['at']} · {item['action']} · {prev['headline']} {prev.get('projected','')}")
+        lines.append(f"{item['at']} · {item['action']} · {prev['headline']}"
+                      + (f" Recent pace · {prev['projected']}" if prev.get("projected") else ""))
         if item.get("note") and item["action"] == "note":
             lines.append(stage(item) + " · " + item["note"])
     lines += ["", "The recent pace comparison extends up to seven recent complete days at their average pace.",

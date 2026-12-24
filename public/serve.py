@@ -27,6 +27,13 @@ class Site(BaseHTTPRequestHandler):
         if self.demo:
             inventory = FILES - {"_headers"}
             pages = {route(key): key + ".html" for key in DEMO_PAGES}
+            if path.endswith("/") and path[:-1] in pages:
+                # Resolve relative assets against the canonical page.
+                self.send_response(308)
+                self.send_header("Location", path[:-1])
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+                return
             name = pages.get(path, name)
             if name not in inventory:
                 status, name = 404, "404.html"

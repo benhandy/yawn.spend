@@ -13,7 +13,7 @@ from django.views.decorators.http import require_http_methods
 
 from pilot import store
 from pilot.views import _context, _issue, _read
-from . import freshness, governance, ingest, intervention, ops, pace_review, watch, watch_delay, watch_input, watch_report
+from . import freshness, governance, ingest, intervention, ops, pace_review, review_context, watch, watch_delay, watch_input, watch_report
 from .models import Workspace
 
 
@@ -145,14 +145,8 @@ def budget(request):
     context["followup_due"] = bool(state.get("followup") and state["followup"] <= str(now.date()))
     context["token"] = _issue(request, seat, "budget", version)
     if policy:
-        previous_end = str(date.fromisoformat(policy["start"]) - timedelta(days=1)) if policy["start"] != "0001-01-01" else ""
-        for event in state["history"]:
-            terms = event.get("policy") or {}
-            if terms.get("end") == previous_end and all(
-                    terms.get(key) == policy[key] for key in ("scope", "kind", "synthetic")):
-                if event["result"]["status"] == "closed":
-                    context["previous_close"] = event
-                break
+        context["previous_close"] = review_context.adjacent_close(state)
+        context["correction"] = review_context.latest_correction(state)
         context["variance"] = watch_report.variance(state)
         if not warning:
             context["pace_review"] = pace_review.explain(state, coverage)

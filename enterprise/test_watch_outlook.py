@@ -29,6 +29,7 @@ class Outlook(TestCase):
         self.assertFalse(result["projected_risk"])
         self.assertTrue(result["outlook_risk"])
         self.assertEqual(result["status"], "projected")
+        self.assertEqual(result["headline"], "Outlook · $465 at close, $65 over budget.")
         self.assertEqual(result["outlook_exact"], "465")
         self.assertEqual(result["outlook_excess"], "$65")
         self.assertEqual(result["outlook_crossing"], "2024-03-21")
