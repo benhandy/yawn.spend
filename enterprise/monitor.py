@@ -75,6 +75,10 @@ def budget(request):
     source = ingest.read(seat)
     context.update(source=source, state=state, policy=policy, result=state.get("result"), warning=source["warning"] or health(state, now),
                    form=watch_input.Policy(initial=policy), can_export=governance.may_export(seat))
+    if source.get("pending"):
+        accepted = dict(state["rows"])
+        context["changes"] = [(day, accepted.get(day, "—"), value) for day, value in source["pending"]
+                              if accepted.get(day) != value]
     version = [seat.pk, state["version"], source["version"]]
     status = 200
     if request.method == "POST":

@@ -1,0 +1,50 @@
+<section id="source">
+{% if source.connected %}
+<h3>{% if source.kind == "csv" %}Daily CSV{% else %}API costs replay{% endif %} · {{ source.status|capfirst }}</h3>
+<p role="status">{{ source.detail }}</p>
+<p class="note">{% if source.automatic %}New days accepted automatically · corrections require review{% else %}Owner approval for every update{% endif %}<br>
+Last read {{ source.checked|date:"Y-m-d H:i"|default:"pending" }} · Last match or acceptance {{ source.success|date:"Y-m-d H:i"|default:"none" }} UTC<br>
+{% if policy.paused %}Budget paused · reads suspended{% elif source.due %}Next read {{ source.due|date:"Y-m-d H:i" }} UTC{% else %}Reads suspended{% endif %}</p>
+{% if owner %}
+<details {% if not source.success %}open{% endif %}><summary>Where to publish</summary>
+<p>Have the local exporter replace this private file with an atomic rename. Never edit it in place. Use owner-only permissions and a complete snapshot up to 64 KiB.</p>
+<code id="source-path">{{ source.path }}</code>
+{% if source.kind == "csv" %}
+<p>Include every closed UTC day from {{ policy.start }}. End with a newline.</p>
+<pre>date,scope,unit,amount
+{{ policy.start }},{{ policy.scope }},{{ policy.kind }},100</pre>
+{% else %}<p>Use a recorded organization costs bundle with the same scope and complete ungrouped USD pages. See docs/providers.md. No live connection.</p>{% endif %}
+<p class="note">The exporter owns the file. Disconnecting or deleting workspace data leaves it on disk. Remove it separately.</p></details>
+{% if source.pending and not policy.paused %}
+<h3>Review before saving</h3>
+<table><caption>Daily {{ policy.kind }} · {{ policy.scope }}</caption>
+<thead><tr><th>UTC day</th><th>Accepted</th><th>Proposed</th></tr></thead>
+<tbody>{% for day, old, new in changes %}<tr><th scope="row">{{ day }}</th><td>{{ old }}</td><td>{{ new }}</td></tr>{% endfor %}</tbody></table>
+<form method="post">{% include "budget_token.html" %}
+{% if source.corrected %}<label class="check"><input type="checkbox" name="corrected" value="yes" required>I checked each correction against the original export.</label>{% endif %}
+<button class="primary" name="action" value="source-accept">Accept changes</button>
+<button name="action" value="source-reject" formnovalidate>Reject</button></form>
+{% endif %}
+<form method="post" class="actions">{% include "budget_token.html" %}
+{% if not policy.paused %}
+{% if source.paused %}<button name="action" value="source-resume">Resume reads</button>
+{% else %}<button name="action" value="source-refresh">Read file now</button><button name="action" value="source-pause">Pause reads</button>{% endif %}
+{% endif %}</form>
+<details><summary>Read history</summary>
+{% for event in source.history %}<p>{{ event.at|slice:":16" }} UTC · {{ event.status }}{% if event.revision %} · Revision {{ event.revision }}{% endif %}<br>{{ event.detail }}
+{% if event.digest %}<br><code>SHA-256 {{ event.digest }}</code>{% endif %}</p>{% endfor %}</details>
+<details><summary>Disconnect source</summary>
+<p>Remove the connection, pending changes and read history. Keep accepted evidence and budget checks.</p>
+<form method="post">{% include "budget_token.html" %}<button name="action" value="source-disconnect">Disconnect</button></form></details>
+{% endif %}
+{% elif owner and not policy.paused %}
+<details {% if not state.rows %}open{% endif %}><summary>Schedule a local export</summary>
+<p>Read a file every {{ policy.interval }} minute{{ policy.interval|pluralize }}. You’ll get a private folder for your exporter. Only this workspace can review accepted days.</p>
+<form method="post">{% include "budget_token.html" %}
+<label>Source format<select name="kind"><option value="csv">Daily totals · CSV</option>
+{% if policy.kind == "USD" %}<option value="json">OpenAI API costs · JSON replay</option>{% endif %}</select></label>
+<label class="check"><input type="checkbox" name="complete" value="yes" required>I’ll publish only complete fictional UTC days for {{ policy.scope }} by atomic rename.</label>
+<label class="check"><input type="checkbox" name="automatic" value="yes">Accept new days automatically. Always hold corrections for review.</label>
+<button name="action" value="source-connect">Create private folder →</button></form></details>
+{% endif %}
+</section>

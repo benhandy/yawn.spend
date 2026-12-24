@@ -43,3 +43,7 @@ header nav a, .monitor button {
 }
 .monitor button:not(.primary) { padding-inline: 6px }
 .monitor form + form { margin-top: 8px }
+.monitor #source { scroll-margin: 24px; margin-block: 24px; overflow-wrap: anywhere }
+.monitor #source code { display: block; font-size: .86rem; user-select: all }
+.monitor #source select { width: 100%; min-height: 44px }
+.monitor #source table { table-layout: fixed; width: 100% }
