@@ -19,9 +19,7 @@ async function snapshot(owner) {
   const path = await owner.getAttribute('a[href^="/access/export/"]','href');
   const response = await owner.request.get(new URL(path,base).href);
   assert.equal(response.status(),200);
-  const text = await response.text();
-  assert.doesNotMatch(text,/Pine|@|12\.25|P101|P201|Studio|actor/);
-  return JSON.parse(text);
+  return require('./check_snapshot.cjs')(await response.text());
 }
 async function run(browser,b) {
   b.name = b.id[0].toUpperCase()+b.id.slice(1)+' Studio';
@@ -100,6 +98,7 @@ async function run(browser,b) {
 }
 
 (async()=>{
+  require("./check_snapshot.test.cjs");
   const browser=await chromium.launch();
   try {
     const results=[];
