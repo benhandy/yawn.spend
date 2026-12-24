@@ -3,7 +3,7 @@
 <h2>Warning history</h2>
 <p>Latest 30 changes · UTC · Acknowledging a warning leaves the underlying risk open. A lower bill alone cannot prove savings.</p>
 {% for item in state.history %}
-<details>
+<details id="revision-{{ item.version }}">
 <summary>{{ item.at|slice:":10" }} · {{ item.at|slice:"11:19" }} · {{ item.action|capfirst }} · {% if item.archived %}Cycle archived{% else %}{{ item.result.headline }}{% endif %}</summary>
 {% if item.policy %}
 <p>Revision {{ item.version }} · {{ item.policy.scope }} · {{ item.policy.limit }} {{ item.policy.kind }} · {{ item.policy.start }} – {{ item.policy.end }}</p>

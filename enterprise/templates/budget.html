@@ -104,7 +104,15 @@ Outlook · {{ pace_review.outlook }} · {{ pace_review.method }}</p>
 {% if previous_close %}
 <p>Previous recorded close · {{ previous_close.policy.start }} – {{ previous_close.policy.end }} UTC<br>
 <strong>{{ previous_close.result.used }}</strong> · {{ previous_close.result.headline }} Check for later corrections before relying on it.</p>
+{% if previous_close.note %}<p><strong>Last cycle · {{ previous_close.stage }}</strong><br>{{ previous_close.note }}
+{% if previous_close.followup %}<br>Original follow-up · {{ previous_close.followup }} UTC{% endif %}</p>{% endif %}
+<p><a href="#revision-{{ previous_close.version }}">Reopen previous close · revision {{ previous_close.version }} ↓</a></p>
 {% endif %}
+{% if correction %}<details><summary>Latest correction · {{ correction.changes|length }} revised day{{ correction.changes|length|pluralize }}</summary>
+<p>Only changes to existing days appear here. New days are separate.</p>
+<table><caption>{{ policy.kind }} · accepted daily totals</caption>
+<thead><tr><th>UTC day</th><th><a href="#revision-{{ correction.before }}">Rev {{ correction.before }}</a></th><th><a href="#revision-{{ correction.after }}">Rev {{ correction.after }}</a></th></tr></thead>
+<tbody>{% for day, before, after in correction.changes %}<tr><th scope="row">{{ day }}</th><td>{{ before }}</td><td>{{ after }}</td></tr>{% endfor %}</tbody></table></details>{% endif %}
 {% if state.original %}<p>First projection · recent pace  {{ state.original.value }} on {{ state.original.at }} against {{ state.original.limit|amount }} {{ policy.kind }}. {% if result.status == "closed" %}Recorded close · {{ result.used }}. The difference alone does not establish savings.{% endif %}</p>{% endif %}
 {% if result.status == "closed" %}<p>Reconcile against the statement before archiving. Complete daily coverage can still change when a correction arrives.</p>{% endif %}
 {% if variance %}<p class="decision">{{ variance }}</p>{% endif %}

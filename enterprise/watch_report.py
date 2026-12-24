@@ -3,7 +3,7 @@ from datetime import date
 from fractions import Fraction
 from itertools import accumulate
 
-from . import intervention, pace_review, watch_math
+from . import intervention, pace_review, review_context, watch_math
 
 
 def plot(policy, rows, result):
@@ -92,6 +92,17 @@ def brief(state, coverage=None):
         lines += [comparison["title"], comparison["message"]]
         if "sheet" in comparison:
             lines += [f"Spreadsheet · {comparison['math']} = {comparison['sheet']}", comparison["assumption"]]
+    prior = review_context.adjacent_close(state)
+    if prior:
+        lines += [f"Previous close · revision {prior['version']} · {prior['policy']['start']} to "
+                  f"{prior['policy']['end']} UTC · {prior['result']['used']}"]
+        if prior.get("note"):
+            lines.append(f"Previous {stage(prior)} · {prior['note']}")
+    correction = review_context.latest_correction(state)
+    if correction:
+        lines += [f"Latest correction · revisions {correction['before']} to {correction['after']} "
+                  f"· revised days only · {policy['kind']}"]
+        lines += [f"{day} · {before} → {after}" for day, before, after in correction["changes"]]
     if variance(state):
         lines.append(variance(state))
     if state.get("original"):
