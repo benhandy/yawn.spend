@@ -86,6 +86,9 @@ const budget = new URL('/budget/',base).href;
    await inspect('delayed');
    await upload('current',/35,500 over/);
    assert.match(await text(),/Review now/);
+   assert.match(await text(),/Practice complete/);
+   assert.equal(await p.locator('[href="/demo/delayed.csv"]').count(),0);
+   assert.match(await text(),/18,000 left/);
    await inspect('fresh');
    await act('ack');
    for(const [stage,note] of [['investigate','Check batch pricing'],['plan','Defer optional batches']]){

@@ -145,6 +145,14 @@ def budget(request):
     context["followup_due"] = bool(state.get("followup") and state["followup"] <= str(now.date()))
     context["token"] = _issue(request, seat, "budget", version)
     if policy:
+        previous_end = str(date.fromisoformat(policy["start"]) - timedelta(days=1)) if policy["start"] != "0001-01-01" else ""
+        for event in state["history"]:
+            terms = event.get("policy") or {}
+            if terms.get("end") == previous_end and all(
+                    terms.get(key) == policy[key] for key in ("scope", "kind", "synthetic")):
+                if event["result"]["status"] == "closed":
+                    context["previous_close"] = event
+                break
         context["variance"] = watch_report.variance(state)
         context["chart"] = watch_report.plot(policy, state["rows"], state["result"])
         context["show_target"] = (policy["kind"] == "USD" and len(state["rows"]) >= 7
