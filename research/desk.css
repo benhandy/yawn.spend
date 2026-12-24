@@ -1,0 +1,47 @@
+@font-face{font-family:Inter;src:url(data:font/woff2;base64,FONT)}
+*{box-sizing:border-box}
+:root{color:#171716;background:#f7f6f2;font:16px/1.48 Inter,sans-serif;letter-spacing:-.024em}
+body{max-width:1140px;width:90%;margin:auto;overflow-wrap:anywhere}
+h1,h2,h3,p{margin:0 0 16px}
+p{max-width:63ch}h1,h2,h3,b,strong{font-weight:570}
+h1,h2{letter-spacing:-.06em;line-height:1.06}
+h1{font-size:clamp(2.45rem,5vw,4.6rem);max-width:18ch}
+h2{font-size:clamp(1.6rem,3vw,2.35rem)}h3{font-size:1.2rem;letter-spacing:-.04em}
+header,header b,.row,nav,footer,.line{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header,footer,.line{justify-content:space-between}
+header{padding:32px 0 25px}header b{font-size:1.33rem;letter-spacing:-.06em;gap:9px}
+header span,footer,small,.label,dt,label{font-size:.88rem;color:#514f49}
+nav{gap:6px 25px;border-bottom:1px solid #bfbbb3}
+button,input,select,summary{color:inherit;font:inherit;font-size:1rem;letter-spacing:inherit;min-height:46px}
+button,select,input{border:1px solid #817f77;border-radius:5px;background:transparent;padding:10px 14px;max-width:100%}
+button,summary,select,input[type=checkbox]{cursor:pointer}button:hover{background:#e9e6de}
+button.dark{background:#171716;color:white;border-color:#171716}button.dark:hover{background:#393834}
+nav button,.plain{padding-inline:0;border-radius:0;border:0;border-bottom:2px solid transparent;color:#514f49}
+nav [aria-current]{color:#161615;border-color:currentColor}.plain{text-decoration:underline;text-underline-offset:4px}
+main{padding:52px 0 10px;outline:none}
+section,aside,footer{margin:36px 0 10px;padding:28px 0 8px;border-top:1px solid #bab7ae}
+footer{margin-bottom:38px}details{border-top:1px solid #c9c6bd;padding:8px 0}
+summary{font-weight:560;padding:12px 0}summary:hover{text-decoration:underline}
+.split{display:grid;grid-template-columns:1.1fr 1fr;gap:6%;align-items:start}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:19px 16px;margin:20px 0}
+label{display:flex;flex-direction:column;justify-content:end;gap:5px}
+select,input{background:#fffefa;color:#171716;width:100%;min-width:0}
+.check{flex-direction:row;justify-content:start;align-items:center;min-height:46px;gap:10px}
+input[type=checkbox]{accent-color:#21211f;width:22px;height:22px;min-height:22px;flex-shrink:0}
+.intro{font-size:1.16rem;max-width:47ch;color:#494842}
+.label{letter-spacing:.025em}.line{border-bottom:1px solid #d2d0c8;padding:12px 0;gap:6px 18px}
+.line strong,dd,time,td{font-variant-numeric:tabular-nums}.line strong{font-size:1.22rem;letter-spacing:-.04em}
+dl{margin:0}dd{margin:4px 0 14px;font-size:clamp(2rem,4vw,3.5rem);line-height:1.08;letter-spacing:-.06em}
+.flag{border-left:3px solid #386352;padding:1px 0 1px 18px;margin:25px 0}.flag p:last-child{margin:0}
+.skip{position:absolute;top:-100px;background:white;color:black;padding:12px}.skip:focus{top:0}
+:focus-visible{outline:3px solid #874908;outline-offset:3px}
+article{max-width:880px;margin-top:36px}article h1{font-size:clamp(2.3rem,4vw,3.6rem)}
+article h2{margin-top:38px;font-size:1.75rem}article h3{margin-top:28px}
+article li{padding:5px 0}article small{display:block;color:#595850;font-size:.78rem}
+.scroll{overflow:auto}table{border-collapse:collapse;width:100%}
+td,th{text-align:left;vertical-align:top;border-bottom:1px solid #c9c5bc;padding:12px 10px;min-width:122px}
+dialog{color:inherit;max-width:min(92%,460px);border:1px solid;padding:30px;background:#f7f6f2}
+dialog::backdrop{background:#17171677}#status{margin-top:12px}#clock{font-size:1.4rem}
+@media(max-width:800px){.split{display:block}.split>div+div{margin-top:26px}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}main{padding-top:32px}nav{gap:2px 16px}}
+@media(max-width:530px){.grid{grid-template-columns:1fr;gap:10px}header{padding:22px 0 10px}nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 9px}nav button{font-size:.91rem}button{padding-inline:10px}.row{gap:9px}article ul,article ol{padding-left:21px}}
+@media print{body{background:white;width:100%;font-size:10pt}nav,button,aside,footer,.skip,main>label{display:none!important}main,header{padding:0}h1,h2,h3{break-after:avoid}tr{break-inside:avoid}td,th{min-width:0;padding:4px;font-size:8pt}.scroll{overflow:visible}table{table-layout:fixed}article small{font-size:7pt}}

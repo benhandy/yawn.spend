@@ -23,7 +23,7 @@ function example(c,slot){
  const row=empty(slot);
  for(const key of ['grades','deadline','staff','route','blocker','stop'])row[key]=c[key];
  row.phase=3;
- row.hypotheses[c.hypothesis.charCodeAt(0)-65]=c.stop?5:2;
+ row.hypotheses[c.hypothesis.charCodeAt(0)-65]=c.signal ?? 0;
  return row;
 }
 function evaluate(rows){
