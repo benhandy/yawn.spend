@@ -22,6 +22,7 @@
           {% else %}
             <a class="primary" href="{{ brief_url }}" aria-describedby="brief-key">Download brief <span aria-hidden="true">↓</span></a>
           {% endif %}
+          {% if not export_blocked %}<a href="{{ report_url }}">Print report</a>{% endif %}
           <a href="{% if result.match %}#matched{% else %}#evidence{% endif %}">Trace the figures</a>
         </div>
         {% if not export_blocked %}{% include "brief_key.html" %}{% endif %}

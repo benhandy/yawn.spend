@@ -1,0 +1,37 @@
+{% load ledger %}<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Billing review · {{ current.data.end }} · yawn.spend</title>
+  <link rel="stylesheet" href="/pilot.css"><link rel="stylesheet" href="/history.css">
+</head>
+<body class="statement">
+  <header><span class="brand"><img src="/mark.svg" width="29" height="28" alt="">yawn.spend</span>
+    <nav aria-label="Report"><a href="{{ return_url }}">Back to review</a><a href="{{ download }}">Download text ↓</a></nav>
+  </header>
+  <main>
+    <p class="label">Billing review　/　Fictional data　/　{{ current.data.currency }}</p>
+    <h1>{{ current.data.total|amount }} <span>recorded</span></h1>
+    <p class="lead">{{ current.data.start }} to {{ current.data.end }}{% if result.change %}<br>Net change · {{ current.data.currency }} {{ result.change|amount }}{% else %}<br>One period cannot establish a change.{% endif %}</p>
+    <div class="ledger-scroll" role="region" tabindex="0" aria-label="Charges by provider">
+      <table class="drivers">
+        <caption>Reported charges · {{ current.data.currency }}</caption>
+        <thead><tr><th scope="col">Provider</th>{% for b in bills %}<th scope="col">{{ b.data.start }}<br>{{ b.data.end }}</th>{% endfor %}{% if result.change %}<th scope="col">Change</th>{% endif %}</tr></thead>
+        <tbody>{% for d in result.drivers %}<tr><th scope="row">Provider {{ forloop.counter }}</th>{% if result.change %}<td>{{ d.before|amount }}</td>{% endif %}<td>{{ d.after|amount }}</td>{% if result.change %}<td>{{ d.change|amount }}</td>{% endif %}</tr>{% endfor %}</tbody>
+        <tfoot><tr><th scope="row">Total</th>{% for b in bills %}<td>{{ b.data.total|amount }}</td>{% endfor %}{% if result.change %}<td>{{ result.change|amount }}</td>{% endif %}</tr></tfoot>
+      </table>
+    </div>
+    <section><h2>Decision for the reviewer</h2>
+      {% if result.match %}
+        <p>Check Provider 1’s rates and usage. The change between {{ result.match.earlier }} and {{ result.match.later }} was {{ current.data.currency }} {{ result.match.change|amount }}. See rows {{ result.match.rows.0.number }} and {{ result.match.rows.1.number }} in exports 1 and 2 respectively.</p>
+      {% else %}<p>Confirm the account scope and charge coverage against each statement before acting.</p>{% endif %}
+      <p>Missing providers do not imply zero usage. A change alone establishes neither cause nor savings. Separate budgets and workload estimates are excluded.</p>
+    </section>
+    <section><h2>Evidence</h2>
+      {% for b in bills %}<p>{{ b.data.format }} · Revision {{ b.version }} · {% if b.data.checked %}Arithmetic matches the printed total on row {{ b.data.control }}{% else %}No printed total to check{% endif %}{% if b.data.resolution %} · Owner-reported correction, see source notes below{% endif %}</p>{% endfor %}
+      <p class="note">Provider numbers follow this review’s order. Review dates and amounts before sharing.</p>
+    </section>
+    <p class="print-hint">Use Print in your browser to save a PDF. Turn off browser headers and footers to omit the local address.</p>
+    <section class="appendix"><h2>Source notes</h2><pre>{{ audit_text }}</pre></section>
+  </main>
+</body></html>

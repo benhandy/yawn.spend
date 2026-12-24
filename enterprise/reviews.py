@@ -76,6 +76,7 @@ def show(request, member, pk=None, *, error="", status=200):
         periods=data, result=finance.review(*data, include_match=True) if data else None,
         earlier=selected[0] if len(selected) == 2 else None,
         later=selected[-1] if selected else None,
+        report_url=f"/report/?revisions={_revision_ids(selected)}",
         error=error, brief_url=(f"/period/{pk}/brief/" if pk else
                                 f"/brief/?revisions={_revision_ids(selected)}"),
         token=_issue(request, member, "preview", str(uuid4())) if owner else "",
@@ -103,7 +104,7 @@ def workspace(request, pk=None):
 @login_required
 @require_GET
 @transaction.atomic
-def brief(request, pk=None):
+def brief(request, pk=None, printable=False):
     member = store.member(request.user, request.session)
     from .models import Workspace
     Workspace.objects.select_for_update().get(pk=member.workspace_id)
@@ -123,10 +124,19 @@ def brief(request, pk=None):
                 raise store.Conflict
     except store.Conflict:
         return render(request, "changed.html", _context(member, []), status=409)
-    result = finance.review(*(row.data for row in selected))
+    result = finance.review(*(row.data for row in selected), include_match=printable)
     dates = "-".join(row.data["start"] for row in selected)
     body = render_brief(selected, result)
     ops.audit(member, "brief.exported")
+    if printable:
+        # Use the same resolved revision set and export permission as the text file.
+        # Never render identity, workspace, aliases, private notes or unrelated forecasts.
+        return render(request, "statement.html", {
+            "bills": selected, "current": selected[-1], "result": result, "audit_text": body,
+            "download": f"/brief/?revisions={_revision_ids(selected)}",
+            "return_url": (f"/?earlier={selected[0].pk}&later={selected[1].pk}" if len(selected) == 2
+                           else f"/period/{selected[0].pk}/"),
+        })
     return HttpResponse(body, content_type="text/plain; charset=utf-8",
                         headers={"Content-Disposition": f'attachment; filename="review-{dates}.txt"'})
 
