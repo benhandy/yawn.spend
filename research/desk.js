@@ -122,7 +122,7 @@ function economics(){
  work.map((w,i)=>'<div class="duo">'+numeric('n0-'+i,w+' · now',model[0][i],10000)+numeric('n1-'+i,w+' · after',model[1][i],10000)+'</div>').join('')+
  '</div><div id="model" role="status"></div></div>'+
  '<section><h2>Inputs and limits</h2><p>Use whole units. Counts of providers, accounts, departments and staff describe scale only. Do not multiply time by them again. Enter extra review counts separately from routine work. Count each repeat once even if false.</p>'+
- '<p>Use only opportunities missed by existing controls. Exclude prepaid, nonrefundable or essential costs once. The initial avoided share is zero. Tool costs are monthly. Setup and training use the same blended labour rate.</p>'+
+ '<p>Use only opportunities missed by existing controls. Exclude prepaid, nonrefundable or essential costs once. The initial avoided share is zero. Tool costs are monthly. Include switching, security and procurement hours in setup. Include ongoing maintenance and integration labour in admin. Training and setup use the blended labour rate. Count each cost once.</p>'+
  '<div class="grid">'+other.map((name,i)=>numeric('n2-'+i,name,model[2][i],
  i===10?60:i===19?100:[12,13].includes(i)?1000:[5,8,9,11,14].includes(i)?10000:10000000,i===10?1:0)).join('')+'</div>'+
  '<details><summary>Check the calculation</summary><p>Net monthly value equals labour removed less additional time, plus retired fees and assumed avoided costs, less disruption, software and the monthly share of setup and training. Each fee ceiling is the value before the software fee, floored at zero. Reducing spend can destroy business value.</p></details></section>';
