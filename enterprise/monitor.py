@@ -146,7 +146,7 @@ def budget(request):
     context["token"] = _issue(request, seat, "budget", version)
     if policy:
         context["previous_close"] = review_context.adjacent_close(state)
-        context["correction"] = review_context.latest_correction(state)
+        context["correction"] = review_context.correction_review(state)
         context["variance"] = watch_report.variance(state)
         if not warning:
             context["pace_review"] = pace_review.explain(state, coverage)

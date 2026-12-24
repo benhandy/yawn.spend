@@ -98,10 +98,12 @@ def brief(state, coverage=None):
                   f"{prior['policy']['end']} UTC · {prior['result']['used']}"]
         if prior.get("note"):
             lines.append(f"Previous {stage(prior)} · {prior['note']}")
-    correction = review_context.latest_correction(state)
+    correction = review_context.correction_review(state)
     if correction:
         lines += [f"Latest correction · revisions {correction['before']} to {correction['after']} "
                   f"· revised days only · {policy['kind']}"]
+        if correction.get("summary"):
+            lines.append(correction["summary"])
         lines += [f"{day} · {before} → {after}" for day, before, after in correction["changes"]]
     if variance(state):
         lines.append(variance(state))
