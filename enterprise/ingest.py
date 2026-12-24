@@ -4,7 +4,6 @@ The producer owns the file. Only a server-issued UUID and a fixed basename
 ever enter the path. Discovery and publication share the workspace lock.
 This deliberately small local reader must never be used for network I/O.
 """
-from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone as dt_timezone
 from hashlib import sha256
 import json
@@ -21,9 +20,8 @@ from pilot import store
 from . import ops, watch, watch_input, watch_math
 from .freshness import utc
 from .models import Membership, UsageSource
+from .publish import FILES, LIMIT, folder as _folder
 
-FILES = {"csv": "usage.csv", "json": "costs.json"}
-LIMIT = 65536
 WAIT = "Publish a complete snapshot in the approved folder."
 REJECTED = "Snapshot declined. Publish a replacement to continue."
 RETRY = "Could not read a stable local file. Check the folder and permissions. A retry is scheduled."
@@ -31,20 +29,6 @@ RETRY = "Could not read a stable local file. Check the folder and permissions. A
 
 def _scope(policy):
     return {key: policy.get(key, False) for key in watch.IDENTITY}
-
-
-@contextmanager
-def _folder(name, *, parent=None, create=False):
-    if create:
-        os.mkdir(name, mode=0o700, dir_fd=parent)
-    fd = os.open(name, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=parent)
-    try:
-        info = os.fstat(fd)
-        if info.st_uid != os.getuid() or info.st_mode & 0o077:
-            raise PermissionError
-        yield fd
-    finally:
-        os.close(fd)
 
 
 def _root():
