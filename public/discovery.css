@@ -49,3 +49,4 @@ section{padding-top:22px}.label{font-size:.8rem}
 @media(max-width:355px){body{padding-inline:4%}header span,td,th{font-size:.75rem}select{padding:4px}header strong{font-size:1rem}}
 @media(forced-colors:active){rect,.rail rect,.rail circle{fill:CanvasText}line{stroke:CanvasText}}
 @media print{body{padding:0}footer{display:none}section,details{break-inside:avoid}}
+.rail line{stroke:#9b451b;stroke-width:4}
