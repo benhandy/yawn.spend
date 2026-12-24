@@ -5,6 +5,7 @@ from pathlib import Path
 
 from enterprise.watch_math import evaluate
 from enterprise.watch_priority import transition
+from .forecast_walk import stories
 from .portable import ROOT, digest, encode
 
 START = date(2026, 4, 1)
@@ -50,6 +51,8 @@ def render():
             for name, values in CASES.items()}
     code = "const cases=" + json.dumps(data, separators=(",", ":")) + ";\n"
     code += (folder / "discovery.js").read_text()
+    code += "\nconst stories=" + json.dumps(stories(), separators=(",", ":")) + ";\n"
+    code += (folder / "forecast_walk.js").read_text()
     style = (folder / "discovery.css").read_text().replace("FONT", encode((ROOT / "web/inter.woff2").read_bytes()))
     policy = ("default-src 'none'; img-src data:; font-src data:; base-uri 'none'; form-action 'none'; "
               f"style-src {digest(style)}; script-src {digest(code)}")
