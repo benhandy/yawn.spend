@@ -61,6 +61,21 @@ const [file,engine='chromium',out] = process.argv.slice(2);
       assert.match(await text('plot'),/No buffer/);
       await page.locator('#reset').press('Enter');
       assert(await page.locator('#case').evaluate(n=>n===document.activeElement));
+      await page.locator('#switcher').press('Enter');
+      assert.match(await text('desk'),/\$156,000/);
+      assert.doesNotMatch(await text('desk'),/at close/);
+      await shot('choice',width);
+      for (const close of ['208,000','193,500','154,700','215,500','244,200','196,000']){
+        await page.locator(close==='193,500'?'#wait':'#check').press('Enter');
+        assert((await text('desk')).includes(close+' at close'));
+        assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+        if(close==='208,000') await shot('outcome',width);
+        await page.locator('#may').press('Enter');
+        assert.match(await text('desk'),/175,500/);
+        await page.locator('#again').press('Enter');
+      }
+      await page.locator('#switcher').press('Enter');
+      assert(await page.locator('#case').evaluate(n=>n===document.activeElement));
     }
     assert.deepEqual(errors,[]);
     console.log('Discovery passed',engine);

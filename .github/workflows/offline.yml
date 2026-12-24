@@ -48,7 +48,7 @@ jobs:
           ./node_modules/.bin/playwright install --with-deps --only-shell chromium
       - name: Reconcile and exercise the standalone warning comparison
         run: |
-          python3 -m unittest public.test_discovery
+          python3 -m unittest public.test_discovery public.test_forecast_walk
           python3 -m public.discovery
           node public/discovery-check.cjs reports/discovery.html
       - name: Exercise cold install, forced exit and offline recovery
