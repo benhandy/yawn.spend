@@ -80,6 +80,10 @@ def transition(old, policy, result, corrected=False):
                 or outlook >= outlook_mark + 3 and result.get("outlook_risk")):
             message = "Risk increased"
             reason = "A projection rose at least three 10%-of-budget bands since an earlier alert."
+        elif status == "projected" and not reviewed and result.get("response_due"):
+            message = "Review now"
+            reason = (f"A projection leaves at most {policy['lead_days']} calendar days to respond. "
+                      "Check the latest charges before deciding.")
         elif status == "projected" and not reviewed:
             actionable, reason = _signal(policy, result)
             if actionable:

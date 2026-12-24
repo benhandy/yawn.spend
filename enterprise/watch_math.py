@@ -7,6 +7,7 @@ import re
 from forecast import DAY, Plan, amount, iso_day, scenarios
 from planner import deadline, safe_target
 
+from . import intervention
 from .agent_math import number
 from .watch_outlook import alternatives, outlook
 
@@ -41,6 +42,7 @@ def _inputs(policy, rows, today):
     for name, low, high in (("threshold", 1, 100), ("freshness", 0, 366)):
         if type(policy.get(name)) is not int or not low <= policy[name] <= high:
             raise ValueError(f"Choose a {name} between {low} and {high}.")
+    intervention.lead_days(policy)
     money = policy["kind"] == "USD"
     places = 2 if money else 6
     limit = _decimal(policy.get("limit"), places, "Budget")
@@ -108,7 +110,10 @@ def evaluate(policy, rows, today):
                   urgent=False, exhausted=False)
 
     def finish(status, headline, detail, action):
-        return result | dict(status=status, headline=headline, detail=detail, action=action)
+        output = result | dict(status=status, headline=headline, detail=detail, action=action)
+        if status == "projected" and policy.get("lead_days", 3) > 3:
+            output["response_due"] = intervention.describe(policy, output, today)["due"]
+        return output
 
     if policy.get("paused"):
         return finish("paused", "Monitoring paused.", "No new estimate was issued.",

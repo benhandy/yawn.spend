@@ -97,3 +97,53 @@ returns below the limit are reasons to watch before interrupting. Waiting
 can also miss a genuine jump. Development considered history windows
 from seven through eighteen days and agreement margins up to 30%, using
 both released splits. Only fresh independent data can assess transfer.
+
+## Response window extension
+
+Candidate bce05b7 adds an optional planning preference to the rule above.
+Use 0–14 whole UTC calendar days, default 3. Count weekends and holidays.
+The export contains complete UTC days. A business-day SLA, a local billing
+midnight and a specific hour of crossing all need information this monitor
+doesn't have.
+
+Subtract the requested days from the earlier projected overrun under the
+primary outlook or recent pace. Ignore stress paths. This gives a date to
+start investigating, distinct from the calculator's last date to change
+spend. At or after that date, promote an unreviewed projection even if
+only one estimate crosses. A missed date calls for checking current usage.
+Never treat the elapsed part of today as a complete financial observation.
+When reporting lags within the allowed tolerance, the calculation still
+uses today's date and the advice requests a refresh. Once the tolerance is
+exceeded, withhold the plan and preserve any recorded breach.
+
+An existing review stays open. Changing the preference alone does not
+clear its acknowledgement. The first urgent crossing within three days
+still escalates even after an earlier response notice. Selecting zero
+days means immediate response capacity, with all urgent safeguards intact.
+Historical snapshots retain their original financial results.
+
+### Development comparison
+
+Run `.venv/bin/python -m evaluation.response_replay` from the repository
+root. This uses only the released validation split from #78, with delays,
+corrections, original thresholds, zero lag tolerance and separate histories.
+A cycle counts once, on its first actionable financial notice before the
+crossing observation or close. Exclude evidence reminders. Include
+threshold notices even if the cycle finishes within budget. Count the
+difference in UTC dates to the first actual overrun, assuming processing
+at midnight. Same-day notice earns zero days. No delivery time is measured.
+
+| First notice on synthetic cycles | Default 3 days | Requested 7 days |
+|---|---:|---:|
+| Detected among 365 overruns | 299 | 309 |
+| At least seven days available among 365 overruns | 162 | 211 |
+| Notice among 403 cycles within budget | 157 | 179 |
+
+The longer window moved 75 matched overrun notices earlier and lost no
+previously detected cycles. It bought seven days of warning in 49 more
+cases at the cost of 22 more investigations on cycles within budget.
+This supports offering a choice while retaining the default. It cannot
+establish avoided spend or actual approval capacity. No new forecast was
+fitted. The specific question here was whether changing *when to review*
+could recover useful lead given identical projections. See the earlier
+[forecast diagnosis](forecast-diagnosis.md) for model comparisons.

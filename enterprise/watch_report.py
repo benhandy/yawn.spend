@@ -3,7 +3,7 @@ from datetime import date
 from fractions import Fraction
 from itertools import accumulate
 
-from . import watch_math
+from . import intervention, watch_math
 
 
 def plot(policy, rows, result):
@@ -77,6 +77,10 @@ def brief(state, coverage=None):
                 lines.append(f"Local {key} · {coverage[key]}")
     if provenance:
         lines.extend(f"Source {key} · {value}" for key, value in sorted(provenance.items()))
+    plan = intervention.describe(policy, result, date.fromisoformat(state["checked"][:10]))
+    lines.append(f"Response allowance · {plan['lead_days']} UTC calendar days")
+    if plan["deadline"] and not policy.get("paused"):
+        lines += [f"Review start · {plan['deadline']} UTC at this check", plan["detail"]]
     if result.get("outlook"):
         lines += [f"Outlook · {result['outlook']} · {result['method']}", result["reason"],
                   "Alternative assumptions follow. No probabilities assigned."]

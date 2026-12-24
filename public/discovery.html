@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="POLICY">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Time to act · Northstar · yawn.spend</title>
+<style>STYLE</style></head>
+<body>
+<header><strong><img alt="" width="28" height="28" src="data:image/svg+xml;base64,MARK">yawn.spend</strong>
+<span>Fictional review · Offline</span></header>
+<main>
+<noscript>Open this local file in a browser with JavaScript enabled to replay the review.</noscript>
+<p class="label">Northstar / Production &nbsp; · &nbsp; April 2026 &nbsp; · &nbsp; $180,000 USD</p>
+<h1>Can we act in time?</h1>
+<p class="intro">As the finance owner, compare a forecast with a provider spending alert. Can your team investigate and approve a change before the budget runs out?</p>
+<div class="fields">
+<label>Daily charges<select id="case"><option>Growth</option><option>Steady</option><option>Late surge</option><option>Short spike</option><option>Hard cap</option></select></label>
+<label>Provider alert<select id="threshold"></select></label>
+<label>Export delay<select id="delay"></select></label>
+<label>Time to act<select id="response"></select></label>
+</div>
+<section aria-label="Timing result">
+<div id="answer" role="status"></div>
+<div id="plot"></div>
+<p id="next"></p>
+</section>
+<details><summary>Could a spreadsheet do this?</summary>
+<div id="benchmark"></div>
+<p>In a separate synthetic test, this simple rule gave 533 of 865 overruns time to act. The workspace gave 461. The rule also triggered fewer reviews on accounts that stayed within budget. Compare it with your own process before adding another alert.</p>
+</details>
+<details><summary>Trace the first warning</summary>
+<div id="trace"></div>
+<p>Each complete day closes at 00:00 UTC the next day. In this simulation the provider can see the total then. Publication, access, import, validation and acceptance coincide after the export delay. Both alerts arrive instantly unless you add delivery time below. Real timing is unknown.</p>
+<p>The provider reference fires at or above the chosen share of actual spend. It simulates a rule, not a vendor’s systems. The workspace uses its own 95% threshold, three-day review policy and zero missing days allowed. A day late blocks projections. A watch is visible risk. We count the first financial “Review now” as actionable.</p>
+<p>We measure spare time to 00:00 UTC on the first day above budget. The exact charge time is unknown. Finishing at that boundary leaves no buffer. A completed response only means time was available. It cannot prove a reduction.</p>
+<div id="ledger"></div></details>
+<details><summary>Adjust delivery and approvals</summary>
+<p>Apply the same workflow to all three alerts. Total response time includes these stages in order, even on weekends. Changing the preset above resets the stages.</p>
+<div id="stages" class="fields"></div><p id="workflow"></p>
+</details>
+<details id="cost"><summary>Is the review worth the effort?</summary>
+<p>Model one hypothetical month in USD. These independent planning inputs do not change the April ledger. Use the same investigation effort per alert. Count only incremental reviews beyond work you already do.</p>
+<div id="inputs" class="fields"></div><div id="estimate" role="status"></div>
+</details>
+<footer><button type="button" id="reset">Reset review</button><span>Local only · No data sent</span></footer>
+</main><script>SCRIPT</script></body></html>

@@ -33,6 +33,7 @@ class BudgetJourney(Rehearsal):
         self.assertEqual(self.submit_budget("example").status_code, 302)
         old = self.current()
         self.assertContains(self.east.get("/"), "$35,500")
+        self.assertContains(self.east.get("/"), "cycle ends " + old["policy"]["end"])
         self.assertNotContains(self.west.get("/budget/"), "$35,500")
         self.assertContains(self.reader.get("/budget/"), "$35,500")
         self.assertNotContains(self.reader.get("/budget/"), "Local outbox")
@@ -125,3 +126,20 @@ class BudgetJourney(Rehearsal):
         self.assertContains(report, "Provider publication time · unknown")
         self.assertContains(report, "Outcome reviewed")
         self.assertNotContains(self.west.get("/budget/"), "Review usage")
+
+    def test_response_time_is_versioned_with_the_review(self):
+        self.submit_budget("example")
+        old = self.current()
+        self.assertEqual(old["response"]["lead_days"], 3)
+        data = dict(old["policy"], agree="on", lead_days="7")
+        self.assertEqual(self.submit_budget("save", self.reader, **data).status_code, 403)
+        self.assertEqual(self.submit_budget("save", **(data | {"lead_days": "15"})).status_code, 422)
+        self.assertEqual(self.submit_budget("save", **data).status_code, 302)
+        plan = self.current(self.reader)["response"]
+        self.assertEqual(plan["lead_days"], 7)
+        self.assertTrue(plan["deadline"])
+        self.assertContains(self.submit_budget("export"), "Review start · " + plan["deadline"])
+        self.assertEqual(self.submit_budget("export", token=old["token"]).status_code, 409)
+        self.assertFalse(self.current(self.west)["policy"])
+        self.assertEqual(self.submit_budget("save", **(data | {"lead_days": "0"})).status_code, 302)
+        self.assertEqual(self.current()["response"]["lead_days"], 0)

@@ -4,7 +4,7 @@
 {% block extra_head %}<link rel="stylesheet" href="/budget.css">{% endblock %}
 {% block content %}
 <article class="monitor">
-<p class="label">{{ business }} · Budget monitor · Fictional data only</p>
+<p class="label">{{ business }} · Budget monitor · Fictional data only{% if policy.synthetic %}<br>Simulated feed · Rolling practice cycle, separate from saved bills and the April demo{% endif %}</p>
 {% if warning %}<p class="notice" role="alert">{{ warning }}</p>{% endif %}
 {% if not policy %}
 <div class="split">
@@ -37,6 +37,7 @@
 <p class="lead">{{ result.detail }}</p>
 <p class="decision">{{ result.action }}</p>
 {% if result.status == "projected" %}
+{% if not warning and not policy.paused %}<p><strong>Review start · {{ response.deadline }} UTC</strong><br>{{ response.detail }}</p>{% endif %}
 <details><summary>How soon should I act?</summary>
 <p>Start with the time you need to change workloads or obtain approval. If that takes several days, investigate while the risk is on watch. Waiting for a stronger signal can leave too little time.</p>
 <p>In a synthetic test, asking owners to review fewer projections cut false alarm cycles by 30%. Median advance notice fell from 15 days to 8. Check the daily charges and keep native provider alerts enabled.</p>
@@ -131,7 +132,7 @@
 {% if coverage.accepted %}<p>Evidence accepted · {{ coverage.accepted|slice:":19" }} UTC</p>{% endif %}
 <p>Budget evaluated · {{ coverage.evaluated|slice:":19" }} UTC</p>
 </details>
-<p>{% if policy.synthetic %}Simulated daily feed{% else %}{% if source.connected %}Scheduled local file{% else %}Owner-supplied totals{% endif %}{% endif %} · {{ policy.threshold }}% warning · Workspace owner</p>
+<p>{% if policy.synthetic %}Simulated daily feed{% else %}{% if source.connected %}Scheduled local file{% else %}Owner-supplied totals{% endif %}{% endif %} · {{ policy.threshold }}% warning · {{ response.lead_days }} calendar days to respond · Workspace owner</p>
 <p class="note">This page is a snapshot. <a href="/budget/">Refresh the review</a> after the next check.</p>
 <p class="note">Last check {{ state.checked|slice:":10" }} at {{ state.checked|slice:"11:19" }} UTC{% if state.due %}<br>Next check {{ state.due|slice:":10" }} at {{ state.due|slice:"11:19" }} UTC{% else %}<br>Schedule stopped{% endif %}</p>
 {% if owner %}<form method="post" class="actions">{% include "budget_token.html" %}
