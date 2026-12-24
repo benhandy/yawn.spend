@@ -49,3 +49,4 @@ header nav a, .monitor button {
 .monitor #source table { table-layout: fixed; width: 100% }
 .monitor .check input[type=checkbox] { flex: none; width: 24px; height: 24px; margin-right: 8px }
 .monitor .check { min-height: 44px; align-items: flex-start }
+.monitor #history-watch code { overflow-wrap: anywhere }

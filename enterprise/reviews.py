@@ -51,7 +51,9 @@ def show(request, member, pk=None, *, error="", status=200):
     warning = ingest.read(member)["warning"] or monitor.health(budget, timezone.now())
     if budget["active"] or budget["error"] or warning:
         context["budget_scope"] = budget["policy"]
-        context["budget_notice"] = warning or budget["result"]["headline"]
+        headline = budget["result"]["headline"]
+        context["budget_notice"] = (f"{warning} Last accepted review · {headline}"
+                                    if warning and budget["active"] else warning or headline)
     if budget.get("followup") and budget["followup"] <= str(timezone.now().date()):
         context["budget_followup"] = budget["followup"]
     if getattr(settings, "DEMO_MODE", False) and len(history) == 3:
