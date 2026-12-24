@@ -50,7 +50,14 @@ def _transition(old, policy, result, corrected):
     status = result["status"]
     active = status in ACTIVE
     band = result.get("risk_band", 0)
-    peak = max(band, old["peak"]) if prior.get("status") == status else band
+    continuing = prior.get("status") == status
+    peak = max(band, old["peak"]) if continuing else band
+    # Keep independent high-water marks. A large pace spike should never mask
+    # a worsening primary forecast or the first urgent intervention window.
+    previous = old.get("outlook_peak", 0) if continuing else 0
+    outlook = result.get("outlook_band", 0)
+    urgent = status == "projected" and result.get("urgent", False)
+    was_urgent = continuing and old.get("urgent_seen", False)
     message = ""
     if corrected:
         message = "Corrected evidence"
@@ -63,11 +70,17 @@ def _transition(old, policy, result, corrected):
             message = "Cycle closed" if status == "closed" else "Review updated"
     elif active and (band > old["peak"] or (result.get("reached") and not prior.get("reached"))):
         message = "Risk increased"
+    elif active and (outlook > previous and result.get("outlook_risk")
+                     or result.get("exhausted") and not prior.get("exhausted")):
+        message = "Risk increased"
+    elif urgent and not was_urgent:
+        message = "Review within three days"
     elif active and any(policy.get(k) != old["policy"].get(k) for k in ("limit", "threshold", "rate")):
         message = "Budget terms changed"
     if message:
         message += " · " + result["headline"]
     return dict(active=active, peak=peak, notice=message,
+                outlook_peak=max(previous, outlook), urgent_seen=urgent or was_urgent,
                 delivery="Local simulation · no email sent" if message else "",
                 acknowledged=active and old["acknowledged"] and not message)
 
