@@ -59,3 +59,15 @@ Actions ___  Entries ___  Rows ___  Switches ___  Errors ___  Unsupported ___
 Help ___  Outcome ___  Confidence ___  Deviation ___  Evidence code ___
 Other role ___  Seconds ___  Step replaced or added ___  Independent adjudication ___
 ```
+
+## Pre-recruitment clarification after independent rehearsal
+
+Apply the same elapsed limit to every method. Include passive tool waits. Exclude moderator administration. A setup above 300 seconds or a review above 2,100 seconds across its six steps is over time. Record the attempt and time, exclude it from independent success and never use it for a favourable paired difference. Stop at the limit. The desk rounds clock readings to whole seconds, so use an adjudicated stop record at a disputed boundary.
+
+The primary endpoint concerns operator effort. **No handoff claim without an independent check.** For a handoff comparison, obtain additional consent for a second qualified person who did not see the preparation. Require the same checker for the matched methods. Shuffle coded outputs, hide method labels where possible and withhold the answer key. Time retrieval independently. Require exact agreement on the original and corrected day, evidence date, resulting change, prior decision and uncertainty. Mark a failed handoff even when the operator succeeded. Report all-role minutes and cost by role. An unavailable checker leaves handoff value unknown.
+
+Test scheduling feasibility before enrolling the cohort. Four first blocks and four returns require roughly 5 h 20 min to 6 h 20 min per operator, plus screening and checking. Start with one short process interview after approval. If operators cannot commit, freeze a smaller two-method feasibility round before recruiting it. Keep those results out of the four-arm cohort.
+
+## Separate negative control after all scored tasks
+
+A fictional USD 180,000 monthly budget has 14 of 30 verified complete days at USD 5,500 per day. Day four is corrected to USD 5,400. There are no other changes. Ask whether to move a scheduled job and what to document. The approved replacement lowers the subtotal from USD 77,000 to USD 76,900. The recent pace implies USD 164,900 at close and straight-line implies USD 164,785.71. Neither implies an overage. Preserve the revision, keep monitoring and seek independent operational evidence before moving work. This control is diagnostic only and cannot repair the primary result.

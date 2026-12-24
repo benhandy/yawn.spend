@@ -57,3 +57,11 @@ Score recovery after the independent attempt separately. A correct task requires
 ## After every independent attempt is complete
 
 Only now offer the optional tour. Show Aster’s provider contributions and trace a source row. Open the previous decision, compare a delayed export with the accepted snapshot, then inspect the duplicate hold and confirm the changed day. Reopen the revised brief. Ask which step, if any, the operator would replace. Show the spreadsheet’s answer too. Describe the native reference as a simulation. A guided result never upgrades an independent attempt.
+
+## Handoff and economic checks after submission
+
+Follow the independent checker rule in the [protocol](protocol.md). Give the checker the submitted output and the same access to its supporting evidence for each method. Ask “Which entry changed, what was known on that date, and what decision would you reopen?” Record first answer, active and elapsed seconds, help, errors and independent adjudication separately. A failed verification rules out a successful handoff claim. Check all three forecast labels separately. A trend scenario is neither expenditure already recorded nor the common pace comparison. Distinguish review start from the last feasible intervention date.
+
+Ask who now does each removed step. For each role multiply its own minutes removed less minutes added by its own authorised hourly cost, divided by 60. Sum those values once. Do not add that figure to the desk’s blended estimate. Include recurrent checks and separately priced technical time even when the finance operator no longer sees it.
+
+After an approved session, the custodian and an authorised witness should rehearse withdrawal with fictional material. Check the study register, working copies, authorised exports, printed sheets and backups against the approved deletion plan. Log each destination, state, exception and owner without copying the observations. A cleared browser tab alone is insufficient.
