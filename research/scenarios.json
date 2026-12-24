@@ -11,7 +11,8 @@
     "staff": false,
     "route": false,
     "blocker": false,
-    "stop": true
+    "stop": true,
+    "signal": 5
   },
   {
     "name": "Wharf Circuit",
@@ -25,7 +26,8 @@
     "staff": true,
     "route": false,
     "blocker": false,
-    "stop": false
+    "stop": false,
+    "signal": 2
   },
   {
     "name": "Sprig Metric",
@@ -39,7 +41,8 @@
     "staff": true,
     "route": true,
     "blocker": false,
-    "stop": false
+    "stop": false,
+    "signal": 3
   },
   {
     "name": "Parcel Quill",
@@ -53,7 +56,8 @@
     "staff": false,
     "route": false,
     "blocker": false,
-    "stop": true
+    "stop": true,
+    "signal": 2
   },
   {
     "name": "Loom Ninth",
@@ -67,7 +71,8 @@
     "staff": false,
     "route": false,
     "blocker": false,
-    "stop": true
+    "stop": true,
+    "signal": 2
   },
   {
     "name": "Tern Alloy",
@@ -81,7 +86,8 @@
     "staff": false,
     "route": false,
     "blocker": false,
-    "stop": true
+    "stop": true,
+    "signal": 2
   },
   {
     "name": "Barley Prism",
@@ -95,7 +101,8 @@
     "staff": false,
     "route": false,
     "blocker": false,
-    "stop": true
+    "stop": true,
+    "signal": 2
   },
   {
     "name": "Vellum Jet",
@@ -109,7 +116,8 @@
     "staff": true,
     "route": false,
     "blocker": false,
-    "stop": false
+    "stop": false,
+    "signal": 2
   },
   {
     "name": "Maple Span",
@@ -123,7 +131,8 @@
     "staff": false,
     "route": false,
     "blocker": false,
-    "stop": true
+    "stop": true,
+    "signal": 5
   },
   {
     "name": "Twill Atlas",
@@ -137,6 +146,7 @@
     "staff": false,
     "route": true,
     "blocker": false,
-    "stop": true
+    "stop": true,
+    "signal": 5
   }
 ]
