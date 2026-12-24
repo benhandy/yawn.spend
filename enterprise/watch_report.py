@@ -3,7 +3,7 @@ from datetime import date
 from fractions import Fraction
 from itertools import accumulate
 
-from . import intervention, pace_review, review_context, watch_math
+from . import forecast_evidence, intervention, pace_review, review_context, watch_math
 
 
 def plot(policy, rows, result):
@@ -87,6 +87,13 @@ def brief(state, coverage=None):
         for case in result["scenarios"]:
             lines.append(f"{case['name']} · {case['total']} · {case['assumption']}" +
                          (" First projected over " + case["crossing"] if case["crossing"] else ""))
+    evidence = forecast_evidence.describe(state, coverage)
+    if evidence:
+        lines += ["", evidence["title"], evidence["detail"], evidence["basis"],
+                  evidence["error"], evidence["caution"]]
+        for day, method, predicted, actual, miss in evidence["checks"]:
+            lines.append(f"{day} UTC · {method} · estimated {predicted} · recorded {actual} · absolute miss {miss}")
+        lines.append("")
     comparison = pace_review.explain(state, coverage)
     if comparison:
         lines += [comparison["title"], comparison["message"]]
