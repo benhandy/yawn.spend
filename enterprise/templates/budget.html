@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load ledger %}
 {% block title %}Budget monitor · {{ business }}{% endblock %}
 {% block extra_head %}<link rel="stylesheet" href="/budget.css">{% endblock %}
 {% block content %}
@@ -21,8 +22,9 @@
 {% else %}
 <div class="split">
 <div>
-<p class="label">{{ policy.scope }} · {{ policy.kind }} {{ policy.limit }}<br>{{ policy.start }} – {{ policy.end }} UTC</p>
+<p class="label">{{ policy.scope }} · {{ policy.kind }} {{ policy.limit|amount }}<br>{{ policy.start }} – {{ policy.end }} UTC</p>
 <h1>{{ result.headline }}</h1>
+<p class="note"><a href="#monitoring">Monitoring ↓</a> · Checked {{ state.checked|slice:":10" }} {{ state.checked|slice:"11:16" }} UTC{% if source.connected %} · <a href="#source">File {{ source.status }}</a>{% endif %}</p>
 <p class="lead">{{ result.detail }}</p>
 <p class="decision">{{ result.action }}</p>
 {% if result.deadline %}<p>Even if all use could stop, act by {{ result.deadline }} at the latest.</p>{% endif %}
@@ -42,7 +44,7 @@
 <polyline points="{{ chart.actual }}"/>
 {% if chart.future %}<polyline stroke-dasharray="9 7" points="{{ chart.future }}"/>{% endif %}
 </svg>
-<figcaption>Solid through {{ result.through }}{% if chart.future %} · Dashed projection to {{ policy.end }}{% endif %}{% if chart.shade %} · Shading spans scenarios{% endif %} · Horizontal line at {{ policy.limit }} {{ policy.kind }}</figcaption></figure>
+<figcaption>Solid through {{ result.through }}{% if chart.future %} · Dashed projection to {{ policy.end }}{% endif %}{% if chart.shade %} · Shading spans scenarios{% endif %} · Horizontal line at {{ policy.limit|amount }} {{ policy.kind }}</figcaption></figure>
 <p>{{ result.utilized }} used · {{ result.elapsed }} of cycle observed</p>
 {% endif %}
 {% if result.projected %}<dl>
@@ -61,7 +63,7 @@
 <details><summary>Compare {{ result.scenarios|length }} scenarios</summary>
 <p>Warnings cover both the selected outlook and recent pace. The shaded range tests different assumptions.</p>
 {% for case in result.scenarios %}<p><strong>{{ case.name }} · {{ case.total }}</strong>{% if forloop.first %} · Selected{% endif %}<br>{{ case.assumption }}{% if case.crossing %} Over on {{ case.crossing }}.{% endif %}</p>{% endfor %}
-<p class="note">{{ result.method }} · Distinct paths only. No probabilities assigned.</p></details>
+<p class="note">{{ result.method }} · Distinct paths only. No probabilities assigned. In a synthetic replay, just 39% of 23,161 daily ranges contained the eventual close. Treat these as planning examples.</p></details>
 {% endif %}
 <details><summary>How this was calculated</summary>
 <p>Recent pace extends the average of up to seven complete days. The full cycle averages {{ result.average }} per day and would project {{ result.cycle_projection }}. Both assume steady use. Neither anticipates new workloads.</p>
@@ -70,7 +72,7 @@
 </div></div>
 <div class="split ruled">
 <div id="decision"><h2>Next decision</h2>
-{% if state.original %}<p>First projection · recent pace  {{ state.original.value }} on {{ state.original.at }} against {{ state.original.limit }} {{ policy.kind }}. {% if result.status == "closed" %}Recorded close · {{ result.used }}. The difference alone does not establish savings.{% endif %}</p>{% endif %}
+{% if state.original %}<p>First projection · recent pace  {{ state.original.value }} on {{ state.original.at }} against {{ state.original.limit|amount }} {{ policy.kind }}. {% if result.status == "closed" %}Recorded close · {{ result.used }}. The difference alone does not establish savings.{% endif %}</p>{% endif %}
 {% if variance %}<p class="decision">{{ variance }}</p>{% endif %}
 {% if state.followup %}<p><strong>Follow-up {% if followup_due %}due{% else %}planned{% endif %} · {{ state.followup }} UTC</strong></p>{% endif %}
 {% if show_target and not warning %}
@@ -92,7 +94,7 @@
 {% if can_export and not warning %}<form method="post">{% include "budget_token.html" %}<button name="action" value="export">Download review · TXT ↓</button></form>{% endif %}
 </div>
 <div>
-<h2>Monitoring</h2>
+<h2 id="monitoring">Monitoring</h2>
 <p>{% if policy.synthetic %}Simulated daily feed{% else %}{% if source.connected %}Scheduled local file{% else %}Owner-supplied totals{% endif %}{% endif %} · {{ policy.threshold }}% warning · Workspace owner</p>
 <p class="note">Last check {{ state.checked|slice:":10" }} at {{ state.checked|slice:"11:19" }} UTC{% if state.due %}<br>Next check {{ state.due|slice:":10" }} at {{ state.due|slice:"11:19" }} UTC{% else %}<br>Schedule stopped{% endif %}</p>
 {% if owner %}<form method="post" class="actions">{% include "budget_token.html" %}
