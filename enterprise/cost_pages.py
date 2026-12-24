@@ -98,3 +98,42 @@ def parse(raw, policy):
     sentinel = object()
     require(next(pages, sentinel) is sentinel)
     return rows
+
+
+def service_snapshot(policy, end_time, request, wait):
+    """Synthetic transport boundary. Retry one cursor at a time, never commit pages.
+
+    request(method, route, params) returns status, headers, bytes. Inject both
+    operations. No worker sleeps or remote transport in the local reader.
+    """
+    remaining = 3
+    size = 0
+
+    def fetch(method, route, params):
+        nonlocal remaining, size
+        while True:
+            try:
+                status, headers, raw = request(method, route, params.copy())
+            except (TimeoutError, ConnectionError):
+                status, headers, raw = 503, {}, b""
+            if status == 200:
+                require(isinstance(raw, bytes))
+                size += len(raw)
+                require(size <= 65536)
+                return decode(raw)
+            if status in (401, 403):
+                raise PermissionError("Check organization reporting permissions.")
+            if status not in (408, 429, 500, 502, 503, 504):
+                raise ValueError("The reporting service declined this request.")
+            if not remaining:
+                raise TimeoutError("Retry budget exhausted. Recheck the entire period later.")
+            delay = 2 ** (3 - remaining)
+            retry = next((value for key, value in headers.items() if key.lower() == "retry-after"), None)
+            if retry is not None:
+                if not isinstance(retry, str) or not re.fullmatch("[0-9]{1,2}", retry) or int(retry) > 60:
+                    raise TimeoutError("Defer this export until the service permits another request.")
+                delay = max(delay, int(retry))
+            remaining -= 1
+            wait(delay)
+
+    return collect(policy, end_time, fetch)
