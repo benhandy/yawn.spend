@@ -55,6 +55,7 @@ def prepare():
     seats = {}
     for slug, name, folder, files in (
         ("aster", "Aster Studio", "enterprise-v1", ("previous.csv", "current.xlsx", "next.csv")),
+        ("cedar", "Cedar Research", "", ()),
         ("birch", "Birch Works", "pilot", ("birch.csv", "birch.xlsx")),
     ):
         workspace = Workspace.objects.create(name=name)
@@ -86,7 +87,7 @@ def prepare():
 @require_GET
 def choose(request):
     require_demo()
-    return render(request, "demo.html")
+    return render(request, "demo.html", {"has_cedar": "cedar-owner" in _directory()})
 
 
 @require_POST
@@ -102,6 +103,8 @@ def enter(request):
                                           user=user, role=profile["role"]).exists():
         login(request, user)
         request.session["workspace"] = profile["workspace"]
+        if request.POST["seat"].startswith("cedar-"):
+            return redirect("/budget/")
         if request.POST["seat"] == "aster-owner":
             request.session["demo_practice"] = profile["workspace"]
         return redirect("/")

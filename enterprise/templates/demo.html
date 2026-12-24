@@ -36,6 +36,16 @@
           <button name="seat" value="birch-reviewer" aria-label="Read-only reviewer at Birch Works">Read-only reviewer</button>
         </div>
       </section>
+      {% if has_cedar %}
+      <section class="sheet" aria-labelledby="cedar">
+        <h2 id="cedar">Cedar Research</h2>
+        <p>Two-cycle practice · Start with an empty budget</p>
+        <div class="actions">
+          <button name="seat" value="cedar-owner" aria-label="Open as owner of Cedar Research">Open as owner →</button>
+          <button name="seat" value="cedar-reviewer" aria-label="Read-only reviewer at Cedar Research">Read-only reviewer</button>
+        </div>
+      </section>
+      {% endif %}
       <p class="note">Owners can import and change bills. Reviewers can inspect the evidence. Sign out to switch roles.</p>
       <p class="note">Changes persist here. Anyone with access to this demo can use either role. Use fictional files only.</p>
     </form>
