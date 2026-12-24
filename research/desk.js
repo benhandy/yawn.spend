@@ -59,7 +59,7 @@ function activeCase(){
 function overview(){
  const count=records.filter(r=>r.phase>0).length;
  return '<div class="split"><div>'+title('01　/　Supervised discovery','What takes work every month?','Reconstruct the last AI bill before showing the product. Find the step a finance owner would actually replace.')+
- '<div class="row">'+button('session','Begin interview →',true)+button('seed','Load ten examples')+'</div></div>'+
+ '<div class="row">'+button('session','Begin interview →',true)+button('practice','Time a review')+button('seed','Load ten examples')+'</div></div>'+
  '<div><p class="label">Practice only　/　8 targets + 2 comparisons</p>'+
  records.map((r,i)=>'<button class="caseLink" data-action="case'+i+'"><span>'+cases[i].name+'</span><small>'+phases[r.phase]+'</small></button>').join('')+
  '<small>'+count+' of 10 slots touched · no live research</small></div></div>'+
@@ -136,13 +136,14 @@ function refreshTask(){
  get('progress').textContent=Object.values(r.results).filter(row=>row[0]).length+' of 32 outcomes recorded for this case.';
 }
 function show(next=view,focus=true){
+ interrupt();
  view=next;
  for(const tab of tabs){
   if(tab.dataset.view===view)tab.setAttribute('aria-current','page');
   else tab.removeAttribute('aria-current');
  }
- content.innerHTML=({start:overview,session:interview,trial,evidence:evidenceView,value:economics,library})[view]();
- if(get('case'))on('case',()=>{slot=asNumber('case');method=task=0;resetTime();show()});
+ content.innerHTML=({start:overview,practice,pairs,session:interview,trial,evidence:evidenceView,value:economics,library})[view]();
+ if(get('case'))on('case',()=>{interrupt();resetPractice();slot=asNumber('case');method=task=0;resetTime();show()});
  const r=current();
  if(view==='session'){
   on('phase',()=>{
@@ -185,7 +186,8 @@ function show(next=view,focus=true){
   hypotheses.forEach((_,i)=>on('h'+i,()=>{r.hypotheses[i]=asNumber('h'+i);updateEvidence()}));
   updateEvidence();
  }
- if(r.phase===7 && ['session','trial','evidence'].includes(view)){
+ if(view==='practice')bindPractice();
+ if(r.phase===7 && ['practice','session','trial','evidence'].includes(view)){
   content.querySelectorAll('input,select').forEach(f=>{if(f.id!=='case')f.disabled=true});
   get('case').parentElement.insertAdjacentHTML('afterend','<p>Withdrawn. Observations removed. Clear this fictional case to restart.</p>');
  }
@@ -204,13 +206,17 @@ function show(next=view,focus=true){
  if(focus){content.focus();window.scrollTo(0,0)}
 }
 function restore(rows){
- epoch++;records=rows;slot=method=task=0;resetTime();show('start');
+ resetPractice();epoch++;records=rows;slot=method=task=0;resetTime();show('start');
 }
 for(const tab of tabs)tab.onclick=()=>show(tab.dataset.view);
 content.onclick=e=>{
  const key=e.target.closest('button')?.dataset.action;
  if(!key)return;
- if(key.startsWith('case')){slot=Number(key.slice(4));task=method=0;resetTime();show('session')}
+ if(['measure','finish','resetStep','advance'].includes(key))practiceAction(key);
+ else if(key==='timedExamples')confirmAction('Replace all ten slots with invented times and outcomes?',()=>{
+  restore(sampleTimes(cases.map(example)));show('pairs');
+ });
+ else if(key.startsWith('case')){resetPractice();slot=Number(key.slice(4));task=method=0;resetTime();show('session')}
  else if(key==='seed')confirmAction('Replace all training slots with ten fictional examples?',()=>{
   restore(cases.map(example));show('evidence');
  });
@@ -231,9 +237,10 @@ get('erase').onclick=()=>confirmAction('Erase all training records, timer and mo
  preset=1;model=freshModel(preset);restore(blank());say('Cleared this tab. Remove exported copies separately.');
 });
 get('clear').onclick=()=>confirmAction('Clear '+cases[slot].name+' from this rehearsal?',()=>{
- epoch++;records[slot]=empty(slot);resetTime();show();say('Case reset.');
+ resetPractice();epoch++;records[slot]=empty(slot);resetTime();show();say('Case reset.');
 });
 get('export').onclick=()=>{
+ if(watch){say('Stop the practice clock before exporting.');return}
  const doc={schema,records};
  validate(doc);
  const link=document.createElement('a');
@@ -248,7 +255,7 @@ get('file').onchange=async e=>{
  if(!file)return;
  const id=++epoch;
  try{
-  requireValid(file.size<=65536&&/\.json$/i.test(file.name));
+  requireValid(file.size<=131072&&/\.json$/i.test(file.name));
   const text=await file.text();
   if(epoch!==id)return;
   const doc=JSON.parse(text);
@@ -257,7 +264,7 @@ get('file').onchange=async e=>{
   confirmAction('Replace the entire rehearsal with these fictional records?',()=>{
    if(id===epoch){restore(rows);say('Ten fictional slots restored.')}
   });
- }catch{say('File rejected. Choose an original, unchanged training JSON export under 64 KiB. Records preserved.')}
+ }catch{say('File rejected. Choose an original, unchanged training JSON export under 128 KiB. Records preserved.')}
 };
 window.addEventListener('pagehide',()=>{
  document.querySelector('dialog').close();pending=null;topic=0;preset=1;model=freshModel(1);
