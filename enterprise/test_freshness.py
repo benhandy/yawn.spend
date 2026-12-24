@@ -121,3 +121,36 @@ class ScheduledCoverage(Rehearsal):
         watch.tick(self.owner_seat, now=self.now)
         self.assertTrue(ingest.tick(self.owner_seat, now=self.now))
         self.assertTrue(self.describe()["current"])
+
+
+class DeliveryReplay(TestCase):
+    def test_release_precedes_warning_and_day_close_precedes_release(self):
+        from evaluation.freshness78.replay import DELAYS, replay
+        for delay in DELAYS:
+            for tolerance in (0, 2):
+                run = replay("step", delay, tolerance)
+                self.assertEqual(run["actual_excess_usd"], 540)
+                self.assertEqual(str(run["crossing_day"]), "2028-03-06")
+                self.assertEqual(run["timely"], delay < (1+tolerance)*24)
+                warning = run["warning"]
+                if warning:
+                    close = datetime.fromisoformat(warning["cutoff"]).replace(tzinfo=timezone.utc)+DAY
+                    self.assertEqual(warning["available"], close+delay*HOUR)
+                    sequence = [warning[k] for k in ("available", "read", "accepted", "evaluated")]
+                    self.assertEqual(sequence, sorted(sequence))
+                    self.assertLessEqual(run["first_projection"], warning["evaluated"])
+                    self.assertLessEqual(warning["lag"], tolerance)
+                    self.assertGreaterEqual(warning["coverage_age_hours"], delay)
+        self.assertEqual(replay("step", 0), replay("step", 0))
+
+    def test_unobservable_shock_gaps_and_late_correction(self):
+        from evaluation.freshness78.replay import replay
+        shock = replay("shock", 0)
+        self.assertIsNone(shock["first_projection"])
+        self.assertEqual(shock["actual_excess_usd"], 200)
+        self.assertIsNone(replay("step", "gap")["first_observed_over"])
+        self.assertGreater(replay("step", "reordered")["polls"]["held"], 0)
+        correction = replay("step", "correction")
+        self.assertFalse(correction["timely"])
+        self.assertEqual(correction["polls"]["corrected"], 1)
+        self.assertEqual(correction["first_observed_over"], replay("step", "backfill")["first_observed_over"]+2*HOUR)
