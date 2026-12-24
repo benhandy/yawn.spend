@@ -1,0 +1,30 @@
+{
+  "currency": "USD",
+  "aster": {
+    "starts": ["2026-02-01", "2026-03-01", "2026-03-29"],
+    "ends": ["2026-02-28", "2026-03-28", "2026-04-25"],
+    "South": [122000, 200000, 177000],
+    "North": [76000, 67000, 68000],
+    "Harbor": [50000, 45000, 46000],
+    "totals": [248000, 312000, 291000],
+    "changes": [[78000, -9000, -5000, 64000], [-23000, 1000, 1000, -21000]],
+    "southTuesdaySourceRows": [8, 29, 50, 71],
+    "southTuesdays": [[5700,6100,5200,6400], [12200,15600,23200,15400], [10800,11900,12200,11500]],
+    "southTuesdaySums": [23400, 66400, 46400],
+    "largestMatchedIncrease": {"row": 50, "amount": 18000},
+    "unsupported": ["workload attribution", "rate change", "cause", "realized savings"]
+  },
+  "cedar": {
+    "scope": "Cedar / compute",
+    "asOf": "2026-12-24",
+    "days": 30,
+    "budget": 180000,
+    "threshold": 0.90,
+    "close": {"days": 30, "actual": 162000, "remaining": 18000, "state": "Closed"},
+    "delayed": {"days": 12, "actual": 71500, "missing": 2, "remaining": 108500, "state": "Stale"},
+    "current": {"days": 14, "actual": 87500, "remaining": 92500, "paceClose": 187500, "recentClose": 215500, "state": "At risk"},
+    "duplicate": {"days": 15, "duplicateDay": 8, "state": "Hold"},
+    "corrected": {"days": 14, "actual": 86500, "remaining": 93500, "paceClose": 185357.14, "recentClose": 212214.29, "state": "At risk", "revision": -1000},
+    "unsupported": ["provider enforcement", "verified savings", "missing dates as zero", "forecast as fact"]
+  }
+}
