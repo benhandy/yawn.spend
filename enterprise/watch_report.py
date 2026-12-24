@@ -104,6 +104,8 @@ def brief(state, coverage=None):
                   f"· revised days only · {policy['kind']}"]
         if correction.get("summary"):
             lines.append(correction["summary"])
+        if correction.get("projection"):
+            lines.append(correction["projection"])
         lines += [f"{day} · {before} → {after}" for day, before, after in correction["changes"]]
     if variance(state):
         lines.append(variance(state))

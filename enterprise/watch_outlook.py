@@ -42,7 +42,8 @@ def _continuation(values, left):
         residuals = [abs(v - level + slope*(length-1-i)) for i, v in enumerate(sample)]
         if (slope and level >= 0 and abs(slope)*(length-1) >= 6*_average(residuals)
                 and max(residuals) <= abs(slope)*(length-1)/2):
-            return ("Trend", f"A consistent trend over {length} days. Extend the median daily "
+            return ("Trend", f"Fit a line to {length} days. A one-time step can look like a trend. "
+                    "Extend the median daily "
                     "change between pairs for up to 28 days, then hold flat. Stop declines at zero.",
                     [max(Fraction(), level + slope*t) for t in future])
 

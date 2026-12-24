@@ -24,13 +24,13 @@
 {% if owner %}<div><h2>{% if practice %}Check the $180,000 budget.{% else %}Set up a daily export.{% endif %}</h2><p>Set the budget first. Next, upload once or schedule a local file. Use separate workspaces for separate accounts.</p>{% include "budget_policy.html" %}</div>{% endif %}
 </div>
 {% else %}
-<p class="account-line"><strong>{{ policy.scope }}</strong> · {{ policy.start }} – {{ policy.end }} UTC</p>
+<p class="account-line"><strong>{{ policy.scope }}</strong> · <time>{{ policy.start }}</time> – <time>{{ policy.end }}</time> UTC</p>
 {% if chart %}
 {% if warning %}<strong>Last accepted figures · historical only</strong>{% endif %}
 <div class="facts">
   <div>Recorded<strong>{{ result.used }}</strong>Through {{ result.through }}</div>
   <div>Remaining<strong>{{ result.remaining }}</strong>Of {{ policy.limit|amount }} {{ policy.kind }}</div>
-  {% if result.outlook %}<div>Estimated close<strong>{{ result.outlook }}</strong>Selected outlook</div>{% endif %}
+  {% if result.outlook %}<div>Estimated close<strong>{{ result.outlook }}</strong>{{ result.method }}</div>{% endif %}
   {% if result.sustainable %}<div>Daily pace that fits<strong>{{ result.sustainable }}</strong>For the rest of this cycle</div>{% endif %}
 </div>
 {% endif %}
@@ -121,6 +121,7 @@ Outlook · {{ pace_review.outlook }} · {{ pace_review.method }}</p>
 {% endif %}
 {% if correction %}<details><summary>Latest correction · {{ correction.changes|length }} revised day{{ correction.changes|length|pluralize }}</summary>
 {% if correction.summary %}<p><strong>At this replacement</strong><br>{{ correction.summary }}</p>{% endif %}
+{% if correction.projection %}<p>{{ correction.projection }}</p>{% endif %}
 <p>Only changes to existing days appear in the table. New days are separate.</p><table><caption>{{ policy.kind }} · accepted daily totals</caption>
 <thead><tr><th>UTC day</th><th><a href="#revision-{{ correction.before }}">Rev {{ correction.before }}</a></th><th><a href="#revision-{{ correction.after }}">Rev {{ correction.after }}</a></th></tr></thead>
 <tbody>{% for day, before, after in correction.changes %}<tr><th scope="row">{{ day }}</th><td>{{ before }}</td><td>{{ after }}</td></tr>{% endfor %}</tbody></table></details>{% endif %}

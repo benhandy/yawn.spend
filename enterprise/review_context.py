@@ -67,6 +67,17 @@ def correction_review(state):
     revised = sum(Fraction(after[day]) for day in before)
     total = sum(Fraction(v) for v in after.values())
     extra = len(after) - len(before)
+    # A replacement can also switch models. Only quote saved projections
+    # with identical coverage and terms. Never reconstruct an old forecast.
+    snapshots = [event.get("result", {}) for event in (old, new)]
+    if (not extra and old["policy"] == new["policy"]
+            and all(r.get("method") and r.get("outlook") for r in snapshots)):
+        values = [f"{r['outlook']} ({r['method']})" for r in snapshots]
+        if values[0] != values[1]:
+            change["projection"] = (
+                f"Estimated close at replacement · {values[0]} → {values[1]}. "
+                "Same dates. These are projections, not additional charges."
+            )
     return change | {"summary": (
         f"Accepted total {display(original)} → {display(total)}. "
         f"Revised days {display(revised-original, True)}. "

@@ -2,7 +2,7 @@
   <aside class="cycle" aria-label="Separate budget">
     <div>
       <strong>{% if budget_scope.synthetic %}Simulated feed{% else %}Budget{% endif %} · {{ budget_scope.scope }}</strong>
-      <div class="note">Separate from saved bills. {% if budget_scope %}Budget cycle ends {{ budget_scope.end }} UTC.{% endif %}</div>
+      <div class="note">Separate from saved bills. {% if budget_scope %}Budget cycle ends <time>{{ budget_scope.end }}</time> UTC.{% endif %}</div>
     </div>
     <div>
       {% if budget_notice %}<strong>{{ budget_notice }}</strong>

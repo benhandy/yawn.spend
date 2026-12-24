@@ -33,7 +33,7 @@ class BudgetJourney(Rehearsal):
         self.assertEqual(self.submit_budget("example").status_code, 302)
         old = self.current()
         self.assertContains(self.east.get("/"), "$35,500")
-        self.assertContains(self.east.get("/"), "cycle ends " + old["policy"]["end"])
+        self.assertContains(self.east.get("/"), "cycle ends <time>" + old["policy"]["end"])
         self.assertNotContains(self.west.get("/budget/"), "$35,500")
         page = self.reader.get("/budget/")
         self.assertContains(page, "$35,500")

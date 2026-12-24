@@ -46,3 +46,15 @@ class Context(TestCase):
         summary = correction_review(dict(history=[b,a]))["summary"]
         self.assertIn("1.000001 credits → 1.000001 credits", summary)
         self.assertIn("Net change 0 credits", summary)
+
+    def test_projection_bridge_requires_same_terms_and_dates(self):
+        from .review_context import correction_review
+        old = dict(action="import", policy=self.p, version=1, rows=[["01","10"]],
+                   result=dict(method="A", outlook="$60"))
+        new = dict(old, version=2, rows=[["01","8"]], result=dict(method="B", outlook="$80"))
+        def compare(event):
+            return correction_review(dict(history=[event, old]))
+        self.assertIn("$60 (A) → $80 (B)", compare(new)["projection"])
+        for edit in (dict(rows=new["rows"]+[["02","3"]]), dict(result={}),
+                     dict(policy=dict(self.p, limit=50))):
+            self.assertNotIn("projection", compare(new | edit))

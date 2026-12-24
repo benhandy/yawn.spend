@@ -209,3 +209,4 @@ main:has(.cycle, .monitor) { margin-top:32px }
 @media(max-width:850px) {
   .cycle { grid-template-columns:minmax(0,1fr); padding:12px 0 0; margin-bottom:24px }
 }
+time { white-space:nowrap }
