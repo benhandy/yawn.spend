@@ -51,7 +51,7 @@ Suggested action for the three-bill experience · **Follow the $64,000 change**.
 
 **GitHub introduction**
 
-“Compare two AI bills from your terminal or local workspace. Start with fictional exports, follow a change to the source rows and run the tests. Forecasts depend on the records available. Keep provider alerts and limits switched on.”
+“Compare two AI bills in a local workspace or run a budget forecast from your terminal. Start with fictional exports, follow a change to the source rows and run the tests. Forecasts depend on the records available. Keep provider alerts and limits switched on.”
 
 **Design-partner invitation · draft only**
 
