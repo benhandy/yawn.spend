@@ -65,14 +65,18 @@ def show(request, member, pk=None, *, error="", status=200):
     owner = context["owner"]
     imports = jobs.recent(member) if owner else []
     paused = ops.paused()
+    items = followup.records(history)
+    landing = pk is None and "earlier" not in request.GET and not error
     context.update(
+        spotlight=followup.spotlight(items) if landing else None,
+        pending_count=sum(not item["closed"] for item in items),
         preflight_rules=preflight.RULES,
         preflight_nonce=secrets.token_urlsafe(24) if owner and not paused else None,
         source_checks=[item for item in imports if item.repairable],
         comparison_days=(history[0].end - history[0].start).days + 1 if history else None,
         export_blocked=not governance.may_export(member),
         review_due=owner and member.workspace.review_due and member.workspace.review_due <= timezone.now().date(),
-        investigations=followup.records(history),
+        investigations=items,
         paused=paused, recurring=True, third=member.workspace.name != "Birch Works",
         periods=data, result=finance.review(*data, include_match=True) if data else None,
         earlier=selected[0] if len(selected) == 2 else None,
