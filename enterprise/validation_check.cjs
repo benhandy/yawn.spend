@@ -57,6 +57,18 @@ const budget = new URL('/budget/',base).href;
    await p.goto(base);
    await act('cedar-owner');
    await p.waitForURL(budget);
+   if(process.env.CEDAR_RESTART==='delete'){
+     assert.match(await text(),/Planned action · Defer optional batches/);
+     assert.match(await text(),/35,500 over/);
+     await p.goto(new URL('/delete/',base).href);
+     await p.check('[name=confirm]');
+     await p.click('button.primary');
+     await p.goto(budget);
+     assert.doesNotMatch(await p.textContent('main'),/Defer optional batches|35,500|162,000/);
+     assert.equal(await p.locator('#history-watch').count(),0);
+     console.log('Restart and billing deletion passed');
+     return;
+   }
    assert.match(await text(),/Two cycles to try/);
    await inspect('practice');
    await terms();
@@ -82,7 +94,7 @@ const budget = new URL('/budget/',base).href;
      await act('note');
      assert((await text()).includes(note));
    }
-   await p.locator('#decision').evaluate(n=>n.scrollIntoView());
+   await p.locator('#decision').evaluate(n=>{document.documentElement.style.scrollBehavior='auto';n.scrollIntoView()});
    await inspect('plan');
    await logout();
    await act('cedar-reviewer');
