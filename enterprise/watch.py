@@ -6,7 +6,7 @@ from django.utils import timezone
 
 from pilot import store
 from . import ops, watch_math
-from .models import BudgetWatch, BudgetEvent, Membership
+from .models import BudgetWatch, BudgetEvent, Membership, UsageSource
 
 ACTIVE = {"missing", "stale", "threshold", "projected", "over"}
 IDENTITY = ("scope", "start", "end", "kind", "synthetic")
@@ -79,7 +79,7 @@ def _record(seat, action, now, snapshot):
         ops.audit(seat, "budget.notice")
 
 
-def _check(seat, schedule, old, policy, rows, action, now, corrected=False):
+def _check(seat, schedule, old, policy, rows, action, now, corrected=False, provenance=None):
     synthetic = policy.get("synthetic", False)
     if synthetic is True:
         if policy["scope"] != "Northstar / production" or policy["kind"] != "USD":
@@ -97,6 +97,10 @@ def _check(seat, schedule, old, policy, rows, action, now, corrected=False):
                      followup=old.get("followup", ""), original=old.get("original") or (
                          {"at": now.date().isoformat(), "value": result["projected"],
                           "limit": policy["limit"]} if result.get("projected") else {}))
+        if action != "import":
+            provenance = old.get("provenance")
+        if provenance:
+            state["provenance"] = provenance
         _record(seat, action, now, state)
     elif action == "run":
         ops.audit(seat, "budget.unchanged")
@@ -108,7 +112,7 @@ def _check(seat, schedule, old, policy, rows, action, now, corrected=False):
 
 
 @transaction.atomic
-def change(seat, version, action, payload, *, now=None):
+def change(seat, version, action, payload, *, now=None, provenance=None):
     workspace = store._workspace(seat, write=True)
     now = now or timezone.now()
     event = _history(workspace).first()
@@ -130,6 +134,8 @@ def change(seat, version, action, payload, *, now=None):
     elif action == "import":
         if policy.get("synthetic") or policy["paused"] or ops.paused():
             raise ValueError("Manual imports are unavailable for a simulated feed or paused monitor.")
+        if not provenance and UsageSource.objects.filter(workspace=workspace).exists():
+            raise ValueError("Disconnect the scheduled source before importing manually.")
         rows = payload["rows"]
         if not rows or len(rows) < len(old["rows"]):
             raise ValueError("Include all previously accepted dates in this snapshot.")
@@ -143,6 +149,8 @@ def change(seat, version, action, payload, *, now=None):
         if action == "archive":
             state = dict(policy={}, rows=[], result={}, note="", acknowledged=False,
                          active=False, archived=True, peak=0, notice="", delivery="")
+            if UsageSource.objects.filter(workspace=workspace).delete()[0]:
+                ops.audit(seat, "source.disconnected")
             schedule.due = schedule.checked = None
             schedule.failures = 0
             schedule.save()
@@ -169,7 +177,7 @@ def change(seat, version, action, payload, *, now=None):
         return read(seat)
     elif action != "run":
         raise ValueError("Choose a monitoring action.")
-    _check(seat, schedule, old, policy, rows, action, now, corrected)
+    _check(seat, schedule, old, policy, rows, action, now, corrected, provenance)
     return read(seat)
 
 

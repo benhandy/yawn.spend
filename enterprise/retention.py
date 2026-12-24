@@ -13,7 +13,7 @@ from contextlib import closing, contextmanager
 from django.conf import settings
 from django.db import connection, transaction
 from pilot import store
-from .models import AgentPlan, Audit, BudgetEvent, Invitation, Membership, Workspace
+from .models import AgentPlan, Audit, BudgetEvent, Invitation, Membership, UsageSource, Workspace
 
 CLOSED = "Deletion receipt closed "
 
@@ -77,7 +77,7 @@ def closure_state(workspace):
     changed = AgentPlan.objects.filter(workspace=workspace).values_list("updated", flat=True).first()
     revision = BudgetEvent.objects.filter(workspace=workspace).order_by("-pk").values_list("pk", flat=True).first()
     state = [
-        revision,
+        revision, UsageSource.objects.filter(workspace=workspace).values_list("version", flat=True).first(),
         workspace.pilot.get("version", 0), str(changed),
         list(Membership.objects.filter(workspace=workspace).order_by("pk").values_list("pk", flat=True)),
         list(Invitation.objects.filter(workspace=workspace).order_by("pk").values_list("pk", flat=True)),

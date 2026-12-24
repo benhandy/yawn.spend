@@ -141,9 +141,10 @@ def erase(m, generation):
     _advance(workspace, generation)
     if BUSINESSES:
         from enterprise.jobs import purge
-        from enterprise.models import AgentPlan, BudgetWatch, BudgetEvent
+        from enterprise.models import AgentPlan, BudgetWatch, BudgetEvent, UsageSource
         purge(workspace)
         AgentPlan.objects.filter(workspace=workspace).delete()
+        UsageSource.objects.filter(workspace=workspace).delete()
         BudgetWatch.objects.filter(workspace=workspace).delete()
         BudgetEvent.objects.filter(workspace=workspace).delete()
         if workspace.pilot:
