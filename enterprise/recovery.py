@@ -19,7 +19,10 @@ from django.test import override_settings
 
 # Trusted small synthetic datasets only. No mail, local passwords, sessions,
 # invitation tokens, job contents or server keys accompany the archive.
-EXCLUDED = ("django_session", "enterprise_importjob", "enterprise_invitation", "enterprise_admission")
+# Accepted rows and their provenance live in BudgetEvent. Restoring a live
+# directory binding or an unapproved preview would revive an old permission.
+EXCLUDED = ("django_session", "enterprise_importjob", "enterprise_invitation",
+            "enterprise_admission", "enterprise_usagesource")
 LIMIT = 64 * 1024 * 1024
 MAX_AGE = 900
 CUSTODY = ("YAWN_ARCHIVES", "YAWN_RECOVERY_KEYS", "YAWN_CHECKPOINTS")
@@ -83,7 +86,7 @@ def freshness(started, captured, now):
 def inventory():
     """Opaque comparison of immutable revision identity, evidence and amounts."""
     from pilot import store
-    from .models import AgentPlan, Audit, BudgetEvent, BudgetWatch, Membership, UsageSource, Workspace
+    from .models import AgentPlan, Audit, BudgetEvent, BudgetWatch, Membership, Workspace
     from .retention import CLOSED
     owners = list(Membership.objects.filter(role="owner").order_by("workspace_id"))
     closed = Audit.objects.filter(action__startswith=CLOSED).values("workspace_id")
@@ -102,7 +105,7 @@ def inventory():
             plan = AgentPlan.objects.filter(workspace=store._workspace(owner)).values().first()
             if plan:
                 digest.update(json.dumps(plan, sort_keys=True, default=str).encode())
-            for model in (BudgetWatch, BudgetEvent, UsageSource):
+            for model in (BudgetWatch, BudgetEvent):
                 rows = model.objects.filter(workspace=workspace).order_by("pk").values().iterator()
                 for row in rows:
                     digest.update(json.dumps(row, sort_keys=True, default=str).encode())
@@ -247,7 +250,8 @@ def verify(reference, inspect=None):
             # A dedicated temporary role-free inspection is unnecessary. Count
             # the excluded job table via the isolated cluster's local operator.
             count = pg(root, "psql", "-XAt", "-d", "spend", "-c",
-                       "SELECT count(*) FROM enterprise_importjob")
+                       "SELECT (SELECT count(*) FROM enterprise_importjob) + "
+                       "(SELECT count(*) FROM enterprise_usagesource)")
             require(count.strip() == b"0", "Transient imports present")
             with connection.cursor() as cursor:
                 cursor.execute("SELECT count(*) FROM pg_class WHERE relname IN "
