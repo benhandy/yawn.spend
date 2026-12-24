@@ -183,3 +183,38 @@ class BudgetJourney(Rehearsal):
         self.assertFalse(self.current(self.west)["policy"])
         self.assertEqual(self.submit_budget("save", **(data | {"lead_days": "0"})).status_code, 302)
         self.assertEqual(self.current()["response"]["lead_days"], 0)
+
+    def test_scheduled_exception_links_and_freshness_gate(self):
+        from pathlib import Path
+        today = timezone.now().date()
+        policy = sample_policy(today)
+        self.submit_budget("save", **policy, agree="on")
+        self.submit_budget("source-connect", kind="csv", automatic="yes", complete="yes")
+        path = Path(self.current()["source"]["path"])
+        rows = sample_rows(policy, today)
+
+        def deliver(entries):
+            tmp = path.with_suffix(".tmp")
+            tmp.write_text("date,scope,unit,amount\n" + "".join(
+                f"{day},Northstar / production,USD,{v}\n" for day, v in entries))
+            tmp.replace(path)
+            self.assertEqual(self.submit_budget("source-refresh").status_code, 302)
+
+        deliver(rows[:2])
+        self.assertContains(self.east.get("/"), "Check delivery")
+        self.assertTrue(self.current()["feed"]["lag"])
+        self.assertEqual(self.submit_budget("export").status_code, 422)
+        deliver(rows)
+        self.assertFalse(self.current()["feed"]["exception"])
+        self.assertContains(self.east.get("/"), "$35,500")
+        rows[-1][1] = "7000"
+        deliver(rows)
+        self.assertContains(self.east.get("/"), '/budget/#source-review')
+        self.assertContains(self.east.get("/budget/"), "1 revised day · 0 new days")
+        self.assertNotContains(self.reader.get("/"), '/budget/#source-review')
+        self.assertNotContains(self.reader.get("/budget/"), "Proposed")
+        self.assertNotContains(self.west.get("/"), "Correction awaiting review")
+        self.assertEqual(self.submit_budget("export").status_code, 422)
+        self.assertEqual(self.submit_budget("source-accept", corrected="yes").status_code, 302)
+        self.assertFalse(self.current()["feed"]["exception"])
+        self.assertContains(self.submit_budget("export"), "$86,500")

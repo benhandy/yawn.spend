@@ -241,3 +241,5 @@ time { white-space:nowrap }
 #outcome input[type=radio] { flex:none; width:20px; height:20px; margin:0; padding:0; cursor:pointer }
 #outcome label:has(:checked) { font-weight:680 }
 #outcome .observation:has(:checked) { border-top-color:var(--ink) }
+.feed-line { grid-column:1/-1; display:flex; flex-wrap:wrap; gap:4px 20px; color:var(--muted); font-variant-numeric:tabular-nums }
+.feed-line strong { color:var(--ink) }

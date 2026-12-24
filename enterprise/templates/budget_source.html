@@ -9,6 +9,9 @@ Last read {{ source.checked|date:"Y-m-d H:i"|default:"pending" }} · Last match 
 <details {% if not source.success %}open{% endif %}><summary>Where to publish</summary>
 <p>Have the local exporter replace this private file with an atomic rename. Never edit it in place. Use owner-only permissions and a complete snapshot up to 64 KiB.</p>
 <code id="source-path">{{ source.path }}</code>
+<p>After your exporter finishes, run this from the same local checkout with your fictional file. Keep one publisher per source.</p>
+<pre>python3 -m enterprise.publish daily.{{ source.kind }} {{ publish_path }}</pre>
+<p>Publication delivers the file. The worker checks it separately.</p>
 {% if source.kind == "csv" %}
 <p>Include every closed UTC day from {{ policy.start }}. End with a newline.</p>
 <pre>date,scope,unit,amount
@@ -16,7 +19,9 @@ Last read {{ source.checked|date:"Y-m-d H:i"|default:"pending" }} · Last match 
 {% else %}<p>Use a recorded organization costs bundle with the same scope and complete ungrouped USD pages. See docs/providers.md. No live connection.</p>{% endif %}
 <p class="note">The exporter owns the file. Disconnecting or deleting workspace data leaves it on disk. Remove it separately.</p></details>
 {% if source.pending and not policy.paused %}
-<h3>Review before saving</h3>
+<h3 id="source-review">Review before saving</h3>
+<p><strong>{{ revised }} revised day{{ revised|pluralize }} · {{ added }} new day{{ added|pluralize }}</strong><br>
+Only changed or added days appear below. The current budget still uses the accepted figures.</p>
 <table><caption>Daily {{ policy.kind }} · {{ policy.scope }}</caption>
 <thead><tr><th>UTC day</th><th>Accepted</th><th>Proposed</th></tr></thead>
 <tbody>{% for day, old, new in changes %}<tr><th scope="row">{{ day }}</th><td>{{ old }}</td><td>{{ new }}</td></tr>{% endfor %}</tbody></table>

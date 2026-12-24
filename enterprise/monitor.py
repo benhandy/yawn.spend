@@ -1,5 +1,6 @@
 """One owner-managed watch per workspace. Every write and export binds to a review."""
 from datetime import date, datetime, timedelta
+from shlex import quote
 
 from django.conf import settings
 from django.contrib import messages
@@ -27,6 +28,36 @@ def health(state, now):
     if state.get("checked") and datetime.fromisoformat(state["checked"]).date() < now.date():
         return "A new UTC day has started. Check again before relying on the previous estimate."
     return ""
+
+
+def signals(state, source, now, owner):
+    """Use the same accepted coverage and exception priority on both screens."""
+    coverage = freshness.describe(state, source, now)
+    warning = source["warning"] or health(state, now)
+    status = coverage["status"]
+    if status == "clock" or (source["connected"] and status == "stale" and not warning):
+        warning = coverage["action"]
+    if not source["connected"]:
+        return coverage, warning, None
+
+    target, action = "source", "Check source"
+    if status == "review" and owner:
+        target, action = "source-review", "Review changes"
+    elif status in ("clock", "overdue") or state["policy"].get("paused"):
+        target, action = "monitoring", "Check monitoring"
+    elif status == "held" and owner:
+        action = "Fix export"
+    elif status in ("stale", "delayed", "waiting") and owner:
+        action = "Check delivery"
+    elif not owner:
+        action = "View source status"
+
+    # Successful rereads are routine. They cannot advance the accepted cutoff
+    # or resolve a separate budget warning.
+    exception = status not in ("current", "closed") or bool(warning)
+    feed = dict(exception=exception, label=coverage["label"], action=action, target=target,
+                cutoff=coverage["cutoff"], lag=coverage["lag"], due=source.get("due"))
+    return coverage, warning, feed
 
 
 def mutation(request, state, action, today, context):
@@ -73,12 +104,9 @@ def budget(request):
     now = timezone.now()
     policy = state.get("policy")
     context = _context(seat, [])
-    source = ingest.read(seat)
-    coverage = freshness.describe(state, source, now)
-    warning = source["warning"] or health(state, now)
-    if coverage["status"] == "clock":
-        warning = coverage["action"]
-    context.update(source=source, coverage=coverage, state=state, policy=policy,
+    source = ingest.read(seat, now=now)
+    coverage, warning, feed = signals(state, source, now, context["owner"])
+    context.update(source=source, coverage=coverage, feed=feed, state=state, policy=policy,
                    result=state.get("result"), warning=warning,
                    form=watch_input.Policy(initial=policy), can_export=governance.may_export(seat))
     if getattr(settings, "DEMO_MODE", False):
@@ -94,8 +122,13 @@ def budget(request):
                 for name, terms in [("close", prior), ("current", current)]:
                     if all(policy[k] == terms[k] for k in ("start", "end", "kind", "scope", "limit")):
                         context["practice"] = name
+    if source.get("path"):
+        context["publish_path"] = quote(source["path"])
     if source.get("pending"):
         accepted = dict(state["rows"])
+        context["added"] = len(source["pending"]) - len(accepted)
+        context["revised"] = sum(day in accepted and accepted[day] != value
+                                 for day, value in source["pending"])
         context["changes"] = [(day, accepted.get(day, "—"), value) for day, value in source["pending"]
                               if accepted.get(day) != value]
     version = [seat.pk, state["version"], source["version"]]
