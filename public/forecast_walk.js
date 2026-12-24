@@ -34,15 +34,19 @@ function exercise(){
   for(const id of ['check','wait']) el(id).onclick=()=>{decision=el(id).textContent;closeReview()};
   focusStep();
 }
+function margin(days){
+  if(days===0) return 'Exactly at the boundary · no buffer';
+  return Math.abs(days)+(Math.abs(days)===1?' day':' days')+(days>0?' spare':' late');
+}
 function closeReview(){
   const r=stories[index], s=r.snapshot;
   const buffer=r.crossing===null?null:r.crossing-s.through-3-(decision==='Recheck tomorrow'?1:0);
   const verdict=buffer===null?'No overrun. A review still takes staff time.':
-    buffer>0?buffer+' full day'+(buffer===1?'':'s')+' to spare if the team starts as planned.':'No buffer before the first over-budget day.';
+    margin(buffer)+' if the team starts as planned. For a positive buffer, start before '+stamp((r.crossing-3)*24)+' UTC.';
   const timing=['Workspace','Spreadsheet','Provider'].map(k=>{
     const day=r.first[k];
     const delta=r.crossing-day-3;
-    return metric(k,day===undefined?'No signal':stamp(day*24)+(r.crossing===null?'':delta>0?' · '+delta+'d spare':' · No buffer'));
+    return metric(k,day===undefined?'No signal':stamp(day*24)+(r.crossing===null?'':' · '+margin(delta)));
   }).join('');
   desk.innerHTML='<p class="label">Fictional · Northstar · Case '+(index+1)+' · 1 May 2026 · UTC</p>'+
     '<h1 tabindex="-1">'+r.close+' at close</h1><p class="intro">'+r.summary+(r.crossing===null?'':' First over on '+(r.crossing+1)+' April.')+'</p>'+

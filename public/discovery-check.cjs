@@ -77,7 +77,11 @@ const [file,engine='chromium',out] = process.argv.slice(2);
         await page.locator(close==='193,500'?'#wait':'#check').press('Enter');
         assert((await text('desk')).includes(close+' at close'));
         assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
-        if(close==='208,000') await shot('outcome',width);
+        if(close==='208,000'){
+          assert.match(await text('desk'),/26 Apr 00:00 · 2 days late/);
+          assert.match(await text('desk'),/start before 24 Apr 00:00 UTC/);
+          await shot('outcome',width);
+        }
         await page.locator('#may').press('Enter');
         assert.match(await text('desk'),/175,500/);
         await page.locator('#again').press('Enter');
