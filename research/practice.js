@@ -7,6 +7,7 @@ function practice(){
  const row=r.results[k]??emptyStep();
  const choices=[...order].map((m,i)=>(i+1)+' · '+methods[m]+' / Form '+allocation[slot][i]);
  const names=round?steps:['Set up the method'];
+ const consumed=ids(round).filter(i=>order[position]+':'+i!==k).reduce((s,i)=>s+(r.results[order[position]+':'+i]?.[2]??0),0);
  const done=Object.keys(r.results).filter(key=>key.includes(':')&&r.results[key][0]).length;
  return title('Practice　/　Fictional operator only','Time the whole review',
   'Use one form per method. Pause only for passive waits. Leaving this task while timing records an interruption.')+
@@ -16,7 +17,8 @@ function practice(){
  '<details><summary>Instructions and limits</summary><p>Use the numbered cards in the field guide. Keep the facilitator key hidden. The old Tasks exercise stays separate. Use a fresh tab for each round of training and export before leaving. Reload discards all records. No real observations.</p></details>'+
  button('pairs','See paired results →')+'</div><div>'+
  '<div class="flag"><p class="label">'+methods[k[0]]+'　/　'+periods[round]+'</p><h2>'+names[part]+'</h2>'+
- '<p id="duration" role="timer">Active —　Elapsed —</p><div class="row">'+button('measure','Start clock',true)+button('finish','Stop & enter times')+'</div></div>'+
+ '<p id="cap" data-remaining="'+(caps[round]-consumed)+'">Limit '+caps[round]/60+' min · '+consumed+' s recorded on other steps. Passive waits count. Exclude moderator breaks.</p>'+
+ '<p id="duration"  role="timer">Active —　Elapsed —</p><div class="row">'+button('measure','Start clock',true)+button('finish','Stop & enter times')+'</div></div>'+
  '<p id="timing" role="status">Enter seconds manually or use the clock. Record zero when you observed none.</p>'+
  '<div class="grid">'+columns.map((label,j)=>numeric('s'+j,label,row[j+1],j===9?5:86400,j===9?1:0)).join('')+'</div>'+
  select('attempt','First submission',attempts,row[0])+
@@ -58,7 +60,8 @@ function interrupt(){
 function displayTime(){
  if(!watch)return;
  const [active,elapsed]=watch.timer.read();
- get('duration').textContent='Active '+active+' s　Elapsed '+elapsed+' s';
+ const left=Number(get('cap').dataset.remaining)-elapsed;
+ get('duration').textContent='Active '+active+' s　Elapsed '+elapsed+' s　'+(left>0?left+' s left':'Stop · time reached');
 }
 setInterval(displayTime,250);
 function practiceAction(key){

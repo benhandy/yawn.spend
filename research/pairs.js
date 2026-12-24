@@ -2,9 +2,9 @@ function sampleTimes(rows){
  // Designed to exercise both positive and negative differences, not plausible observations.
  for(const r of rows)for(const arm of 'SNYB')for(let n=0;n<=12;n++){
   const i=r.slot;
-  const base=arm==='Y'?[125,180,350,80,250,170,150,190,50,50][i]:
+  const base=arm==='Y'?[125,180,330,80,250,170,150,190,50,50][i]:
     {S:300,B:240,N:260}[arm];
-  const t=n===0?600:base+(n%3)*10;
+  const t=n===0?240:base+(n%3)*10;
   const failure=i===6&&arm==='Y'&&n===9;
   r.results[arm+':'+n]=[failure?3:1,t,t+5,5,2,1,failure?1:0,0,0,20,3];
  }
@@ -25,7 +25,16 @@ function pairs(){
  }).map(x=>x.delta));
  const label=r=>r.reason+' · '+secondsText(r.active)+' / '+secondsText(r.elapsed);
  const armRows=(arm,p)=>records.slice(0,8).map(r=>aggregate(r,arm,p));
- const count=(arm,p)=>armRows(arm,p).filter(r=>r.ok).length+' / 8';
+ const correct=(arm,p)=>armRows(arm,p).filter(r=>r.ok).length;
+ const count=(arm,p)=>correct(arm,p)+' / 8';
+ const misses=[];
+ if(n<7)misses.push('fewer than seven comparable repeats');
+ if(n&&c.center<1200)misses.push('below 1,200 seconds');
+ if(n&&c.percent<30)misses.push('below 30%');
+ if([1,2].some(p=>correct('Y',p)<7))misses.push('fewer than seven correct in a period');
+ if([1,2].some(p=>correct('Y',p)<correct('S',p)))misses.push('lower completion');
+ if([1,2].some(p=>armRows('Y',p).some(a=>a.rows.some(r=>r[6]>0||r[7]>0||[3,4].includes(r[0])))))
+  misses.push('financial or unsupported answers to check');
  const sensitivity=(label,...args)=>{
   const x=comparison(records,...args);
   return [label,x.eligible.length,fmt(x.center),fmt(x.percent,'%')];
@@ -36,6 +45,7 @@ function pairs(){
  line('Timed pairs',n+' / 8')+line('Range',n?fmt(Math.min(...deltas))+' to '+fmt(Math.max(...deltas)):'—')+
  line('Sign changes if one is omitted',c.reverses===null?'—':c.reverses?'Yes':'No')+
  '</div><div><h3>Check the denominator</h3>'+line('Sheet · correct repeats',count('S',2))+line('Product · correct repeats',count('Y',2))+
+ '<p><b>Rehearsal only</b> · '+(misses.join(' · ')||'Review every pair manually. No automatic approval.')+'</p>'+
  '<p>Test 1,200 seconds and 30% separately. Inspect every error, missing observation and preparation cost before any decision. A dash means unknown or ineligible.</p>'+
  button('practice','Time another step',true)+button('timedExamples','Load timing example')+'</div></div>'+
  '<section><h2>Each target, including failures</h2><p>Active / elapsed seconds include recorded attempts. Incomplete time stays blank. S spreadsheet, Y product, N native reference, B combined.</p>'+

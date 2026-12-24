@@ -2,6 +2,7 @@
 const allocation=['ABDC','BCAD','DACB','ABDC','CDBA','DACB','BCAD','CDBA','ABDC','BCAD'];
 const orderFor=i=>i===9?'YBNS':schemes[i%4];
 const steps=['Prepare exports','Explain the change','Assess budget','Reconcile revisions','Issue the brief','Retrieve and hand off'];
+const caps=[300,2100,2100];
 const periods=['Setup','First review','Repeat review'];
 const attempts=['Unscored','Correct unaided','Assisted','Incorrect','Unsupported','Abandoned','Skipped','Interrupted'];
 const columns=['Active seconds','Elapsed seconds','Actions','Entries','Switches','Errors','Unsupported claims','Help requests','Other staff seconds','Confidence · 1–5'];
@@ -17,9 +18,10 @@ function aggregate(r,arm,period){
  const rows=ids(period).map(n=>r.results[arm+':'+n]??emptyStep());
  const sum=j=>rows.some(row=>row[j]===null)?null:rows.reduce((v,row)=>v+row[j],0);
  const failures=rows.filter(row=>row[0]!==1).map(row=>attempts[row[0]]);
- const ok=failures.length===0&&[6,7,8].every(j=>sum(j)===0);
+ const over=rows.reduce((s,row)=>s+(row[2]??0),0)>caps[period];
+ const ok=!over&&sum(2)!==null&&failures.length===0&&[6,7,8].every(j=>sum(j)===0);
  const timed=rows.every(row=>row[1]>0&&row[2]>=row[1]);
- const reason=ok?(timed?'Correct':'Timing missing'):([...new Set(failures)].join(', ')||'Check errors or help');
+ const reason=over?'Over time':ok?(timed?'Correct':'Timing missing'):([...new Set(failures)].join(', ')||'Check time, errors or help');
  return {ok,timed,reason,active:sum(1),elapsed:sum(2),other:sum(9),counts:[3,4,5,6,7,8].map(sum),rows};
 }
 function median(values){
