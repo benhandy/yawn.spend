@@ -4,7 +4,11 @@
 {% block content %}
 <p class="label">{% if demo_url %}Fictional demo · {% endif %}{{ business }} · {% if owner %}Owner{% else %}Read-only reviewer{% endif %}</p>
   {% include "budget_strip.html" %}
-  {% if spotlight %}{% include "resume.html" %}{% endif %}
+  {% if spotlight %}
+    {% include "resume.html" %}
+  {% elif investigations and not pending_count %}
+    <p class="tools"><a href="#followups">All bill follow-ups reviewed · See outcomes ↓</a></p>
+  {% endif %}
   <div class="spread {% if result %}review{% else %}welcome{% endif %}">
     <div>
       {% if review_due %}<p class="notice"><a href="/governance/">Retention review due →</a></p>{% endif %}
@@ -28,7 +32,7 @@
         {% if not export_blocked %}{% include "brief_key.html" %}{% endif %}
         {% if earlier %}
           <div class="tools">
-            {% if owner or later.followup %}<a href="/investigate/{{ earlier.pk }}/{{ later.pk }}/">{% if later.followup %}View follow-up{% else %}Plan follow-up{% endif %}</a>{% endif %}
+            {% if owner or later.followup %}<a href="/investigate/{{ earlier.pk }}/{{ later.pk }}/">{% if later.followup %}View follow-up{% elif investigations %}Plan another follow-up{% else %}Plan follow-up{% endif %}</a>{% endif %}
             {% if investigations and not spotlight %}<a href="#followups">Follow-ups · {{ pending_count }} open</a>{% endif %}
           </div>
           {% if demo_url %}<details class="demo-tools"><summary>{% if owner %}Verify the brief{% else %}Review tools{% endif %}</summary>{% endif %}

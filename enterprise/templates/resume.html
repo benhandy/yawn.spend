@@ -7,13 +7,13 @@
   </div>
   <div>
     {% if new %}
-      <div class="label">Provider · {{ bill.data.start }} → {{ new.data.start }}</div>
+      <div class="label">Bill starts · {{ bill.data.start }} → {{ new.data.start }}</div>
       {% if item.driver %}
         <strong>{{ new.data.currency }} {{ item.driver.before|amount }} → {{ item.driver.after|amount }} ({{ item.driver.change|amount }})</strong>
       {% else %}
         Provider missing on one or both bills. Change unknown.
       {% endif %}
-      {% if item.threshold %}<div>{{ item.threshold }} whole-bill threshold · {{ new.data.currency }} {{ case.limit|amount }}</div>{% endif %}
+      {% if item.threshold %}<div>Whole bill · {{ new.data.currency }} {{ new.data.total|amount }} · {{ item.threshold }} threshold of {{ case.limit|amount }}</div>{% endif %}
     {% elif not item.prior %}
       Check the replacement and choose a new comparison.
     {% elif item.latest %}
@@ -25,7 +25,7 @@
   <div>
     {% if item.prior %}
       <a href="/investigate/{{ item.prior.pk }}/{{ bill.pk }}/">{% if owner %}Resume follow-up{% else %}Inspect follow-up{% endif %} →</a>
-    {% else %}<a href="#history">Review periods ↓</a>{% endif %}
+    {% else %}<a href="#followups">Review correction ↓</a>{% endif %}
     <a href="#followups">{{ pending_count }} open · View all ↓</a>
   </div>
 </aside>

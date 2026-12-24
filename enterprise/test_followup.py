@@ -65,7 +65,7 @@ class Followup(Rehearsal):
         third = store.save(self.seat, 3, sample("third"))
         page = self.client.get("/")
         self.assertContains(page, "Later bill available")
-        self.assertContains(page, "Above whole-bill threshold · USD 65.000000000001")
+        self.assertContains(page, "Whole bill · USD 67.00 · Above threshold of 65.000000000001")
         self.assertContains(page, "Resume follow-up")
         self.assertNotContains(self.signed_in(self.owner("Other")).get("/"), "Cedar")
         reviewer = self.signed_in(Membership.objects.create(user=User.objects.create_user("Read"),

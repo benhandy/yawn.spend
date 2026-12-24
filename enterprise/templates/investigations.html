@@ -12,7 +12,13 @@
         <a href="/investigate/{{ prior.pk }}/{{ bill.pk }}/">{% if item.closed %}View outcome{% else %}Open follow-up{% endif %} →</a>
       {% else %}
         <p>Reference bill · {{ bill.data.start }} · Rev {{ bill.version }}. Check the replacement before starting again.</p>
-        <a href="#history">Choose current evidence ↓</a>
+        {% if owner %}
+          <details><summary>Choose the earlier bill to start again</summary>
+          {% for r in history %}{% if r.end < bill.start %}
+            <a href="/investigate/{{ r.pk }}/{{ bill.pk }}/">{{ r.data.start }} · Rev {{ r.version }} → {{ bill.data.start }} · Rev {{ bill.version }}</a><br>
+          {% endif %}{% endfor %}
+          </details>
+        {% else %}<p>Ask the owner to choose a new comparison.</p>{% endif %}
       {% endif %}
     </div>
     {% endwith %}
