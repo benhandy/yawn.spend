@@ -1,0 +1,77 @@
+// Offline founder rehearsal. Use only disposable fictional records.
+const assert=require('node:assert/strict');
+const fs=require('node:fs'),path=require('node:path');
+const [file='reports/founder.html',engine='chromium',out]=process.argv.slice(2);
+(async()=>{
+ const b=await require('playwright')[engine].launch();
+ try{
+  const p=await b.newPage({reducedMotion:'reduce'});
+  p.setDefaultTimeout(4500);
+  const errors=[];
+  p.on('pageerror',e=>errors.push(e.message));
+  p.on('request',r=>{if(/^https?:/.test(r.url()))errors.push(r.url())});
+  await p.addInitScript({path:require.resolve('axe-core/axe.min.js')});
+  const tab=v=>p.locator('[data-view='+v+']').press('Enter');
+  const body=()=>p.innerText('main');
+  const fits=async label=>assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),label);
+  const confirm=()=>p.click('#proceed');
+  await p.goto(require('node:url').pathToFileURL(path.resolve(file)).href);
+  console.log(engine,'navigation ms with axe',await p.evaluate(()=>performance.getEntriesByType('navigation')[0].duration));
+  for(const width of [320,390,768,1280,1440,1920]){
+   await p.setViewportSize({width,height:width<768?844:960});
+   for(const view of ['start','session','trial','evidence','value','library']){
+    await tab(view);
+    await p.evaluate(()=>document.fonts.ready);
+    await fits(view+width);
+    if([390,1440].includes(width)){
+     if(out)await p.screenshot({path:path.join(out,'desk'+view+width+'.png')});
+     const faults=await p.evaluate(async()=> (await axe.run(document,{runOnly:['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22aa']})).violations.map(v=>[v.id,v.nodes.slice(0,2).map(n=>n.target)]));
+     assert.deepEqual(faults,[],view+width+JSON.stringify(faults));
+    }
+   }
+  }
+  await p.setViewportSize({width:390,height:840});
+  await p.emulateMedia({forcedColors:'active'});
+  await p.evaluate(()=>document.documentElement.style.fontSize='150%');
+  for(let i=0;i<13;i++){
+   await p.selectOption('#topic',String(i));
+   await fits('topic '+i);
+  }
+  await p.evaluate(()=>{document.documentElement.style.fontSize='';document.body.style.zoom='2'});
+  await p.setViewportSize({width:1280,height:900});
+  for(const v of ['start','session','trial','evidence','value','library']){await tab(v);await fits(v)}
+  await p.evaluate(()=>document.body.style.zoom='');
+  await tab('value');
+  const before=await p.innerText('#model');
+  await p.selectOption('#preset','2');
+  assert.notEqual(await p.innerText('#model'),before);
+  await tab('start');
+  await p.click('[data-action=seed]');await confirm();
+  assert.equal((await body()).match(/Revise/g)?.length,2);
+  await tab('trial');await p.fill('#m0','46');await p.selectOption('#rating','1');
+  await p.click('[data-action=tick]');await p.click('[data-action=zero]');
+  const dl=p.waitForEvent('download');await p.click('#export');
+  const buffer=fs.readFileSync(await (await dl).path());
+  const doc=JSON.parse(buffer);
+  assert.equal(doc.records.length,10);
+  const upload=buf=>p.setInputFiles('#file',{name:'cohort.json',mimeType:'application/json',buffer:buf});
+  await p.click('#erase');await p.click('#cancel');
+  assert.equal(await p.inputValue('#m0'),'46');
+  await p.click('#erase');await confirm();
+  assert.match(await body(),/0 of 10/);
+  await upload(buffer);await confirm();
+  await tab('trial');assert.equal(await p.inputValue('#m0'),'46');
+  doc.records[1].slot=0;
+  await upload(Buffer.from(JSON.stringify(doc)));
+  await p.getByText(/File rejected/).waitFor();
+  assert.equal(await p.inputValue('#m0'),'46');
+  await tab('session');await p.selectOption('#phase','7');await confirm();
+  assert(await p.isDisabled('#phase'));
+  await p.click('#clear');await confirm();
+  assert.equal(await p.inputValue('#phase'),'0');
+  await p.reload();assert.match(await body(),/0 of 10/);
+  assert.equal(await p.evaluate(()=>{try{return localStorage.length+sessionStorage.length}catch{return 0}}),0);
+  assert.deepEqual(errors,[]);
+  console.log(engine,'36 layouts, 12 axe scans, guide, keyboard, pricing, records and offline checks passed');
+ }finally{await b.close()}
+})().catch(e=>{console.error(e);process.exitCode=1});

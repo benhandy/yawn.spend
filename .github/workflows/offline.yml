@@ -52,6 +52,14 @@ jobs:
           python3 evaluation/forecast80/verify.py
           python3 -m public.discovery
           node public/discovery-check.cjs reports/discovery.html
+      - name: Exercise the isolated founder desk and independent workbook controls
+        run: |
+          python3 -m pip install --only-binary=:all: --require-hashes -r research/requirements.txt
+          python3 evaluation/workbook81/verify.py
+          python3 research/build.py
+          node research/model-check.cjs
+          node research/economics-check.cjs
+          node research/check.cjs
       - name: Exercise cold install, forced exit and offline recovery
         run: python3 scripts/check_demo.py
 
