@@ -20,10 +20,17 @@ class Policy(forms.Form):
     start = day("First UTC day")
     end = day("Last UTC day")
     threshold = forms.IntegerField(label="Warn at actual use (%)", min_value=1, max_value=100, initial=90)
+    lead_days = forms.IntegerField(label="Time to investigate and act · UTC calendar days",
+        min_value=0, max_value=14, initial=3, required=False,
+        help_text="Allow 0–14 days. Count weekends and your own holidays. Allow extra time for partial days and local cutoffs. More than three days may prompt earlier, more frequent reviews.")
     interval = forms.TypedChoiceField(label="Check every", coerce=int, initial=60,
         choices=[(1, "Minute"), (15, "15 minutes"), (60, "Hour"), (1440, "24 hours")])
     freshness = forms.IntegerField(label="Allow this many days behind yesterday", min_value=0, max_value=7, initial=0)
     agree = forms.BooleanField(label="I checked these terms for one fictional account. The workspace owner is responsible.")
+
+    def clean_lead_days(self):
+        value = self.cleaned_data["lead_days"]
+        return 3 if value is None else value
 
     def clean(self):
         data = super().clean()
