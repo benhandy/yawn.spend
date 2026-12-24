@@ -74,7 +74,7 @@ def _transition(old, policy, result, corrected):
                      or result.get("exhausted") and not prior.get("exhausted")):
         message = "Risk increased"
     elif urgent and not was_urgent:
-        message = "Review within three days"
+        message = "Review now"
     elif active and any(policy.get(k) != old["policy"].get(k) for k in ("limit", "threshold", "rate")):
         message = "Budget terms changed"
     if message:
@@ -109,7 +109,9 @@ def _check(seat, schedule, old, policy, rows, action, now, corrected=False, prov
         state.update(policy=policy, rows=rows, result=result, note=old["note"], archived=False,
                      followup=old.get("followup", ""), original=old.get("original") or (
                          {"at": now.date().isoformat(), "value": result["projected"],
-                          "limit": policy["limit"]} if result.get("projected") else {}))
+                          "outlook": result["outlook"], "outlook_exact": result["outlook_exact"],
+                          "method": result["method"], "limit": policy["limit"]}
+                         if result.get("projected") else {}))
         if action != "import":
             provenance = old.get("provenance")
         if provenance:
