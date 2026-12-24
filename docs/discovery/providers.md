@@ -19,7 +19,11 @@ A threshold reports consumption to date. A forecast projects the close. An anoma
 
 ## What changed for this decision?
 
+The original 1 December 2026 repository framed the problem around a ChatGPT Enterprise credit allowance. [Google's 13 October general availability announcement](https://docs.cloud.google.com/billing/docs/release-notes) for selected spend caps predates it. A subsequent change matters directly for evidence. [Anthropic's 22 December release notes](https://platform.claude.com/docs/en/release-notes/overview) explain that some Enterprise costs now appear during the month and prior November and December reports may change. Recheck complete source revisions, keep the previous comparison and investigate the difference before concluding that usage rose. Missing product dimensions cannot justify attribution.
+
 The original surprise ChatGPT bill is evidence of one experience. It cannot establish which features were then available, configured or ignored. We have no dated account audit to attribute a release since that incident. Today's documented controls materially narrow the proposition. Recheck the billing model after any migration. A claim that all API budgets are soft, all cloud budgets only notify, or only an outside tool can forecast would be unsafe. The cited ChatGPT controls document consumption alerts. Equivalent predictive alerting remains unconfirmed.
+
+One more scope check for Business buyers. [Eligible linked subscriptions](https://developers.openai.com/api/docs/guides/chatgpt-api-credits) can grant API credits to an organisation under common ownership. Check activation, expiry and application on the API side. Never count a grant as a workplace usage reduction or apply it twice.
 
 ## Run a fair comparison
 
