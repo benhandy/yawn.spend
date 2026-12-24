@@ -8,6 +8,7 @@ from forecast import DAY, Plan, amount, iso_day, scenarios
 from planner import deadline, safe_target
 
 from .agent_math import number
+from .watch_outlook import alternatives, outlook
 
 
 def scenario(stage):
@@ -81,6 +82,13 @@ def _percent(value):
     return number(Fraction(floor, 100)) + "%"
 
 
+def paths(policy, rows):
+    """For charts of validated, forecastable snapshots too long to store daily paths."""
+    left = (iso_day(policy["end"]) - iso_day(policy["start"])).days + 1 - len(rows)
+    values = [Fraction(v) for _, v in rows]
+    return [list(map(str, totals)) for _, _, totals in alternatives(values, left)]
+
+
 def evaluate(policy, rows, today):
     """Compute decisions on fractions. Round only when producing display strings."""
     plan, values, rate = _inputs(policy, rows, today)
@@ -93,7 +101,11 @@ def evaluate(policy, rows, today):
                   projected="", excess="", crossing="", sustainable="", cost="", through="",
                   reached=False, projected_risk=False, risk_band=0, excess_exact="", average="",
                   utilized="", elapsed="", cycle_projection="", headroom="", reduction="",
-                  wait_cost="", deadline="", lead_days="", actual_excess="", projected_exact="")
+                  wait_cost="", deadline="", lead_days="", actual_excess="", projected_exact="",
+                  outlook="", outlook_exact="", outlook_risk=False, outlook_crossing="",
+                  outlook_band=0, outlook_excess="", outlook_headroom="", method="", reason="",
+                  lower="", upper="", earliest="", latest="", adverse_risk=False, scenarios=[],
+                  urgent=False, exhausted=False)
 
     def finish(status, headline, detail, action):
         return result | dict(status=status, headline=headline, detail=detail, action=action)
@@ -115,7 +127,7 @@ def evaluate(policy, rows, today):
     lag = (today - through).days - 1
     limit = plan.allowance
     reached = used * 100 >= limit * policy["threshold"]
-    result.update(reached=reached, risk_band=used * 10 // limit, actual_excess=show(max(0, -balance)))
+    result.update(reached=reached, exhausted=balance <= 0, risk_band=used * 10 // limit, actual_excess=show(max(0, -balance)))
     if balance < 0:
         first = next(i for i, total in enumerate(accumulate(values)) if total > limit)
         result["crossing"] = str(plan.start + first * DAY)
@@ -152,9 +164,12 @@ def evaluate(policy, rows, today):
                       risk_band=recent.end_total * 10 // limit, excess=show(excess),
                       excess_exact=str(excess), headroom=show(max(0, limit - recent.end_total)),
                       cost=_usd(recent.over_cost) if rate is not None else "")
+        result.update(outlook(values, left, through, limit, show, lag))
+        result["urgent"] = any(d and (iso_day(d)-today).days <= 3 for d in
+                               (result["outlook_crossing"], str(recent.first_over or "")))
         window = min(7, len(values))
         method = (f"Last {window} complete days through {through} averaged {result['pace']} a day. "
-                  f"If that continues through {plan.end}, expect about {result['projected']}.")
+                  f"At that pace the close on {plan.end} would be about {result['projected']}.")
         if recent.first_over:
             result.update(crossing=str(recent.first_over), lead_days=str(max(0, (recent.first_over-today).days)))
         if lag:
@@ -177,6 +192,16 @@ def evaluate(policy, rows, today):
                       f"First over on {result['crossing']}. {method}",
                       "Check the source charges and contractual terms before acting.")
     threshold = f"{policy['threshold']}% threshold reached. " if reached else ""
+    if balance == 0:
+        threshold = "Budget exhausted. "
+    if result["outlook_risk"] and (result["outlook_exact"] != result["projected_exact"]
+                                   or result["outlook_crossing"] != result["crossing"]):
+        return finish("projected", f"Projected {result['outlook_excess']} over under the outlook.",
+                      f"{threshold}First over on {result['outlook_crossing']} under the outlook. {method}", action)
+    if result["projected_risk"] and not result["outlook_risk"]:
+        return finish("projected", f"Recent pace alone puts you {result['excess']} over.",
+                      f"{threshold}Recent pace crosses on {result['crossing']}. "
+                      f"The primary outlook stays within budget. {method}", action)
     if result["projected_risk"]:
         return finish("projected", f"Projected {result['excess']} over by cycle end.",
                       f"{threshold}First projected over on {result['crossing']}. {method}", action)
