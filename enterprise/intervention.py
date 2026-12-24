@@ -34,7 +34,13 @@ def describe(policy, result, today):
     if result.get("through") and (today - date.fromisoformat(result["through"])).days > 1:
         advice += " Refresh missing days before acting."
     unit = "day" if days == 1 else "days"
+    if result.get("outlook_crossing") == result.get("crossing"):
+        basis = "under both the outlook and recent pace"
+    elif crossing == result.get("outlook_crossing"):
+        basis = "under the selected outlook"
+    else:
+        basis = "at recent pace"
     return plan | dict(crossing=crossing, deadline=str(deadline), due=today >= deadline,
-                       detail=f"Earliest projected crossing on {crossing} at the recent pace or under "
-                              f"the outlook. Allow {days} UTC calendar {unit}, including weekends "
+                       detail=f"Earliest projected crossing on {crossing} {basis}. "
+                              f"Allow {days} UTC calendar {unit}, including weekends "
                               f"and holidays. {advice} Exact crossing time is unknown.")
