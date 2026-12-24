@@ -93,3 +93,17 @@ class BudgetJourney(Rehearsal):
         self.assertEqual(self.submit_budget("pause").status_code, 302)
         self.assertEqual(send(rows).status_code, 422)
         self.assertEqual(self.submit_budget("resume").status_code, 302)
+
+    def test_scoped_warning_and_source_tokens(self):
+        policy = sample_policy(timezone.now().date())
+        self.assertEqual(self.submit_budget("save", **policy, agree="on").status_code, 302)
+        old = self.current()["token"]
+        self.assertEqual(self.submit_budget("source-connect", kind="csv", complete="yes").status_code, 302)
+        self.assertEqual(self.submit_budget("source-disconnect", token=old).status_code, 409)
+        self.assertEqual(self.submit_budget("source-disconnect", self.reader).status_code, 403)
+        self.assertEqual(self.submit_budget("export").status_code, 422)
+        self.assertContains(self.east.get("/"), "Northstar / production")
+        self.assertContains(self.east.get("/"), policy["end"])
+        self.assertNotContains(self.west.get("/"), "Northstar / production")
+        self.assertNotContains(self.reader.get("/budget/"), self.current()["source"]["path"])
+        self.assertEqual(self.submit_budget("source-disconnect").status_code, 302)
