@@ -77,3 +77,26 @@ class PublicDemo(TestCase):
                 self.assertIn(b"form-action 'none'", bundle.read("_headers"))
                 self.assertIn(b'href="/review"', bundle.read("index.html"))
             self.assertRaises(ValueError, archive.archive, root, "https://other.test", Path(tmp)/"bad.zip")
+
+
+class ReviewNavigation(TestCase):
+    def test_slash_redirect_is_limited_to_demo_pages(self):
+        from http.client import HTTPConnection
+        from threading import Thread
+        from .serve import Demo, preview
+
+        with TemporaryDirectory() as folder, preview(0, Path(folder), Demo) as server:
+            thread = Thread(target=server.serve_forever)
+            thread.start()
+            try:
+                for path, expected in [("/review/?test", 308), ("/unknown/", 404)]:
+                    client = HTTPConnection(*server.server_address, timeout=5)
+                    client.request("GET", path)
+                    response = client.getresponse()
+                    self.assertEqual(response.status, expected)
+                    self.assertEqual(response.getheader("Location"), "/review" if expected == 308 else None)
+                    response.read()
+                    client.close()
+            finally:
+                server.shutdown()
+                thread.join()
