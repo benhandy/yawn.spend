@@ -29,7 +29,7 @@ def render():
 <div><h2>{first['projected']} projected</h2>
 <p>The first seven days cost $4,500 each. If that pace holds, April stays within budget.</p></div>
 <div><p class="label">8 April · On track</p><p>{first['used']} spent through 7 April.
-{first['remaining']} left for 23 days.</p><p class="note">Move to 15 April to see what changes.</p></div>
+{first['remaining']} left for 23 days.</p><p class="note">Simulated import · 7 complete days. Repeated files add no charges. Corrections wait for owner review. Move to 15 April to see the next update.</p></div>
 </div>
 <div data-snapshot="1">
 <div><h2>Projected overage · {surge['excess']}</h2>
@@ -37,10 +37,7 @@ def render():
 <strong>26 April</strong> and reaches {surge['projected']} by month end.</p>
 <p class="note">Daily charges rose from $4,500 on 1–7 April to $8,000 on 8–14 April.
 Check usage and rates before assigning a cause.</p>
-<details><summary>What if that pace changes?</summary>
-<p>{surge['lower']} to {surge['upper']} across {len(surge['scenarios'])} scenarios. Even the lowest exceeds budget.
-A bigger shift can take April outside this range.</p>
-<p>Simulated file check · 14 complete UTC days accepted. Repeated exports add no charges. Changes to earlier days wait for owner review.</p></details></div>
+<p class="note">All {len(surge['scenarios'])} scenarios exceed budget · {surge['lower']} to {surge['upper']}. A bigger shift can take April outside this range.</p></div>
 <div><p class="label">15 April · Simulated warning to the owner</p>
 <p>{surge['used']} spent through 14 April. The remaining {surge['remaining']} allows
 {surge['sustainable']} a day for 16 days.</p>
