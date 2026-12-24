@@ -57,6 +57,8 @@ jobs:
           python3 -m pip install --only-binary=:all: --require-hashes -r research/requirements.txt
           python3 evaluation/workbook81/verify.py
           python3 research/build.py
+          python3 evaluation/workbook82/forms.py
+          node research/productivity-check.cjs
           node research/model-check.cjs
           node research/economics-check.cjs
           node research/check.cjs
