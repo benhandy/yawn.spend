@@ -50,7 +50,7 @@ def variance(state):
     return f"Recorded close was {amount} {direction} the first outlook of {first['outlook']}."
 
 
-def brief(state):
+def brief(state, coverage=None):
     policy, result = state["policy"], state["result"]
     provenance = state.get("provenance")
     lines = ["yawn.spend   /   Budget review · Fictional data", "",
@@ -60,6 +60,12 @@ def brief(state):
              "Source · " + ("simulated daily feed" if policy.get("synthetic") else
                            "scheduled " + provenance["kind"] if provenance else "owner-confirmed daily CSV"),
              "Responsible · workspace owner", "", result["headline"], result["detail"], result["action"]]
+    if coverage:
+        lines += ["Evidence · " + coverage["label"] + " · " + coverage["detail"],
+                  "Provider publication time · unknown"]
+        for key in ("checked", "success", "accepted", "evaluated"):
+            if coverage[key]:
+                lines.append(f"Local {key} · {coverage[key]}")
     if provenance:
         lines.extend(f"Source {key} · {value}" for key, value in sorted(provenance.items()))
     if result.get("outlook"):

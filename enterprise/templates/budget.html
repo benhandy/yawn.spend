@@ -28,7 +28,11 @@
 <div>
 <p class="label">{{ policy.scope }} · {{ policy.kind }} {{ policy.limit|amount }}<br>{{ policy.start }} – {{ policy.end }} UTC</p>
 <h1>{{ result.headline }}</h1>
-<p class="note"><a href="#monitoring">Monitoring ↓</a> · Checked {{ state.checked|slice:":10" }} {{ state.checked|slice:"11:16" }} UTC{% if source.connected %} · <a href="#source">File {{ source.status }}</a>{% endif %}</p>
+<div class="coverage" role="status">
+<strong>{{ coverage.label }}</strong> · {{ coverage.detail }}
+{% if coverage.lag or warning %}<br>{{ coverage.action }}{% endif %}
+<br><a href="#monitoring">Last check · {{ state.checked|slice:":10" }} {{ state.checked|slice:"11:16" }} UTC ↓</a>{% if source.connected %} · <a href="#source">File {{ source.status }}</a>{% endif %}
+</div>
 {% if practice %}<a href="#practice">Go to the practice files ↓</a>{% endif %}
 <p class="lead">{{ result.detail }}</p>
 <p class="decision">{{ result.action }}</p>
@@ -100,6 +104,12 @@
 </div>
 <div>
 <h2 id="monitoring">Monitoring</h2>
+<details><summary>When did the evidence arrive?</summary>
+<p>{{ coverage.detail }} Provider publication time is unknown. A new check does not extend coverage.</p>
+{% if coverage.checked %}<p>File checked · {{ coverage.checked|slice:":19" }} UTC</p>{% endif %}
+{% if coverage.accepted %}<p>Evidence accepted · {{ coverage.accepted|slice:":19" }} UTC</p>{% endif %}
+<p>Budget evaluated · {{ coverage.evaluated|slice:":19" }} UTC</p>
+</details>
 <p>{% if policy.synthetic %}Simulated daily feed{% else %}{% if source.connected %}Scheduled local file{% else %}Owner-supplied totals{% endif %}{% endif %} · {{ policy.threshold }}% warning · Workspace owner</p>
 <p class="note">Last check {{ state.checked|slice:":10" }} at {{ state.checked|slice:"11:19" }} UTC{% if state.due %}<br>Next check {{ state.due|slice:":10" }} at {{ state.due|slice:"11:19" }} UTC{% else %}<br>Schedule stopped{% endif %}</p>
 {% if owner %}<form method="post" class="actions">{% include "budget_token.html" %}

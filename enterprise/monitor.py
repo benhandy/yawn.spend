@@ -13,7 +13,7 @@ from django.views.decorators.http import require_http_methods
 
 from pilot import store
 from pilot.views import _context, _issue, _read
-from . import governance, ingest, ops, watch, watch_delay, watch_input, watch_report
+from . import freshness, governance, ingest, ops, watch, watch_delay, watch_input, watch_report
 from .models import Workspace
 
 
@@ -74,7 +74,12 @@ def budget(request):
     policy = state.get("policy")
     context = _context(seat, [])
     source = ingest.read(seat)
-    context.update(source=source, state=state, policy=policy, result=state.get("result"), warning=source["warning"] or health(state, now),
+    coverage = freshness.describe(state, source, now)
+    warning = source["warning"] or health(state, now)
+    if coverage["status"] == "clock":
+        warning = coverage["action"]
+    context.update(source=source, coverage=coverage, state=state, policy=policy,
+                   result=state.get("result"), warning=warning,
                    form=watch_input.Policy(initial=policy), can_export=governance.may_export(seat))
     if getattr(settings, "DEMO_MODE", False):
         from . import demo
@@ -106,13 +111,15 @@ def budget(request):
             if action and action.startswith("source-"):
                 ingest.change(seat, state["version"], source["version"], action[7:], request.POST)
                 return redirect("/budget/#source")
+            if action == "ack" and warning:
+                raise ValueError("Resolve the check or source issue before acknowledging.")
             if action == "export" and policy:
                 if not context["can_export"]:
                     raise PermissionDenied
                 if context["warning"]:
                     raise ValueError("Refresh the monitoring check before exporting.")
                 ops.audit(seat, "monitor.export")
-                return HttpResponse(watch_report.brief(state), content_type="text/plain; charset=utf-8",
+                return HttpResponse(watch_report.brief(state, coverage), content_type="text/plain; charset=utf-8",
                     headers={"Content-Disposition": f'attachment; filename="budget-{state["version"]}.txt"'})
             if action == "compare" and policy:
                 if context["warning"]:

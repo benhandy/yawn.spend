@@ -50,3 +50,7 @@ header nav a, .monitor button {
 .monitor .check input[type=checkbox] { flex: none; width: 24px; height: 24px; margin-right: 8px }
 .monitor .check { min-height: 44px; align-items: flex-start }
 .monitor #history-watch code { overflow-wrap: anywhere }
+.monitor .coverage { margin: 22px 0; border-block: 1px solid var(--line); padding: 14px 0; line-height: 1.55 }
+.monitor .coverage a { font-size: .9rem; display: inline-block; padding-block: 6px }
+.monitor .decision, .monitor dd, .monitor summary { overflow-wrap: anywhere }
+.monitor #practice, .monitor #monitoring { scroll-margin-top: 28px }
