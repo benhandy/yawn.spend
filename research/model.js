@@ -55,6 +55,7 @@ function validate(doc){
  requireValid(exact(doc,{schema,records:[]}) && doc.schema===schema && Array.isArray(doc.records) && doc.records.length===10);
  doc.records.forEach((r,i)=>{
   requireValid(exact(r,empty(i)) && r.slot===i && integer(r.phase,phases.length-1));
+  if(r.phase===7)requireValid(JSON.stringify(r)===JSON.stringify({...empty(i),phase:7}));
   requireValid(Array.isArray(r.roles) && r.roles.length<=8 && new Set(r.roles).size===r.roles.length &&
     r.roles.every(n=>integer(n,8)&&n>0));
   requireValid(typeof r.grades==='string' && /^[UWMSD]{13}$/.test(r.grades) && r.grades.length===13);

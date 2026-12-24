@@ -22,7 +22,7 @@ assert.equal(evaluate(good.map(r=>({...r,deadline:'no'}))).warnings,'Stop');
 assert.equal(evaluate(good.map(r=>({...r,grades:'D'.repeat(13)}))).work,'Stop');
 good[9].blocker=true;
 assert.equal(evaluate(good).work,'Pause');
-for(const change of [{slot:1},{roles:[1,1]},{note:'text'},{grades:'U'},{minutes:-1},{hypotheses:[9]},
+for(const change of [{phase:7},{slot:1},{roles:[1,1]},{note:'text'},{grades:'U'},{minutes:-1},{hypotheses:[9]},
  {results:{S0:[0,-1,null,null,null,null,null]}},{staff:1},{results:{toString:[]}}]){
  assert.throws(()=>validate({schema,records:[{...records[0],...change},...records.slice(1)]}));
 }
