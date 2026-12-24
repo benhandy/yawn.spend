@@ -1,5 +1,5 @@
 """Response planning uses dates, with no assumption about intraday availability."""
-from datetime import date
+from datetime import date, timedelta
 from unittest import TestCase
 
 from .intervention import describe
@@ -77,3 +77,19 @@ class Intervention(TestCase):
             state = transition(old, revised, evaluate(revised, self.rows, self.today))
             self.assertTrue(state["acknowledged"] and state["actionable"])
             self.assertFalse(state["notice"])
+
+    def test_early_ack_does_not_consume_later_response_or_urgent_notice(self):
+        policy = self.policy | dict(limit="150", lead_days=7, threshold=100)
+        old = self.empty
+        for count in range(7, 14):
+            rows = [[str(date(2028, 2, 23) + timedelta(days=i)), "10"] for i in range(count)]
+            result = evaluate(policy, rows, date(2028, 2, 23) + timedelta(days=count))
+            state = transition(old, policy, result)
+            self.assertEqual(bool(state["notice"]), count in (7, 8, 12))
+            if count == 8:
+                self.assertIn("7 calendar days", state["rationale"])
+                self.assertFalse(state["acknowledged"])
+            if count == 12:
+                self.assertIn("three days", state["rationale"])
+            old = dict(state, result=result, policy=policy, acknowledged=True)
+            self.assertFalse(transition(old, policy, result)["notice"])
