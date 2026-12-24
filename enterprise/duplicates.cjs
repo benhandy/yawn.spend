@@ -98,6 +98,7 @@ async function run(browser,b) {
 }
 
 (async()=>{
+  require("./check_snapshot.test.cjs");
   const browser=await chromium.launch();
   try {
     const results=[];
