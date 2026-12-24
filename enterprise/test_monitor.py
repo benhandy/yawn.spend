@@ -66,6 +66,27 @@ class BudgetJourney(Rehearsal):
         self.reviewer.delete()
         self.assertEqual(self.reader.get("/budget/").status_code, 403)
 
+    def test_notes_retain_stage_and_due_date_until_cleared(self):
+        from datetime import timedelta
+        self.submit_budget("example")
+        now = timezone.now()
+        today = str(now.date())
+        self.assertEqual(self.submit_budget("note", note="Rate check", decision="plan",
+                                            followup=today).status_code, 302)
+        page = self.east.get("/budget/")
+        self.assertContains(page, 'value="plan" selected')
+        self.assertContains(page, f'name="followup" value="{today}"')
+        with patch("enterprise.watch.timezone") as clock:
+            clock.now.return_value = now + timedelta(days=1)
+            self.assertEqual(self.submit_budget("note", note="Asked finance", followup=today).status_code, 302)
+            self.assertEqual(self.submit_budget("note", note="Pending").status_code, 302)
+            self.assertEqual(self.current()["state"]["decision"], "plan")
+            self.assertContains(self.east.get("/"), "Budget follow-up due")
+            self.assertEqual(self.submit_budget("note", note="New date", followup=str(
+                now.date() - timedelta(days=1))).status_code, 422)
+            self.assertEqual(self.submit_budget("note", note="Done", followup="").status_code, 302)
+            self.assertFalse(self.current()["state"]["followup"])
+
     def test_followup_survives_history_window(self):
         self.submit_budget("example")
         today = str(timezone.now().date())

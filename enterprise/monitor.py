@@ -53,8 +53,7 @@ def mutation(request, state, action, today, context):
         note = data.get("note", "").strip()
         if not note or len(note) > 300 or not note.isprintable():
             raise ValueError("Use a single line of up to 300 characters for the investigation.")
-        return action, {"note": note, "followup": data.get("followup", ""),
-                        "decision": data.get("decision", "investigate")}
+        return action, {"note": note, **{k: data[k] for k in ("followup", "decision") if k in data}}
     if action == "archive" and data.get("confirm") != "yes":
         raise ValueError("Confirm the end of monitoring for this cycle.")
     if action not in {"run", "pause", "resume", "ack", "archive"}:
