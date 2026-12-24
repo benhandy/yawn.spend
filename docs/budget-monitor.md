@@ -25,6 +25,28 @@ date,scope,unit,amount
 
 An incomplete historical cycle is stale. Never substitute today's partial usage. A missing or stale sample cannot support a current forecast. A previously observed breach remains visible. An accepted correction supersedes the previous snapshot. Archive ends checks without erasing history. Workspace billing deletion removes schedules, financial snapshots, drafts and notes. Local downloads and nonfinancial audit history remain.
 
+## Schedule a local file
+
+Choose a custom budget and **Schedule a local export**. Select CSV or [API costs replay](providers.md), verify the account, then create the private folder. Review is the default. Automatic acceptance is opt-in and only applies to valid new days. Disconnect and reconnect to change modes. Keep the application running. A closed browser is fine. The public tour has no access to this folder.
+
+For CSV, prepare the full snapshot above including a final newline. Have the exporter write a private temporary file in the destination directory, close it, then atomically replace usage.csv. Never append in place. This example assumes the printed destination belongs to your disposable workspace and the source is a fictional UTF-8 file.
+
+```sh
+python3 - fictional.csv /absolute/path/from/setup/usage.csv <<'PYTHON'
+import os, pathlib, sys, tempfile
+source, target = map(pathlib.Path, sys.argv[1:])
+with tempfile.NamedTemporaryFile(dir=target.parent, delete=False) as pending:
+    pending.write(source.read_bytes())
+    pending.flush()
+    os.fsync(pending.fileno())
+os.replace(pending.name, target)
+PYTHON
+```
+
+Use **Read file now** or wait one interval and refresh. See **Read history** for the last 20 state changes, including the raw file digest. A retry backs off from one minute up to an hour. A rejected file stays held until replaced. Changed prior days require confirmation against the current file. A hold retains the last good snapshot and blocks export while connected. A matching file refreshes read status without creating charges or extending observed dates. The cursor is the last matched or accepted day. The worker rereads the full bounded file, including past days, to discover changes.
+
+Each accepted automated revision records raw and normalized SHA-256, source identifier, timestamps, through date and review mode. Pending days, schedule and read history are transient. Disconnect, ownership transfer, archive or billing deletion retires access. Restores require reconnection. The application never manages the producer's copy. Remove that file separately. Keep one workspace per account. No cross-account totals are computed because coverage, UTC periods, units and non-overlap cannot be established by a label.
+
 ## How warnings work
 
 The same Python engine supplies the browser and the authenticated monitor. It compares exact rational amounts, projects only from at least three days and shows both cycle-average and trailing up-to-seven-day estimates. Threshold equality triggers a consumption notice. Exhaustion alone does not count as an overage. The latest feasible date assumes consumption could stop entirely. The sustainable daily target rounds down to cents or millionths of a credit. Display values round separately. No confidence probability is inferred.
@@ -37,6 +59,8 @@ The existing worker looks for due budgets about every five seconds alongside imp
 
 An event is the local delivery record. A new state, corrected evidence, changed financial terms, actual threshold crossing or higher ten-percentage-point risk band can issue a new notice. Repeated unchanged evaluations advance check times without creating another event. Within the same risk state a prior peak suppresses oscillation between bands. Acknowledgement never resolves exposure. Closing or recovery records the changed position. The local outbox renders the owner notice on demand. There is no SMTP, external queue, delivery receipt or delegated escalation. No real messages leave the application.
 
+The [conditional outlook](forecast-diagnosis.md) adds a path based on observed patterns. Either the outlook or the recent pace can warn. Compare [blind results](../evaluation/forecast76/README.md) with [operational signals](../evaluation/forecast76/OPERATIONS.md). Across the released panels the outlook and trailing week had nearly identical dollar error. The scenario range has no probability guarantee. A changed forecast is not a new invoice. At close the monitor compares recorded days against the first exact outlook if available. Older snapshots without this field retain their original display.
+
 ## Permissions and operations
 
 | Operation | Current owner | Reviewer |
@@ -46,9 +70,9 @@ An event is the local delivery record. A new state, corrected evidence, changed 
 | Local outbox preview, policy, upload, pause, acknowledge, note, archive | Yes | No |
 | Cross-business access | No | No |
 
-The active owner role is responsible. Changing ownership transfers responsibility. Membership and workspace are rechecked on the server. PostgreSQL policies isolate schedule and event tables. Action tokens expire after 15 minutes and bind seat, session, workspace generation and budget revision. The worker does not impersonate a public visitor. External delivery would require a separate, permission-checked outbox dispatcher, idempotency keys, receipt handling and approved recipients.
+The active owner role is responsible. Changing ownership transfers responsibility. Membership and workspace are rechecked on the server. PostgreSQL policies isolate schedule and event tables. Action tokens expire after 15 minutes and bind seat, session, workspace generation and budget and source revisions. The worker does not impersonate a public visitor. External delivery would require a separate, permission-checked outbox dispatcher, idempotency keys, receipt handling and approved recipients.
 
-For a clean local installation follow [the demo guide](demo.md). For the separate enterprise environment follow [release instructions](enterprise-release.md). Stop writers first. Back up the database and independent deletion ledger, apply additive migration 0010 and refresh enterprise/grants.sql before starting the worker and web process. Verify current policies and a disposable restore. Roll back on an isolated copy with compatible code and deletion replay. Never downgrade to code unable to delete or protect monitor tables while those records exist.
+For a clean local installation follow [the demo guide](demo.md). For the separate enterprise environment follow [release instructions](enterprise-release.md). Stop writers first. Back up the database and independent deletion ledger, apply additive migrations through 0011 and refresh enterprise/grants.sql before starting the worker and web process. Verify current policies and a disposable restore. Roll back on an isolated copy with compatible code and deletion replay. Never downgrade to code unable to delete or protect monitor tables while those records exist.
 
 Run the targeted checks from an enterprise development checkout with isolated PostgreSQL.
 
@@ -59,3 +83,6 @@ python3 scripts/check_demo.py
 ```
 
 The last command uses an isolated source archive, pinned downloads and the existing browser tools. See [the monitoring evaluation](monitor-evaluation.md) before interpreting results.
+
+
+For a timed worker rehearsal run `node enterprise/source_check.cjs http://127.0.0.1:PORT/demo/ "$PWD"` with Playwright and axe installed against a fresh demo checkout with an unused Birch budget. Allow about 80 seconds. This publishes fictional data, exercises a correction and disconnects the test file. Do not point it at an existing business.

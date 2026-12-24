@@ -298,6 +298,11 @@ def team(request):
             if owner_limit(recipient):
                 messages.error(request, "This reviewer already owns the maximum number of workspaces.")
                 return redirect("/team/")
+            # A former owner's local file must never feed the new owner's budget.
+            from pilot import store
+            from .models import UsageSource
+            if UsageSource.objects.filter(workspace=store._workspace(owner, write=True)).delete()[0]:
+                _record(owner, "source.disconnected")
             owner.role = "reviewer"
             owner.save(update_fields=["role"])
             reviewer.role = "owner"

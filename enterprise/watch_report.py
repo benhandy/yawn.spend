@@ -3,6 +3,8 @@ from datetime import date
 from fractions import Fraction
 from itertools import accumulate
 
+from . import watch_math
+
 
 def plot(policy, rows, result):
     if not rows or not result.get("used"):
@@ -11,25 +13,63 @@ def plot(policy, rows, result):
     totals = list(accumulate(Fraction(r[1]) for r in rows))
     limit = Fraction(policy["limit"])
     forecast = Fraction(result.get("projected_exact") or 0)
-    peak = max(limit, totals[-1], forecast)
+    scenarios = result.get("scenarios", [])
+    curves = [row["path"] for row in scenarios]
+    if curves and not curves[0]:
+        curves = watch_math.paths(policy, rows)
+    peak = max(limit, totals[-1], forecast, *(Fraction(row["exact"]) for row in scenarios))
 
     def y(value):
         return 190 - round(value * 172 / peak)
 
     points = ["0,190"] + [f"{round(Fraction(i*600, days))},{y(value)}"
                           for i, value in enumerate(totals, 1)]
-    return dict(actual=" ".join(points), boundary=y(limit),
-                future=f"{points[-1]} 600,{y(forecast)}" if result.get("projected_exact") else "")
+    def project(values):
+        return " ".join([points[-1]] + [f"{round(Fraction(i*600, days))},{y(Fraction(value))}"
+                         for i, value in enumerate(values, len(rows)+1)])
+
+    future = f"{points[-1]} 600,{y(forecast)}" if result.get("projected_exact") else ""
+    shade = ""
+    if curves:
+        future = project(curves[0])
+        bands = [list(map(Fraction, day)) for day in zip(*curves, strict=True)]
+        shade = project(map(max, bands)) + " " + " ".join(reversed(project(map(min, bands)).split()))
+    return dict(actual=" ".join(points), boundary=y(limit), future=future, shade=shade)
+
+
+def variance(state):
+    first = state.get("original") or {}
+    if state["result"]["status"] != "closed" or not first.get("outlook_exact"):
+        return ""
+    delta = sum(Fraction(amount) for _, amount in state["rows"]) - Fraction(first["outlook_exact"])
+    if not delta:
+        return "Recorded close matched the first outlook."
+    amount = (watch_math._usd(abs(delta)) if state["policy"]["kind"] == "USD"
+              else watch_math.number(abs(delta), 6) + " credits")
+    direction = "above" if delta > 0 else "below"
+    return f"Recorded close was {amount} {direction} the first outlook of {first['outlook']}."
 
 
 def brief(state):
     policy, result = state["policy"], state["result"]
+    provenance = state.get("provenance")
     lines = ["yawn.spend   /   Budget review · Fictional data", "",
              f"Revision {state['version']} · checked {state['checked']}",
              f"{policy['scope']} · {policy['start']} to {policy['end']} UTC",
              f"Approved {policy['limit']} {policy['kind']} · warning at {policy['threshold']}%",
-             "Source · " + ("simulated daily feed" if policy.get("synthetic") else "owner-confirmed daily CSV"),
+             "Source · " + ("simulated daily feed" if policy.get("synthetic") else
+                           "scheduled " + provenance["kind"] if provenance else "owner-confirmed daily CSV"),
              "Responsible · workspace owner", "", result["headline"], result["detail"], result["action"]]
+    if provenance:
+        lines.extend(f"Source {key} · {value}" for key, value in sorted(provenance.items()))
+    if result.get("outlook"):
+        lines += [f"Outlook · {result['outlook']} · {result['method']}", result["reason"],
+                  "Alternative assumptions follow. No probabilities assigned."]
+        for case in result["scenarios"]:
+            lines.append(f"{case['name']} · {case['total']} · {case['assumption']}" +
+                         (" First projected over " + case["crossing"] if case["crossing"] else ""))
+    if variance(state):
+        lines.append(variance(state))
     if state.get("original"):
         first = state["original"]
         lines.append(f"First projection · {first['value']} on {first['at']} against {first['limit']} {policy['kind']}")
@@ -52,7 +92,7 @@ def brief(state):
         lines.append(f"{item['at']} · {item['action']} · {prev['headline']} {prev.get('projected','')}")
         if item.get("note") and item["action"] == "note":
             lines.append("Investigation · " + item["note"])
-    lines += ["", "The forecast extends up to seven recent complete days at their average pace.",
+    lines += ["", "The recent pace comparison extends up to seven recent complete days at their average pace.",
               "Missing days are never counted as zero. No provider enforcement or proven savings.",
               "", "Complete UTC days · " + policy["kind"]]
     lines += [f"{day}   {amount}" for day, amount in state["rows"]]

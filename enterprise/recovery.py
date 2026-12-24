@@ -19,7 +19,10 @@ from django.test import override_settings
 
 # Trusted small synthetic datasets only. No mail, local passwords, sessions,
 # invitation tokens, job contents or server keys accompany the archive.
-EXCLUDED = ("django_session", "enterprise_importjob", "enterprise_invitation", "enterprise_admission")
+# Accepted rows and their provenance live in BudgetEvent. Restoring a live
+# directory binding or an unapproved preview would revive an old permission.
+EXCLUDED = ("django_session", "enterprise_importjob", "enterprise_invitation",
+            "enterprise_admission", "enterprise_usagesource")
 LIMIT = 64 * 1024 * 1024
 MAX_AGE = 900
 CUSTODY = ("YAWN_ARCHIVES", "YAWN_RECOVERY_KEYS", "YAWN_CHECKPOINTS")
@@ -247,14 +250,15 @@ def verify(reference, inspect=None):
             # A dedicated temporary role-free inspection is unnecessary. Count
             # the excluded job table via the isolated cluster's local operator.
             count = pg(root, "psql", "-XAt", "-d", "spend", "-c",
-                       "SELECT count(*) FROM enterprise_importjob")
+                       "SELECT (SELECT count(*) FROM enterprise_importjob) + "
+                       "(SELECT count(*) FROM enterprise_usagesource)")
             require(count.strip() == b"0", "Transient imports present")
             with connection.cursor() as cursor:
                 cursor.execute("SELECT count(*) FROM pg_class WHERE relname IN "
                                "('enterprise_revision','enterprise_importjob','enterprise_agentplan',"
-                               "'enterprise_budgetwatch','enterprise_budgetevent') "
+                               "'enterprise_budgetwatch','enterprise_budgetevent','enterprise_usagesource') "
                                "AND relrowsecurity AND relforcerowsecurity")
-                require(cursor.fetchone() == (5,), "Missing restored row policies")
+                require(cursor.fetchone() == (6,), "Missing restored row policies")
             # Activate only internal owner rows with unusable passwords during
             # reconciliation. The temporary cluster is never served.
             owners = Membership.objects.filter(role="owner")

@@ -46,10 +46,14 @@ def show(request, member, pk=None, *, error="", status=200):
     selected = periods.select(history, request.GET, pk) if not error else history[:2][::-1]
     data = [row.data for row in selected]
     context = _context(member, history)
-    from . import watch, monitor
+    from . import ingest, watch, monitor
     budget = watch.read(member, history_limit=1)
-    if budget["active"] or budget["error"] or monitor.health(budget, timezone.now()):
-        context["budget_notice"] = monitor.health(budget, timezone.now()) or budget["result"]["headline"]
+    warning = ingest.read(member)["warning"] or monitor.health(budget, timezone.now())
+    if budget["active"] or budget["error"] or warning:
+        context["budget_scope"] = budget["policy"]
+        headline = budget["result"]["headline"]
+        context["budget_notice"] = (f"{warning} Last accepted review · {headline}"
+                                    if warning and budget["active"] else warning or headline)
     if budget.get("followup") and budget["followup"] <= str(timezone.now().date()):
         context["budget_followup"] = budget["followup"]
     if getattr(settings, "DEMO_MODE", False) and len(history) == 3:

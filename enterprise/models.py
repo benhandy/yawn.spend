@@ -110,3 +110,22 @@ class BudgetEvent(models.Model):
 
     class Meta:
         indexes = [models.Index(fields=["workspace", "-id"], name="budget_history")]
+
+
+class UsageSource(models.Model):
+    """One approved local source for the current cycle, retired on disconnect."""
+    workspace = models.OneToOneField(Workspace, primary_key=True, on_delete=models.CASCADE)
+    identity = models.UUIDField(default=uuid.uuid4, unique=True)
+    seat_id = models.PositiveBigIntegerField()
+    scope = models.JSONField()
+    kind = models.CharField(max_length=4)
+    automatic = models.BooleanField(default=False)
+    paused = models.BooleanField(default=False)
+    version = models.PositiveBigIntegerField()
+    due = models.DateTimeField(null=True)
+    checked = models.DateTimeField(null=True)
+    success = models.DateTimeField(null=True)
+    failures = models.PositiveSmallIntegerField(default=0)
+    cursor = models.CharField(max_length=10, blank=True)
+    pending = models.JSONField(default=list)
+    history = models.JSONField(default=list)

@@ -29,14 +29,15 @@ def render():
 <div><h2>{first['projected']} projected</h2>
 <p>The first seven days cost $4,500 each. If that pace holds, April stays within budget.</p></div>
 <div><p class="label">8 April · On track</p><p>{first['used']} spent through 7 April.
-{first['remaining']} left for 23 days.</p><p class="note">Move to 15 April to see what changes.</p></div>
+{first['remaining']} left for 23 days.</p><p class="note">Simulated import · 7 complete days. Repeated files add no charges. Corrections wait for owner review. Move to 15 April to see the next update.</p></div>
 </div>
 <div data-snapshot="1">
 <div><h2>Projected overage · {surge['excess']}</h2>
 <p>At $8,000 a day, spending crosses the budget on
 <strong>26 April</strong> and reaches {surge['projected']} by month end.</p>
 <p class="note">Daily charges rose from $4,500 on 1–7 April to $8,000 on 8–14 April.
-Check usage and rates before assigning a cause.</p></div>
+Check usage and rates before assigning a cause.</p>
+<p class="note">All {len(surge['scenarios'])} scenarios exceed budget · {surge['lower']} to {surge['upper']}. A bigger shift can take April outside this range.</p></div>
 <div><p class="label">15 April · Simulated warning to the owner</p>
 <p>{surge['used']} spent through 14 April. The remaining {surge['remaining']} allows
 {surge['sustainable']} a day for 16 days.</p>
@@ -58,7 +59,7 @@ See 22 April for the follow-up.</p>
 <div><h2>{close['used']} at close</h2>
 <p>April finished {close['remaining']} under budget. The lower charges don’t establish why spending changed or prove savings.</p></div>
 <div><p class="label">1 May · All 30 days recorded</p>
-<p>On 15 April we projected {surge['projected']}. The 22 April estimate of {later['projected']} matched the close.</p>
+<p>On 15 April we projected {surge['projected']}. The 22 April estimate of {later['projected']} matched the close. April ended below even the lowest 15 April scenario of {surge['lower']}.</p>
 <p class="note">Seven days at $4,500, seven at $8,000 and sixteen at $5,000.</p></div>
 </div></div>
 <p class="note">Simulated dates · Complete UTC days · Forecast based on the last seven days.

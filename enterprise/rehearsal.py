@@ -20,7 +20,7 @@ def run():
     from django.http import Http404
     from django.db import connection, transaction
     from datetime import datetime, timezone
-    from . import jobs, retention, watch
+    from . import ingest, jobs, retention, watch
     from .watch_input import sample_policy
     from .fixtures import provision
     from .agent_math import ASTER
@@ -97,6 +97,18 @@ def run():
         watch.change(owner, 0, "save", sample_policy(instant.date()), now=instant)
     monitoring = watch.read(b)
     require(monitoring["active"] and monitoring["notice"], "Missing local warning")
+    terms = sample_policy(instant.date()) | {"synthetic": False}
+    initial = watch.change(c, 0, "save", terms, now=instant)
+    binding = ingest.change(c, initial["version"], 0, "connect",
+                            dict(complete="yes", kind="csv", automatic="yes"), now=instant)
+    target = Path(binding["path"])
+    stage = target.with_suffix(".tmp")
+    stage.write_bytes(b"date,scope,unit,amount\n2026-04-01,Northstar / production,USD,5000\n")
+    stage.replace(target)
+    require(ingest.tick(c, now=instant), "Scheduled source was not processed")
+    accepted = watch.read(c)
+    require(accepted.get("provenance") and accepted["rows"] == [["2026-04-01", "5000"]],
+            "Missing accepted source evidence")
     before = snapshot()
     retention.erase(a, 2)
     with transaction.atomic():
@@ -114,6 +126,8 @@ def run():
         require(not store.history(a), "Deleted history returned")
         require(not watch.read(a)["history"] and not watch.read(a)["due"], "Deleted budget returned")
         require(watch.read(b) == monitoring, "Restored budget or warning changed")
+        require(watch.read(c) == accepted and not ingest.read(c)["connected"],
+                "Restoration changed accepted evidence or revived a connection")
         with transaction.atomic():
             require(not AgentPlan.objects.filter(workspace=store._workspace(a)).exists(),
                     "Deleted capacity plan returned")
