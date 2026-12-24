@@ -12,7 +12,7 @@ from django.views.decorators.http import require_http_methods
 
 from pilot import store
 from pilot.views import _context, _issue, _read
-from . import governance, ops, watch, watch_delay, watch_input, watch_report
+from . import governance, ingest, ops, watch, watch_delay, watch_input, watch_report
 from .models import Workspace
 
 
@@ -72,9 +72,10 @@ def budget(request):
     now = timezone.now()
     policy = state.get("policy")
     context = _context(seat, [])
-    context.update(state=state, policy=policy, result=state.get("result"), warning=health(state, now),
+    source = ingest.read(seat)
+    context.update(source=source, state=state, policy=policy, result=state.get("result"), warning=source["warning"] or health(state, now),
                    form=watch_input.Policy(initial=policy), can_export=governance.may_export(seat))
-    version = [seat.pk, state["version"]]
+    version = [seat.pk, state["version"], source["version"]]
     status = 200
     if request.method == "POST":
         action = request.POST.get("action")
@@ -84,6 +85,9 @@ def budget(request):
             if (any(len(v) != 1 for _, v in request.POST.lists()) or
                     _read(request, seat, "budget")[1] != version):
                 raise store.Conflict
+            if action and action.startswith("source-"):
+                ingest.change(seat, state["version"], source["version"], action[7:], request.POST)
+                return redirect("/budget/#source")
             if action == "export" and policy:
                 if not context["can_export"]:
                     raise PermissionDenied
