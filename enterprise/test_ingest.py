@@ -317,3 +317,42 @@ class Source(Rehearsal):
             self.assertEqual(after["history"][1]["rows"], before["rows"])
             self.assertEqual(after["provenance"]["digest"], sha256(export(record["cents"])).hexdigest())
             self.assertEqual(self.change("refresh")["status"], "duplicate")
+
+    def test_validation_hold_breaks_retry_streak(self):
+        self.connect()
+        self.publish(ONE)
+        self.change("refresh")
+        self.path.unlink()
+        for delay in (1, 2, 4, 8, 16, 32, 60):
+            self.assertEqual(self.change("refresh")["due"], self.now + timedelta(minutes=delay))
+        self.publish(ONE[:-1])
+        self.assertEqual(self.change("refresh")["status"], "held")
+        self.path.unlink()
+        self.assertEqual(self.change("refresh")["due"], self.now + timedelta(minutes=1))
+        self.assertEqual(watch.read(self.a)["result"]["used"], "$92,000")
+
+    def test_rejection_survives_retry_pause_and_history_rotation(self):
+        self.connect()
+        self.publish(TWO)
+        self.change("refresh")
+        accepted = watch.read(self.a)["version"]
+        self.publish(CORRECTION)
+        self.change("refresh")
+        self.change("reject")
+        self.path.unlink()
+        self.assertEqual(self.change("refresh")["status"], "retry")
+        for _ in range(11):
+            self.change("pause")
+            self.change("resume")
+        self.publish(CORRECTION.replace(b"20000", b"20000.00"))
+        self.assertTrue(ingest.tick(self.a, now=self.now))
+        source = self.source()
+        self.assertEqual(source["detail"], ingest.REJECTED)
+        self.assertFalse(source["pending"])
+        self.assertEqual(self.change("refresh")["version"], source["version"])
+        self.assertEqual(watch.read(self.a)["version"], accepted)
+        self.publish(CORRECTION.replace(b"20000", b"21000"))
+        self.assertEqual(self.change("refresh")["status"], "review")
+        self.change("accept", corrected="yes")
+        self.publish(CORRECTION)
+        self.assertEqual(self.change("refresh")["status"], "review")

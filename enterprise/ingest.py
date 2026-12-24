@@ -114,9 +114,21 @@ def read(seat, *, now=None):
                 path=str(_root() / source.identity.hex / FILES[source.kind]) if owner else "")
 
 
-def _record(source, seat, now, status, detail, *, digest="", revision=None, through="", corrected=False):
+def _fingerprint(rows):
+    return sha256(json.dumps(rows, separators=(",", ":")).encode()).hexdigest()
+
+
+def _record(source, seat, now, status, detail, *, digest="", revision=None, through="", corrected=False,
+            rejecting=False):
     event = dict(status=status, detail=detail, digest=digest, revision=revision,
                  through=through, corrected=corrected)
+    # Keep the most recent declined proposal across polling errors, pauses
+    # and log rotation. Only accepting new evidence retires this decision.
+    previous = source.history[0] if source.history else {}
+    if rejecting:
+        event["declined"] = _fingerprint(source.pending)
+    elif previous.get("declined") and status != "accepted":
+        event["declined"] = previous["declined"]
     if not source.history or any(source.history[0].get(k) != v for k, v in event.items()):
         source.version = secrets.randbits(52) + 1
         source.history = [dict(event, at=now.isoformat()), *source.history[:19]]
@@ -149,6 +161,8 @@ def _sync(source, seat, state, now, *, approve=False, confirmed=False):
         source.due = now + timedelta(minutes=min(60, 2 ** (source.failures - 1)))
         return _record(source, seat, now, "retry", RETRY)
     except ValueError as error:
+        # Validation holds end the streak of transient read failures.
+        source.failures = 0
         return _record(source, seat, now, "held", str(error), digest=digest)
 
     source.failures = 0
@@ -159,18 +173,18 @@ def _sync(source, seat, state, now, *, approve=False, confirmed=False):
         source.cursor, source.success = through, now
         return _record(source, seat, now, "duplicate", "Matches accepted evidence. No charges added.",
                        digest=digest, revision=state["version"], through=through)
+    records = _fingerprint(rows)
     corrected = rows[:len(state["rows"])] != state["rows"]
     if not approve and (corrected or not source.automatic):
-        if previous["detail"] == REJECTED and previous["digest"] == digest:
-            source.save()
-            return
+        if previous.get("declined") == records or (
+                previous["detail"] == REJECTED and previous["digest"] == digest):
+            return _record(source, seat, now, "held", REJECTED, digest=digest)
         source.pending = rows
         detail = ("Prior daily amounts changed. Review the correction before accepting." if corrected
                   else "Review the new days before adding them to this budget.")
         return _record(source, seat, now, "review", detail, digest=digest, through=through, corrected=corrected)
     if corrected and not confirmed:
         raise ValueError("Check and confirm the correction before accepting.")
-    records = sha256(json.dumps(rows, separators=(",", ":")).encode()).hexdigest()
     provenance = dict(kind=source.kind, source=source.identity.hex, digest=digest, records=records,
                       modified=modified, publication=None, accepted=now.isoformat(), through=through,
                       automatic=not approve, corrected=corrected)
@@ -227,7 +241,7 @@ def change(seat, budget_version, source_version, action, payload, *, now=None):
     elif action == "accept" and source.pending:
         _sync(source, seat, state, now, approve=True, confirmed=payload.get("corrected") == "yes")
     elif action == "reject" and source.pending:
-        _record(source, seat, now, "held", REJECTED, digest=source.history[0]["digest"])
+        _record(source, seat, now, "held", REJECTED, digest=source.history[0]["digest"], rejecting=True)
     else:
         raise ValueError("Choose an available source action.")
     return read(seat, now=now)
