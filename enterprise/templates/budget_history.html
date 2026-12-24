@@ -7,9 +7,10 @@
 <summary>{{ item.at|slice:":10" }} · {{ item.at|slice:"11:19" }} · {{ item.action|capfirst }} · {% if item.archived %}Cycle archived{% else %}{{ item.result.headline }}{% endif %}</summary>
 {% if item.policy %}
 <p>Revision {{ item.version }} · {{ item.policy.scope }} · {{ item.policy.limit }} {{ item.policy.kind }} · {{ item.policy.start }} – {{ item.policy.end }}</p>
+{% if item.priority %}<p><strong>{{ item.priority }}</strong> · {{ item.rationale }}</p>{% endif %}
 <p>{{ item.result.detail }} {{ item.result.action }}</p>
 {% if item.result.outlook %}<p>{{ item.result.method }} · {{ item.result.outlook }} estimated · {{ item.result.lower }} – {{ item.result.upper }} across scenarios</p>{% endif %}
-{% if item.note %}<p>Investigation · {{ item.note }}</p>{% endif %}
+{% if item.note %}<p>{{ item.stage }} · {{ item.note }}</p>{% endif %}
 {% if item.notice and owner %}
 <div class="outcome"><h3>Local outbox · Workspace owner</h3>
 <p>{{ item.delivery }}</p><strong>{{ item.notice }}</strong>

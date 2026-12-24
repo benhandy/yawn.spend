@@ -1,0 +1,116 @@
+// Disposable fresh demo only. These are machine timings, never participant observations.
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const [base, out, engine='chromium'] = process.argv.slice(2);
+assert(/^http:\/\/127\.0\.0\.1:\d+\/demo\/$/.test(base));
+const budget = new URL('/budget/',base).href;
+(async()=>{
+ const browser = await require('playwright')[engine].launch();
+ const p = await browser.newPage({reducedMotion:'reduce'});
+ p.setDefaultTimeout(7000);
+ await p.addInitScript({path:require.resolve('axe-core/axe.min.js')});
+ const text = ()=>p.innerText('main');
+ const act = async value=>{
+   await p.locator('button[value="'+value+'"]').press('Enter');
+   await p.waitForLoadState();
+ };
+ const start = performance.now();
+ async function inspect(name) {
+   console.log(engine,name,Math.round(performance.now()-start),'ms elapsed including prior inspections');
+   for (const width of [320,390,768,1280,1920,1440]) {
+     await p.setViewportSize({width,height:width<500?844:960});
+     await p.evaluate(()=>document.fonts.ready);
+     assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),name+' '+width);
+     if (![390,1440].includes(width)) continue;
+     if(out) await p.screenshot({path:out+'/'+name+width+'.png'});
+     const violations = await p.evaluate(async()=> (await axe.run(document,{
+       runOnly:['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22aa']
+     })).violations.map(v=>[v.id,v.nodes.map(n=>n.target)]));
+     assert.deepEqual(violations,[]);
+   }
+ }
+ async function terms(){
+   await p.check('#id_agree');
+   await act('save');
+   await p.locator('#practice').waitFor();
+ }
+ async function upload(stage, expected){
+   const file = p.waitForEvent('download');
+   await p.click('a[href="/demo/'+stage+'.csv"]');
+   const downloaded = await file;
+   const form = p.locator('form[enctype="multipart/form-data"]');
+   if(!await form.isVisible()) await p.getByText('Import daily usage',{exact:true}).click();
+   await form.locator('input[type=file]').setInputFiles({
+      name:downloaded.suggestedFilename(),mimeType:'text/csv',buffer:fs.readFileSync(await downloaded.path())
+   });
+   await form.locator('[name=complete]').check();
+   const t = performance.now();
+   await act('import');
+   await p.getByText(expected).first().waitFor();
+   console.log('acceptance',stage,Math.round(performance.now()-t),'ms');
+ }
+ async function logout(){
+   await p.click('form[action="/logout/"] button');
+   await p.waitForURL(base);
+ }
+ try {
+   await p.goto(base);
+   await act('cedar-owner');
+   await p.waitForURL(budget);
+   if(process.env.CEDAR_RESTART==='delete'){
+     assert.match(await text(),/Planned action · Defer optional batches/);
+     assert.match(await text(),/35,500 over/);
+     await p.goto(new URL('/delete/',base).href);
+     await p.check('[name=confirm]');
+     await p.click('button.primary');
+     await p.goto(budget);
+     assert.doesNotMatch(await p.textContent('main'),/Defer optional batches|35,500|162,000/);
+     assert.equal(await p.locator('#history-watch').count(),0);
+     console.log('Restart and billing deletion passed');
+     return;
+   }
+   assert.match(await text(),/Two cycles to try/);
+   await inspect('practice');
+   await terms();
+   await upload('close',/162,000 recorded/);
+   await inspect('close');
+   const brief = p.waitForEvent('download');
+   await act('export');
+   assert.match(fs.readFileSync(await (await brief).path(),'utf8'),/162,000/);
+   await p.getByText('End this cycle',{exact:true}).click();
+   await p.check('[name=confirm]');
+   await act('archive');
+   await terms();
+   await upload('delayed',/2 closed days are missing/);
+   assert.doesNotMatch(await text(),/Estimated close/);
+   await inspect('delayed');
+   await upload('current',/35,500 over/);
+   assert.match(await text(),/Review now/);
+   assert.match(await text(),/Practice complete/);
+   assert.equal(await p.locator('[href="/demo/delayed.csv"]').count(),0);
+   assert.match(await text(),/18,000 left/);
+   await inspect('fresh');
+   await act('ack');
+   for(const [stage,note] of [['investigate','Check batch pricing'],['plan','Defer optional batches']]){
+     await p.selectOption('#decision-stage',stage);
+     await p.fill('#note',note);
+     await act('note');
+     assert((await text()).includes(note));
+   }
+   await p.locator('#decision').evaluate(n=>{document.documentElement.style.scrollBehavior='auto';n.scrollIntoView()});
+   await inspect('plan');
+   await logout();
+   await act('cedar-reviewer');
+   await p.waitForURL(budget);
+   assert.match(await text(),/Planned action · Defer optional batches/);
+   assert.equal(await p.locator('[value=note],[value=import],[value=save]').count(),0);
+   assert.equal((await p.request.get(new URL('current.csv',base).href)).status(),403);
+   await logout();
+   await act('birch-owner');
+   await p.goto(budget);
+   assert.doesNotMatch(await p.textContent('main'),/Cedar|Defer optional batches/);
+   assert.equal((await p.request.get(new URL('current.csv',base).href)).status(),403);
+   console.log('Two-cycle practice passed');
+ } catch(error){console.error((await text()).slice(0,420));throw error}
+ finally {await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1});

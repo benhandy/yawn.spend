@@ -80,12 +80,15 @@ def exercise(root):
         assert "already" in run(fails=True)
         sp.run(["node", "enterprise/demo_check.cjs", url, *sys.argv[1:]], check=True, timeout=140)
         sp.run(["node", "enterprise/budget_check.cjs", url, *sys.argv[1:]], check=True, timeout=90)
+        sp.run(["node", "enterprise/validation_check.cjs", url], check=True, timeout=90)
     time.sleep(.5)  # Guard releases the lock after PostgreSQL fully exits.
     with launch(root, offline) as url:
         sp.run(["node", "enterprise/demo_check.cjs", url, *sys.argv[1:]],
                env=dict(os.environ, CHECK_RESTART="1"), check=True, timeout=50)
         sp.run(["node", "enterprise/budget_check.cjs", url, *sys.argv[1:]],
                env=dict(os.environ, CHECK_RESTART="1"), check=True, timeout=50)
+        sp.run(["node", "enterprise/validation_check.cjs", url],
+               env=dict(os.environ, CEDAR_RESTART="delete"), check=True, timeout=50)
     run("--reset")
     assert not state.exists() and cache.exists()
     with launch(root, offline):

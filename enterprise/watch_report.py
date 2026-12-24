@@ -50,7 +50,13 @@ def variance(state):
     return f"Recorded close was {amount} {direction} the first outlook of {first['outlook']}."
 
 
-def brief(state):
+def stage(event):
+    return {"investigate": "Investigation", "plan": "Planned action",
+            "reported": "Owner-reported action", "reviewed": "Outcome reviewed"}.get(
+                event.get("decision"), "Owner note")
+
+
+def brief(state, coverage=None):
     policy, result = state["policy"], state["result"]
     provenance = state.get("provenance")
     lines = ["yawn.spend   /   Budget review · Fictional data", "",
@@ -60,6 +66,15 @@ def brief(state):
              "Source · " + ("simulated daily feed" if policy.get("synthetic") else
                            "scheduled " + provenance["kind"] if provenance else "owner-confirmed daily CSV"),
              "Responsible · workspace owner", "", result["headline"], result["detail"], result["action"]]
+    if state.get("priority"):
+        lines += [state["priority"] + " · " + state["rationale"],
+                  "Acknowledged · " + ("yes" if state.get("acknowledged") else "no")]
+    if coverage:
+        lines += ["Evidence · " + coverage["label"] + " · " + coverage["detail"],
+                  "Provider publication time · unknown"]
+        for key in ("checked", "success", "accepted", "evaluated"):
+            if coverage[key]:
+                lines.append(f"Local {key} · {coverage[key]}")
     if provenance:
         lines.extend(f"Source {key} · {value}" for key, value in sorted(provenance.items()))
     if result.get("outlook"):
@@ -74,6 +89,7 @@ def brief(state):
         first = state["original"]
         lines.append(f"First projection · {first['value']} on {first['at']} against {first['limit']} {policy['kind']}")
     if state.get("note"):
+        lines.append("Stage · " + stage(state))
         lines.append("Current decision · " + state["note"])
     if state.get("followup"):
         lines.append("Next review · " + state["followup"] + " UTC")
@@ -91,7 +107,7 @@ def brief(state):
         prev = item["result"]
         lines.append(f"{item['at']} · {item['action']} · {prev['headline']} {prev.get('projected','')}")
         if item.get("note") and item["action"] == "note":
-            lines.append("Investigation · " + item["note"])
+            lines.append(stage(item) + " · " + item["note"])
     lines += ["", "The recent pace comparison extends up to seven recent complete days at their average pace.",
               "Missing days are never counted as zero. No provider enforcement or proven savings.",
               "", "Complete UTC days · " + policy["kind"]]

@@ -71,3 +71,37 @@ class Costs(unittest.TestCase):
                 api.parse(raw.replace(old, new, 1).encode(), POLICY)
         with self.assertRaises(ValueError):
             api.parse(raw.encode(), POLICY | dict(kind="credits"))
+
+    def test_service_backpressure_and_atomic_recovery(self):
+        calls, sleeps = [], []
+        responses = iter([429, 200, 503, 200])
+
+        def request(method, path, params):
+            calls.append(params.get("page"))
+            status = next(responses)
+            data = fixture()["pages"][int("page" in params)]["response"]
+            return status, {"Retry-After": "5"} if status == 429 else {}, json.dumps(data).encode()
+
+        rows = api.service_snapshot(POLICY, START+172800, request, sleeps.append)
+        self.assertEqual(calls, [None, None, "second", "second"])
+        self.assertEqual(sleeps, [5, 2])
+        self.assertEqual(rows, [["2026-01-01", "12.34"], ["2026-01-02", "12.34"]])
+
+    def test_second_page_failure_never_returns_prefix(self):
+        for status, headers, error, waits in (
+            (401, {}, PermissionError, []), (403, {}, PermissionError, []),
+            (429, {"retry-after": "120"}, TimeoutError, []),
+            (503, {}, TimeoutError, [1, 2, 4]), (400, {}, ValueError, []),
+            (200, {}, ValueError, []),
+        ):
+            pauses = []
+
+            def request(method, path, params):
+                if "page" in params:
+                    return status, headers, b'{"private":"example"'
+                return 200, {}, json.dumps(fixture()["pages"][0]["response"]).encode()
+
+            with self.subTest(status=status), self.assertRaises(error) as caught:
+                api.service_snapshot(POLICY, START+172800, request, pauses.append)
+            self.assertNotIn("private", str(caught.exception))
+            self.assertEqual(pauses, waits)

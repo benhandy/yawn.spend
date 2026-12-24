@@ -269,3 +269,51 @@ class Source(Rehearsal):
         self.assertFalse(ingest.read(reviewer)["connected"])
         with self.assertRaises(PermissionDenied):
             ingest.tick(self.a)
+
+    def test_reconcile_corrections_after_recorded_close(self):
+        """Post-hoc extension only. Do not change original blind results."""
+        from datetime import date
+        from evaluation.validation78.generate78 import case, snapshots
+
+        for seed, year, family, i, provisional, final in [
+            (19283232, 2027, "weekdays", 28, 1316, 998),
+            (91017882, 2028, "ramp", 44, 3740268, 2990568),
+            (91017882, 2028, "ramp", 42, 14532, 11250),
+        ]:
+            record = case(seed, i, family, date(year, 1, 1))
+            start = date.fromisoformat(record["start"])
+            day, shown = list(snapshots(record))[-1]
+            self.assertEqual((day, sum(shown), sum(record["cents"])), (14, provisional, final))
+            self.assertEqual(record["correction"][1], 15)
+            self.now = datetime.combine(start + timedelta(days=day), self.now.timetz())
+
+            def usd(cents):
+                return f"{cents//100}.{cents%100:02d}"
+
+            def export(values):
+                return HEADER + "".join(
+                    f"{start + timedelta(days=n)},Northstar / production,USD,{usd(value)}\n"
+                    for n, value in enumerate(values)).encode()
+
+            watch.change(self.a, watch.read(self.a)["version"], "archive", {}, now=self.now)
+            terms = self.policy | dict(start=str(start), end=str(start + timedelta(days=13)),
+                                       threshold=record["threshold"], limit=usd(record["cap"]))
+            watch.change(self.a, watch.read(self.a)["version"], "save", terms, now=self.now)
+            self.connect()
+            self.publish(export(shown))
+            self.assertTrue(ingest.tick(self.a, now=self.now))
+            before = watch.read(self.a)
+            self.assertEqual(before["result"]["status"], "closed")
+            self.assertTrue(before["result"]["crossing"])
+            self.now += timedelta(days=1)
+            self.publish(export(record["cents"]))
+            self.assertTrue(ingest.tick(self.a, now=self.now))
+            self.assertTrue(self.source()["corrected"])
+            self.assertEqual(watch.read(self.a)["version"], before["version"])
+            self.change("accept", corrected="yes")
+            after = watch.read(self.a)
+            self.assertEqual(after["result"]["status"], "closed")
+            self.assertFalse(after["result"]["crossing"])
+            self.assertEqual(after["history"][1]["rows"], before["rows"])
+            self.assertEqual(after["provenance"]["digest"], sha256(export(record["cents"])).hexdigest())
+            self.assertEqual(self.change("refresh")["status"], "duplicate")

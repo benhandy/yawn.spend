@@ -8,7 +8,8 @@ from pilot import store
 from . import ops, watch_math
 from .models import BudgetWatch, BudgetEvent, Membership, UsageSource
 
-ACTIVE = {"missing", "stale", "threshold", "projected", "over"}
+from .watch_priority import transition as _transition
+
 IDENTITY = ("scope", "start", "end", "kind", "synthetic")
 INTERVALS = (1, 15, 60, 1440)
 RETRY = "The last scheduled check failed. The previous result is historical. A retry is scheduled."
@@ -44,47 +45,6 @@ def read(seat, *, history_limit=30):
                 error=RETRY if schedule and schedule.failures else "")
 
 
-def _transition(old, policy, result, corrected):
-    """Notify once per transition. Remember the high band to avoid sawtooth repeats."""
-    prior = old["result"]
-    status = result["status"]
-    active = status in ACTIVE
-    band = result.get("risk_band", 0)
-    continuing = prior.get("status") == status
-    peak = max(band, old["peak"]) if continuing else band
-    # Keep independent high-water marks. A large pace spike should never mask
-    # a worsening primary forecast or the first urgent intervention window.
-    previous = old.get("outlook_peak", 0) if continuing else 0
-    outlook = result.get("outlook_band", 0)
-    urgent = status == "projected" and result.get("urgent", False)
-    was_urgent = continuing and old.get("urgent_seen", False)
-    message = ""
-    if corrected:
-        message = "Corrected evidence"
-    elif status == "closed" and result["reached"] and prior.get("status") != status:
-        message = "Cycle closed"
-    elif prior.get("status") != status:
-        if active:
-            message = "Attention needed"
-        elif old["active"] and status != "paused":
-            message = "Cycle closed" if status == "closed" else "Review updated"
-    elif active and (band > old["peak"] or (result.get("reached") and not prior.get("reached"))):
-        message = "Risk increased"
-    elif active and (outlook > previous and result.get("outlook_risk")
-                     or result.get("exhausted") and not prior.get("exhausted")):
-        message = "Risk increased"
-    elif urgent and not was_urgent:
-        message = "Review now"
-    elif active and any(policy.get(k) != old["policy"].get(k) for k in ("limit", "threshold", "rate")):
-        message = "Budget terms changed"
-    if message:
-        message += " · " + result["headline"]
-    return dict(active=active, peak=peak, notice=message,
-                outlook_peak=max(previous, outlook), urgent_seen=urgent or was_urgent,
-                delivery="Local simulation · no email sent" if message else "",
-                acknowledged=active and old["acknowledged"] and not message)
-
-
 def _record(seat, action, now, snapshot):
     BudgetEvent.objects.create(workspace_id=seat.workspace_id, action=action, at=now, snapshot=snapshot)
     ops.audit(seat, "budget." + action)
@@ -107,13 +67,17 @@ def _check(seat, schedule, old, policy, rows, action, now, corrected=False, prov
     if changed:
         state = _transition(old, policy, result, corrected)
         state.update(policy=policy, rows=rows, result=result, note=old["note"], archived=False,
-                     followup=old.get("followup", ""), original=old.get("original") or (
+                     decision=old.get("decision", ""), followup=old.get("followup", ""),
+                     original=old.get("original") or (
                          {"at": now.date().isoformat(), "value": result["projected"],
                           "outlook": result["outlook"], "outlook_exact": result["outlook_exact"],
                           "method": result["method"], "limit": policy["limit"]}
                          if result.get("projected") else {}))
         if action != "import":
             provenance = old.get("provenance")
+            state["manual_accepted"] = old.get("manual_accepted", "")
+        else:
+            state["manual_accepted"] = "" if provenance else now.isoformat()
         if provenance:
             state["provenance"] = provenance
         _record(seat, action, now, state)
@@ -187,7 +151,10 @@ def change(seat, version, action, payload, *, now=None, provenance=None):
                     raise ValueError("Choose a valid follow-up date.") from None
                 if day < now.date() or day.isoformat() != followup:
                     raise ValueError("Choose today or a later UTC date for the follow-up.")
-            state.update(note=note, followup=followup)
+            decision = payload.get("decision", "investigate")
+            if decision not in ("investigate", "plan", "reported", "reviewed"):
+                raise ValueError("Choose a review stage.")
+            state.update(note=note, followup=followup, decision=decision)
         _record(seat, action, now, state)
         return read(seat)
     elif action != "run":

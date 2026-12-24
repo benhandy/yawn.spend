@@ -52,6 +52,9 @@ def show(request, member, pk=None, *, error="", status=200):
     if budget["active"] or budget["error"] or warning:
         context["budget_scope"] = budget["policy"]
         headline = budget["result"]["headline"]
+        if budget.get("priority"):
+            headline = budget["priority"] + " · " + headline
+        context["observing"] = budget.get("priority") == "Watch" and not warning
         context["budget_notice"] = (f"{warning} Last accepted review · {headline}"
                                     if warning and budget["active"] else warning or headline)
     if budget.get("followup") and budget["followup"] <= str(timezone.now().date()):

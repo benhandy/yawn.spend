@@ -29,7 +29,7 @@ Schedule a [local daily export](docs/budget-monitor.md#schedule-a-local-file) to
 
 ## Run the demo
 
-Start with five fictional bills across two businesses. The first run needs internet access and Python with venv. The launcher sets up its own PostgreSQL. No Docker or account required.
+Start with five fictional bills across two businesses. Fresh installs also include [Cedar’s two-cycle practice](docs/validation-guide.md). The first run needs internet access and Python with venv. The launcher sets up its own PostgreSQL. No Docker or account required.
 
 ```sh
 git clone --depth 1 https://github.com/benhandy/yawn.spend.git

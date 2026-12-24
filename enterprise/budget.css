@@ -8,8 +8,8 @@
 .monitor .facts strong { display: block; font-size: clamp(22px,2.65vw,39px); font-weight: 530; letter-spacing: -.055em }
 .monitor dd { text-align: right; margin: 0; font-weight: 560 }
 .monitor figure { margin: 22px 0 }
-.monitor svg { width: 100%; stroke: currentColor; stroke-width: 3; fill: none }
-.monitor .rule { stroke-width: 1.5; stroke: #858580 }
+.monitor svg { width: 100%; overflow: visible; stroke: currentColor; stroke-width: 3; fill: none }
+.monitor .rule { stroke-width: 2; stroke: #575751 }
 .monitor figcaption { font-size: 14px; color: var(--muted) }
 .monitor details { border-top: 1px solid var(--line); margin-top: 18px }
 .monitor summary { padding: 15px 0; font-weight: 540 }
@@ -50,3 +50,7 @@ header nav a, .monitor button {
 .monitor .check input[type=checkbox] { flex: none; width: 24px; height: 24px; margin-right: 8px }
 .monitor .check { min-height: 44px; align-items: flex-start }
 .monitor #history-watch code { overflow-wrap: anywhere }
+.monitor .coverage { margin: 22px 0; border-block: 1px solid var(--line); padding: 14px 0; line-height: 1.55 }
+.monitor .coverage a { font-size: .9rem; display: inline-block; padding-block: 6px }
+.monitor .decision, .monitor dd, .monitor summary { overflow-wrap: anywhere }
+.monitor #practice, .monitor #monitoring { scroll-margin-top: 28px }
