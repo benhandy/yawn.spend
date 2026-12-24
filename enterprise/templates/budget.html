@@ -37,19 +37,31 @@
 {% if chart %}
 <div class="facts"><div>Recorded<strong>{{ result.used }}</strong></div><div>Remaining<strong>{{ result.remaining }}</strong></div></div>
 <figure><svg viewBox="0 0 600 200" aria-hidden="true">
+{% if chart.shade %}<polygon points="{{ chart.shade }}" fill="currentColor" fill-opacity=".12" stroke="none"/>{% endif %}
 <path class="rule" d="M0 {{ chart.boundary }} H600"/>
 <polyline points="{{ chart.actual }}"/>
 {% if chart.future %}<polyline stroke-dasharray="9 7" points="{{ chart.future }}"/>{% endif %}
 </svg>
-<figcaption>Solid through {{ result.through }}{% if chart.future %} · Dashed projection to {{ policy.end }}{% endif %} · Horizontal line at {{ policy.limit }} {{ policy.kind }}</figcaption></figure>
+<figcaption>Solid through {{ result.through }}{% if chart.future %} · Dashed projection to {{ policy.end }}{% endif %}{% if chart.shade %} · Shading spans scenarios{% endif %} · Horizontal line at {{ policy.limit }} {{ policy.kind }}</figcaption></figure>
 <p>{{ result.utilized }} used · {{ result.elapsed }} of cycle observed</p>
 {% endif %}
 {% if result.projected %}<dl>
-<dt>Projected close</dt><dd>{{ result.projected }}</dd>
-<dt>Projected excess</dt><dd>{{ result.excess }}</dd>
+{% if result.outlook %}
+<dt>Estimated close</dt><dd>{{ result.outlook }}</dd>
+<dt>Scenario range</dt><dd>{{ result.lower }} – {{ result.upper }}</dd>
+{% endif %}
+{% if result.outlook_exact != result.projected_exact %}<dt>Recent pace close</dt>{% else %}<dt>Projected close at recent pace</dt>{% endif %}<dd>{{ result.projected }}</dd>
+<dt>Recent pace excess</dt><dd>{{ result.excess }}</dd>
 {% if policy.kind == "credits" %}<dt>Conditional cost</dt><dd>{{ result.cost|default:"Unknown rate" }}</dd>{% endif %}
 <dt>Daily pace that fits</dt><dd>{{ result.sustainable|default:"Unavailable" }}</dd>
 </dl>
+{% if result.outlook %}
+<p>{{ result.reason }}{% if result.outlook_crossing %} First projected over on {{ result.outlook_crossing }} UTC.{% endif %}</p>
+<details><summary>Compare {{ result.scenarios|length }} scenarios</summary>
+<p>Warnings cover both the selected outlook and recent pace. The shaded range tests different assumptions. Actual charges can fall outside it.</p>
+{% for case in result.scenarios %}<p><strong>{{ case.name }} · {{ case.total }}</strong>{% if forloop.first %} · Selected{% endif %}<br>{{ case.assumption }}{% if case.crossing %} Over on {{ case.crossing }}.{% endif %}</p>{% endfor %}
+<p class="note">{{ result.method }} · Distinct paths only. No probabilities assigned.</p></details>
+{% endif %}
 <details><summary>How this was calculated</summary>
 <p>Recent pace extends the average of up to seven complete days. The full cycle averages {{ result.average }} per day and would project {{ result.cycle_projection }}. Both assume steady use. Neither anticipates new workloads.</p>
 {% if result.wait_cost %}<p>Waiting seven days at the recent pace before switching to {{ result.sustainable }} a day would mean {{ result.wait_cost }} in estimated excess cost.</p>{% endif %}
@@ -57,7 +69,8 @@
 </div></div>
 <div class="split ruled">
 <div id="decision"><h2>Next decision</h2>
-{% if state.original %}<p>First projection · {{ state.original.value }} on {{ state.original.at }} against {{ state.original.limit }} {{ policy.kind }}. {% if result.status == "closed" %}Recorded close · {{ result.used }}. The difference alone does not establish savings.{% endif %}</p>{% endif %}
+{% if state.original %}<p>First projection · recent pace  {{ state.original.value }} on {{ state.original.at }} against {{ state.original.limit }} {{ policy.kind }}. {% if result.status == "closed" %}Recorded close · {{ result.used }}. The difference alone does not establish savings.{% endif %}</p>{% endif %}
+{% if variance %}<p class="decision">{{ variance }}</p>{% endif %}
 {% if state.followup %}<p><strong>Follow-up {% if followup_due %}due{% else %}planned{% endif %} · {{ state.followup }} UTC</strong></p>{% endif %}
 {% if show_target and not warning %}
 <form method="post" action="#timing" id="timing">{% include "budget_token.html" %}

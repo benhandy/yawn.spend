@@ -8,6 +8,7 @@
 {% if item.policy %}
 <p>Revision {{ item.version }} · {{ item.policy.scope }} · {{ item.policy.limit }} {{ item.policy.kind }} · {{ item.policy.start }} – {{ item.policy.end }}</p>
 <p>{{ item.result.detail }} {{ item.result.action }}</p>
+{% if item.result.outlook %}<p>{{ item.result.method }} · {{ item.result.outlook }} estimated · {{ item.result.lower }} – {{ item.result.upper }} across scenarios</p>{% endif %}
 {% if item.note %}<p>Investigation · {{ item.note }}</p>{% endif %}
 {% if item.notice and owner %}
 <div class="outcome"><h3>Local outbox · Workspace owner</h3>
