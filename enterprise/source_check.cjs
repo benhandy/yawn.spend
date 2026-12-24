@@ -85,7 +85,18 @@ const snapshot = 'date,scope,unit,amount\n'+data.join('\n')+'\n';
   assert.match(await p.innerText('main'),/87,550/);
   await action('source-pause');
   await action('source-resume');
+  // Resume schedules an immediate worker read. Wait for its new source revision
+  // before submitting a version-bound manual refresh and download.
+  const status=p.locator('#source > [role=status]');
+  for(let i=0;i<12 && !(await status.innerText()).includes('No charges added');i++){
+    assert.match(await p.innerText('#source > h3'),/Waiting/);
+    await p.waitForTimeout(500);
+    await p.reload();
+  }
+  assert.match(await status.innerText(),/No charges added/);
+  assert.match(await p.innerText('main'),/87,550/);
   await action('source-refresh');
+  assert.match(await status.innerText(),/No charges added/);
   const download = p.waitForEvent('download');
   await action('export');
   const text = fs.readFileSync(await (await download).path(),'utf8');
