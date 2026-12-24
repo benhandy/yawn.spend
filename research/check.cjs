@@ -19,7 +19,7 @@ const [file='reports/founder.html',engine='chromium',out]=process.argv.slice(2);
   console.log(engine,'navigation ms with axe',await p.evaluate(()=>performance.getEntriesByType('navigation')[0].duration));
   for(const width of [320,390,768,1280,1440,1920]){
    await p.setViewportSize({width,height:width<768?844:960});
-   for(const view of ['start','session','trial','evidence','value','library']){
+   for(const view of ['start','session','trial','practice','pairs','evidence','value','library']){
     await tab(view);
     await p.evaluate(()=>document.fonts.ready);
     await fits(view+width);
@@ -33,13 +33,13 @@ const [file='reports/founder.html',engine='chromium',out]=process.argv.slice(2);
   await p.setViewportSize({width:390,height:840});
   await p.emulateMedia({forcedColors:'active'});
   await p.evaluate(()=>document.documentElement.style.fontSize='150%');
-  for(let i=0;i<13;i++){
+  for(let i=0;i<17;i++){
    await p.selectOption('#topic',String(i));
    await fits('topic '+i);
   }
   await p.evaluate(()=>{document.documentElement.style.fontSize='';document.body.style.zoom='2'});
   await p.setViewportSize({width:1280,height:900});
-  for(const v of ['start','session','trial','evidence','value','library']){await tab(v);await fits(v)}
+  for(const v of ['start','session','trial','practice','pairs','evidence','value','library']){await tab(v);await fits(v)}
   await p.evaluate(()=>document.body.style.zoom='');
   await tab('value');
   const before=await p.innerText('#model');
@@ -69,9 +69,40 @@ const [file='reports/founder.html',engine='chromium',out]=process.argv.slice(2);
   assert(await p.isDisabled('#phase'));
   await p.click('#clear');await confirm();
   assert.equal(await p.inputValue('#phase'),'0');
+  const action=name=>p.click('[data-action='+name+']');
+  await tab('practice');
+  await action('measure');
+  await action('measure');
+  await p.click('#export');
+  assert.match(await p.innerText('#status'),/Stop the practice clock/);
+  await action('measure');await action('finish');
+  assert.notEqual(await p.inputValue('#s0'),'');
+  await p.fill('#s0','70');await p.fill('#s1','65');
+  assert.match(await p.innerText('#timing'),/Invalid/);
+  await p.fill('#s1','100');await p.selectOption('#attempt','1');
+  await action('advance');
+  assert.equal(await p.inputValue('#round'),'1');
+  await action('measure');await tab('pairs');await tab('practice');
+  assert.equal(await p.inputValue('#attempt'),'7');
+  await p.selectOption('#round','0');assert.equal(await p.inputValue('#s0'),'70');
+  await tab('pairs');await action('timedExamples');await confirm();
+  assert.match(await body(),/7 \/ 8/);
+  assert.match(await body(),/Incorrect/);
+  assert.match(await body(),/−300 s|-300 s/);
+  const exampleDownload=p.waitForEvent('download');await p.click('#export');
+  const sample=fs.readFileSync(await (await exampleDownload).path());
+  await p.click('#erase');await confirm();await upload(sample);await confirm();
+  await tab('pairs');assert.match(await body(),/7 \/ 8/);
+  if(out)for(const width of [390,1440]){
+   await p.setViewportSize({width,height:920});await fits('seeded pairs');
+   await p.screenshot({path:path.join(out,'populated'+width+'.png')});
+  }
+  await tab('session');await p.selectOption('#phase','7');await confirm();
+  await tab('practice');assert(await p.isDisabled('#attempt'));
+  await tab('pairs');assert.match(await body(),/6 \/ 8/);
   await p.reload();assert.match(await body(),/0 of 10/);
   assert.equal(await p.evaluate(()=>{try{return localStorage.length+sessionStorage.length}catch{return 0}}),0);
   assert.deepEqual(errors,[]);
-  console.log(engine,'36 layouts, 12 axe scans, guide, keyboard, pricing, records and offline checks passed');
+  console.log(engine,'48 layouts, 16 axe scans, guide, keyboard, pricing, records and offline checks passed');
  }finally{await b.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});
