@@ -22,7 +22,7 @@ ASSETS = ("inter.woff2", "mark.svg", "home/home.css", "home/interior.webp",
           "home/glass.webp", "home/vitrine.js", "home/trail.js", "home/geometry.js")
 PAGES = {
     "index": ("AI Spend Intelligence", "Compare two AI bills and trace the biggest change to the rows behind it."),
-    "review": ("Aster Studio · Sample review", "Compare three fictional AI bills, forecast an overage and see how much agent work fits."),
+    "review": ("Northstar and Aster Studio · Sample review", "Compare three fictional AI bills, forecast an overage and see how much agent work fits."),
     "original": ("Aster Studio · Archive", "Original five-day fictional billing example."),
     "guide": ("How it works", "Prepare daily AI charges for review and learn when to pause a comparison."),
     "trust": ("Trust and privacy", "What the local workspace stores, who can see it and how to erase billing records."),
