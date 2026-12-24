@@ -19,6 +19,7 @@ from django.utils import timezone
 
 from pilot import store
 from . import ops, watch, watch_input, watch_math
+from .freshness import utc
 from .models import Membership, UsageSource
 
 FILES = {"csv": "usage.csv", "json": "costs.json"}
@@ -99,11 +100,13 @@ def read(seat, *, now=None):
     owner = Membership.objects.filter(workspace=workspace, pk=seat.pk, role="owner").exists()
     latest = source.history[0]
     warning = latest["detail"] if latest["status"] in ("paused", "waiting", "held", "retry", "review") else ""
-    if ops.paused():
+    operator_paused = ops.paused()
+    if operator_paused:
         warning = "The operator has paused imports. The last accepted result is historical."
     elif source.due and (now or timezone.now()) > source.due + timedelta(minutes=1):
         warning = "Source check overdue. Check the worker before relying on the last accepted result."
-    return dict(connected=True, version=source.version, automatic=source.automatic, kind=source.kind,
+    return dict(connected=True, operator_paused=operator_paused, version=source.version,
+                automatic=source.automatic, kind=source.kind,
                 paused=source.paused, checked=source.checked, due=source.due, success=source.success,
                 status=latest["status"], detail=latest["detail"], warning=warning, cursor=source.cursor,
                 history=source.history if owner else [], pending=source.pending if owner else [],
@@ -169,7 +172,7 @@ def _sync(source, seat, state, now, *, approve=False, confirmed=False):
         raise ValueError("Check and confirm the correction before accepting.")
     records = sha256(json.dumps(rows, separators=(",", ":")).encode()).hexdigest()
     provenance = dict(kind=source.kind, source=source.identity.hex, digest=digest, records=records,
-                      modified=modified, accepted=now.isoformat(), through=through,
+                      modified=modified, publication=None, accepted=now.isoformat(), through=through,
                       automatic=not approve, corrected=corrected)
     new = watch.change(seat, state["version"], "import", dict(rows=rows, corrected=corrected),
                        now=now, provenance=provenance)
@@ -186,7 +189,7 @@ def _enabled(source, seat, policy):
 @transaction.atomic
 def change(seat, budget_version, source_version, action, payload, *, now=None):
     workspace = store._workspace(seat, write=True)
-    now = now or timezone.now()
+    now = utc(now or timezone.now())
     source = UsageSource.objects.filter(workspace=workspace).first()
     state = watch.read(seat, history_limit=1)
     policy = state["policy"]
@@ -233,7 +236,7 @@ def change(seat, budget_version, source_version, action, payload, *, now=None):
 @transaction.atomic
 def tick(seat, *, now=None):
     workspace = store._workspace(seat, write=True)
-    now = now or timezone.now()
+    now = utc(now or timezone.now())
     source = UsageSource.objects.filter(workspace=workspace, due__lte=now).first()
     if not source:
         return False

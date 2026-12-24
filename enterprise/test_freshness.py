@@ -1,0 +1,123 @@
+"""UTC coverage, downtime and correction semantics using fictional snapshots."""
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from unittest import TestCase
+from unittest.mock import patch
+
+from . import freshness, ingest, ops, watch
+from .test_ops import Rehearsal
+
+
+START = datetime(2028, 2, 28, tzinfo=timezone.utc)
+POLICY = dict(scope="Trial", kind="USD", start="2028-02-28", end="2028-03-02",
+              limit="300", threshold=95, interval=60, freshness=0, paused=False)
+DAY = timedelta(days=1)
+HOUR = timedelta(hours=1)
+
+
+class Coverage(TestCase):
+    def test_calendar_and_tolerance(self):
+        state = dict(policy=POLICY, rows=[["2028-02-28", "30"]])
+        for offset, status, lag in ((1, "current", 0), (2, "stale", 1), (40, "stale", 3)):
+            result = freshness.describe(state, {}, START + offset * DAY)
+            self.assertEqual((result["status"], result["lag"]), (status, lag))
+        state["policy"] = POLICY | dict(freshness=3)
+        self.assertEqual(freshness.describe(state, {}, START+2*DAY)["status"], "delayed")
+        self.assertEqual(freshness.describe(state, {}, START+4*DAY)["status"], "stale")
+        self.assertEqual(freshness.describe(state, {}, START)["status"], "clock")
+        self.assertFalse(freshness.describe(state, {}, START+DAY)["accepted"])
+        state["manual_accepted"] = (START+DAY).isoformat()
+        self.assertEqual(freshness.describe(state, {}, START+DAY)["accepted"], state["manual_accepted"])
+        with self.assertRaises(ValueError):
+            freshness.describe(state, {}, datetime(2028, 3, 1))
+
+    def test_missing_paused_and_complete(self):
+        self.assertEqual(freshness.describe({}, {}, START)["status"], "empty")
+        state = dict(policy=POLICY, rows=[])
+        self.assertEqual(freshness.describe(state, {}, START+DAY)["lag"], 1)
+        self.assertEqual(freshness.describe(state, {}, START)["status"], "waiting")
+        state["rows"] = [[str((START+i*DAY).date()), "0"] for i in range(4)]
+        self.assertEqual(freshness.describe(state, {}, START+30*DAY)["status"], "closed")
+        self.assertEqual(freshness.describe(state, {"paused": True}, START+30*DAY)["status"], "paused")
+
+
+class ScheduledCoverage(Rehearsal):
+    def setUp(self):
+        super().setUp()
+        self.owner_seat = self.owner("Trial")
+        self.now = START + DAY
+        watch.change(self.owner_seat, 0, "save", POLICY, now=self.now)
+        self.path = Path(self.change("connect", complete="yes", automatic="yes", kind="csv")["path"])
+
+    def change(self, action, **data):
+        seat = self.owner_seat
+        return ingest.change(seat, watch.read(seat)["version"], ingest.read(seat, now=self.now)["version"],
+                             action, data, now=self.now)
+
+    def describe(self):
+        return freshness.describe(watch.read(self.owner_seat), ingest.read(self.owner_seat, now=self.now), self.now)
+
+    def publish(self, *indices, first=30):
+        tmp = self.path.with_suffix(".tmp")
+        tmp.write_text("date,scope,unit,amount\n" + "".join(
+            f"{(START+i*DAY).date()},Trial,USD,{first if i == 0 else 80}\n" for i in indices))
+        tmp.replace(self.path)
+        return self.change("refresh")
+
+    def test_reread_does_not_advance_coverage_or_approval(self):
+        self.publish(0)
+        first = self.describe()
+        self.assertTrue(first["current"])
+        self.now += DAY
+        self.assertEqual(self.describe()["status"], "overdue")
+        watch.tick(self.owner_seat, now=self.now)
+        self.assertEqual(self.publish(0)["status"], "duplicate")
+        reread = self.describe()
+        self.assertEqual(reread["status"], "stale")
+        self.assertEqual(reread["lag"], 1)
+        self.assertEqual(reread["success"], self.now.isoformat())
+        self.assertEqual(reread["accepted"], first["accepted"])
+        self.assertIsNone(reread["publication"])
+        self.publish(0, 1, first=70)
+        review = self.describe()
+        self.assertEqual((review["status"], review["cutoff"]), ("review", "2028-02-28"))
+        self.change("accept", corrected="yes")
+        final = self.describe()
+        self.assertTrue(final["corrected"])
+        self.assertEqual(final["accepted"], self.now.isoformat())
+        self.assertEqual(final["cutoff"], "2028-02-29")
+        ops.set_pause(True)
+        self.assertEqual(self.describe()["status"], "paused")
+
+    def test_partial_day_utc_leap_backfill_and_changed_contract(self):
+        self.now = (START+DAY-HOUR).astimezone(timezone(8*HOUR))
+        self.assertEqual(self.publish(0)["status"], "held")
+        self.now = (START+DAY).astimezone(timezone(-8*HOUR))
+        self.assertEqual(self.publish(0)["status"], "accepted")
+        self.now = START+3*DAY
+        for indices in ((0, 2), (0, 2, 1), (0, 1, 2, 3)):
+            self.assertEqual(self.publish(*indices)["status"], "held")
+            self.assertEqual(self.describe()["cutoff"], "2028-02-28")
+        self.assertEqual(self.publish(0, 1, 2)["status"], "accepted")
+        state = watch.read(self.owner_seat)
+        with self.assertRaises(ValueError):
+            watch.change(self.owner_seat, state["version"], "save", POLICY | dict(scope="New"), now=self.now)
+        revised = watch.change(self.owner_seat, state["version"], "save", POLICY | dict(limit="160"), now=self.now)
+        self.assertEqual(revised["result"]["status"], "over")
+        self.assertEqual(revised["provenance"], state["provenance"])
+
+    def test_read_outage_capped_backoff_and_recovery(self):
+        self.publish(0)
+        self.now += HOUR
+        with patch.object(ingest, "_load", side_effect=PermissionError("private")):
+            for minutes in [1, 2, 4, 8, 16, 32, 60, 60]:
+                watch.tick(self.owner_seat, now=self.now)
+                self.assertTrue(ingest.tick(self.owner_seat, now=self.now))
+                source = ingest.read(self.owner_seat, now=self.now)
+                self.assertEqual(self.describe()["status"], "retry")
+                self.assertNotIn("private", source["warning"])
+                self.assertEqual(source["due"], self.now+timedelta(minutes=minutes))
+                self.now = source["due"]
+        watch.tick(self.owner_seat, now=self.now)
+        self.assertTrue(ingest.tick(self.owner_seat, now=self.now))
+        self.assertTrue(self.describe()["current"])
