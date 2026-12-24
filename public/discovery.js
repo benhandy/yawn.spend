@@ -103,3 +103,51 @@ function draw(){
   el('ledger').innerHTML='<table><caption>Northstar · Accepted daily totals in USD</caption><thead><tr><th>April</th><th>Charge</th><th>Total</th><th>Available UTC</th></tr></thead><tbody>'+
     sums.map((v,i)=>'<tr><td>'+(i+1)+'</td><td>'+usd(amounts[i])+'</td><td>'+usd(v)+'</td><td>'+stamp(24*(i+1)+delay)+'</td></tr>').join('')+'</tbody></table>';
 }
+
+// Bounded whole USD and whole minutes. Keep ratios as integer numerators until display.
+const assumptions=[
+  ['monthly','Monthly spend ($)',200000],['exposure','Timely exposure ($)',30000],
+  ['material','Material per risk ($)',5000],['committed','Locked exposure ($)',18000],
+  ['count','Alerts',10],['false','False alerts',4],['useful','Timely material risks',3],
+  ['minutes','Minutes per alert',30],['rate','Labour ($/hour)',120],
+  ['capacity','Hours available',6],['impact','Disruption cost ($)',900],['fee','Tool cost ($)',0]
+];
+for(const [key,title,value] of assumptions) field('inputs',key,title,value,key==='minutes'?1440:key==='count'?10000:1000000);
+function cost(){
+  const result=el('estimate');
+  const [monthly,total,minimum,locked,count,falseCount,useful,minutes,rate,capacity,impact,fee]=assumptions.map(([key])=>number(key));
+  if(!valid('inputs') || total>monthly || locked>total || useful+falseCount>count ||
+     minimum*useful>total || Boolean(total)!==Boolean(useful)){
+    result.textContent='Use whole numbers within limits (1,440 minutes, 10,000 alerts, otherwise 1,000,000). Timely plus false reviews must fit the alert count. Timely exposure must cover all material risks, include locked costs and fit within spend. Use zero exposure for zero timely risks.';
+    return;
+  }
+  const money=(n,d=60)=>usd(Math.floor((n*100+Math.floor(d/2))/d)/100);
+  const burden=count*minutes*rate;
+  const needed=burden+60*(fee+impact);
+  const possible=total-locked;
+  const gap=Math.max(0,count*minutes-capacity*60);
+  result.innerHTML='<h2>'+money(burden)+' to review</h2><p>'+usd(monthly*12)+' annualised spend · '+count*minutes+' minutes of review · '+
+    (gap?gap+' minutes beyond capacity. Reassess how many alerts can be handled.':'Within the assumed review capacity.')+'</p>'+
+    '<p>'+money(falseCount*minutes*rate)+' on false alerts · '+(useful?money(burden,60*useful)+' per timely material risk including all review time.':'No timely material risks.')+'</p>'+
+    '<p>Of '+usd(total)+' flagged with time to act, '+usd(locked)+' is locked. Include prepaid, nonrefundable, contractual and essential workloads once each. At most '+usd(possible)+' remains potentially controllable.</p>'+
+    '<p>Break-even requires '+money(needed)+' of actual avoided cost including review, tooling and disruption. '+
+    (needed>possible*60?'That exceeds the available pool.':possible?'That requires at least '+(Math.ceil(needed*1000/(60*possible))/10)+'% of the pool (rounded up).':'No controllable pool.')+
+    ' No savings have been verified. Check lost business value before reducing use.</p>';
+}
+function reset(){
+  el('case').value='Growth';
+  el('threshold').value='90';
+  el('delay').value='6';
+  el('response').value='72';
+  document.querySelectorAll('details').forEach(d=>d.open=false);
+  for(const [key,,value] of assumptions) el(key).value=value;
+  preset(); draw(); cost();
+}
+document.querySelectorAll('select').forEach(node=>node.onchange=()=>{
+  if(node.id==='response') preset();
+  draw();
+});
+el('stages').oninput=()=>{el('response').value='custom';draw()};
+el('inputs').oninput=cost;
+el('reset').onclick=()=>{reset();el('case').focus()};
+reset();
