@@ -45,3 +45,9 @@ dialog::backdrop{background:#17171677}#status{margin-top:12px}#clock{font-size:1
 @media(max-width:800px){.split{display:block}.split>div+div{margin-top:26px}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}main{padding-top:32px}nav{gap:2px 16px}}
 @media(max-width:530px){.grid{grid-template-columns:1fr;gap:10px}header{padding:22px 0 10px}nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 9px}nav button{font-size:.91rem}button{padding-inline:10px}.row{gap:9px}article ul,article ol{padding-left:21px}}
 @media print{body{background:white;width:100%;font-size:10pt}nav,button,aside,footer,.skip,main>label{display:none!important}main,header{padding:0}h1,h2,h3{break-after:avoid}tr{break-inside:avoid}td,th{min-width:0;padding:4px;font-size:8pt}.scroll{overflow:visible}table{table-layout:fixed}article small{font-size:7pt}}
+.caseLink{width:100%;display:flex;align-items:center;justify-content:space-between;border:none;border-bottom:1px solid #c9c6bd;border-radius:0;text-align:left;gap:8px;padding:8px 0}
+.caseLink:hover span{text-decoration:underline}
+.duo{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px}
+select{display:block}label+label,h3,.row+details{margin-top:14px}.grid label,.duo label,.check+.check{margin-top:0}
+article pre{white-space:pre-wrap}
+@media print{table:has(th:nth-child(9)) th:first-child,table:has(th:nth-child(9)) th:last-child{width:24%}}
