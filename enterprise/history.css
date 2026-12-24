@@ -233,3 +233,4 @@ time { white-space:nowrap }
   .resume { grid-template-columns:minmax(0,1fr); margin-bottom:24px; padding-bottom:4px }
   .resume > div:last-child { display:flex; flex-wrap:wrap; gap:0 20px; justify-content:space-between }
 }
+.last-decision { grid-column:1/-1; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:0 16px; border-top:1px solid var(--line); padding-top:6px }

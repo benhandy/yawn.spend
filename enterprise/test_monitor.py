@@ -118,7 +118,15 @@ class BudgetJourney(Rehearsal):
         rows[-1][1] = "1"
         self.assertEqual(send(rows).status_code, 422)
         self.assertEqual(self.current()["state"]["version"], before)
+        self.assertEqual(self.submit_budget("note", decision="plan", note="Check price").status_code, 302)
+        self.assertContains(self.reader.get("/"), "Planned action · Check price")
+        self.assertContains(self.reader.get("/budget/"), "No daily totals changed.")
         self.assertEqual(send(rows, corrected="yes").status_code, 302)
+        for report in [self.reader.get("/budget/"), self.submit_budget("export")]:
+            self.assertContains(report, "Revised days · 1. New days · 0. Recorded · $87,500 → $79,501.")
+        with patch("enterprise.monitor.health", return_value="Check missed"):
+            self.assertNotContains(self.reader.get("/budget/"), "Since <a")
+        self.assertNotContains(self.west.get("/"), "Check price")
         self.assertNotEqual(self.current()["state"]["version"], before)
         self.assertContains(self.reader.get("/budget/"), "Latest correction · 1 revised day")
         self.assertNotContains(self.west.get("/budget/"), "Latest correction")

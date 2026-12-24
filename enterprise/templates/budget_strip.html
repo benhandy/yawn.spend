@@ -8,8 +8,14 @@
       {% if budget_notice %}<strong>{{ budget_notice }}</strong>
       {% elif recorded %}Last recorded · {{ recorded }}
       {% else %}Check daily coverage{% endif %}
-      {% if budget_followup %}<div><a href="/budget/#decision">Budget follow-up due · {{ budget_followup }}</a></div>{% endif %}
+
     </div>
     <a href="/budget/">Review budget →</a>
+    {% if budget_note %}
+      <div class="last-decision">
+        <span>{{ budget_stage }} · {{ budget_note|truncatechars:100 }}</span>
+        <a href="/budget/#decision">{% if budget_followup %}Budget follow-up {% if budget_due %}due{% else %}planned{% endif %} · {{ budget_followup }} UTC{% else %}Check decision{% endif %} →</a>
+      </div>
+    {% endif %}
   </aside>
 {% endif %}

@@ -84,3 +84,29 @@ def correction_review(state):
         f"New days ({extra}) {display(total-revised, True)}. "
         f"Net change {display(total-original, True)}."
     )}
+
+
+def since_decision(state):
+    """Compare accepted days to the latest owner note, never to a login or another cycle."""
+    if not state.get("note") or not state.get("policy"):
+        return None
+    for event in state["history"]:
+        if event.get("policy") != state["policy"]:
+            return None
+        if event["action"] == "note":
+            if event.get("note") != state["note"]:
+                return None
+            before = dict(event["rows"])
+            after = dict(state["rows"])
+            if (not before or not before.keys() <= after.keys()
+                    or len(before) != len(event["rows"]) or len(after) != len(state["rows"])):
+                return None
+            changed = sum(Fraction(before[d]) != Fraction(after[d]) for d in before)
+            added = len(after) - len(before)
+            summary = (f"Revised days · {changed}. New days · {added}."
+                       if changed or added else "No daily totals changed.")
+            old, new = event["result"], state["result"]
+            if (changed or added) and old.get("used") and new.get("used"):
+                summary += f" Recorded · {old['used']} → {new['used']}."
+            return dict(version=event["version"], summary=summary, changed=changed, added=added)
+    return None

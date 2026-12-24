@@ -144,6 +144,8 @@ def budget(request):
     context["followup_due"] = bool(state.get("followup") and state["followup"] <= str(now.date()))
     context["token"] = _issue(request, seat, "budget", version)
     if policy:
+        if not warning:
+            context["since"] = review_context.since_decision(state)
         context["previous_close"] = review_context.adjacent_close(state)
         context["correction"] = review_context.correction_review(state)
         context["variance"] = watch_report.variance(state)

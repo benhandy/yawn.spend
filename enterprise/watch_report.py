@@ -98,6 +98,9 @@ def brief(state, coverage=None):
                   f"{prior['policy']['end']} UTC · {prior['result']['used']}"]
         if prior.get("note"):
             lines.append(f"Previous {stage(prior)} · {prior['note']}")
+    since = review_context.since_decision(state)
+    if since:
+        lines.append(f"Since owner note · revision {since['version']} · {since['summary']}")
     correction = review_context.correction_review(state)
     if correction:
         lines += [f"Latest correction · revisions {correction['before']} to {correction['after']} "
