@@ -116,7 +116,14 @@ When reporting lags within the allowed tolerance, the calculation still
 uses today's date and the advice requests a refresh. Once the tolerance is
 exceeded, withhold the plan and preserve any recorded breach.
 
-An existing review stays open. Changing the preference alone does not
+An existing review stays open. With a response time longer than three
+days, first entering that window prompts review once, even after an earlier
+acknowledgement. For example, a projected crossing on the 16th with seven
+days for approvals calls for review on the 9th. If the crossing holds,
+the urgent reminder follows on the 13th. A single check issues at most
+one notice, even when both dates have passed.
+
+Changing the preference alone does not
 clear its acknowledgement. The first urgent crossing within three days
 still escalates even after an earlier response notice. Selecting zero
 days means immediate response capacity, with all urgent safeguards intact.

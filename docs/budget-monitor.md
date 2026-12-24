@@ -68,6 +68,14 @@ An event is the local delivery record. A new state, corrected evidence, changed 
 
 The [conditional outlook](forecast-diagnosis.md) adds a path based on observed patterns. Either the outlook or the recent pace can warn. Compare [blind results](../evaluation/forecast76/README.md) with [operational signals](../evaluation/forecast76/OPERATIONS.md). Across the released panels the outlook and trailing week had nearly identical dollar error. The scenario range has no probability guarantee. A changed forecast is not a new invoice. At close the monitor compares recorded days against the first exact outlook if available. Older snapshots without this field retain their original display.
 
+### How much weight to give a forecast
+
+Start with the recorded total. Check which estimate crosses budget and when. If the selected outlook and recent pace repeat the same daily amount, they represent one projection. Even different paths use the same evidence. Check scheduled changes with the workload owner before changing spend.
+
+A 30-day cycle with three $10 days projects $300. At a $310 limit, increasing the remaining daily amount by 10% would bring the close to $327. That sensitivity is worth investigating. The stress case alone cannot trigger an overrun warning.
+
+Open **Check the forecast** on a current budget. Starting on day four, each completed day is compared with the estimate made from just the earlier days of the accepted revision. The average counts misses in either direction, uses up to seven days and rounds only for display. Check the dated methods and amounts against daily evidence. Corrections can change the replay. A zero miss cannot establish cycle-end accuracy or the probability of an overrun. The owner’s text brief includes the same checks.
+
 ## Permissions and operations
 
 | Operation | Current owner | Reviewer |
