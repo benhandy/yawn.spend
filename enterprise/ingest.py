@@ -1,0 +1,252 @@
+"""Read a single bounded, atomically published local snapshot per active watch.
+
+The producer owns the file. Only a server-issued UUID and a fixed basename
+ever enter the path. Discovery and publication share the workspace lock.
+This deliberately small local reader must never be used for network I/O.
+"""
+from contextlib import contextmanager
+from datetime import datetime, timedelta, timezone as dt_timezone
+from hashlib import sha256
+import json
+import os
+import secrets
+import stat
+
+from django.conf import settings
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.db import transaction
+from django.utils import timezone
+
+from pilot import store
+from . import ops, watch, watch_input, watch_math
+from .models import Membership, UsageSource
+
+FILES = {"csv": "usage.csv", "json": "costs.json"}
+LIMIT = 65536
+WAIT = "Publish a complete snapshot in the approved folder."
+REJECTED = "Snapshot declined. Publish a replacement to continue."
+RETRY = "Could not read a stable local file. Check the folder and permissions. A retry is scheduled."
+
+
+def _scope(policy):
+    return {key: policy.get(key, False) for key in watch.IDENTITY}
+
+
+@contextmanager
+def _folder(name, *, parent=None, create=False):
+    if create:
+        os.mkdir(name, mode=0o700, dir_fd=parent)
+    fd = os.open(name, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=parent)
+    try:
+        info = os.fstat(fd)
+        if info.st_uid != os.getuid() or info.st_mode & 0o077:
+            raise PermissionError
+        yield fd
+    finally:
+        os.close(fd)
+
+
+def _root():
+    return settings.STATE / "sources"
+
+
+def _prepare(source):
+    try:
+        _root().mkdir(mode=0o700, exist_ok=True)
+        with _folder(_root()) as root, _folder(source.identity.hex, parent=root, create=True):
+            pass
+    except OSError:
+        raise ValueError("Unable to create a private source folder. Check local storage.") from None
+
+
+def _load(source):
+    with _folder(_root()) as root, _folder(source.identity.hex, parent=root) as folder:
+        name = FILES[source.kind]
+        try:
+            fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=folder)
+        except FileNotFoundError:
+            return None
+        with os.fdopen(fd, "rb") as stream:
+            info = os.fstat(fd)
+            if (not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid()
+                    or info.st_nlink != 1 or info.st_mode & 0o022):
+                raise PermissionError
+            if info.st_size > LIMIT:
+                raise ValueError("Use a snapshot of at most 64 KiB.")
+            raw = stream.read(LIMIT + 1)
+            after = os.stat(name, dir_fd=folder, follow_symlinks=False)
+            if (len(raw) != info.st_size or not os.path.samestat(info, after)
+                    or info.st_ctime_ns != after.st_ctime_ns or info.st_mtime_ns != after.st_mtime_ns):
+                raise OSError
+            return raw, datetime.fromtimestamp(info.st_mtime, dt_timezone.utc).isoformat()
+
+
+def _parse(kind, raw, policy):
+    if kind == "json":
+        from . import cost_pages
+        return cost_pages.parse(raw, policy)
+    if not raw.endswith(b"\n"):
+        raise ValueError("End the CSV with a newline and publish only a finished file.")
+    return watch_input.snapshot(SimpleUploadedFile(FILES[kind], raw), policy)
+
+
+@transaction.atomic
+def read(seat, *, now=None):
+    workspace = store._workspace(seat)
+    source = UsageSource.objects.filter(workspace=workspace).first()
+    if not source:
+        return dict(version=0, connected=False, warning="", history=[])
+    owner = Membership.objects.filter(workspace=workspace, pk=seat.pk, role="owner").exists()
+    latest = source.history[0]
+    warning = latest["detail"] if latest["status"] in ("paused", "waiting", "held", "retry", "review") else ""
+    if ops.paused():
+        warning = "The operator has paused imports. The last accepted result is historical."
+    elif source.due and (now or timezone.now()) > source.due + timedelta(minutes=1):
+        warning = "Source check overdue. Check the worker before relying on the last accepted result."
+    return dict(connected=True, version=source.version, automatic=source.automatic, kind=source.kind,
+                paused=source.paused, checked=source.checked, due=source.due, success=source.success,
+                status=latest["status"], detail=latest["detail"], warning=warning, cursor=source.cursor,
+                history=source.history if owner else [], pending=source.pending if owner else [],
+                corrected=latest.get("corrected", False),
+                path=str(_root() / source.identity.hex / FILES[source.kind]) if owner else "")
+
+
+def _record(source, seat, now, status, detail, *, digest="", revision=None, through="", corrected=False):
+    event = dict(status=status, detail=detail, digest=digest, revision=revision,
+                 through=through, corrected=corrected)
+    if not source.history or any(source.history[0].get(k) != v for k, v in event.items()):
+        source.version = secrets.randbits(52) + 1
+        source.history = [dict(event, at=now.isoformat()), *source.history[:19]]
+        ops.audit(seat, "source." + status)
+    if status != "review":
+        source.pending = []
+    source.save()
+
+
+def _sync(source, seat, state, now, *, approve=False, confirmed=False):
+    policy = state["policy"]
+    previous = source.history[0]
+    source.checked = now
+    source.due = now + timedelta(minutes=policy["interval"])
+    digest = ""
+    try:
+        loaded = _load(source)
+        if loaded is None:
+            if source.success or source.pending or approve:
+                raise OSError
+            return _record(source, seat, now, "waiting", WAIT)
+        raw, modified = loaded
+        digest = sha256(raw).hexdigest()
+        rows = _parse(source.kind, raw, policy)
+        watch_math.evaluate(policy, rows, now.date())
+        if not rows or len(rows) < len(state["rows"]):
+            raise ValueError("Include every previously accepted day. Earlier evidence is unchanged.")
+    except (OSError, OverflowError):
+        source.failures = min(7, source.failures + 1)
+        source.due = now + timedelta(minutes=min(60, 2 ** (source.failures - 1)))
+        return _record(source, seat, now, "retry", RETRY)
+    except ValueError as error:
+        return _record(source, seat, now, "held", str(error), digest=digest)
+
+    source.failures = 0
+    through = rows[-1][0]
+    if approve and (previous["digest"] != digest or rows != source.pending):
+        raise store.Conflict
+    if rows == state["rows"]:
+        source.cursor, source.success = through, now
+        return _record(source, seat, now, "duplicate", "Matches accepted evidence. No charges added.",
+                       digest=digest, revision=state["version"], through=through)
+    corrected = rows[:len(state["rows"])] != state["rows"]
+    if not approve and (corrected or not source.automatic):
+        if previous["detail"] == REJECTED and previous["digest"] == digest:
+            source.save()
+            return
+        source.pending = rows
+        detail = ("Prior daily amounts changed. Review the correction before accepting." if corrected
+                  else "Review the new days before adding them to this budget.")
+        return _record(source, seat, now, "review", detail, digest=digest, through=through, corrected=corrected)
+    if corrected and not confirmed:
+        raise ValueError("Check and confirm the correction before accepting.")
+    records = sha256(json.dumps(rows, separators=(",", ":")).encode()).hexdigest()
+    provenance = dict(kind=source.kind, source=source.identity.hex, digest=digest, records=records,
+                      modified=modified, accepted=now.isoformat(), through=through,
+                      automatic=not approve, corrected=corrected)
+    new = watch.change(seat, state["version"], "import", dict(rows=rows, corrected=corrected),
+                       now=now, provenance=provenance)
+    source.cursor, source.success = through, now
+    return _record(source, seat, now, "accepted", "Correction accepted." if corrected else "Snapshot accepted.",
+                   digest=digest, revision=new["version"], through=through, corrected=corrected)
+
+
+def _enabled(source, seat, policy):
+    return (source.seat_id == seat.pk and source.scope == _scope(policy)
+            and not (source.paused or policy.get("paused") or ops.paused()))
+
+
+@transaction.atomic
+def change(seat, budget_version, source_version, action, payload, *, now=None):
+    workspace = store._workspace(seat, write=True)
+    now = now or timezone.now()
+    source = UsageSource.objects.filter(workspace=workspace).first()
+    state = watch.read(seat, history_limit=1)
+    policy = state["policy"]
+    if budget_version != state["version"] or source_version != (source.version if source else 0):
+        raise store.Conflict
+    if action == "connect" and not source:
+        if not policy or policy.get("synthetic") or policy["paused"] or ops.paused():
+            raise ValueError("Create or resume a single-account budget before connecting.")
+        kind = payload.get("kind")
+        if kind not in FILES or (kind == "json" and policy["kind"] != "USD"):
+            raise ValueError("Choose a supported file type. Costs require a USD budget.")
+        if payload.get("complete") != "yes":
+            raise ValueError("Confirm the scope and complete UTC days before connecting.")
+        source = UsageSource(workspace=workspace, seat_id=seat.pk, scope=_scope(policy), kind=kind,
+                             automatic=payload.get("automatic") == "yes", due=now)
+        _prepare(source)
+        ops.audit(seat, "source.automatic" if source.automatic else "source.manual")
+        _record(source, seat, now, "waiting", WAIT)
+    elif not source:
+        raise ValueError("Connect an approved source first.")
+    elif action == "disconnect":
+        source.delete()
+        ops.audit(seat, "source.disconnected")
+    elif action in ("pause", "resume"):
+        source.paused = action == "pause"
+        source.due = None if source.paused or policy["paused"] else now
+        if source.paused:
+            _record(source, seat, now, "paused", "Source paused. The last accepted snapshot is historical.")
+        else:
+            _record(source, seat, now, "waiting", WAIT)
+    elif not _enabled(source, seat, policy):
+        raise ValueError("Check the connection and resume monitoring before importing.")
+    elif action == "refresh":
+        _sync(source, seat, state, now)
+    elif action == "accept" and source.pending:
+        _sync(source, seat, state, now, approve=True, confirmed=payload.get("corrected") == "yes")
+    elif action == "reject" and source.pending:
+        _record(source, seat, now, "held", REJECTED, digest=source.history[0]["digest"])
+    else:
+        raise ValueError("Choose an available source action.")
+    return read(seat, now=now)
+
+
+@transaction.atomic
+def tick(seat, *, now=None):
+    workspace = store._workspace(seat, write=True)
+    now = now or timezone.now()
+    source = UsageSource.objects.filter(workspace=workspace, due__lte=now).first()
+    if not source:
+        return False
+    state = watch.read(seat, history_limit=1)
+    if not _enabled(source, seat, state["policy"]):
+        return False
+    try:
+        with transaction.atomic():
+            _sync(source, seat, state, now)
+    except (ValueError, ArithmeticError, OSError, KeyError):
+        source.refresh_from_db()
+        source.checked = now
+        source.failures = min(7, source.failures + 1)
+        source.due = now + timedelta(minutes=min(60, 2 ** (source.failures - 1)))
+        _record(source, seat, now, "retry", RETRY)
+    return True

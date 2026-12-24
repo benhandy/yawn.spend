@@ -192,6 +192,9 @@ def change(seat, version, action, payload, *, now=None, provenance=None):
         return read(seat)
     elif action != "run":
         raise ValueError("Choose a monitoring action.")
+    if action in ("pause", "resume", "save"):
+        UsageSource.objects.filter(workspace=workspace, paused=False).update(
+            due=None if policy["paused"] else now)
     _check(seat, schedule, old, policy, rows, action, now, corrected, provenance)
     return read(seat)
 
