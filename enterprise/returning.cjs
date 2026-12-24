@@ -78,9 +78,9 @@ async function launch(browser){
   assert.equal(await r.locator('#outcome').count(),0);
   assert.match(await p.innerText('main'),/Above threshold/);
   assert.match(await p.innerText('main'),/-6.00/);
-  assert.equal(await p.inputValue('#outcome [name=revision]'),'');
-  await p.selectOption('#outcome [name=revision]',{index:1});
-  await p.selectOption('[name=outcome]','reviewed');
+  assert.equal(await p.locator('#outcome [name=revision]:checked').count(),0);
+  await p.check('#outcome [name=revision]');
+  await p.check('#outcome [value=reviewed]');
   await p.click('#outcome button');
   await r.goto(base);
   assert.equal(await r.locator('.resume').count(),0);

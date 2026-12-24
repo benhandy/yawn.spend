@@ -234,3 +234,10 @@ time { white-space:nowrap }
   .resume > div:last-child { display:flex; flex-wrap:wrap; gap:0 20px; justify-content:space-between }
 }
 .last-decision { grid-column:1/-1; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:0 16px; border-top:1px solid var(--line); padding-top:6px }
+
+#outcome fieldset { border:0; padding:0; margin:24px 0; min-width:0 }
+#outcome legend { padding:0 0 8px; font-size:18px; font-weight:550 }
+#outcome label { display:flex; align-items:center; gap:12px; margin:0; min-height:48px; cursor:pointer }
+#outcome input[type=radio] { flex:none; width:20px; height:20px; margin:0; padding:0; cursor:pointer }
+#outcome label:has(:checked) { font-weight:680 }
+#outcome .observation:has(:checked) { border-top-color:var(--ink) }
