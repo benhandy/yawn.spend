@@ -50,15 +50,16 @@
 <dt>Estimated close</dt><dd>{{ result.outlook }}</dd>
 <dt>Scenario range</dt><dd>{{ result.lower }} – {{ result.upper }}</dd>
 {% endif %}
-{% if result.outlook_exact != result.projected_exact %}<dt>Recent pace close</dt>{% else %}<dt>Projected close at recent pace</dt>{% endif %}<dd>{{ result.projected }}</dd>
+{% if not result.outlook or result.outlook_exact != result.projected_exact %}<dt>Recent pace close</dt><dd>{{ result.projected }}</dd>{% endif %}
 <dt>Recent pace excess</dt><dd>{{ result.excess }}</dd>
 {% if policy.kind == "credits" %}<dt>Conditional cost</dt><dd>{{ result.cost|default:"Unknown rate" }}</dd>{% endif %}
 <dt>Daily pace that fits</dt><dd>{{ result.sustainable|default:"Unavailable" }}</dd>
 </dl>
 {% if result.outlook %}
+<p class="note">Actual spend can fall outside these scenarios.</p>
 <p>{{ result.reason }}{% if result.outlook_crossing %} First projected over on {{ result.outlook_crossing }} UTC.{% endif %}</p>
 <details><summary>Compare {{ result.scenarios|length }} scenarios</summary>
-<p>Warnings cover both the selected outlook and recent pace. The shaded range tests different assumptions. Actual charges can fall outside it.</p>
+<p>Warnings cover both the selected outlook and recent pace. The shaded range tests different assumptions.</p>
 {% for case in result.scenarios %}<p><strong>{{ case.name }} · {{ case.total }}</strong>{% if forloop.first %} · Selected{% endif %}<br>{{ case.assumption }}{% if case.crossing %} Over on {{ case.crossing }}.{% endif %}</p>{% endfor %}
 <p class="note">{{ result.method }} · Distinct paths only. No probabilities assigned.</p></details>
 {% endif %}
