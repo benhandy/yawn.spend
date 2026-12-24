@@ -120,6 +120,7 @@ def budget(request):
     context["followup_due"] = bool(state.get("followup") and state["followup"] <= str(now.date()))
     context["token"] = _issue(request, seat, "budget", version)
     if policy:
+        context["variance"] = watch_report.variance(state)
         context["chart"] = watch_report.plot(policy, state["rows"], state["result"])
         context["show_target"] = (policy["kind"] == "USD" and len(state["rows"]) >= 7
             and state["rows"][-1][0] == str(now.date()-timedelta(days=1))
