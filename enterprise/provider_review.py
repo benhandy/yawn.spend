@@ -131,7 +131,7 @@ def locked(request, seat, action, data, error):
         ctx["cedar"] = demo.cedar(seat)
     row = ctx.get("candidate") or (selected if not pair and not ctx.get("reading") else None)
     if row:
-        ctx.update(row=row, prior=monthly.change(records, row))
+        ctx.update(row=row, previous=current.get(row["doc"]["start"]), prior=monthly.change(records, row))
     if not pair and not ctx.get("reading"):
         ctx["aws"] = active_aws(seat, register, now)
     ctx.update(error=error, pair=pair, can_export=export, selected=selected,

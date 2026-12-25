@@ -27,7 +27,7 @@
 <p>Check other services, subscriptions and rates on invoice {{ d.ref }}. One meter category cannot prove full coverage, even if the totals agree.</p>
 {% if candidate %}
 <form method="post">{% include "budget_token.html" %}
-{% if row.version > 1 %}<label class="check"><input type="checkbox" name="corrected" value="yes" required>I verified the correction. This will replace the current review for {{ d.start }}.</label>{% endif %}
+{% if row.version > 1 %}<p>Previously · USD {{ previous.doc.before|amount }} before tax, {{ previous.report.cost|amount }} in usage, {{ previous.delta|amount }} difference.</p><label class="check"><input type="checkbox" name="corrected" value="yes" required>I verified the correction. This will replace the current review for {{ d.start }}.</label>{% endif %}
 <label class="check"><input name="confirm" type="checkbox" value="yes" required>I checked both sources and their scope.</label>
 <button class="primary" name="action" value="save">Save Azure review →</button></form>
 <p class="note">Members can read the saved controls, source references and usage rows. We discard the files.</p>
@@ -50,7 +50,8 @@
 {% else %}<h1>Add the invoice.</h1><p>{{ pair.report.service }} · {{ pair.report.start }} · USD {{ pair.report.cost|amount }} for {{ pair.report.ref }}</p>{% endif %}
 {% else %}
 <h1>Check a provider bill.</h1>
-<p class="lead">Compare an Azure invoice with usage, or inspect daily OpenAI and Claude API costs.</p>
+{% if owner %}<p class="lead">Compare an Azure invoice with usage, or inspect daily OpenAI and Claude API costs.</p>
+{% else %}<p>Ask the owner to save an Azure invoice review. API cost previews are visible only to the owner.</p>{% endif %}
 {% endif %}
 {% if aws %}
 <h2>Also on file · AWS</h2>

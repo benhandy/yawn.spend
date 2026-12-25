@@ -23,7 +23,12 @@ def evaluate(pair, records, today):
         check(previous["doc"]["ref"] == doc["ref"] and
               all(previous["report"][k] == report[k] for k in ("subscription", "service")),
               "Keep different invoices, subscriptions and meter categories separate.")
-        check(previous["doc"] != doc or previous["report"] != report, "This review is already saved.")
+        def charges(source):
+            return {(r["day"], r["meter"]): r["amount"] for r in source["lines"]}
+        old, new = charges(previous["report"]), charges(report)
+        check(old.keys() == new.keys(), "The corrected file changes the meters. Review that scope separately.")
+        check(old != new or any(previous["doc"][k] != doc[k] for k in ("before", "tax", "total")),
+              "This review is already saved.")
     return dict(doc=doc, report=report, delta=delta, version=previous["version"]+1 if previous else 1)
 
 
