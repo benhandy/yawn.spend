@@ -44,7 +44,7 @@ def results(pairs):
                 target=after["advance"] * 5 > after["overruns"] * 4 and after["repeats"] <= before["repeats"])
 
 
-def run():
+def run(*, faster=False):
     if not __debug__:
         raise SystemExit("Enable assertions.")
     assert sha256((HERE / "panel.py").read_bytes()).hexdigest() == (
@@ -54,6 +54,11 @@ def run():
     pairs = []
     for r in panel:
         validate(r)
+        if faster:
+            lag = r["releases"][0][0] - 1
+            assert 0 <= lag <= 3
+            r = dict(r, releases=[(day - lag, values) for day, values in r["releases"]])
+            validate(r)
         r = dict(r, mode="scheduled")
         baseline = measure(r, 3)
         planned = measure(r, 3, plans=plans_for(r))
@@ -69,11 +74,12 @@ def run():
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--audit", type=Path)
+    parser.add_argument("--faster", action="store_true")
     args = parser.parse_args()
-    scores, pairs = run()
+    scores, pairs = run(faster=args.faster)
     if args.audit:
         with args.audit.open("x") as out:
             json.dump(pairs, out)
     print(json.dumps(scores, indent=2))
-    if scores != json.loads((HERE / "expected.json").read_text()):
+    if scores != json.loads((HERE / ("faster.json" if args.faster else "expected.json")).read_text()):
         raise SystemExit("Inspect changed paired results.")
