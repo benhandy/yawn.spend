@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+{% block title %}Check the bill · {{ business }}{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="/budget.css">{% endblock %}
+{% block content %}
+<article class="monitor service">
+<p class="label">{{ business }} · Fictional data only</p>
+<p><a href="/budget/">← Budget</a>　<a href="/">Spending</a></p>
+{% if policy %}<p class="account-line">{{ policy.scope }} · {{ policy.start }} – {{ policy.end }} UTC</p>{% endif %}
+{% if error %}<p role="alert" class="notice">{{ error }} The previous accepted evidence is unchanged.</p>{% endif %}
+{% if hold %}
+<h1>Check the evidence first.</h1><p class="lead">{{ hold }}</p>
+{% else %}
+<div class="split">
+<div>
+{% if pair %}
+<p class="label">Statement minus recorded usage · USD</p>
+<h1>{% if pair.outcome == "agree" %}The totals agree.{% else %}{{ delta }} unexplained{% endif %}</h1>
+<dl><dt>Recorded usage</dt><dd>{{ pair.usage.total }}</dd><dt>Service charges</dt><dd>{{ pair.statement.total }}</dd>
+<dt>Difference</dt><dd>{{ delta }}</dd></dl>
+<p class="decision">{% if pair.outcome == "agree" %}Arithmetic agreement only. Verify both documents independently.{% else %}Check the dated charges and contract rates with the issuer before approving the bill.{% endif %}</p>
+<p>Service charges only. Tax, credits, payments and previous balances are outside this check. It cannot prove authenticity, settlement, cause or savings.</p>
+{% if can_export %}<form method="post">{% include "budget_token.html" %}<button class="primary" name="action" value="export">Download close brief · TXT ↓</button></form>{% endif %}
+<p class="note">Checked {{ record.saved|slice:":10" }} at {{ record.saved|slice:"11:19" }} UTC · {{ record.rule }}</p>
+{% else %}
+<h1>Does the bill agree?</h1>
+{% if reopened %}<p role="status">The previous check no longer applies. Check the current revisions again.</p>{% endif %}
+<p class="lead">Compare the recorded daily totals with a separately issued service statement for this period.</p>
+<p><a href="/period/{{ bill.pk }}/">Open the saved bill · Revision {{ bill.version }} ↗</a></p>
+{% if not owner %}<p>Ask the workspace owner to check both source documents.</p>{% endif %}
+{% endif %}
+</div>
+<div>
+<h2>Forecast versus recorded usage</h2>
+{% if forecasts %}
+<p>{{ forecasts.summary }}</p><p>Forecast error uses recorded daily totals. The bill difference is a separate check.</p>
+{% for label, lines in forecasts.blocks %}
+<details><summary>{{ label }}</summary>{% for line in lines %}<p>{{ line }}</p>{% endfor %}</details>
+{% endfor %}
+{% else %}<p>No eligible forecast was recorded before this close. A later estimate cannot fill that gap.</p>{% endif %}
+{% if pair %}
+<h2>Trace both totals</h2>
+<p>Usage revision {{ record.usage }} · <a href="/period/{{ bill.pk }}/">Spending {{ bill.pk }} v{{ bill.version }}</a> · Total row {{ bill.data.control }}</p>
+{% for part in parts %}
+<details><summary>{% if forloop.first %}Usage{% else %}Statement{% endif %} · {{ part.document }} · {{ part.rows|length }} lines</summary>
+<p>Through {{ part.end }} UTC · USD service charges</p>
+<p class="note">Evidence text SHA-256<br><code>{{ part.digest }}</code></p>
+<ol>{% for row in part.rows %}<li>Row {{ row.number }} · {{ row.line }} · {{ row.date }}<br>{{ row.provider }} · USD {{ row.amount }}</li>{% endfor %}</ol>
+</details>
+{% endfor %}
+{% endif %}
+</div></div>
+{% if owner %}
+<details {% if not pair or error %}open{% endif %}><summary>{% if pair %}Replace the current check{% else %}Check both source documents{% endif %}</summary>
+<p>Use separate fictional source exports with explicit identifiers. Never invent missing fields or use the bill to recreate the usage log. These details will be shared with workspace members.</p>
+<details><summary>Required CSV format</summary>
+<code>{{ header }}</code>
+<p>Repeat the document details on each row. Use source <b>usage</b> with provider ALL once per day, or <b>statement</b> with the original provider and saved row order, excluding the Total. Use unique line IDs, USD, basis <b>service</b> and YYYY-MM-DD dates. Include every UTC day.</p>
+<p>Use distinct document IDs. Account and scope must exactly reproduce the monitored Account / Scope. Up to 500 lines and 200,000 bytes per file.</p>
+</details>
+<form method="post">{% include "budget_token.html" %}
+<label>Statement in Spending<select name="bill" required><option value="">Select a matching bill</option>
+<option value="{{ bill.pk }}">{{ policy.start }} – {{ policy.end }} · USD {{ bill.data.total }} · v{{ bill.version }}</option></select></label>
+<div class="split">{% for kind in sources %}<div>
+<div hidden class="picker"><label>{{ kind|capfirst }} evidence · CSV<input type="file" accept=".csv,text/csv" data-kind="{{ kind }}"></label></div>
+<label>{{ kind|capfirst }} CSV text<textarea name="{{ kind }}" id="{{ kind }}" rows="4" required maxlength="200000" spellcheck="false" placeholder="Paste the {{ kind }} evidence here"></textarea></label></div>{% endfor %}</div>
+<label class="check"><input type="checkbox" required name="confirm" value="yes">I verified that these are independent sources for the same account, period and service charges. This replaces any previous check.</label>
+<button class="primary" name="action" value="bind">Check and save →</button>
+</form></details>
+<script nonce="{{ nonce }}">
+for(const field of document.querySelectorAll('.picker input')){
+ field.closest('.picker').hidden=false;
+ field.onchange=async()=>{
+  const box=document.getElementById(field.dataset.kind), file=field.files[0];
+  box.value='';
+  field.setCustomValidity('');
+  if(!file)return;
+  field.setCustomValidity('Reading file…');
+  try{
+   if(file.size>200000)throw Error();
+   const text=new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer());
+   if(file===field.files[0]){box.value=text;field.setCustomValidity('');}
+  }catch{
+   if(file===field.files[0]){field.setCustomValidity('Choose a UTF-8 CSV up to 200,000 bytes.');field.reportValidity();}
+  }
+ };
+}
+</script>
+{% endif %}
+{% endif %}
+</article>
+{% endblock %}

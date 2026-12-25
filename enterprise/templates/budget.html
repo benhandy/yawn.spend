@@ -9,7 +9,7 @@
 {% if not policy %}
 <div class="split">
 <div><h1>Catch an overage before the bill arrives.</h1>
-<p class="lead">Use complete daily totals for one USD account or one credit pool. Saved bills stay separate. This monitor flags risk but cannot stop spending.</p>
+<p class="lead">Use complete daily totals for one USD account or one credit pool. Check a completed USD period against a saved bill. This monitor flags risk but cannot stop spending.</p>
 {% if owner %}
 {% if practice %}
 <h2>Two cycles to try</h2>
@@ -46,6 +46,9 @@
 <div>
 {% if state.priority %}<p class="priority"><strong>{{ state.priority }}</strong>{% if state.rationale != result.headline %} · {{ state.rationale }}{% endif %}</p>{% endif %}
 <h1>{{ result.headline }}</h1>
+{% if result.status == "closed" and not policy.synthetic and policy.kind == "USD" %}
+<p class="decision"><a href="/budget/close/">Check against bill →</a></p>
+{% endif %}
 <div class="coverage" role="status">
 {% if coverage.status != "stale" %}<strong>{{ coverage.label }}</strong> · {% endif %}{{ coverage.detail }}
 {% if coverage.status == "delayed" or warning %}<br>{{ coverage.action }}{% endif %}
