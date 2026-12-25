@@ -39,7 +39,17 @@ def main():
     from pilot import finance
     raw = sys.stdin.buffer.read(finance.MAX_BYTES + 1)
     try:
-        data = finance.parse(raw, sys.argv[1])
+        if sys.argv[1] == "csv":
+            from enterprise.service_statement import read
+            data = read(raw)
+        elif sys.argv[1] == "cost":
+            from enterprise.native_cost import project
+            try:
+                data = project(raw)
+            except ValueError as exc:
+                raise finance.Hold(str(exc)) from None
+        else:
+            data = finance.parse(raw, sys.argv[1])
         print(json.dumps({"data": data}))
     except finance.Hold as error:
         if "Duplicate charge." in str(error):

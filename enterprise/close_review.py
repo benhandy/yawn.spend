@@ -9,9 +9,10 @@ from django.shortcuts import redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_http_methods
 
+from evidence.ingest import money, display
 from pilot import store
 from pilot.views import _context, _issue, _read
-from . import close_math, governance, ingest, issued, monitor, ops, watch
+from . import close_math, governance, ingest, issued, monitor, native_cost, ops, watch
 from .models import BudgetEvent, Revision, Workspace
 
 
@@ -30,7 +31,22 @@ def eligibility(state, coverage, warning, revision):
     return ""
 
 
-def brief(record, revision, forecasts):
+def daily_changes(pair, report):
+    changes = close_math.differences(pair)
+    if report:
+        costs = {row["date"]: row["amount"] for row in pair["usage"]["rows"]}
+        charges = {}
+        for row in pair["statement"]["rows"]:
+            charges[row["date"]] = charges.get(row["date"], 0) + money(row["amount"])
+        for change in changes:
+            change["cost"] = costs[change["date"]]
+            change["charge"] = display(charges[change["date"]])
+            change["usage"] = ", ".join(str(line["number"]) for line in report["lines"]
+                                        if line["start"][:10] == change["date"])
+    return changes
+
+
+def brief(record, revision, forecasts, report=None):
     pair = record["pair"]
     usage = pair["usage"]
     lines = ["yawn.spend / Service close · Fictional data", record["rule"], record["saved"],
@@ -42,15 +58,25 @@ def brief(record, revision, forecasts):
              "Arithmetic agreement only. Verify source documents independently.",
              "Service charges only. Excludes tax, credits, prior balances and payments.",
              "No proof of authenticity, settlement, cause or savings.", ""]
-    changes = close_math.differences(pair)
+    changes = daily_changes(pair, report)
     lines.append(f"Days with differences · {len(changes)}")
     for change in changes:
+        if report:
+            lines.append("Recorded USD {cost} · billed USD {charge}".format(**change))
         lines.append("{date} · USD {difference} · usage row {usage} · statement rows {statement}".format(**change))
     lines.append("")
     for label, details in forecasts.get("blocks", []):
         lines.extend([label, *details])
     if not forecasts:
         lines.append("No eligible forecast issued before close.")
+    if report:
+        lines.extend(["", report["profile"], report["rule"], "Cost file SHA-256 " + report["digest"],
+                      "Usage row references above point to the original CSV. End times exclusive."])
+        for row in report["lines"]:
+            lines.append("Row {number} · {ref} · {start} to {end} · USD {amount}".format(**row))
+        lines.append("Derived daily usage below uses internal row numbers.")
+    if revision.data.get("statement_hash"):
+        lines.append("Statement file SHA-256 " + revision.data["statement_hash"])
     for kind in ("usage", "statement"):
         part = pair[kind]
         lines.extend(["", f"{kind} · {part['document']} · through {part['end']} UTC",
@@ -73,6 +99,13 @@ def signed(pair):
     return value if value.startswith("-") or value == "0" else "+" + value
 
 
+def matching_pair(report, meter, detail, state, revision):
+    pair = close_math.compare(meter, detail)
+    if report and any(row["provider"] != report["provider"] for row in pair["statement"]["rows"]):
+        raise ValueError("Check the provider on every statement row against the cost export.")
+    return close_math.bind(pair, state, revision.data)
+
+
 @login_required
 @require_http_methods(["GET", "POST"])
 @transaction.atomic
@@ -93,11 +126,29 @@ def review(request):
     usage = BudgetEvent.objects.filter(workspace=workspace, action="import").order_by("-pk").first()
     if not hold and (not usage or usage.snapshot["rows"] != state["rows"]):
         hold = "The original accepted daily import is unavailable."
+    report = usage.snapshot.get("cost_report") if not hold else None
+    detail = revision.data.get("service") if not hold else None
+    if not hold and state.get("native") and not report:
+        hold = "The original cost export is unavailable."
+    if report and (report["digest"] != state.get("native") or report["rule"] != "cost-v1"
+                   or report["rows"] != state["rows"]):
+        hold = "Review the original cost report before comparing."
     binding = revision.close_check if revision else None
     version = [seat.pk, state["version"], source["version"], revision.pk if revision else None,
                close_math.RULE, binding["saved"] if binding else None]
     current = bool(not hold and binding and binding["usage"] == usage.pk
                    and binding["rule"] == close_math.RULE and binding["statement"] == revision.pk)
+    ready = None
+    mismatch = ""
+    if report and detail and not hold:
+        try:
+            ready = matching_pair(report, native_cost.evidence(report), detail, state, revision)
+            if current and ready != binding["pair"]:
+                hold = "The original evidence changed. Recheck the saved documents."
+                current = False
+        except ValueError as exc:
+            mismatch = str(exc)
+            current = False
     forecasts = issued.describe(state.get("issued")) if not hold else {}
     error = ""
     if request.method == "POST":
@@ -114,12 +165,14 @@ def review(request):
                 if not current:
                     raise store.Conflict
                 ops.audit(seat, "close.export")
-                return HttpResponse(brief(binding, revision, forecasts), content_type="text/plain; charset=utf-8",
+                return HttpResponse(brief(binding, revision, forecasts, report), content_type="text/plain; charset=utf-8",
                                     headers={"Content-Disposition": 'attachment; filename="service-close.txt"'})
             if action != "bind" or request.POST.get("confirm") != "yes" or ops.paused():
                 raise ValueError("Confirm independent documents and check that imports are enabled.")
-            pair = close_math.compare(request.POST.get("usage", ""), request.POST.get("statement", ""))
-            close_math.bind(pair, state, revision.data)
+            if (report and "usage" in request.POST) or (detail and "statement" in request.POST):
+                raise store.Conflict
+            meter = native_cost.evidence(report) if report else request.POST.get("usage", "")
+            pair = ready or matching_pair(report, meter, detail or request.POST.get("statement", ""), state, revision)
             if binding:
                 if binding["usage"] == usage.pk:
                     meter = binding["pair"]["usage"]
@@ -143,15 +196,18 @@ def review(request):
         except ValueError as exc:
             error = str(exc) + " The previous accepted evidence is unchanged."
     context = _context(seat, [])
-    context.update(policy=policy, bill=revision, hold=hold, error=error, forecasts=forecasts,
+    if ready and not current and owner:
+        context.update(preview_delta=readable(signed(ready)), count=len(daily_changes(ready, report)))
+    context.update(mismatch=mismatch, policy=policy, bill=revision, hold=hold, error=error, forecasts=forecasts,
                    token=_issue(request, seat, "close", version), header=close_math.HEADER,
                    can_export=governance.may_export(seat), nonce=secrets.token_urlsafe(24),
-                   reopened=bool(binding and not current), sources=("usage", "statement"))
+                   reopened=bool(binding and not current), report=report, detail=detail,
+                   sources=[k for k, available in (("usage", report), ("statement", detail)) if not available])
     if current:
         pair = binding["pair"]
         context.update(record=binding, pair=pair, delta=readable(signed(pair)),
                        recorded=readable(pair["usage"]["total"]), billed=readable(pair["statement"]["total"]),
-                       changes=close_math.differences(pair), parts=[pair["usage"], pair["statement"]])
+                       changes=daily_changes(pair, report), parts=[pair["usage"], pair["statement"]])
     response = render(request, "service_close.html", context, status=422 if error else 200)
     response.progress_nonce = context["nonce"]
     return response

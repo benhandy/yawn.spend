@@ -176,3 +176,15 @@ def daily(request, stage):
     for offset, value in enumerate(series[stage]):
         writer.writerow([start + timedelta(days=offset), expected["scope"], "USD", value])
     return response
+
+
+@login_required
+@require_GET
+def cost_example(request, name):
+    """A matched pair for the disposable Cedar exercise only."""
+    if not cedar(_owner(request)) or name not in ("cur", "statement"):
+        raise PermissionDenied
+    filename = name + ".csv"
+    sample = settings.ROOT / "evaluation/native93/example" / filename
+    return HttpResponse(sample.read_bytes(), content_type="text/csv",
+                        headers={"Content-Disposition": f'attachment; filename="{filename}"'})

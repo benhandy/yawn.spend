@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% load ledger %}
+{% block title %}Review cloud costs · {{ business }}{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="/budget.css">{% endblock %}
+{% block content %}
+<article class="monitor service">
+<p class="label">{{ business }} · Fictional data only</p>
+<p><a href="/budget/">← Budget</a></p>
+{% if error %}<p>Your accepted figures are unchanged.</p>{% endif %}
+<div class="split">
+{% if report %}
+<div>
+<p class="label">{{ report.profile }} · USD</p>
+<h1>{{ report.total|amount }}</h1>
+<p class="lead">{{ report.provider }} · {{ report.service }}</p>
+<p>{{ report.rows|length }} days recorded · {{ report.start }} to {{ report.through }} UTC</p>
+{% if report.through != report.end %}<p class="notice">Partial month. The cycle runs through {{ report.end }}. Missing days remain unknown.</p>{% endif %}
+{% if returning %}<p>Same account, service and layout as the last export. Check this month’s terms afresh.</p>{% endif %}
+{% if correction %}<p class="notice">Source detail changed. Saving reopens any bill check, even if the total is unchanged.</p>{% endif %}
+{% if policy %}<p>{{ added|default:0 }} new days · {{ changes|length }} revised amounts</p>{% endif %}
+{% for date, old, new in changes %}<p>{{ date }} · USD {{ old }} → {{ new }}</p>{% endfor %}
+<details><summary>Daily totals · USD</summary>
+<table><caption>Reported costs</caption><thead><tr><th>UTC day</th><th>USD</th></tr></thead>
+<tbody>{% for when,value in report.rows %}<tr><th scope="row">{{ when }}</th><td>{{ value|amount }}</td></tr>{% endfor %}</tbody></table></details>
+{% include "native_lines.html" %}</div>
+<div><h2>Check the scope.</h2>
+<dl><dt>Billing account</dt><dd>{{ report.payer }}</dd><dt>Usage account</dt><dd>{{ report.account }}</dd>
+<dt>Month ends</dt><dd>{{ report.end }}</dd></dl>
+<p>Only usage charges from this file count. A service may include non-AI costs. Check report filters and all partitions against the source.</p>
+<form method="post">{% include "budget_token.html" %}
+{% if not policy %}<label>Approved monthly budget · USD<input name="limit" required inputmode="decimal" maxlength="15"></label>
+<p class="note">Hourly local checks · 90% usage warning · three days to act. Edit these in Budget. Upload updates manually.</p>{% endif %}
+<label class="check"><input type="checkbox" name="complete" value="yes" required>I verified the budget, scope and complete UTC days through {{ report.through }}.</label>
+{% if correction %}<label class="check"><input type="checkbox" name="corrected" value="yes" required>I checked the source changes and approve this revision.</label>{% endif %}
+<button class="primary">Save recorded costs →</button>
+<p class="note">Members can inspect the account, source rows and file fingerprint. We discard the file. This preview expires in 15 minutes.</p></form>
+<a href="/budget/native/">Choose another file</a></div>
+{% else %}
+<div><h1>Start with the cost export.</h1>
+<p class="lead">Pick one service for one account. We’ll read the dates, add each day and show you the source rows before you save.</p>
+{% if cedar and not policy %}
+<div class="outcome"><h3>Try the April review</h3>
+<p>Use a $250,000 budget for Cedar’s fictional AWS account. Start with the cost export here, then save the independent statement in Spending.</p>
+<p><a href="/demo/cost/cur.csv">1 · Cost export ↓</a>　<a href="/demo/cost/statement.csv">2 · Statement ↓</a></p></div>{% endif %}
+<p>Already have a bill? <a href="/#upload">Review the separate statement in Spending ↗</a></p></div>
+<div><h2>AWS CUR or FOCUS</h2>
+<form method="post" enctype="multipart/form-data">{% include "budget_token.html" %}
+<label>Cost report · CSV<input type="file" name="cost" required accept=".csv,text/csv"></label>
+<p class="note">USD Usage only · Up to 500 rows and 1 MB. Use complete UTC days from the first of the month.</p>
+<button class="primary">Review costs →</button></form>
+<details><summary>Which export should I choose?</summary>
+<p>AWS legacy CUR uses unblended cost. FOCUS uses BilledCost. Choose an uncompressed UTF-8 comma-separated report with explicit account IDs and UTC periods. Keep credits, subscriptions, taxes and payments separate.</p>
+<p>Check these columns in the original export. We find them in any order.</p>
+<dl><dt>Account</dt><dd>lineItem/UsageAccountId or SubAccountId</dd>
+<dt>Service</dt><dd>lineItem/ProductCode or ServiceName</dd>
+<dt>Daily sum</dt><dd>lineItem/UnblendedCost or BilledCost</dd></dl>
+<p>If the report does not qualify, request a compatible source. Never rename columns, omit charges or round a day to pass.</p></details></div>
+{% endif %}
+</div></article>
+{% endblock %}

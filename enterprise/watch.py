@@ -54,7 +54,7 @@ def _record(seat, action, now, snapshot):
         ops.audit(seat, "budget.notice")
 
 
-def _check(seat, schedule, old, policy, rows, action, now, corrected=False, provenance=None):
+def _check(seat, schedule, old, policy, rows, action, now, corrected=False, provenance=None, native=None):
     synthetic = policy.get("synthetic", False)
     if synthetic is True:
         if policy["scope"] != "Northstar / production" or policy["kind"] != "USD":
@@ -66,7 +66,7 @@ def _check(seat, schedule, old, policy, rows, action, now, corrected=False, prov
                 raise ValueError("The sample no longer matches the accepted daily evidence.")
     result = watch_math.evaluate(policy, rows, now.date())
     changed = (policy, rows, result) != (old["policy"], old["rows"], old["result"])
-    if changed:
+    if changed or native:
         state = _transition(old, policy, result, corrected)
         state.update(policy=policy, rows=rows, result=result, note=old["note"], archived=False,
                      decision=old.get("decision", ""), followup=old.get("followup", ""),
@@ -75,6 +75,11 @@ def _check(seat, schedule, old, policy, rows, action, now, corrected=False, prov
                           "outlook": result["outlook"], "outlook_exact": result["outlook_exact"],
                           "method": result["method"], "limit": policy["limit"]}
                          if result.get("projected") else {}))
+        if native:
+            state["native"] = native["digest"]
+            state["cost_report"] = native
+        elif old.get("native"):
+            state["native"] = old["native"]
         if action != "import":
             provenance = old.get("provenance")
             state["manual_accepted"] = old.get("manual_accepted", "")
@@ -106,6 +111,7 @@ def change(seat, version, action, payload, *, now=None, provenance=None):
         raise ValueError("Set up the budget first.")
     schedule, _ = BudgetWatch.objects.get_or_create(workspace=workspace)
     corrected = False
+    native = None
     if action == "save":
         if policy and any(policy.get(k, False) != payload.get(k, False) for k in IDENTITY):
             raise ValueError("Archive this cycle before changing its dates, source, unit or scope.")
@@ -126,6 +132,13 @@ def change(seat, version, action, payload, *, now=None, provenance=None):
             raise ValueError("Manual imports are unavailable for a simulated feed or paused monitor.")
         if not provenance and UsageSource.objects.filter(workspace=workspace).exists():
             raise ValueError("Disconnect the scheduled source before importing manually.")
+        native = payload.get("cost_report")
+        if old.get("native") and not native:
+            raise ValueError("Keep the original cost format for this cycle.")
+        if native and (payload["rows"] != native["rows"] or policy["kind"] != "USD"
+                       or (policy["scope"], policy["start"], policy["end"]) !=
+                       (native["label"], native["start"], native["end"])):
+            raise ValueError("The cost export must match the monitored account, service and month.")
         rows = payload["rows"]
         if not rows or len(rows) < len(old["rows"]):
             raise ValueError("Include all previously accepted dates in this snapshot.")
@@ -175,7 +188,7 @@ def change(seat, version, action, payload, *, now=None, provenance=None):
     if action in ("pause", "resume", "save"):
         UsageSource.objects.filter(workspace=workspace, paused=False).update(
             due=None if policy["paused"] else now)
-    _check(seat, schedule, old, policy, rows, action, now, corrected, provenance)
+    _check(seat, schedule, old, policy, rows, action, now, corrected, provenance, native)
     return read(seat)
 
 

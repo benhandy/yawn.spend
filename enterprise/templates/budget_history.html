@@ -35,6 +35,7 @@
 <p>{{ item.delivery }}</p><strong>{{ item.notice }}</strong>
 <p>Open the budget review to inspect the complete days and decide what to change.</p></div>
 {% endif %}
+{% if item.cost_report and item.action == "import" %}{% include "native_lines.html" with report=item.cost_report %}{% endif %}
 {% if item.rows %}<details><summary>Source days · {{ item.policy.kind }}</summary>
 {% if item.provenance %}<p>Scheduled {{ item.provenance.kind|upper }} · {{ item.provenance.accepted|slice:":16" }} UTC · {% if item.provenance.automatic %}automatic{% else %}owner reviewed{% endif %}{% if item.provenance.corrected %} · correction{% endif %}<br>SHA-256 <code>{{ item.provenance.digest }}</code></p>{% endif %}
 {% for day, value in item.rows %}{{ day }} · {{ value }}<br>{% endfor %}</details>{% endif %}

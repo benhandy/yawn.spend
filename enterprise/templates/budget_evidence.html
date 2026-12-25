@@ -6,7 +6,7 @@
 </tbody></table></details>
 {% endif %}
 {% if owner %}
-{% if not policy.synthetic and not policy.paused and not source.connected %}
+{% if not state.native and not policy.synthetic and not policy.paused and not source.connected %}
 <details {% if not state.rows or error %}open{% endif %}><summary>Import daily usage</summary>
 <p>Use a UTF-8 CSV up to 64 KiB. Include every complete UTC day from {{ policy.start }}. No partial days, totals, invoices or payments. Replace the whole snapshot each time.</p>
 <pre>date,scope,unit,amount

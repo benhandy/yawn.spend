@@ -11,6 +11,7 @@
 <div><h1>Catch an overage before the bill arrives.</h1>
 <p class="lead">Use complete daily totals for one USD account or one credit pool. Check a completed USD period against a saved bill. This monitor flags risk but cannot stop spending.</p>
 {% if owner %}
+<p class="decision"><a href="/budget/native/">Start with an AWS CUR or FOCUS export →</a></p>
 {% if practice %}
 <h2>Two cycles to try</h2>
 <p><a href="?cycle=close" {% if practice == "close" %}aria-current="step"{% endif %}>1 · Close last cycle</a>　<a href="?cycle=current" {% if practice == "current" %}aria-current="step"{% endif %}>2 · Catch a delay</a></p>
@@ -25,6 +26,8 @@
 </div>
 {% else %}
 <p class="account-line"><strong>{{ policy.scope }}</strong> · <time>{{ policy.start }}</time> – <time>{{ policy.end }}</time> UTC</p>
+{% if state.native %}<p>Recorded from {{ cost_report.profile }} · <a href="#source">Inspect source ↓</a>{% if owner and not policy.paused %}　<a href="/budget/native/">Update export →</a>{% endif %}</p>
+{% elif owner and not state.rows and not policy.synthetic and policy.kind == "USD" %}<p><a href="/budget/native/">Review an AWS CUR or FOCUS export →</a></p>{% endif %}
 {% if chart %}
 {% if warning %}<strong>Last accepted figures · historical only</strong>{% endif %}
 <div class="facts">
@@ -221,7 +224,8 @@ Outlook · {{ pace_review.outlook }} · {{ pace_review.method }}</p>
 {% if policy.paused %}<button name="action" value="resume">Resume monitoring</button>
 {% elif state.due %}<button name="action" value="run">Check now</button><button name="action" value="pause">Pause</button>{% endif %}</form>{% endif %}
 <p class="note">Leave the local worker running. Closing the browser is fine. Refresh to see new checks. No external messages are sent.</p>
-{% if not policy.synthetic %}{% if practice %}{% include "budget_practice.html" %}{% else %}{% include "budget_source.html" %}{% endif %}{% endif %}
+{% if state.native %}<section id="source">{% include "native_lines.html" with report=cost_report %}</section>
+{% elif not policy.synthetic %}{% if practice %}{% include "budget_practice.html" %}{% else %}{% include "budget_source.html" %}{% endif %}{% endif %}
 {% include "budget_evidence.html" %}
 {% if can_plan or policy.plans %}{% include "budget_plans.html" %}{% endif %}
 </div></div>

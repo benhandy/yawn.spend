@@ -198,6 +198,8 @@ def change(seat, budget_version, source_version, action, payload, *, now=None):
     policy = state["policy"]
     if budget_version != state["version"] or source_version != (source.version if source else 0):
         raise store.Conflict
+    if action == "connect" and state.get("native"):
+        raise ValueError("Keep the original cost export for this cycle.")
     if action == "connect" and not source:
         if not policy or policy.get("synthetic") or policy["paused"] or ops.paused():
             raise ValueError("Create or resume a single-account budget before connecting.")

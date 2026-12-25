@@ -1,13 +1,16 @@
 {% extends "base.html" %}
+{% load ledger %}
 {% block title %}Check the bill · {{ business }}{% endblock %}
 {% block extra_head %}<link rel="stylesheet" href="/budget.css">{% endblock %}
 {% block content %}
 <article class="monitor service">
 <p class="label">{{ business }} · Fictional data only</p>
 <p><a href="/budget/">← Budget</a>　<a href="/">Spending</a></p>
-{% if policy %}<p class="account-line">{{ policy.scope }} · {{ policy.start }} – {{ policy.end }} UTC</p>{% endif %}
+{% if report %}<p class="account-line">{{ report.provider }} · {{ report.service }}<br>{{ policy.start }} – {{ policy.end }} UTC</p>
+{% elif policy %}<p class="account-line">{{ policy.scope }} · {{ policy.start }} – {{ policy.end }} UTC</p>{% endif %}
 {% if hold %}
 <h1>Check the evidence first.</h1><p class="lead">{{ hold }}</p>
+{% if owner and not bill %}<p><a href="/#upload">Review a separate statement in Spending →</a></p>{% endif %}
 {% else %}
 <div class="split">
 <div>
@@ -19,16 +22,22 @@
 <p class="decision">{% if pair.outcome == "agree" %}{% if changes %}Daily differences cancel out. Investigate the dates below before approving the bill.{% else %}Arithmetic agreement only. Verify both documents independently.{% endif %}{% else %}Check the dated charges and contract rates with the issuer before approving the bill.{% endif %}</p>
 {% if changes %}
 <details open><summary>{{ changes|length }} day{{ changes|length|pluralize }} to investigate</summary>
-{% for row in changes %}<p>{{ row.date }} · <strong>USD {{ row.difference }}</strong><br>Usage row {{ row.usage }} · Statement rows {{ row.statement }}</p>{% endfor %}
+{% for row in changes %}<p>{{ row.date }} · <strong>USD {% if report %}{{ row.difference|amount }}{% else %}{{ row.difference }}{% endif %}</strong>{% if report %}<br>Recorded {{ row.cost|amount }} · billed {{ row.charge|amount }}{% endif %}<br>Usage row {{ row.usage }} · Statement rows {{ row.statement }}</p>{% endfor %}
 </details>
 {% endif %}
 <p>Service charges only. Tax, credits, payments and previous balances are outside this check. It cannot prove authenticity, settlement, cause or savings.</p>
 {% if can_export %}<form method="post">{% include "budget_token.html" %}<button class="primary" name="action" value="export">Download close brief · TXT ↓</button></form>{% endif %}
 <p class="note">Checked {{ record.saved|slice:":10" }} at {{ record.saved|slice:"11:19" }} UTC · {{ record.rule }}</p>
 {% else %}
-<h1>Does the bill agree?</h1>
+{% if preview_delta %}
+<p class="label">Preview · Statement minus recorded costs</p>
+<h1>USD {{ preview_delta }}</h1>
+<dl><dt>Recorded costs</dt><dd>{{ report.total|amount }}</dd><dt>Service statement</dt><dd>{{ bill.data.total|amount }}</dd></dl>
+<p>{{ count }} day{{ count|pluralize }} to investigate. Verify the sources before saving this check.</p>
+{% else %}<h1>Does the bill agree?</h1>{% endif %}
 {% if reopened %}<p role="status">The previous check no longer applies. Check the current revisions again.</p>{% elif bill.version > 1 %}<p role="status">The saved bill was corrected. Check the new revision before using its total.</p>{% endif %}
-<p class="lead">Compare the recorded daily totals with a separately issued service statement for this period.</p>
+{% if mismatch %}<p class="notice">{{ mismatch }} Verify the account and export filters with the issuer.</p>
+{% elif not preview_delta %}<p class="lead">Compare the recorded daily totals with a separately issued service statement for this period.</p>{% endif %}
 <p><a href="/period/{{ bill.pk }}/">Open the saved bill · Revision {{ bill.version }} ↗</a></p>
 {% if not owner %}<p>Ask the workspace owner to check both source documents.</p>{% endif %}
 {% endif %}
@@ -41,11 +50,13 @@
 <details><summary>{{ label }}</summary>{% for line in lines %}<p>{{ line }}</p>{% endfor %}</details>
 {% endfor %}
 {% else %}<p>No eligible forecast was recorded before this close. A later estimate cannot fill that gap.</p>{% endif %}
+{% if report %}{% include "native_lines.html" %}{% endif %}
+{% if detail %}<details><summary>Statement {{ bill.data.identity.document }} · File SHA-256</summary><code>{{ bill.data.statement_hash }}</code></details>{% endif %}
 {% if pair %}
 <h2>Trace both totals</h2>
 <p>Usage revision {{ record.usage }} · <a href="/period/{{ bill.pk }}/">Spending {{ bill.pk }} v{{ bill.version }}</a> · Total row {{ bill.data.control }}</p>
 {% for part in parts %}
-<details><summary>{% if forloop.first %}Usage{% else %}Statement{% endif %} · {{ part.document }} · {{ part.rows|length }} lines</summary>
+<details><summary>{% if forloop.first %}{% if report %}Derived daily totals{% else %}Usage · {{ part.document }}{% endif %}{% else %}Statement · {{ part.document }}{% endif %} · {{ part.rows|length }} lines</summary>
 <p>Through {{ part.end }} UTC · USD service charges</p>
 <p class="note">Evidence text SHA-256<br><code>{{ part.digest }}</code></p>
 <ol>{% for row in part.rows %}<li>Row {{ row.number }} · {{ row.line }} · {{ row.date }}<br>{{ row.provider }} · USD {{ row.amount }}</li>{% endfor %}</ol>
@@ -53,24 +64,28 @@
 {% endfor %}
 {% endif %}
 </div></div>
-{% if owner %}
+{% if owner and not mismatch and sources or owner and not mismatch and not pair %}
 <details {% if not pair or error %}open{% endif %}><summary>{% if pair %}Replace the current check{% else %}Check both source documents{% endif %}</summary>
-<p>Use separate fictional source exports with explicit identifiers. Never invent missing fields or use the bill to recreate the usage log. These details will be shared with workspace members.</p>
+{% if report and sources %}<p>Recorded · USD {{ report.total|amount }} from {{ report.profile }}. Daily totals are ready from the accepted source.</p>{% endif %}
+{% if detail and sources %}<p>Statement · USD {{ bill.data.total|amount }} from {{ bill.data.identity.document }} with its printed Total.</p>{% endif %}
+{% if sources %}<p>Use separate fictional source exports with explicit identifiers. Never invent missing fields or use the bill to recreate the usage log. These details will be shared with workspace members.</p>
 <details><summary>Required CSV format</summary>
 <code>{{ header }}</code>
 <p>Repeat the document details on each row. Use source <b>usage</b> with provider ALL once per day, or <b>statement</b> with the original provider and saved row order, excluding the Total. Use unique line IDs, USD, basis <b>service</b> and YYYY-MM-DD dates. Include every UTC day.</p>
 <p>Use distinct document IDs. Account and scope must exactly reproduce the monitored Account / Scope. Up to 500 lines and 200,000 bytes per file.</p>
-</details>
+</details>{% endif %}
 <form method="post">{% include "budget_token.html" %}
-<label>Statement in Spending<select name="bill" required><option value="">Select a matching bill</option>
-<option value="{{ bill.pk }}">{{ policy.start }} – {{ policy.end }} · USD {{ bill.data.total }} · v{{ bill.version }}</option></select></label>
+{% if not sources %}<input type="hidden" name="bill" value="{{ bill.pk }}">
+<p>Account {{ report.account }} · Payer {{ report.payer }}<br>{{ report.profile }} · {{ report.rows|length }} days　/　Statement {{ bill.data.identity.document }} · Revision {{ bill.version }}</p>
+{% else %}<label>Statement in Spending<select name="bill" required><option value="">Select a matching bill</option>
+<option value="{{ bill.pk }}">{{ policy.start }} – {{ policy.end }} · USD {{ bill.data.total }} · v{{ bill.version }}</option></select></label>{% endif %}
 <div class="split">{% for kind in sources %}<div>
 <div hidden class="picker"><label>{{ kind|capfirst }} evidence · CSV<input type="file" accept=".csv,text/csv" data-kind="{{ kind }}"></label></div>
 <label>{{ kind|capfirst }} CSV text<textarea name="{{ kind }}" id="{{ kind }}" rows="4" required maxlength="200000" spellcheck="false" placeholder="Paste the {{ kind }} evidence here"></textarea></label></div>{% endfor %}</div>
-<label class="check"><input type="checkbox" required name="confirm" value="yes">I verified that these are independent sources for the same account, period and service charges. This replaces any previous check.</label>
+<label class="check"><input type="checkbox" required name="confirm" value="yes">I verified that these are independent sources for the same account, period and service charges. {% if report %}I checked the same cost basis, including discounts and invoice adjustments.{% endif %}{% if pair %} This replaces the previous check.{% endif %}</label>
 <button class="primary" name="action" value="bind">Check and save →</button>
 </form></details>
-<script nonce="{{ nonce }}">
+{% if sources %}<script nonce="{{ nonce }}">
 for(const field of document.querySelectorAll('.picker input')){
  field.closest('.picker').hidden=false;
  field.onchange=async()=>{
@@ -88,7 +103,7 @@ for(const field of document.querySelectorAll('.picker input')){
   }
  };
 }
-</script>
+</script>{% endif %}
 {% endif %}
 {% endif %}
 </article>
