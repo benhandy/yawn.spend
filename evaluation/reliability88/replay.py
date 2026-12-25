@@ -43,7 +43,7 @@ def schedule(releases):
         yield day, rows, day in deliveries
 
 
-def simulate(policy, releases):
+def simulate(policy, releases, rule=transition):
     old = dict(result={}, policy={}, active=False, acknowledged=False, peak=0, rows=[])
     for day, rows, delivered in schedule(releases):
         result = evaluate(policy, rows, START + timedelta(days=day))
@@ -57,7 +57,7 @@ def simulate(policy, releases):
         # count yesterday's outbox item again.
         notice = ""
         if (policy, rows, result) != (old["policy"], old["rows"], old["result"]):
-            state = transition(old, policy, result, corrected)
+            state = rule(old, policy, result, corrected)
             notice = state["notice"]
             if corrected:
                 assert notice.startswith("Corrected evidence")
@@ -107,8 +107,8 @@ def score(crossed, notices):
     return "same" if days == 0 else "late"
 
 
-def measure(record, lead):
-    events = list(simulate(terms(record["limit"], lead), record["releases"]))
+def measure(record, lead, rule=transition):
+    events = list(simulate(terms(record["limit"], lead), record["releases"], rule))
     # Scoring data becomes available only after every issuance has been frozen.
     first = next(values for _, values in record["releases"] if len(values) == 30)
     initial = breach(first, record["limit"])
