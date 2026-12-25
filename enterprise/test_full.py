@@ -63,7 +63,7 @@ class Full(Rehearsal):
         self.assertContains(c.get(URL), "+6,500 USD")
         self.assertEqual(save(c, FIX).status_code, 422)
         self.assertEqual(save(c, FIX, corrected="yes").status_code, 302)
-        self.assertNotContains(c.get(URL), "0 USD difference")
+        self.assertContains(c.get(URL), "+6,400 USD")
         self.assertContains(c.get(URL+f"?review={may.pk}"), "+6,400 USD")
         self.assertFalse(watch.read(self.seat)["history"])
 
@@ -126,3 +126,11 @@ class Full(Rehearsal):
                 full_bill.read(b"\n".join(rows))
         with self.assertRaises(ValueError):
             full_bill.read(AZ.replace(b"Microsoft.CognitiveServices", b"Microsoft.Storage"))
+
+    def test_correction_cannot_drop_resource(self):
+        from .full_history import replacement
+        two = AZ + AZ.splitlines()[1].replace(b"000000000001", b"000000000099")
+        old = full_bill.read(two)
+        with self.assertRaises(ValueError):
+            replacement(old, full_bill.read(AZ))
+        replacement(old, full_bill.read(two.replace(b",5500,", b",5501,", 1)))

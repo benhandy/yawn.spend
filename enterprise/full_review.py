@@ -98,7 +98,7 @@ def locked(request, seat, action, data, error):
     ctx = _context(seat, [])
     export = governance.may_export(seat)
     query = CostReview.objects.filter(watch_id=seat.workspace_id)
-    menu = list(query.only("pk", "month", "provider", "revision").order_by("-pk"))
+    menu = list(query.only("pk", "month", "provider", "revision").order_by("-month", "-pk"))
     current = {}
     for item in menu:
         current.setdefault((item.provider, item.month), item.pk)
@@ -129,7 +129,8 @@ def locked(request, seat, action, data, error):
             if action == "save":
                 if digest != data["digest"] or invoice:
                     raise store.Conflict
-                return persist(seat, query, data, data.pop("pages"), prior, None, request.POST)
+                pages = data.pop("pages")
+                return persist(seat, query, data, pages, prior, None, request.POST)
             preview = data["digest"]
             summary, proof = data, None
             ctx.update(preview=True, replacing=prior)
@@ -171,7 +172,7 @@ def locked(request, seat, action, data, error):
                 lines = history.page_rows(page)
                 for line in lines:
                     line[1] = summary["groups"][line[1]]
-                ctx.update(lines=lines, back=index*250+1 if index else None,
+                ctx.update(lines=lines, requested=int(number), back=index*250+1 if index else None,
                            more=index*250+252 if index*250+250 < summary["count"] else None)
     if getattr(settings, "DEMO_MODE", False) and ctx["owner"]:
         from . import demo

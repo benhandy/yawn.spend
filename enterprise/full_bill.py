@@ -54,7 +54,7 @@ def accumulate(reader, digest):
     seen, resources, groups, coverage = set(), {}, {}, {}
     buckets = dict.fromkeys(CATEGORIES, 0)
     gross = count = index_size = 0
-    fingerprints, pages, block = [], [], []
+    fingerprints, positions, pages, block = [], [], [], []
     scope = None
     multi = False
 
@@ -103,7 +103,10 @@ def accumulate(reader, digest):
         # Resource paths can contain customer names. Retain a fingerprint instead.
         tag = sha256(resource.encode()).hexdigest() if resource else ""
         block.append([n, group[0], day, meter, tag, amount])
-        fingerprints.append(sha256(json.dumps([label, day, meter, tag, amount]).encode()).digest())
+        # AWS line IDs are unique within a delivery, not stable across reissues.
+        position = [label, day, meter if provider == "Azure" else "", tag]
+        positions.append(sha256(json.dumps(position).encode()).digest())
+        fingerprints.append(sha256(json.dumps(position + [amount]).encode()).digest())
         if len(block) == 250:
             flush()
     check(count, "No charge rows were found.")
@@ -119,7 +122,7 @@ def accumulate(reader, digest):
     exceptions = sum(g["count"] for g in lines if g["category"] == "exception")
     def digest_scope(parts):
         return sha256(json.dumps(sorted(parts)).encode()).hexdigest()
-    scopes = digest_scope(groups.keys())
+    scopes = sha256(b"".join(sorted(positions))).hexdigest()
     return dict(meters=digest_scope(coverage), coverage=scopes + digest_scope(coverage.items()),
                 provider=provider, ref=ref, payer=payer, profile=profile, seller=seller, start=start, end=end,
                 count=count, total=display(gross), groups=lines, digest=digest, pages=pages,

@@ -58,12 +58,12 @@
 {% elif not report.comparable %}<p>Reported only. Resolve coverage, account scope and separate postings before an invoice comparison.</p>{% endif %}
 </div></div>
 <h2>By account and service</h2>
-<dl>{% for g in report.groups %}<dt>{{ g.service }} · {{ g.kind }}<br><span class="note">{{ g.account }} · {{ g.count }} rows · {{ g.category }}</span></dt>
-<dd>{{ g.amount|amount }} USD{% if not preview and not matching %}<br><a href="?review={{ selected.pk }}&amp;rows={{ g.first }}#rows">Row {{ g.first }} ↗</a>{% endif %}</dd>{% endfor %}</dl>
+<dl>{% for g in report.groups %}<dt>{{ g.service }} · {{ g.kind }}<br><span class="note">{{ g.account }} · {{ g.count }} rows · {% if g.category == "exception" %}separate posting{% elif g.category == "ai" %}direct AI{% elif g.category == "other" %}infrastructure{% else %}unclassified{% endif %}</span></dt>
+<dd>{{ g.amount|amount }} USD{% if not preview and not matching %}<br><a href="?review={{ selected.pk }}&amp;rows={{ g.first }}#row-{{ g.first }}">Row {{ g.first }} ↗</a>{% endif %}</dd>{% endfor %}</dl>
 {% if not preview and not matching %}
 <details id="rows" {% if lines %}open{% endif %}><summary>Trace original rows</summary>
 <form method="get" action="#rows"><input type="hidden" name="review" value="{{ selected.pk }}"><label>CSV row including header<input name="rows" type="number" required min="2" max="{{ report.count|add:1 }}" value="2"></label><button>Show source page</button></form>
-{% for line in lines %}<p>Row {{ line.0 }} · {{ line.1.account }} · {{ line.1.service }} · {{ line.1.kind }} · USD {{ line.5 }}<br>Day {{ line.2 }} · {{ line.3 }}{% if line.4 %} · Resource SHA-256 {{ line.4 }}{% endif %}</p>{% endfor %}
+{% for line in lines %}<p id="row-{{ line.0 }}"{% if line.0 == requested %} class="outcome"{% endif %}>Row {{ line.0 }} · {{ line.1.account }} · {{ line.1.service }} · {{ line.1.kind }} · USD {{ line.5 }}<br>Day {{ line.2 }} · {{ line.3 }}{% if line.4 %} · Resource SHA-256 {{ line.4 }}{% endif %}</p>{% endfor %}
 {% if back %}<a href="?review={{ selected.pk }}&amp;rows={{ back }}#rows">← Previous</a>{% endif %}
 {% if more %}<a href="?review={{ selected.pk }}&amp;rows={{ more }}#rows">Next →</a>{% endif %}</details>{% endif %}
 {% else %}
