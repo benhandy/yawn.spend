@@ -104,7 +104,8 @@ def enter(request):
     require_demo()
     if request.user.is_authenticated or len(request.POST.getlist("seat")) != 1:
         raise PermissionDenied
-    profile = _directory().get(request.POST["seat"])
+    monthly = request.POST["seat"] == "cedar-monthly" and not study()
+    profile = _directory().get("cedar-owner" if monthly else request.POST["seat"])
     if not profile:
         raise PermissionDenied
     user = authenticate(request, username=profile["address"], password=profile["password"])
@@ -112,6 +113,8 @@ def enter(request):
                                           user=user, role=profile["role"]).exists():
         login(request, user)
         request.session["workspace"] = profile["workspace"]
+        if monthly:
+            return redirect("/budget/full/")
         if request.POST["seat"].startswith("cedar-"):
             return redirect("/budget/")
         if request.POST["seat"] == "aster-owner" and not study():

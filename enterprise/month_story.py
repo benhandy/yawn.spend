@@ -28,6 +28,7 @@ def findings(r, invoice, prior):
     diff = full_history.compare_invoice(r, invoice) if invoice else None
     action = "Keep this review and bring next month’s export with the same accounts and services."
     risk = []
+    follow_up = ""
     if r["gaps"]:
         risk.append("Missing usage days. Check date filters before comparing months.")
     if r["multi"]:
@@ -51,11 +52,12 @@ def findings(r, invoice, prior):
 
     if invoice:
         direction = "above" if Decimal(diff) > 0 else "below"
-        add("invoice", "Invoice check", usd(diff),
+        add("invoice", "Invoice gap" if diff != "0" else "Invoice check", usd(diff),
             "The invoice agrees before tax." if diff == "0" else
-            f"The invoice is {direction} reported costs before tax. The reason is unknown.",
+            f"The invoice is {direction} reported costs before tax. The cause is unknown.",
             f"{usd(invoice['before'])} before tax less {usd(r['total'])} reported. "
-            "Agreement cannot establish completeness, payment or authenticity.",
+            "Agreement cannot establish completeness, payment or authenticity." if diff == "0" else
+            f"{usd(invoice['before'])} before tax less {usd(r['total'])} reported. Check export filters first.",
             urgent=diff != "0", bars=[("Reported", r["total"]), ("Before tax", invoice["before"])])
     elif risk:
         add("limits", "Reported costs only", usd(r["total"]), " ".join(risk),
@@ -99,8 +101,9 @@ def findings(r, invoice, prior):
                 "Largest absolute change among direct AI groups. This identifies where costs moved, not why.",
                 "ai", previous=True, group=full_history.group_key(g),
                 bars=[(month(old), previous["amount"]), (month(r), g["amount"])])
+            follow_up = f"Compare usage volume and unit rates for {g['service']} in {g['account']}."
             if diff == "0" and not select(r, "unknown"):
-                action = f"Check usage volume and rates for {g['service']} in {g['account']}."
+                action, follow_up = follow_up, ""
         # A fall in infrastructure is separate from the change in direct AI.
         if select(r, "other"):
             other = money(r["other"], aggregate=True) - money(old["other"], aggregate=True)
@@ -133,7 +136,9 @@ def findings(r, invoice, prior):
         high = max((abs(Decimal(v)) for _, v in values), default=0)
         item["bars"] = [(label, usd(v), int(abs(Decimal(v))*1000/high) if high else 0)
                         for label, v in values]
-    return dict(items_list=items, action=action, month=month(r), movement=movement)
+    lookup = {f["key"]: f for f in items}
+    return dict(items_list=items, action=action, follow_up=follow_up, month=month(r),
+                lookup=lookup, movement=movement)
 
 
 def groups(report, item):
@@ -143,7 +148,7 @@ def groups(report, item):
 
 def summary(story):
     return "\n".join([f"[{f['number']}] {f['title']} · {f['value']} — {f['text']}"
-                      for f in story["items_list"]] + ["Next · " + story["action"], ""])
+                      for f in story["items_list"]] + ["Next · " + story["action"], story["follow_up"], ""])
 
 
 def evidence(report, item, block_at, page=None):

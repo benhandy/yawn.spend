@@ -5,7 +5,7 @@
   <div>
     <p class="label">Fictional businesses · On this computer</p>
     <h1>What changed on the bill?</h1>
-    <p class="lead">{% if study %}Study workspace · Use only the files released for this method.{% else %}Open Aster Studio as owner. Trace the change in Spending, then print a report for finance.{% endif %}</p>
+    <p class="lead">{% if study %}Study workspace · Use only the files released for this method.{% else %}Follow Cedar’s monthly cloud bill from first charge to invoice. Or open Aster Studio to compare two provider statements.{% endif %}</p>
     {% if not study %}<p><strong>Budget</strong> · Check a separate daily feed for overruns.</p>
     <p><strong>Agent capacity</strong> · Test how many tasks fit a credit allowance.</p>{% endif %}
   </div>
@@ -41,8 +41,9 @@
       {% endif %}{% if has_cedar %}
       <section class="sheet" aria-labelledby="cedar">
         <h2 id="cedar">Cedar Research</h2>
-        <p>{% if study %}Compute budget · US dollars{% else %}Two-cycle practice · Start or resume a saved review{% endif %}</p>
+        <p>{% if study %}Compute budget · US dollars{% else %}Monthly cloud review · Separate two-cycle budget practice{% endif %}</p>
         <div class="actions">
+          {% if not study %}<button class="primary" name="seat" value="cedar-monthly">Open monthly review →</button>{% endif %}
           <button name="seat" value="cedar-owner" aria-label="Open as owner of Cedar Research">Open as owner →</button>
           <button name="seat" value="cedar-reviewer" aria-label="Read-only reviewer at Cedar Research">Read-only reviewer</button>
         </div>

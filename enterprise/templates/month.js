@@ -43,14 +43,22 @@ function setupReview() {
   if (!modal.showModal || !window.fetch) return;
   let job;
   modal.querySelector('button').onclick = () => modal.close();
-  modal.onclose = () => { if (job) job.abort(); drawer.replaceChildren(); };
+  window.addEventListener('popstate', () => { if (modal.open) modal.close(); });
+  modal.onclose = () => {
+    if (job) job.abort();
+    drawer.replaceChildren();
+    if (history.state?.evidence) history.back();
+  };
   root.addEventListener('click',async e => {
     const link = e.target.closest('a[data-proof]');
     if (!link || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     e.preventDefault();
     if (job) job.abort();
     const request = job = new AbortController();
-    if (!modal.open) modal.showModal();
+    if (!modal.open) {
+      history.pushState({evidence:true},'');
+      modal.showModal();
+    }
     drawer.textContent = 'Opening evidence…';
     try {
       const res = await fetch(link.href, {signal:request.signal});

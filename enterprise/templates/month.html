@@ -3,23 +3,27 @@
 <div class="mast">
 <div><p class="label">{{ business }} · Fictional data only</p>
 <h1 id="edition">{{ story.month }} <span> / {{ report.provider }} · v{{ selected.revision }}</span></h1></div>
-<div class="links"><a href="#overview">Overview ↓</a><a href="#history" data-open>History</a>
+<div class="links"><a href="#overview">Overview ↓</a>{% if not historical %}<a href="#outlook">Outlook</a>{% endif %}<a href="#history" data-open>History</a>
 {% if owner %}<a href="#another" data-open>New review</a>{% endif %}</div>
 </div>
 {% if historical %}<p class="notice">Historical only · {% if not latest %}Superseded v{{ selected.revision }}{% else %}Original comparison{% endif %}. <a href="/budget/full/">See latest review</a></p>
 {% elif changed %}<p class="notice">The previous month has changed since this review was saved. Showing its latest revision. <a href="?review={{ selected.pk }}&amp;basis={{ original }}">As saved ↗</a></p>{% endif %}
+{% if story.lookup.ai and story.items_list.0.urgent %}
+<p class="lead-in"><a data-proof href="{{ review_url }}&amp;ref=ai">Direct AI · {{ story.lookup.ai.value }} [{{ story.lookup.ai.number }}]</a>
+{% if story.lookup.change %}<a data-proof href="{{ review_url }}&amp;ref=change">{{ story.lookup.change.value }} vs {{ prior.month|date:"M Y" }} [{{ story.lookup.change.number }}]</a>{% endif %}</p>
+{% endif %}
 {% if caution %}<p class="notice"><a href="/budget/">Budget</a> · {{ caution }}</p>
-{% elif forecast.status == "projected" or forecast.status == "over" %}<p class="notice"><a href="#outlook">Separate budget</a> · {{ forecast.headline }}</p>{% endif %}
+{% elif forecast.status == "projected" or forecast.status == "over" %}<p class="notice"><a href="#outlook">{{ policy.scope }} · separate forecast to {{ policy.end }}</a> · {{ forecast.headline }}</p>{% endif %}
 <div class="chapters" tabindex="0" role="region" aria-label="Guided monthly review. Use left and right arrows to move.">
 <div class="steps" hidden>{% for item in story.items_list %}<button type="button" aria-label="{{ item.number }} · {{ item.title }}"></button>{% endfor %}</div>
-<div aria-live="polite" aria-atomic="true">
+<div class="leaves" aria-live="polite" aria-atomic="true">
 {% for item in story.items_list %}
 <section class="spread" id="{{ item.key }}">
 <div>
 <h2>{{ item.title }} <a data-proof aria-label="Evidence {{ item.number }} for {{ item.title }}" href="{{ review_url }}&amp;ref={{ item.key }}">[{{ item.number }}]</a></h2>
 <strong class="figure{% if item.value|length > 15 %} precise{% endif %}">{{ item.value|cut:" USD" }}{% if " USD" in item.value %} <small>USD</small>{% endif %}</strong>
 <p>{{ item.text }}</p>
-{% if item.key == "ai" %}<p class="note">Direct labels only. Other services may also support AI.</p>
+{% if item.key == "ai" %}<p class="note">Direct labels only. Other services may also support AI.{% if item.share %} <a data-proof href="{{ review_url }}&amp;ref=total">All services [{{ story.lookup.total.number }}]</a>{% endif %}</p>
 {% elif item.previous or item.key == "invoice" or item.key == "absent" %}<p class="note">{{ item.why }}</p>{% endif %}
 </div>
 {% if item.bars %}
@@ -49,7 +53,7 @@
 {% endfor %}
 {% if prior %}<p><a href="?review={{ prior.pk }}">Open {{ prior.month|date:"F" }} · v{{ prior.revision }} ↗</a></p>{% endif %}
 </div>
-<div><h2>What to check</h2><p class="advice">{{ story.action }}</p>
+<div><h2>What to check</h2><p class="advice">{{ story.action }}</p>{% if story.follow_up %}<p>{{ story.follow_up }}</p>{% endif %}
 {% if can_export and not historical %}<form method="post">{% include "budget_token.html" %}
 <button name="action" value="export" class="primary">Download brief · TXT ↓</button></form>{% endif %}
 <a href="#edition">Back to the review ↑</a></div>
@@ -58,7 +62,7 @@
 <div class="recap" id="outlook">
 <div><h2><a href="/budget/">Budget outlook ↗</a></h2>
 {% if policy %}<p>{{ policy.scope }} · {{ policy.limit|amount }} {{ policy.kind }} through {{ policy.end }}</p>
-{% if forecast %}<p><strong>{{ forecast.headline }}</strong> {% if forecast.outlook %}Estimated close {{ forecast.outlook }}. Through {{ forecast.through }}. {{ forecast.method }}.{% endif %}</p>
+{% if forecast %}<p><strong>{{ forecast.headline }}</strong> {% if forecast.outlook %}Data through {{ forecast.through }}. {{ forecast.method }}.{% endif %}</p>
 {% if forecast.planned %}<a href="/budget/#plans">Scheduled spending · {{ forecast.plan_lift }} above usage alone ↗</a>{% endif %}
 {% else %}<p>Current forecast unavailable. {{ coverage.action }}</p>{% endif %}
 {% else %}<p>No budget set. Track one account with complete daily totals.</p>{% endif %}

@@ -180,3 +180,19 @@ body:has(dialog[open]) { overflow:hidden }
   .journal .spread { break-inside:avoid; min-height:0; border-bottom:1px solid }
   .journal .steps, .journal .turn, .journal .links, .cloud form, header, footer { display:none }
 }
+.journal .lead-in { display:flex; gap:0 18px; flex-wrap:wrap; color:var(--ink); font-weight:540; margin-top:8px }
+.journal .lead-in a { text-decoration:none }
+.journal .lead-in a:hover { text-decoration:underline }
+.journal .notice { font-size:.92rem; margin:8px 0; padding:6px 0 6px 14px }
+.journal .notice a { min-height:28px }
+@media screen and (max-width:760px) {
+  .journal .links { flex-wrap:wrap; font-size:.86rem }
+  .journal .lead-in { font-size:.92rem }
+  .journal .lead-in a { min-height:30px }
+  .journal .turn { position:sticky; top:0; background:var(--paper); z-index:2; padding:5px 0 }
+  .journal .chapters { display:flex; flex-direction:column }
+  .journal .leaves { order:1; padding-top:18px }
+  .journal .spread { scroll-margin-top:65px }
+  .journal .turn + * { scroll-margin-top:65px }
+  .journal .steps button { min-height:34px }
+}

@@ -218,7 +218,7 @@ def locked(request, seat, action, data, error):
                 return proof_page(request, query, ctx, old, prior, story)
             if action == "export":
                 ops.audit(seat, "cost.export")
-                return HttpResponse(history.brief(old, movement, story, prior), content_type="text/plain; charset=utf-8",
+                return HttpResponse(history.brief(old, movement, story, prior, ctx["business"]), content_type="text/plain; charset=utf-8",
                                     headers={"Content-Disposition": 'attachment; filename="cost-review.txt"'})
             if latest and not ctx.get("historical"):
                 ctx.update(month_context.outlook(seat, ctx["owner"]))
