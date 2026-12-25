@@ -96,10 +96,11 @@ def accumulate(reader, digest, *, local=False):
         label = (account, service, kind, category)
         if label not in groups:
             check(len(groups) < 1000, "More than 1,000 billing groups. No partial results saved.")
-            groups[label] = [len(groups), 0, 0, n]
+            groups[label] = [len(groups), 0, 0, n, 0]
         group = groups[label]
         group[1] += 1
         group[2] += value
+        group[4] |= 1 << len(pages)
         if kind == "Usage":
             unit = (account, service, meter if provider != "AWS" else "")
             coverage[unit] = coverage.get(unit, 0) | (1 << (day-1))
@@ -126,7 +127,7 @@ def accumulate(reader, digest, *, local=False):
     full = (1 << int(end[-2:])) - 1
     gaps = sum(mask != full for mask in coverage.values())
     lines = [dict(account=k[0], service=k[1], kind=k[2], category=k[3], index=v[0], first=v[3], count=v[1],
-                  amount=display(v[2])) for k, v in groups.items()]
+                  blocks=hex(v[4]), amount=display(v[2])) for k, v in groups.items()]
     check(sum(buckets.values()) == gross == sum(g[2] for g in groups.values()) and
           sum(g[1] for g in groups.values()) == count, "Source controls failed.")
     exceptions = sum(g["count"] for g in lines if g["category"] == "exception")

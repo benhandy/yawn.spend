@@ -1,0 +1,154 @@
+"""Closed-month findings. Every value comes from the accepted ledger or its control."""
+from datetime import date
+from decimal import Decimal
+from . import full_history
+from .invoice_history import signed
+from evidence.ingest import money
+
+
+def usd(value):
+    whole, dot, tail = value.partition(".")
+    digits = whole.lstrip("+-")
+    return whole[:-len(digits)] + format(int(digits), ",") + (dot + tail if tail.strip("0") else "") + " USD"
+
+
+def month(report):
+    return date.fromisoformat(report["start"]).strftime("%B %Y")
+
+
+def select(report, key):
+    return [g for g in report["groups"] if key == "all" or key == g["category"]]
+
+
+def findings(r, invoice, prior):
+    items = []
+    ai = select(r, "ai")
+    movement = full_history.trend(r, prior)
+    diff = full_history.compare_invoice(r, invoice) if invoice else None
+    action = "Keep this review and bring next month’s export with the same accounts and services."
+    risk = []
+    if r["gaps"]:
+        risk.append("Missing usage days. Check date filters before comparing months.")
+    if r["multi"]:
+        risk.append("Linked accounts. Confirm consolidated billing scope.")
+    if r["exceptions"]:
+        risk.append("Separate postings. Inspect each credit, tax or adjustment even when they cancel.")
+    if not r["ref"]:
+        risk.append("Check the EA cost basis. Actual and amortized files share this layout.")
+    if risk:
+        action = risk[0]
+    elif diff is None:
+        action = "Check the original invoice before tax against the submitted costs."
+    elif diff != "0":
+        action = "Check for omitted services, filters and rate adjustments before assigning the difference."
+    elif select(r, "unknown"):
+        action = "Ask the service owner which unclassified costs support AI."
+
+    def add(key, title, value, text, why, scope="all", **extra):
+        items.append(dict(key=key, title=title, value=value, text=text, why=why,
+                          scope=scope, **extra))
+
+    if invoice:
+        direction = "above" if Decimal(diff) > 0 else "below"
+        add("invoice", "Invoice check", usd(diff),
+            "The invoice agrees before tax." if diff == "0" else
+            f"The invoice is {direction} reported costs before tax. The reason is unknown.",
+            f"{usd(invoice['before'])} before tax less {usd(r['total'])} reported. "
+            "Agreement cannot establish completeness, payment or authenticity.",
+            urgent=diff != "0", bars=[("Reported", r["total"]), ("Before tax", invoice["before"])])
+    elif risk:
+        add("limits", "Reported costs only", usd(r["total"]), " ".join(risk),
+            "Sum of the supplied rows. No missing days counted as zero. Invoice check unavailable.", urgent=True)
+
+    if ai:
+        label = "AmazonBedrock" if r["provider"] == "AWS" else "Azure OpenAI"
+        add("ai", "Direct AI usage", usd(r["ai"]), f"{label} usage in {month(r)}.",
+            "Only explicitly labeled usage rows count. Infrastructure and unclassified costs may also support AI.",
+            "ai")
+    elif r["ref"]:
+        add("absent", "Direct AI usage", "Unknown", "No direct AI labels in this export.",
+            "The supplied services cannot establish zero AI spending.")
+
+    if movement and "change" in movement and ai:
+        old = prior.summary
+        delta = movement["change"]
+        direction = "rose" if Decimal(delta) > 0 else "fell" if Decimal(delta) < 0 else "held steady"
+        add("change", "Month to month", usd(delta), f"Direct AI usage costs {direction} since {month(old)}.",
+            f"{usd(r['ai'])} less {usd(old['ai'])}. Same observed scope, {movement['days'][1]} versus "
+            f"{movement['days'][0]} days. Totals alone cannot separate price from volume.",
+            "ai", previous=True, bars=[(month(old), old["ai"]), (month(r), r["ai"])])
+        before = {full_history.group_key(g): g for g in select(old, "ai")}
+        changes = []
+        for g in ai:
+            previous = before[full_history.group_key(g)]
+            change = money(g["amount"], aggregate=True) - money(previous["amount"], aggregate=True)
+            if change:
+                changes.append((abs(change), g, previous, change))
+        if changes:
+            _, g, previous, change = max(changes, key=lambda entry: entry[0])
+            add("driver", "Largest direct AI movement", usd(signed(change)),
+                f"{g['service']} · {g['account']}.",
+                "Largest absolute change among direct AI groups. This identifies where costs moved, not why.",
+                "ai", previous=True, group=full_history.group_key(g),
+                bars=[(month(old), previous["amount"]), (month(r), g["amount"])])
+            if diff == "0" and not select(r, "unknown"):
+                action = f"Check usage volume and rates for {g['service']} in {g['account']}."
+    elif prior and ai:
+        add("scope", "Month to month", "On hold", "The previous month isn’t comparable.",
+            "Check identity, service and meter coverage, dates and separate postings. Missing services aren’t zeros.",
+            previous=True)
+
+    if not risk:
+        add("total", "All reported services", usd(r["total"]), "Costs across the entire submitted export.",
+            "Includes every submitted service. Check for excluded files and filters.",
+            bars=[("Direct AI", r["ai"]), ("Infrastructure", r["other"]), ("Unclassified", r["unknown"])])
+    if select(r, "unknown"):
+        add("unknown", "Unclassified usage", usd(r["unknown"]), "These services need a closer look.",
+            "No AI allocation assumed for unfamiliar services.", "unknown")
+    if not invoice and not risk:
+        add("unchecked", "Invoice check", "Pending", "No invoice checked for this revision.",
+            "Compare the original invoice with the full report before tax.")
+    if invoice and diff == "0":
+        items.append(items.pop(0))
+    for n, item in enumerate(items, 1):
+        item["number"] = n
+        values = item.pop("bars", [])
+        high = max((abs(Decimal(v)) for _, v in values), default=0)
+        item["bars"] = [(label, usd(v), int(abs(Decimal(v))*1000/high) if high else 0)
+                        for label, v in values]
+    return dict(items_list=items, action=action, month=month(r), movement=movement)
+
+
+def groups(report, item):
+    return [g for g in select(report, item["scope"])
+            if "group" not in item or full_history.group_key(g) == item["group"]]
+
+
+def summary(story):
+    return "\n".join([f"[{f['number']}] {f['title']} · {f['value']} — {f['text']}"
+                      for f in story["items_list"]] + ["Next · " + story["action"], ""])
+
+
+def evidence(report, item, block_at, page=None):
+    """Open just one compressed block. Older indexes use sequential paging."""
+    selected = groups(report, item)
+    indexes = {g["index"] for g in selected}
+    mask = 0
+    for g in selected:
+        if "blocks" not in g:
+            mask = (1 << ((report["count"]+249)//250)) - 1
+            break
+        mask |= int(g["blocks"], 16)
+    pages = [i for i in range(mask.bit_length()) if mask & (1 << i)]
+    if page is None:
+        page = (min(g["first"] for g in selected)-2)//250
+    if page not in pages:
+        raise ValueError("Unknown source page.")
+    records = []
+    for row in full_history.page_rows(block_at(page)):
+        if row[1] in indexes:
+            records.append((full_history.coordinate(report, row[0]), report["groups"][row[1]], *row[2:]))
+    i = pages.index(page)
+    return dict(records=records, count=sum(g["count"] for g in selected),
+                page=i+1, pages=len(pages), back=pages[i-1] if i else None,
+                more=pages[i+1] if i+1 < len(pages) else None)
