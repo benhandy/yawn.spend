@@ -70,6 +70,8 @@ The [conditional outlook](forecast-diagnosis.md) adds a path based on observed p
 
 ### How much weight to give a forecast
 
+Use [Forecasts as issued](issued-forecasts.md) to check what the owner could see before corrections and whether a local notice preceded the recorded overrun.
+
 Start with the recorded total. Check which estimate crosses budget and when. If the selected outlook and recent pace repeat the same daily amount, they represent one projection. Even different paths use the same evidence. Check scheduled changes with the workload owner before changing spend.
 
 A 30-day cycle with three $10 days projects $300. At a $310 limit, increasing the remaining daily amount by 10% would bring the close to $327. That sensitivity is worth investigating. The stress case alone cannot trigger an overrun warning.
