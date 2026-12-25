@@ -1,0 +1,7 @@
+# Intermittent reporting · sealed evaluation
+
+Freeze the candidate before opening one independent AI panel. Develop only on the earlier reliability study. Baseline de067da. Keep the forecasts, zero lag tolerance, default three-day response, 95% threshold, UTC day boundaries and all denominators from [the earlier protocol](../reliability88/PROTOCOL.md).
+
+400 distinct 30-day histories, paired outages with and without corrections. Primary target in **each** arm separately is strictly more than 80% of all eventual overruns with a local projected-risk notice at least three UTC calendar dates before the first strict crossing, and fewer repeat projected-risk notices than the baseline. Never exclude a case for inadequate data. A repeated projection is every additional local notice on a projected-risk revision, including required escalations and confirmed corrections. Report investigations on cycles within budget, all notices, and sensitivity excluding correction-triggered notices. Report the two arms independently without pooling. No delivery or savings inference.
+
+Keep the previously released cases, scores and definitions reproducible. Do not fit to the new panel, change a cutoff, substitute a new panel, drop a case or suppress a safety alert to pass. If the target is missed, report it. Check recency, corrections, threshold, exhaustion, first urgency, owner response dates and material increases independently of headline performance.
