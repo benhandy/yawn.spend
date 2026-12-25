@@ -11,6 +11,9 @@
 <p>{{ item.result.detail }}</p>
 {% if not warning and coverage.current %}<p>Guidance at this check · {{ item.result.action }}</p>{% endif %}
 {% if item.result.outlook %}<p>{{ item.result.method }} · {{ item.result.outlook }} estimated · {{ item.result.lower }} – {{ item.result.upper }} across scenarios</p>{% endif %}
+{% if item.policy.plans %}<details><summary>Scheduled spending at this revision</summary>
+{% for day, plan in item.policy.plans.items %}<p>{{ day }} · {{ plan.label }} · {{ plan.amount }} {{ item.policy.kind }}</p>{% endfor %}
+</details>{% endif %}
 {% if item.note %}<p>{{ item.stage }} · {{ item.note }}</p>{% endif %}
 {% if item.notice and owner %}
 <div class="outcome"><h3>Local outbox · Workspace owner</h3>

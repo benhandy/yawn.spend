@@ -31,11 +31,12 @@
   <div>Recorded<strong>{{ result.used }}</strong>Through {{ result.through }}</div>
   <div>Remaining<strong>{{ result.remaining }}</strong>Of {{ policy.limit|amount }} {{ policy.kind }}</div>
   {% if result.outlook %}<div>Estimated close<strong>{{ result.outlook }}</strong>{{ result.method }}</div>{% endif %}
-  {% if result.sustainable and not warning and coverage.current %}<div>Daily pace that fits<strong>{{ result.sustainable }}</strong>For the rest of this cycle</div>{% endif %}
+  {% if result.sustainable and not warning and coverage.current %}<div>Daily pace that fits<strong>{{ result.sustainable }}</strong>{% if result.planned %}Higher planned days reserved{% else %}For the rest of this cycle{% endif %}</div>{% endif %}
 </div>
 {% endif %}
 <div class="tools">
   {% if feed.exception %}<a href="#{{ feed.target }}"><strong>{{ feed.action }} ↓</strong></a>{% endif %}
+  {% if can_plan or policy.plans %}<a href="#plans">Scheduled spending ↓</a>{% endif %}
   <a href="#decision">Next decision ↓</a>
   {% if issued_review %}<a href="#issued">Forecast record ↓</a>{% endif %}
   {% if state.rows %}<a href="#daily">Daily evidence ↓</a>{% endif %}
@@ -61,6 +62,7 @@
 {% if forecast_evidence %}
 <p><strong>{{ forecast_evidence.title }}</strong><br>{{ forecast_evidence.basis }} {{ forecast_evidence.detail }}</p>
 {% endif %}
+{% if result.planned and not warning %}<p><a href="#plans">Scheduled spending · {{ result.plan_lift }} above usage alone ↓</a></p>{% endif %}
 <p class="note">{{ result.detail }}</p>
 {% if result.status == "projected" %}
 <details><summary>How soon should I act?</summary>
@@ -117,6 +119,7 @@
 </details>
 {% endif %}
 <details><summary>Compare {{ result.scenarios|length }} scenarios</summary>
+{% if result.planned %}<p>Only the selected outlook includes scheduled spending. Other cases show usage alone.</p>{% endif %}
 <p>Warnings cover both the selected outlook and recent pace. The shaded range tests different assumptions.</p>
 {% for case in result.scenarios %}<p><strong>{{ case.name }} · {{ case.total }}</strong>{% if forloop.first %} · Selected{% endif %}<br>{{ case.assumption }}{% if case.crossing %} Over on {{ case.crossing }}.{% endif %}</p>{% endfor %}
 <p class="note">{{ result.method }} · Distinct paths only. No probabilities assigned. In a synthetic replay, just 39% of 23,161 daily ranges contained the eventual close. In a separate synthetic stress test, mean absolute forecast error was 22.97% of budget. Treat these as planning examples.</p></details>
@@ -180,7 +183,7 @@ Outlook · {{ pace_review.outlook }} · {{ pace_review.method }}</p>
 <label for="target">Try a lower daily spend · USD</label>
 <div class="target"><input id="target" name="target" required inputmode="decimal" value="{{ target|default:'' }}" placeholder="Daily target">
 <button name="action" value="compare" class="primary">Compare timing</button></div></form>
-{% if alternative %}<div class="outcome" role="status"><p>At ${{ target }} a day starting today, the cycle would close at <strong>{{ alternative.now }}</strong> ({{ alternative.now_over }} over).</p>
+{% if alternative %}<div class="outcome" role="status">{% if result.planned %}<p>Both options reserve higher daily minimums.</p>{% endif %}<p>At ${{ target }} a day starting today, the cycle would close at <strong>{{ alternative.now }}</strong> ({{ alternative.now_over }} over).</p>
 <p>Waiting seven days at the recent pace would bring the close to <strong>{{ alternative.later }}</strong> ({{ alternative.over }} over). That’s {{ alternative.difference }} more spend.</p><p>Scenario only. No limits were applied.</p></div>{% endif %}
 {% endif %}
 
@@ -217,6 +220,7 @@ Outlook · {{ pace_review.outlook }} · {{ pace_review.method }}</p>
 <p class="note">Leave the local worker running. Closing the browser is fine. Refresh to see new checks. No external messages are sent.</p>
 {% if not policy.synthetic %}{% if practice %}{% include "budget_practice.html" %}{% else %}{% include "budget_source.html" %}{% endif %}{% endif %}
 {% include "budget_evidence.html" %}
+{% if can_plan or policy.plans %}{% include "budget_plans.html" %}{% endif %}
 </div></div>
 {% endif %}
 {% include "budget_history.html" %}

@@ -192,7 +192,10 @@ def budget(request):
         context["correction"] = review_context.correction_review(state)
         context["issued_review"] = issued.describe(state.get("issued"))
         context["today"] = str(now.date())
-        context["tomorrow"] = str(now.date() + timedelta(days=1))
+        earliest = max(policy["start"], str(now.date() + timedelta(days=1)))
+        context["earliest_plan"] = earliest
+        context["can_plan"] = (context["owner"] and not warning and not policy["paused"]
+                               and not ops.paused() and earliest <= policy["end"])
         context["variance"] = watch_report.variance(state)
         if not warning:
             context["forecast_evidence"] = forecast_evidence.describe(state, coverage)
