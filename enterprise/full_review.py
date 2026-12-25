@@ -1,5 +1,7 @@
 """Monthly cost exports live separately from the single-service budget."""
 from datetime import date, timedelta
+from hashlib import sha256
+import json
 import secrets
 
 from django.conf import settings
@@ -21,7 +23,7 @@ from . import full_history as history, governance, ops, parser
 from .models import BudgetWatch, CostReview, Workspace
 
 URL = "/budget/full/"
-PURPOSE = "monthly-cost-v1"
+PURPOSE = "monthly-cost-v2"
 
 
 def tickets(request, seat):
@@ -126,12 +128,14 @@ def locked(request, seat, action, data, error):
             prior = query.filter(provider=data["provider"], month=data["start"]).defer("pages").order_by("-pk").first()
             if prior:
                 history.replacement(prior.summary, data)
+            binding = sha256(json.dumps([data["digest"], data["sources"], data["version"]],
+                                        sort_keys=True).encode()).hexdigest()
             if action == "save":
-                if digest != data["digest"] or invoice:
+                if digest != binding or invoice:
                     raise store.Conflict
                 pages = data.pop("pages")
                 return persist(seat, query, data, pages, prior, None, request.POST)
-            preview = data["digest"]
+            preview = binding
             summary, proof = data, None
             ctx.update(preview=True, replacing=prior)
         elif action in ("invoice", "match"):
@@ -162,7 +166,11 @@ def locked(request, seat, action, data, error):
             ops.audit(seat, "cost.export")
             return HttpResponse(history.brief(old, movement), content_type="text/plain; charset=utf-8",
                                 headers={"Content-Disposition": 'attachment; filename="cost-review.txt"'})
-        ctx.update(report=summary, invoice=proof, movement=movement,
+        for group in summary["groups"]:
+            group["origin"] = history.coordinate(summary, group["first"])
+        accounts = {g["account"] for g in summary["groups"]}
+        services = {g["service"] for g in summary["groups"]}
+        ctx.update(account_count=len(accounts), service_count=len(services), report=summary, invoice=proof, movement=movement,
                    difference=history.compare_invoice(summary, proof) if proof else None)
         if not preview and request.GET.get("rows", "").isdigit():
             number = request.GET["rows"][:6]
@@ -171,6 +179,7 @@ def locked(request, seat, action, data, error):
                 page = query.filter(pk=old.pk).values_list(f"pages__{index}", flat=True).get()
                 lines = history.page_rows(page)
                 for line in lines:
+                    line.append(history.coordinate(summary, line[0]))
                     line[1] = summary["groups"][line[1]]
                 ctx.update(lines=lines, requested=int(number), back=index*250+1 if index else None,
                            more=index*250+252 if index*250+250 < summary["count"] else None)

@@ -54,6 +54,13 @@ def page_rows(block):
     return json.loads(zlib.decompress(base64.b64decode(block)))
 
 
+def coordinate(report, number):
+    for part in report.get("sources", []):
+        if part["first"] <= number < part["first"] + part["count"]:
+            return f"{part['name']} · CSV row {number - part['first'] + 2}"
+    return f"CSV row {number}"
+
+
 def brief(row, movement):
     r = row.summary
     lines = [f"yawn.spend · {r['provider']} · {r['start']} through {r['end']} · USD · review {row.pk} v{row.revision}",
@@ -63,7 +70,21 @@ def brief(row, movement):
              f"Separate postings {r['exceptions']} · signed sum {r['exception']}",
 
              "Direct labels only. No inference of full coverage, payment, AI share of infrastructure or savings.",
-             "File SHA-256 " + r["digest"] + " · " + r["version"]]
+             "Submission SHA-256 " + r["digest"] + " · " + r["version"]]
+    if not r["ref"]:
+        lines[1] = f"EA enrollment {r['payer']} · cost basis unverified · no invoice ID"
+        lines[3] = f"Infrastructure {r['other']} · unclassified {r['unknown']} · AI attribution unavailable"
+        lines.append("Actual and amortized files share this layout. Do not interpret as an invoice.")
+    if r.get("manifest"):
+        manifest = r["manifest"]
+        lines.append(f"All {len(r['sources'])} listed parts supplied · run {manifest['run']} · "
+                     f"manifest SHA-256 {manifest['digest']}")
+        lines.append("Names and controls do not authenticate a run or establish full billing coverage.")
+    else:
+        lines.append("No delivery manifest. Check whether the export was split or filtered.")
+    for source in r.get("sources", []):
+        lines.append(f"{source['name']} · {source['encoding']} {source['member']} · {source['count']} rows · "
+                     f"SHA-256 {source['digest']}")
     if r["unknown"] != "0":
         lines.append(f"Investigate USD {r['unknown']} of unclassified usage before estimating AI share.")
     if r["gaps"]:
@@ -84,6 +105,6 @@ def brief(row, movement):
                      f"({movement['days'][0]} vs {movement['days'][1]} days)")
     lines.append("Source groups · first CSV row shown including header")
     for g in r["groups"]:
-        lines.append(f"Row {g['first']} · {g['account']} · {g['service']} · {g['kind']} · {g['category']} · "
+        lines.append(f"{coordinate(r, g['first'])} · {g['account']} · {g['service']} · {g['kind']} · {g['category']} · "
                      f"{g['count']} rows · USD {g['amount']}")
     return "\n".join(lines) + "\n"
