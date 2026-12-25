@@ -72,11 +72,13 @@ assert(/^http:\/\/127\.0\.0\.1:\d+\/demo\/$/.test(base));
    assert.match(brief,/USD \+2400/);assert.match(brief,/TotalAmount 261792/);
    if(mode==='issued')assert.match(brief,/First forecast/)
    if(out)fs.writeFileSync(out+'/brief.txt',brief);
+   await require("./provider_check.cjs")(p,inspect,out,false)
    await press('form[action="/logout/"] button');await p.waitForURL('**/demo/')
   }
   await act('cedar-reviewer');await p.waitForURL('**/budget/');await go(invoice);
   assert.equal(await p.locator('input[type=file]').count(),0)
   assert.match(await text(),/\+2,400 USD/);await inspect('reader')
+  await require("./provider_check.cjs")(p,inspect,out,true)
   console.log(Math.round(performance.now()-start))
  }finally{await b.close()}
 })().catch(e=>{console.error(e);process.exitCode=1})
