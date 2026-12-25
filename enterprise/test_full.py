@@ -117,3 +117,12 @@ class Full(Rehearsal):
                 connections.close_all()
         with ThreadPoolExecutor(2) as pool:
             self.assertEqual(sorted(pool.map(submit, (0, 1))), [302, 409])
+
+    def test_conflicting_attribution(self):
+        for source, name, val in ((AWS, "product/servicecode", "AmazonS3"), (AWS, "lineItem/UsageAmount", "-5"),
+                                  (AZ, "consumedService", "Microsoft.Storage"), (AZ, "quantity", "-100")):
+            rows = [line+b","+(name if not i else val).encode() for i, line in enumerate(source.splitlines())]
+            with self.assertRaises(ValueError):
+                full_bill.read(b"\n".join(rows))
+        with self.assertRaises(ValueError):
+            full_bill.read(AZ.replace(b"Microsoft.CognitiveServices", b"Microsoft.Storage"))

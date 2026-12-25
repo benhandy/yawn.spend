@@ -19,7 +19,8 @@ def azure(size=90, month=4, extra=0):
         label, amount = [("Azure OpenAI", 5500 if day < 15 else 6500),
                          ("Storage", 200), ("Operations", 100)][block % 3]
         sub = "SUB-16" if block % 3 == 0 else "SUB-42"
-        path = f"/subscriptions/{sub}/resourceGroups/cloud/providers/Microsoft.Example/resources/{UUID(int=block+1)}"
+        namespace = ("Microsoft.CognitiveServices", "Microsoft.Storage", "Microsoft.Example")[block % 3]
+        path = f"/subscriptions/{sub}/resourceGroups/cloud/providers/{namespace}/resources/{UUID(int=block+1)}"
         yield [f"G9500{month:02d}25", row[1], row[2], str(first), str(end), str(first+timedelta(days=day)),
                sub, f"METER-{block%3+4}", label, "Microsoft", "Usage", "USD", "OnDemand",
                str(amount+(extra if not i else 0)) if size < 1000 else f"{i%67}.{i%100:02d}", path,

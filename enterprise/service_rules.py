@@ -51,6 +51,14 @@ def azure(r, n):
         check(arm and arm[1].lower() == sub.lower() and resource.lower().count("/subscriptions/") == 1,
               "Check resource and subscription identity.")
     service = label(r["metercategory"])
+    if r["chargetype"] == "Usage" and r.get("quantity"):
+        money(r["quantity"])
+    if service in DIRECT["Azure"]:
+        names = re.findall(r"/providers/(microsoft\.[^/]+)", resource.lower())
+        if r.get("consumedservice"):
+            names.append(r["consumedservice"].lower())
+        check(all(name == "microsoft.cognitiveservices" for name in names),
+              "Service identifiers conflict with the Azure OpenAI meter. Verify the resource and consumed service.")
     check(r.get("provider", "Azure") == "Azure" and r["publishertype"] in ("Microsoft", "Marketplace"),
           "Check publisher and provider. Use an Azure export.")
     check(r["chargetype"] in ("Usage", "Purchase", "Refund"), "Unknown charge type. Check the original report.")
@@ -94,6 +102,10 @@ def aws(r, n):
     entity = r.get("bill/BillingEntity", "AWS")
     check(entity in ("AWS", "AWS Marketplace"), "Check AWS billing entity.")
     if kind == "Usage":
+        check(not r.get("product/servicecode") or r["product/servicecode"] == service,
+              "Product and service codes differ. Verify the original AWS row.")
+        if r.get("lineItem/UsageAmount"):
+            money(r["lineItem/UsageAmount"])
         check(not r.get("lineItem/TaxType"), "Tax cannot be treated as service usage.")
         check((y-timedelta(microseconds=1)).date() == x.date(), "Usage spans multiple UTC days.")
         if entity != "AWS":
