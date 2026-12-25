@@ -52,6 +52,15 @@ x-ExportRegion x-ReportVersion
 """.split())
 
 
+# Some full FOCUS exports include empty commitment or reservation columns
+# on ordinary usage. Their presence alone does not change the selected basis.
+EMPTY_ONLY = set("""
+CapacityReservationId CapacityReservationStatus CommitmentDiscountCategory
+CommitmentDiscountId CommitmentDiscountName CommitmentDiscountQuantity CommitmentDiscountStatus
+CommitmentDiscountType CommitmentDiscountUnit
+""".split())
+
+
 def schema(headers):
     folded = {h.strip().casefold() for h in headers}
     check(0 < len(headers) <= 256 and len(headers) == len(folded) and "" not in folded,
@@ -60,10 +69,11 @@ def schema(headers):
     check(len(fields) == 1, "Choose an AWS legacy CUR or FOCUS usage CSV with account IDs, "
           "service, billing boundaries and UTC charge intervals. For a statement use Spending.")
     layout = fields[0]
-    extra = set(headers) - set(layout) - (CUR_META if layout == CUR else FOCUS_META)
-    check(not extra, "Unmapped column at position " + str(min(
-        (headers.index(h)+1 for h in extra), default=0)) +
-        ". Request a supported service extract. Never drop a project, credit or total to pass.")
+    extra = set(headers) - set(layout) - (CUR_META if layout == CUR else FOCUS_META | EMPTY_ONLY)
+    if extra:
+        position = min(headers.index(h)+1 for h in extra)
+        raise ValueError(f"Unmapped column at position {position}. Request a supported service extract. "
+                         "Never drop a project, credit or total to pass.")
     return layout
 
 
@@ -95,6 +105,8 @@ def _read(reader, headers, layout, digest):
                   and identifier(ref) and item.get("bill/BillType", "Anniversary") == "Anniversary",
                   f"Check payer, usage account, bill type and line ID on row {n}.")
         else:
+            check(not any(item.get(key) for key in EMPTY_ONLY),
+                  f"Row {n} includes a reservation or commitment. Request a separate usage breakdown.")
             ref = f"row{n}"
         check(all(identifier(x) and "/" not in x for x in (account, provider, payer, service)),
               f"Row {n} needs unambiguous account, provider and service identifiers.")
