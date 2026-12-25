@@ -18,7 +18,11 @@ assert(/^http:\/\/127\.0\.0\.1:\d+\/demo\/$/.test(base));
    for(const width of [320,390,768,1280,1440,1920]){
     await p.setViewportSize({width,height:width<500?844:960});
     await p.evaluate(()=>document.fonts.ready);
-    assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),name+' '+width);
+    const fits=await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth);
+    if(!fits)console.log('Overflow',await p.evaluate(()=>[...document.querySelectorAll('body *')]
+     .filter(el=>el.getBoundingClientRect().right>innerWidth)
+     .map(el=>[el.tagName,el.className,el.getBoundingClientRect().right]).slice(0,12)));
+    assert(fits,name+' '+width);
     if(![390,1440].includes(width))continue;
     if(out)await p.screenshot({path:out+'/'+name+width+'.png',fullPage:true});
     const issues=await p.evaluate(async()=>(await axe.run(document,{
@@ -61,7 +65,9 @@ assert(/^http:\/\/127\.0\.0\.1:\d+\/demo\/$/.test(base));
   };
   p.on('pageerror',e=>console.log(e.message));
   if(!process.env.FULL_RESTART){
-   await owner();await press('a[href="/budget/full/"]');await inspect('start');
+   await owner();await press('a[href="/budget/full/"]');
+   await p.waitForURL('**/budget/full/');await p.waitForSelector('#upload');
+   await inspect('start');
    const demo = await p.request.get(new URL('/demo/invoice/azure-full.csv',base).href);
    assert.deepEqual(await demo.body(),fs.readFileSync(source('azure-full')));
    await p.setInputFiles('#upload input[type=file]',{name:'bad.csv',mimeType:'text/csv',
