@@ -14,6 +14,10 @@ BillType DueDate EinvoiceDeliveryStatus Entity InvoiceFrequency InvoiceId Invoic
 PaymentCurrencyAmount PurchaseOrderNumber ReceiverRole TaxAuthorityStatus TaxCurrencyAmount""".split()
 
 
+def invalid_number(_):
+    raise ValueError("Request standard JSON without non-finite numbers.")
+
+
 def unique(pairs):
     result = dict(pairs)
     check(len(pairs) == len(result), "Repeated JSON field. Request a fresh original response.")
@@ -56,10 +60,10 @@ def read(raw):
     check(0 < len(raw) <= 200_000, "Use one invoice summary up to 200 KB.")
     try:
         data = json.loads(raw.decode("utf-8-sig"), object_pairs_hook=unique,
-                          parse_constant=lambda _: None)
+                          parse_constant=invalid_number)
         fields(data, ("InvoiceSummaries", "NextToken"))
         entries = data["InvoiceSummaries"]
-        check(data.get("NextToken") is None and isinstance(entries, list) and len(entries) == 1,
+        check("NextToken" not in data and isinstance(entries, list) and len(entries) == 1,
               "Request one complete invoice response without another page.")
         doc = fields(entries[0], FIELDS)
         check(doc["InvoiceType"] == "INVOICE" and doc["BillType"] == "ANNIVERSARY" and
@@ -71,6 +75,7 @@ def read(raw):
         check(entity["BillingEntity"] == "AWS" and isinstance(issuer, str) and
               re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9 &.,'()/-]{0,149}", issuer) and issuer == issuer.strip(),
               "Use an AWS invoice with a named issuer. Marketplace billing is separate.")
+        check(issuer.lower() not in {"unknown", "none", "n/a", "null"}, "Supply a named issuer.")
         payer, ref = doc["AccountId"], doc["InvoiceId"]
         check(isinstance(payer, str) and re.fullmatch("[0-9]{12}", payer) and
               isinstance(ref, str) and re.fullmatch("[A-Za-z0-9][A-Za-z0-9._/-]{0,71}", ref)
