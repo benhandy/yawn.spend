@@ -125,6 +125,14 @@ def read_cost(raw):
                   f"Row {n} needs first-party on-demand usage. Keep reservations, credits and marketplace items separate.")
             check(r["billingcurrency"] == r.get("pricingcurrency", "USD") == "USD",
                   f"Check currency on row {n}. Use USD without conversions.")
+            check(r.get("provider", "Azure") == "Azure",
+                  f"Provider on row {n} differs from Azure. Request a first-party Azure export.")
+            resource = r.get("resourceid")
+            if resource:
+                arm = re.fullmatch(r"/subscriptions/([^/]+)/.+", resource, re.IGNORECASE)
+                check(arm and arm[1].lower() == r["subscriptionid"].lower() and
+                      resource.lower().count("/subscriptions/") == 1,
+                      f"Check the resource subscription on row {n} against the subscription ID.")
             cost = money(r["costinbillingcurrency"])
             check(all(money(r[key]) == cost for key in ("costinpricingcurrency", "costinusd") if key in r)
                   and money(r.get("exchangeratepricingtobilling", "1")) == money("1"),
