@@ -26,6 +26,12 @@ def cost(raw):
     return _child(raw, "cost")
 
 
+def invoice(raw, extension):
+    if extension not in ("pdf", "json") or len(raw) > finance.MAX_BYTES:
+        raise finance.Hold("Choose one invoice JSON or text PDF up to 1 MB.")
+    return _child(raw, extension)
+
+
 def _child(raw, extension):
     command = [sys.executable, "-IB", str(ROOT / "enterprise/parse_child.py"), extension]
     if sys.platform == "darwin":
