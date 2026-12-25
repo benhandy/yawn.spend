@@ -44,6 +44,9 @@ bill/BillType bill/BillingEntity bill/InvoicingEntity bill/InvoiceId identity/Ti
 lineItem/NetUnblendedCost lineItem/NetUnblendedRate lineItem/AvailabilityZone
 lineItem/BlendedCost lineItem/BlendedRate lineItem/LineItemDescription lineItem/Operation
 lineItem/ResourceId lineItem/TaxType lineItem/UnblendedRate lineItem/UsageAmount
+pricing/publicOnDemandCost pricing/publicOnDemandRate pricing/term pricing/unit pricing/currency
+pricing/RateCode pricing/RateId pricing/PurchaseOption pricing/LeaseContractLength pricing/OfferingClass
+product/ProductName product/servicecode product/region product/sku product/location product/productFamily
 lineItem/UsageType lineItem/LegalEntity lineItem/NormalizationFactor lineItem/NormalizedUsageAmount
 x-ExportRegion x-ReportVersion
 """.split())
@@ -58,8 +61,6 @@ def schema(headers):
           "service, billing boundaries and UTC charge intervals. For a statement use Spending.")
     layout = fields[0]
     extra = set(headers) - set(layout) - (CUR_META if layout == CUR else FOCUS_META)
-    if layout == CUR:
-        extra = {h for h in extra if not h.startswith(("product/", "pricing/"))}
     check(not extra, "Unmapped column at position " + str(min(
         (headers.index(h)+1 for h in extra), default=0)) +
         ". Request a supported service extract. Never drop a project, credit or total to pass.")
@@ -111,10 +112,11 @@ def _read(reader, headers, layout, digest):
             identity = (label, a, b, invoice)
         check(identity == (label, a, b, invoice), f"Row {n} changes the account, service, invoice or month. "
               "Request a complete single-scope report.")
-        key = ref if aws else tuple(row)
+        value = money(cost)
+        key = ref if aws else (x, y, value, item.get("ResourceId"), item.get("SkuId"),
+                               item.get("SkuPriceId"), item.get("RegionId"))
         check(key not in seen, f"Resolve the repeated source record at row {n} before importing.")
         seen.add(key)
-        value = money(cost)
         if aws and item.get("lineItem/NetUnblendedCost"):
             check(money(item["lineItem/NetUnblendedCost"]) == value,
                   f"Row {n} has a separate net cost. Check discounts before comparing.")

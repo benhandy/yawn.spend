@@ -9,12 +9,17 @@ class Unequal(finance.Hold):
     """Only an optional, temporary duration worksheet is available."""
 
 
+def same_scope(a, b):
+    left, right = a.get("identity"), b.get("identity")
+    return left == right or bool(left and right and all(left[k] == right[k] for k in ("account", "scope")))
+
+
 def inspectable(data, history):
     aliases = {}
     if not history:
         return False
     for prior in history:
-        if (prior.data["currency"] != data["currency"] or
+        if (not same_scope(prior.data, data) or prior.data["currency"] != data["currency"] or
                 not (data["start"] > prior.data["end"] or data["end"] < prior.data["start"])):
             return False
         for row in prior.data["rows"] + data["rows"]:
@@ -28,11 +33,9 @@ def validate(data, history):
     """Apply the engine's comparison holds to every possible new pair."""
     matching = None
     for prior in history:
-        identity = prior.data.get("identity")
-        if identity and not data.get("identity"):
-            raise finance.Hold("Keep the source identifiers. Supply a service statement with a printed Total.")
-        if identity and any(identity[k] != data["identity"][k] for k in ("account", "scope")):
-            raise finance.Hold("This statement changes the saved account or service. Use a separate workspace.")
+        if not same_scope(prior.data, data):
+            raise finance.Hold("Keep the same source identifiers, account and service across all statements. "
+                               "Use a separate workspace for a different series.")
         if (prior.data["start"], prior.data["end"]) == (data["start"], data["end"]):
             if prior.data["currency"] != data["currency"]:
                 raise finance.Hold("Keep the original currency when correcting a period.")
