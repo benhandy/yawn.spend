@@ -165,14 +165,14 @@ def locked(request, seat, action, data, error):
                    difference=history.compare_invoice(summary, proof) if proof else None)
         if not preview and request.GET.get("rows", "").isdigit():
             number = request.GET["rows"][:6]
-            if number.isascii() and 1 <= int(number) <= summary["count"]:
-                index = (int(number)-1)//250
+            if number.isascii() and 2 <= int(number) <= summary["count"]+1:
+                index = (int(number)-2)//250
                 page = query.filter(pk=old.pk).values_list(f"pages__{index}", flat=True).get()
                 lines = history.page_rows(page)
                 for line in lines:
                     line[1] = summary["groups"][line[1]]
-                ctx.update(lines=lines, back=index*250 if index else None,
-                           more=index*250+251 if index*250+250 < summary["count"] else None)
+                ctx.update(lines=lines, back=index*250+1 if index else None,
+                           more=index*250+252 if index*250+250 < summary["count"] else None)
     if getattr(settings, "DEMO_MODE", False) and ctx["owner"]:
         from . import demo
         ctx["cedar"] = demo.cedar(seat)

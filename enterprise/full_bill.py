@@ -89,7 +89,7 @@ def accumulate(reader, digest):
         label = (account, service, kind, category)
         if label not in groups:
             check(len(groups) < 1000, "More than 1,000 billing groups. No partial results saved.")
-            groups[label] = [len(groups), 0, 0]
+            groups[label] = [len(groups), 0, 0, n]
         group = groups[label]
         group[1] += 1
         group[2] += value
@@ -112,7 +112,7 @@ def accumulate(reader, digest):
     payer, profile, ref, start, end, seller = scope
     full = (1 << int(end[-2:])) - 1
     gaps = sum(mask != full for mask in coverage.values())
-    lines = [dict(account=k[0], service=k[1], kind=k[2], category=k[3], index=v[0], count=v[1],
+    lines = [dict(account=k[0], service=k[1], kind=k[2], category=k[3], index=v[0], first=v[3], count=v[1],
                   amount=display(v[2])) for k, v in groups.items()]
     check(sum(buckets.values()) == gross == sum(g[2] for g in groups.values()) and
           sum(g[1] for g in groups.values()) == count, "Source controls failed.")

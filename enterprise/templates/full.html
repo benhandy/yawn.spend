@@ -1,0 +1,118 @@
+{% extends "base.html" %}
+{% load ledger %}
+{% block title %}Cloud spending · {{ business }}{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="/budget.css">{% endblock %}
+{% block content %}
+<article class="monitor service cloud">
+<p class="label">{{ business }} · Fictional data only</p>
+<p><a href="/budget/">← Budget</a>　<a href="/budget/providers/">Other provider files ↗</a></p>
+{% if error %}<p>Saved evidence is unchanged. <a href="/budget/full/">Return to saved reviews</a></p>{% endif %}
+{% if report %}
+<p class="label">{{ report.provider }} · {{ report.start }} – {{ report.end }} · {% if preview or matching %}Preview{% elif latest %}Saved v{{ selected.revision }}{% else %}Superseded v{{ selected.revision }} · historical only{% endif %}</p>
+<div class="split"><div>
+<h1>USD {{ report.ai|amount }}</h1>
+<p class="lead">Direct AI usage in this file</p>
+<p>Counts first-party usage labeled {% if report.provider == "AWS" %}AmazonBedrock{% else %}Azure OpenAI{% endif %}. Infrastructure may support AI. Its purpose is unknown.</p>
+{% if report.gaps %}<p class="outcome">{{ report.gaps }} usage series have missing days. Review the export dates and filters. We haven’t counted gaps as zero.</p>{% endif %}
+{% if report.exceptions %}<p class="outcome">{{ report.exceptions }} rows need separate review. Check purchases, credits, taxes or pricing terms below.</p>{% endif %}
+{% if report.multi %}<p>Linked AWS accounts are shown separately within this file. A consolidated bill needs additional evidence.</p>{% endif %}
+{% if movement %}
+{% if movement.change %}<h2>{{ movement.change|amount }} USD since {{ movement.month }}</h2>
+<p>Change in direct AI usage over {{ movement.days.0 }} versus {{ movement.days.1 }} days. <a href="?review={{ movement.previous }}">See prior review →</a></p>
+{% else %}<p>Scope or coverage changed. A like-for-like change is unavailable.</p>
+{% for key in movement.added %}<p>Newly observed · {{ key.0 }} · {{ key.1 }} · {{ key.2 }}</p>{% endfor %}
+{% for key in movement.missing %}<p>Missing from this file · {{ key.0 }} · {{ key.1 }} · {{ key.2 }}</p>{% endfor %}{% endif %}
+{% endif %}
+{% if invoice %}<h2>{{ difference|amount }} USD difference</h2>
+<p>Invoice before tax less reported costs. Check coverage, other services and contract rates. Equal totals cannot prove completeness or payment.</p>{% endif %}
+{% if preview or matching %}
+<form method="post" {% if preview %}enctype="multipart/form-data"{% endif %}>{% include "budget_token.html" %}
+{% if preview %}<label id="again">Reselect the same original file to verify its contents<input name="source" type="file" required></label>{% endif %}
+{% if replacing %}<p>Previous review · USD {{ replacing.summary.ai|amount }} direct AI. {% if preview %}A corrected file requires a new invoice check.{% endif %}</p>
+<label class="check"><input type="checkbox" name="corrected" value="yes" required>I verified this replacement.</label>{% endif %}
+<label class="check"><input type="checkbox" name="confirm" value="yes" required>I checked these sources and their scope.</label>
+<button class="primary" name="action" value="{% if preview %}save{% else %}match{% endif %}">Save {% if preview %}review{% else %}invoice check{% endif %} →</button>
+<p><a href="/budget/full/">Discard preview</a></p></form>
+{% elif latest and can_export %}<form method="post">{% include "budget_token.html" %}
+<button name="action" value="export" class="primary">Download brief · TXT ↓</button></form>{% endif %}
+</div><div>
+<h2>Where the charges sit</h2>
+<dl><dt>Direct AI</dt><dd>{{ report.ai|amount }}</dd>
+<dt>Infrastructure</dt><dd>{{ report.other|amount }}</dd>
+<dt>Unclassified usage</dt><dd>{{ report.unknown|amount }}</dd>
+<dt>Separate postings</dt><dd>{{ report.exception|amount }}</dd>
+<dt>Sum of {{ report.count }} rows</dt><dd>USD {{ report.total|amount }}</dd></dl>
+<p>Check unclassified services before estimating total AI spend. The sum reflects the submitted rows only. It does not update forecasts or trigger alerts.</p>
+{% if invoice %}<dl><dt>Before tax</dt><dd>{{ invoice.before|amount }}</dd><dt>Tax</dt><dd>{{ invoice.tax|amount }}</dd><dt>Invoice · USD</dt><dd>{{ invoice.total|amount }}</dd></dl>{% endif %}
+<details><summary>Source and classification</summary>
+<p>{{ report.payer }} · {{ report.profile }} · invoice {{ report.ref }}<br>{{ report.version }} · SHA-256</p>
+<code>{{ report.digest }}</code>
+{% if invoice %}<p>{{ invoice.issuer }} · {{ invoice.ref }} · SHA-256</p><code>{{ invoice.digest }}</code>{% endif %}
+<p>Storage and compute are infrastructure. We leave unfamiliar services unclassified. No estimated allocation.</p></details>
+{% if not preview and not matching and latest and owner and report.comparable %}
+<details {% if error %}open{% endif %}><summary>{% if invoice %}Correct invoice{% else %}Check against invoice{% endif %}</summary>
+<form method="post" enctype="multipart/form-data">{% include "budget_token.html" %}
+<input type="hidden" name="provider" value="{{ report.provider }}">
+<label>Original {% if report.provider == "AWS" %}ListInvoiceSummaries{% else %}Microsoft Invoices Get{% endif %} JSON · up to 200 KB<input type="file" name="source" required accept=".json"></label>
+<button name="action" value="invoice">Compare before tax →</button></form></details>
+{% elif not report.comparable %}<p>Reported only. Resolve coverage, account scope and separate postings before an invoice comparison.</p>{% endif %}
+</div></div>
+<h2>By account and service</h2>
+<dl>{% for g in report.groups %}<dt>{{ g.service }} · {{ g.kind }}<br><span class="note">{{ g.account }} · {{ g.count }} rows · {{ g.category }}</span></dt>
+<dd>{{ g.amount|amount }} USD{% if not preview and not matching %}<br><a href="?review={{ selected.pk }}&amp;rows={{ g.first }}#rows">Row {{ g.first }} ↗</a>{% endif %}</dd>{% endfor %}</dl>
+{% if not preview and not matching %}
+<details id="rows" {% if lines %}open{% endif %}><summary>Trace original rows</summary>
+<form method="get" action="#rows"><input type="hidden" name="review" value="{{ selected.pk }}"><label>CSV row including header<input name="rows" type="number" required min="2" max="{{ report.count|add:1 }}" value="2"></label><button>Show source page</button></form>
+{% for line in lines %}<p>Row {{ line.0 }} · {{ line.1.account }} · {{ line.1.service }} · {{ line.1.kind }} · USD {{ line.5 }}<br>Day {{ line.2 }} · {{ line.3 }}{% if line.4 %} · Resource SHA-256 {{ line.4 }}{% endif %}</p>{% endfor %}
+{% if back %}<a href="?review={{ selected.pk }}&amp;rows={{ back }}#rows">← Previous</a>{% endif %}
+{% if more %}<a href="?review={{ selected.pk }}&amp;rows={{ more }}#rows">Next →</a>{% endif %}</details>{% endif %}
+{% else %}
+<h1>How much went to AI?</h1>
+<p class="lead">Bring the whole cloud cost file. See direct AI charges, infrastructure and the services that need a closer look.</p>
+{% if not owner %}<p>Ask the owner to save a cloud review here.</p>{% endif %}
+{% endif %}
+{% if owner and not preview and not matching %}
+{% if report %}<details {% if error %}open{% endif %}><summary>Review another file or correct a month</summary>{% endif %}
+<div class="split"><div>
+<form method="post" id="upload" enctype="multipart/form-data">{% include "budget_token.html" %}
+<label>Azure or AWS cost CSV<input type="file" name="source" required accept=".csv"></label>
+<button class="primary" name="action" value="preview">Review costs →</button>
+<p role="status" id="progress"></p></form>
+{% if cedar %}<p>Try April · <a href="/demo/invoice/azure-full.csv">Azure CSV ↓</a>　<a href="/demo/invoice/aws-full.csv">AWS CSV ↓</a></p>
+<p>Then check the <a href="/demo/invoice/azure.json">Azure invoice ↓</a> or <a href="/demo/invoice/invoice.json">AWS invoice ↓</a>.</p>{% endif %}
+</div><div><h2>Leave every service in.</h2>
+<p>Choose actual costs under a Microsoft Customer Agreement or a finalized legacy AWS CUR. Use one invoice, one closed USD month and original headers. Up to 100,000 rows or 160 MB in the local demo.</p>
+<p class="note">Preview expires in 15 minutes. Members can inspect saved amounts, identifiers and source references. We discard uploaded files.</p>
+</div></div>{% if report %}</details>{% endif %}
+{% endif %}
+{% if menu %}<details><summary>Review history · {{ menu|length }}</summary>
+{% for item in menu %}<p><a href="?review={{ item.pk }}">{{ item.provider }} · {{ item.month|date:"F Y" }} · v{{ item.revision }}</a></p>{% endfor %}</details>{% endif %}
+</article>
+<script nonce="{{ nonce }}">
+const form = document.querySelector('#upload');
+if (form && window.fetch) form.addEventListener('submit', async event => {
+  event.preventDefault();
+  const button = form.querySelector('button'), status = document.querySelector('#progress');
+  const files = form.elements.source.files, body = new FormData(form);
+  body.set('action','preview');
+  button.disabled = true;
+  status.textContent = 'Checking rows and billing scope…';
+  try {
+    const res = await fetch(form.action, { method:'POST', body });
+    if (![200,422,409].includes(res.status)) throw Error();
+    const next = new DOMParser().parseFromString(await res.text(),'text/html').querySelector('main');
+    if (!next) throw Error();
+    const again = next.querySelector('#again');
+    if (again) {
+      again.querySelector('input').files = files;
+      again.hidden = true;
+    }
+    document.querySelector('main').replaceWith(next);
+    next.focus();
+  } catch {
+    status.textContent = 'Review interrupted. Check the file limits and try again. Nothing was saved.';
+    button.disabled = false;
+  }
+});
+</script>
+{% endblock %}
