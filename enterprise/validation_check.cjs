@@ -102,6 +102,8 @@ const budget = new URL('/budget/',base).href;
      await p.selectOption('#decision-stage',stage);
      await p.fill('#note',note);
      await act('note');
+     // Wait for the persisted decision, never the previous document or editable value.
+     await p.locator('#decision p').filter({hasText:note}).first().waitFor();
      assert((await text()).includes(note));
    }
    await p.locator('#decision').evaluate(n=>{document.documentElement.style.scrollBehavior='auto';n.scrollIntoView()});
