@@ -31,6 +31,7 @@
 {% if movement %}
 {% if movement.change %}<h2>{{ movement.change|amount }} USD since {{ movement.month }}</h2>
 <p>Change in direct AI usage over {{ movement.days.0 }} versus {{ movement.days.1 }} days. <a href="?review={{ movement.previous }}">See prior review →</a></p>
+{% if movement.changes %}<p class="label">Largest changes across all services</p>{% endif %}
 {% for change in movement.changes %}<p>{{ change.service }} · {{ change.account }} · {{ change.delta|amount }} USD</p>{% endfor %}
 {% else %}<p>Scope or coverage changed. A like-for-like change is unavailable.</p>
 {% for key in movement.added %}<p>Newly observed · {{ key.0 }} · {{ key.1 }} · {{ key.2 }}</p>{% endfor %}

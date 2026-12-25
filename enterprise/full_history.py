@@ -113,6 +113,8 @@ def brief(row, movement):
     if movement and "change" in movement:
         lines.append(f"Direct AI change from review {movement['previous']} · {movement['change']} USD "
                      f"({movement['days'][0]} vs {movement['days'][1]} days)")
+        if movement["changes"]:
+            lines.append("Largest changes across all services")
         for item in movement["changes"]:
             lines.append(f"{item['account']} · {item['service']} · {item['delta']} USD")
     labels = dict(ai="direct AI", other="infrastructure", unknown="unclassified", exception="separate posting")
