@@ -113,6 +113,10 @@ def exercise(root):
                env=dict(os.environ, INVOICE_MODE="reader"), check=True, timeout=60)
         sp.run(["node", "enterprise/full_check.cjs", url],
                env=dict(os.environ, FULL_RESTART="1"), check=True, timeout=60)
+        with tempfile.TemporaryDirectory() as delivery:
+            sp.run([sys.executable, "-m", "evaluation.files97.examples", delivery], check=True)
+            sp.run(["node", "enterprise/month_check.cjs", url],
+                   env=dict(os.environ, DELIVERY=delivery), check=True, timeout=120)
     assert "Different demo mode" in run("--study", fails=True)
     run("--reset")
     with launch(root, offline, "--study") as url:
