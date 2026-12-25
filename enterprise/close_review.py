@@ -1,0 +1,135 @@
+"""One current statement and one current closed monitor in a locked workspace."""
+import secrets
+
+from django.contrib.auth.decorators import login_required
+from django.core.exceptions import PermissionDenied
+from django.db import transaction
+from django.http import HttpResponse
+from django.shortcuts import redirect, render
+from django.utils import timezone
+from django.views.decorators.http import require_http_methods
+
+from pilot import store
+from pilot.views import _context, _issue, _read
+from . import close_math, governance, ingest, issued, monitor, ops, watch
+from .models import BudgetEvent, Revision, Workspace
+
+
+def eligibility(state, coverage, warning, revision):
+    policy = state["policy"]
+    if not policy or policy.get("synthetic") or policy.get("kind") != "USD":
+        return "Use an imported USD service period. Simulated feeds and credit pools stay separate."
+    if warning or coverage["status"] != "closed" or state["result"]["status"] != "closed":
+        return "Resolve any pending evidence and finish all UTC days before comparing a bill."
+    if not revision:
+        return "Save a statement in Spending for these exact dates. Include a printed Total."
+    if not revision.data["checked"] or revision.data["currency"] != "USD":
+        return "A reported total alone is insufficient. Supply a USD bill with a matching printed Total."
+    if policy["scope"].count(" / ") != 1:
+        return "This monitor needs a source-backed Account / Scope. Do not guess or rename the account."
+    return ""
+
+
+def brief(record, revision, forecasts):
+    pair = record["pair"]
+    usage = pair["usage"]
+    lines = ["yawn.spend / Service close · Fictional data", record["rule"], record["saved"],
+             f"{usage['account']} / {usage['scope']} · {usage['start']} to {usage['end']} UTC",
+             f"Usage revision {record['usage']} · Spending {revision.pk} v{revision.version}",
+             f"Recorded USD {usage['total']} · Statement USD {pair['statement']['total']}",
+             f"Statement minus usage · USD {signed(pair)}",
+             "Check unmatched charges and rates." if pair["outcome"] == "variance" else
+             "Arithmetic agreement only. Verify source documents independently.",
+             "Service charges only. Excludes tax, credits, prior balances and payments.",
+             "No proof of authenticity, settlement, cause or savings.", ""]
+    for label, details in forecasts.get("blocks", []):
+        lines.extend([label, *details])
+    if not forecasts:
+        lines.append("No eligible forecast issued before close.")
+    for kind in ("usage", "statement"):
+        part = pair[kind]
+        lines.extend(["", f"{kind} · {part['document']} · through {part['end']} UTC",
+                      "Evidence text SHA-256 " + part["digest"]])
+        for row in part["rows"]:
+            lines.append(f"Row {row['number']} · {row['line']} · {row['date']} · "
+                         f"{row['provider']} · USD {row['amount']}")
+    lines.append(f"Spending Total row {revision.data['control']}. Statement rows follow the saved order.")
+    return "\n".join(lines) + "\n"
+
+
+def signed(pair):
+    value = pair["difference"]
+    return value if value.startswith("-") or value == "0" else "+" + value
+
+
+@login_required
+@require_http_methods(["GET", "POST"])
+@transaction.atomic
+def review(request):
+    seat = store.member(request.user, request.session)
+    Workspace.objects.select_for_update().get(pk=seat.workspace_id)
+    seat = store.member(request.user, request.session)
+    workspace = seat.workspace = store._workspace(seat)
+    now = timezone.now()
+    state = watch.read(seat, include_issued=True)
+    source = ingest.read(seat, now=now)
+    owner = seat.role == "owner"
+    coverage, warning, _ = monitor.signals(state, source, now, owner)
+    policy = state["policy"]
+    revision = Revision.objects.filter(workspace=workspace, start=policy["start"],
+                                       end=policy["end"]).first() if policy else None
+    hold = eligibility(state, coverage, warning, revision)
+    usage = BudgetEvent.objects.filter(workspace=workspace, action="import").order_by("-pk").first()
+    if not hold and (not usage or usage.snapshot["rows"] != state["rows"]):
+        hold = "The original accepted daily import is unavailable."
+    binding = revision.close_check if revision else None
+    version = [seat.pk, state["version"], source["version"], revision.pk if revision else None,
+               close_math.RULE, binding["saved"] if binding else None]
+    current = bool(not hold and binding and binding["usage"] == usage.pk
+                   and binding["rule"] == close_math.RULE and binding["statement"] == revision.pk)
+    forecasts = issued.describe(state.get("issued")) if not hold else {}
+    error = ""
+    if request.method == "POST":
+        try:
+            action = request.POST.get("action")
+            if action != "export" and not owner:
+                raise PermissionDenied
+            if action == "export" and not governance.may_export(seat):
+                raise PermissionDenied
+            if (any(len(v) != 1 for _, v in request.POST.lists())
+                    or _read(request, seat, "close")[1] != version or hold):
+                raise store.Conflict
+            if action == "export":
+                if not current:
+                    raise store.Conflict
+                ops.audit(seat, "close.export")
+                return HttpResponse(brief(binding, revision, forecasts), content_type="text/plain; charset=utf-8",
+                                    headers={"Content-Disposition": 'attachment; filename="service-close.txt"'})
+            if action != "bind" or request.POST.get("confirm") != "yes" or ops.paused():
+                raise ValueError("Confirm independent documents and check that imports are enabled.")
+            pair = close_math.compare(request.POST.get("usage", ""), request.POST.get("statement", ""))
+            close_math.bind(pair, state, revision.data)
+            if request.POST.get("bill") != str(revision.pk):
+                raise store.Conflict
+            revision.close_check = dict(usage=usage.pk, statement=revision.pk, rule=close_math.RULE,
+                                        saved=now.isoformat(), pair=pair)
+            revision.save(update_fields=["close_check"])
+            workspace.generation += 1
+            workspace.save(update_fields=["generation"])
+            ops.audit(seat, "close." + pair["outcome"])
+            return redirect("/budget/close/")
+        except store.Conflict:
+            return render(request, "changed.html", _context(seat, []), status=409)
+        except ValueError as exc:
+            error = str(exc)
+    context = _context(seat, [])
+    context.update(policy=policy, bill=revision, hold=hold, error=error, forecasts=forecasts,
+                   token=_issue(request, seat, "close", version), header=close_math.HEADER,
+                   can_export=governance.may_export(seat), nonce=secrets.token_urlsafe(24),
+                   reopened=bool(binding and not current), sources=("usage", "statement"))
+    if current:
+        pair = binding["pair"]
+        context.update(record=binding, pair=pair, delta=signed(pair), parts=[pair["usage"], pair["statement"]])
+    response = render(request, "service_close.html", context, status=422 if error else 200)
+    response.progress_nonce = context["nonce"]
+    return response

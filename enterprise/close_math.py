@@ -81,7 +81,9 @@ def bind(pair, state, bill):
     check(state["result"]["status"] == "closed" and policy["kind"] == "USD"
           and not policy.get("synthetic") and not policy["paused"], "Use a closed USD cycle with actual imports.")
     check(bill["currency"] == "USD" and bill["checked"], "Save a USD statement with a matching printed Total.")
-    check(u["scope"] == policy["scope"], "Use the exact monitored account scope.")
+    check(f"{u['account']} / {u['scope']}" == policy["scope"]
+          and " / " not in u["account"] and " / " not in u["scope"],
+          "Use the monitored Account / Scope exactly. Do not infer the account from the total.")
     for key in ("start", "end"):
         check(u[key] == policy[key] == bill[key], "Select the same complete service period in both records.")
     check(sorted((r["date"], money(r["amount"])) for r in u["rows"]) ==
