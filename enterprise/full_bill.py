@@ -117,7 +117,11 @@ def accumulate(reader, digest):
     check(sum(buckets.values()) == gross == sum(g[2] for g in groups.values()) and
           sum(g[1] for g in groups.values()) == count, "Source controls failed.")
     exceptions = sum(g["count"] for g in lines if g["category"] == "exception")
-    return dict(provider=provider, ref=ref, payer=payer, profile=profile, seller=seller, start=start, end=end,
+    def digest_scope(parts):
+        return sha256(json.dumps(sorted(parts)).encode()).hexdigest()
+    scopes = digest_scope(groups.keys())
+    return dict(meters=digest_scope(coverage), coverage=scopes + digest_scope(coverage.items()),
+                provider=provider, ref=ref, payer=payer, profile=profile, seller=seller, start=start, end=end,
                 count=count, total=display(gross), groups=lines, digest=digest, pages=pages,
                 fingerprint=sha256(b"".join(sorted(fingerprints))).hexdigest(), version=rules.VERSION,
                 gaps=gaps, multi=multi, exceptions=exceptions, comparable=not (gaps or exceptions or multi),
