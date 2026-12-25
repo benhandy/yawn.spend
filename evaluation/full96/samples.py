@@ -20,7 +20,7 @@ def azure(size=90, month=4, extra=0):
                          ("Storage", 200), ("Operations", 100)][block % 3]
         sub = "SUB-16" if block % 3 == 0 else "SUB-42"
         path = f"/subscriptions/{sub}/resourceGroups/cloud/providers/Microsoft.Example/resources/{UUID(int=block+1)}"
-        yield [f"G95000{month:02d}25", row[1], row[2], str(first), str(end), str(first+timedelta(days=day)),
+        yield [f"G9500{month:02d}25", row[1], row[2], str(first), str(end), str(first+timedelta(days=day)),
                sub, f"METER-{block%3+4}", label, "Microsoft", "Usage", "USD", "OnDemand",
                str(amount+(extra if not i else 0)) if size < 1000 else f"{i%67}.{i%100:02d}", path,
                "cloud", "Fictional units", "Azure"]
