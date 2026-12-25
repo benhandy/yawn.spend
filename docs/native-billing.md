@@ -46,3 +46,5 @@ Cost parsing uses a bounded child process. The browser returns a session-bound s
 No database migration. The new optional JSON fields are covered by the same workspace policies, erasure and recovery inventory. Before rolling back, stop writers and preserve a verified snapshot. Restore matching code and data with deletion replay and financial verification. Older readers may lose the new source restrictions on subsequent edits. Prefer forward fixes.
 
 Run `python -m evaluation.native93.verify`, `python -m evaluation.close92.verify`, `python -m enterprise test enterprise.test_native enterprise.test_close_review` in the PostgreSQL test environment, and `python3 scripts/check_demo.py` for disposable browser journeys. See [evaluation notes](../evaluation/native93/README.md).
+
+For an original AWS invoice JSON with a finalized CUR, see [monthly invoice review](invoice-review.md). The daily check still requires itemized evidence.

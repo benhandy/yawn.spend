@@ -42,10 +42,12 @@ def main():
         if sys.argv[1] == "csv":
             from enterprise.service_statement import read
             data = read(raw)
-        elif sys.argv[1] == "cost":
+        elif sys.argv[1] in ("cost", "pdf", "json"):
             from enterprise.native_cost import project
+            from enterprise.invoice_math import read
+            from enterprise.invoice_pdf import locate
             try:
-                data = project(raw)
+                data = {"cost": project, "json": read, "pdf": locate}[sys.argv[1]](raw)
             except ValueError as exc:
                 raise finance.Hold(str(exc)) from None
         else:

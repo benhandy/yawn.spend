@@ -1,0 +1,29 @@
+{
+  "InvoiceSummaries": [
+    {
+      "AccountId": "111111111111",
+      "InvoiceId": "9000000425",
+      "InvoiceType": "INVOICE",
+      "BillType": "ANNIVERSARY",
+      "Entity": {
+        "BillingEntity": "AWS",
+        "InvoicingEntity": "Amazon Web Services, Inc."
+      },
+      "BillingPeriod": {
+        "Month": 4,
+        "Year": 2025
+      },
+      "BaseCurrencyAmount": {
+        "CurrencyCode": "USD",
+        "TotalAmountBeforeTax": "242400.00",
+        "TotalAmount": "261792.00",
+        "AmountBreakdown": {
+          "SubTotalAmount": "242400.00",
+          "Taxes": {
+            "TotalAmount": "19392.00"
+          }
+        }
+      }
+    }
+  ]
+}

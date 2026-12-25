@@ -97,6 +97,7 @@ class AgentPlan(models.Model):
 class BudgetWatch(models.Model):
     """Due cursor for the one active budget. History survives a cycle change."""
     workspace = models.OneToOneField(Workspace, primary_key=True, on_delete=models.CASCADE)
+    invoices = models.JSONField(null=True, editable=False)
     due = models.DateTimeField(null=True)
     checked = models.DateTimeField(null=True)
     failures = models.PositiveSmallIntegerField(default=0)

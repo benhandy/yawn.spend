@@ -43,8 +43,8 @@ def run():
         location.mkdir(mode=0o700)
         os.environ[name] = str(location)
     provision((("aster", "Aster Studio"), ("birch", "Birch Works"), ("pine", "Pine Studio"),
-               ("elm", "Elm Studio"), ("cedar", "Cedar Studio"), ("fir", "Fir Studio")))
-    a, b, c, d, cedar, fir = Membership.objects.filter(role="owner").order_by("pk")
+               ("elm", "Elm Studio"), ("cedar", "Cedar Studio"), ("fir", "Fir Studio"), ("bay", "Bay Studio")))
+    a, b, c, d, cedar, fir, bay = Membership.objects.filter(role="owner").order_by("pk")
     reader = Membership.objects.get(workspace=b.workspace, role="reviewer")
     files = settings.ROOT / "examples/pilot"
 
@@ -130,6 +130,20 @@ def run():
     budget = terms | dict(scope=report["label"], start=report["start"], end=report["end"])
     first = watch.change(fir, 0, "save", budget, now=instant)
     watch.change(fir, first["version"], "import", dict(rows=report["rows"], cost_report=report), now=instant)
+    from . import invoice_math, invoice_review
+    from .models import BudgetWatch
+    files94 = settings.ROOT / "evaluation/invoice94/example"
+    original = parser.cost((files94 / "cost.csv").read_bytes())
+    doc = parser.invoice((files94 / "invoice.json").read_bytes(), "json")
+    setup = watch.change(bay, 0, "save", budget | dict(scope=original["label"]), now=instant)
+    watch.change(bay, setup["version"], "import", dict(rows=original["rows"], cost_report=original), now=instant)
+    with transaction.atomic():
+        bay.workspace = store._workspace(bay, write=True)
+        event, notice = invoice_review.source(bay, watch.read(bay), instant)
+        row = invoice_review.candidate(doc, event, notice, None, [], instant)
+        require(row["delta"] == "+2400", "Monthly invoice did not match")
+        invoice_review.persist(bay, BudgetWatch.objects.get(workspace=bay.workspace), [], None,
+                               row, dict(confirm="yes"), instant)
     before = snapshot()
     retention.erase(a, 2)
     with transaction.atomic():
@@ -140,6 +154,11 @@ def run():
     after = snapshot()
 
     def inspect(blocked):
+        with transaction.atomic():
+            recovered = BudgetWatch.objects.get(workspace=store._workspace(bay)).invoices[-1]
+            require(recovered["doc"] == doc and recovered["usage"] == event.pk and
+                    invoice_math.compare(recovered["doc"], watch.read(bay)["cost_report"]) == "2400",
+                    "Monthly invoice evidence changed during recovery")
         costs = watch.read(fir)
         source = store.get(fir, invoice.pk).data
         check = close_math.compare(native_cost.evidence(costs["cost_report"]), source["service"])

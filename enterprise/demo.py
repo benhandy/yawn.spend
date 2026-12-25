@@ -188,3 +188,13 @@ def cost_example(request, name):
     sample = settings.ROOT / "evaluation/native93/example" / filename
     return HttpResponse(sample.read_bytes(), content_type="text/csv",
                         headers={"Content-Disposition": f'attachment; filename="{filename}"'})
+
+
+@login_required
+@require_GET
+def invoice_example(request, name):
+    if not cedar(_owner(request)) or name not in ("cost.csv", "invoice.json"):
+        raise PermissionDenied
+    raw = (settings.ROOT / "evaluation/invoice94/example" / name).read_bytes()
+    return HttpResponse(raw, content_type="application/octet-stream",
+                        headers={"Content-Disposition": f'attachment; filename="{name}"'})
