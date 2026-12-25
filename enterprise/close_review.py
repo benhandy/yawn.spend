@@ -42,6 +42,11 @@ def brief(record, revision, forecasts):
              "Arithmetic agreement only. Verify source documents independently.",
              "Service charges only. Excludes tax, credits, prior balances and payments.",
              "No proof of authenticity, settlement, cause or savings.", ""]
+    changes = close_math.differences(pair)
+    lines.append(f"Days with differences · {len(changes)}")
+    for change in changes:
+        lines.append("{date} · USD {difference} · usage row {usage} · statement rows {statement}".format(**change))
+    lines.append("")
     for label, details in forecasts.get("blocks", []):
         lines.extend([label, *details])
     if not forecasts:
@@ -55,6 +60,12 @@ def brief(record, revision, forecasts):
                          f"{row['provider']} · USD {row['amount']}")
     lines.append(f"Spending Total row {revision.data['control']}. Statement rows follow the saved order.")
     return "\n".join(lines) + "\n"
+
+
+def readable(text):
+    whole, dot, decimals = text.partition(".")
+    return ("+" if whole.startswith("+") else "-" if whole.startswith("-") else "") + (
+        f"{abs(int(whole)):,}" + dot + decimals)
 
 
 def signed(pair):
@@ -134,7 +145,9 @@ def review(request):
                    reopened=bool(binding and not current), sources=("usage", "statement"))
     if current:
         pair = binding["pair"]
-        context.update(record=binding, pair=pair, delta=signed(pair), parts=[pair["usage"], pair["statement"]])
+        context.update(record=binding, pair=pair, delta=readable(signed(pair)),
+                       recorded=readable(pair["usage"]["total"]), billed=readable(pair["statement"]["total"]),
+                       changes=close_math.differences(pair), parts=[pair["usage"], pair["statement"]])
     response = render(request, "service_close.html", context, status=422 if error else 200)
     response.progress_nonce = context["nonce"]
     return response

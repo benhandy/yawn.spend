@@ -14,10 +14,15 @@
 <div>
 {% if pair %}
 <p class="label">Statement minus recorded usage · USD</p>
-<h1>{% if pair.outcome == "agree" %}The totals agree.{% else %}{{ delta }} unexplained{% endif %}</h1>
-<dl><dt>Recorded usage</dt><dd>{{ pair.usage.total }}</dd><dt>Service charges</dt><dd>{{ pair.statement.total }}</dd>
+<h1>{% if pair.outcome == "agree" %}{% if changes %}Same total, different days.{% else %}The totals agree.{% endif %}{% else %}{{ delta }} unexplained{% endif %}</h1>
+<dl><dt>Recorded usage</dt><dd>{{ recorded }}</dd><dt>Service charges</dt><dd>{{ billed }}</dd>
 <dt>Difference</dt><dd>{{ delta }}</dd></dl>
-<p class="decision">{% if pair.outcome == "agree" %}Arithmetic agreement only. Verify both documents independently.{% else %}Check the dated charges and contract rates with the issuer before approving the bill.{% endif %}</p>
+<p class="decision">{% if pair.outcome == "agree" %}{% if changes %}Daily differences cancel out. Investigate the dates below before approving the bill.{% else %}Arithmetic agreement only. Verify both documents independently.{% endif %}{% else %}Check the dated charges and contract rates with the issuer before approving the bill.{% endif %}</p>
+{% if changes %}
+<details open><summary>{{ changes|length }} day{{ changes|length|pluralize }} to investigate</summary>
+{% for row in changes %}<p>{{ row.date }} · <strong>USD {{ row.difference }}</strong><br>Usage row {{ row.usage }} · Statement rows {{ row.statement }}</p>{% endfor %}
+</details>
+{% endif %}
 <p>Service charges only. Tax, credits, payments and previous balances are outside this check. It cannot prove authenticity, settlement, cause or savings.</p>
 {% if can_export %}<form method="post">{% include "budget_token.html" %}<button class="primary" name="action" value="export">Download close brief · TXT ↓</button></form>{% endif %}
 <p class="note">Checked {{ record.saved|slice:":10" }} at {{ record.saved|slice:"11:19" }} UTC · {{ record.rule }}</p>

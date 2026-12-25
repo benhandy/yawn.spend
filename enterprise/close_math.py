@@ -95,3 +95,20 @@ def bind(pair, state, bill):
           and money(s["total"], aggregate=True) == money(bill["total"], aggregate=True),
           "Match the saved statement’s providers, dates, amounts and original row order.")
     return pair
+
+
+def differences(pair):
+    """Preserve offsetting day differences, including when the cycle nets to zero."""
+    charges = {}
+    for row in pair["statement"]["rows"]:
+        charges.setdefault(row["date"], []).append(row)
+    changes = []
+    for row in sorted(pair["usage"]["rows"], key=lambda r: r["date"]):
+        detail = charges[row["date"]]
+        total = sum(money(r["amount"]) for r in detail)
+        delta = total - money(row["amount"])
+        if delta:
+            changes.append(dict(date=row["date"], usage=row["number"],
+                                statement=", ".join(str(r["number"]) for r in detail),
+                                difference=("+" if delta > 0 else "") + display(delta)))
+    return changes

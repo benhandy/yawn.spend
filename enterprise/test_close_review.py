@@ -60,7 +60,7 @@ class Close(Rehearsal):
     def test_owner_to_reviewer_and_revision_bound_export(self):
         self.assertContains(self.client.get("/budget/"), "Check against bill")
         self.assertEqual(self.bind().status_code, 302)
-        self.assertContains(self.read.get(URL), "+2400")
+        self.assertContains(self.read.get(URL), "+2,400")
         self.assertNotContains(self.read.get(URL), "Download close brief")
         self.assertEqual(self.read.post(URL, self.payload | dict(token=self.token(self.read))).status_code, 403)
         self.assertEqual(self.read.post(URL, dict(token=self.token(self.read), action="export")).status_code, 403)
@@ -82,7 +82,7 @@ class Close(Rehearsal):
                      dict(statement=proof("statement").replace("Pine", "ALL")),
                      dict(statement=proof("statement", "47400").replace("S123", "Changed"))):
             self.assertEqual(self.bind(**args).status_code, 422)
-        self.assertContains(self.client.get(URL), "+2400")
+        self.assertContains(self.client.get(URL), "+2,400")
         self.change("import", dict(rows=ROWS[:3]+[[ROWS[-1][0], "47400"]], corrected=True))
         self.assertContains(self.client.get(URL), "no longer applies")
         self.assertEqual(self.client.post(URL, dict(token=prior, action="export")).status_code, 409)
@@ -128,3 +128,14 @@ class Close(Rehearsal):
                 connected=True, status="review", warning="Pending", version=1)):
             self.assertNotContains(self.client.get(URL), "S123")
             self.assertEqual(self.client.post(URL, dict(token=old, action="export")).status_code, 409)
+
+    def test_offsetting_daily_differences_are_explicit(self):
+        daily = [list(row) for row in ROWS]
+        daily[0][1] = "47400"
+        self.change("import", dict(rows=daily, corrected=True))
+        self.assertEqual(self.bind(usage=proof("usage").replace("45000", "47400", 1)).status_code, 302)
+        page = self.client.get(URL)
+        for label in ("Same total, different days", "USD -2400", "USD +2400"):
+            self.assertContains(page, label)
+        self.assertContains(self.client.post(URL, dict(action="export", token=self.token())),
+                            "Days with differences · 2")
