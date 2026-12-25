@@ -113,6 +113,6 @@ class DeliveryReview(Rehearsal):
     def test_deleted_ticket_never_reappears(self):
         raw = pack(delivery())
         page = preview(self.c, raw)
-        self.assertEqual(self.c.post("/delete/", {"confirm": "on"}).status_code, 302)
+        self.assertEqual(self.c.post("/delete/", {"confirm": "yes", "token": self.c.get("/delete/").context["token"]}).status_code, 302)
         self.assertEqual(post(self.c, page, "save", raw, confirm="yes").status_code, 409)
         self.assertNotContains(self.c.get(URL), "SUB-16")
