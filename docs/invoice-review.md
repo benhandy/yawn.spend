@@ -1,5 +1,7 @@
 # Original invoice review
 
+See [provider review](provider-review.md) for the subsequent Azure monthly comparison and OpenAI and Claude cost previews. The matrix below records the PR 94 baseline.
+
 ## Release contract
 
 At 077280e the demonstrated path required a 12-column issuer statement with a separate printed control, alongside a cost report. A four-column bill required supplementary detail. Preserve both contracts. For a documented AWS monthly invoice, accept original JSON without transcribing it into a statement, and never synthesize daily charges. Compare the whole invoice before tax with the cost report carrying the same invoice ID. A residual can include other services or differing rates. Even zero cannot establish completeness.
