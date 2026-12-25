@@ -2,6 +2,7 @@
 import gzip
 from hashlib import sha256
 from io import BytesIO
+from unittest.mock import patch
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.contrib.auth.models import User
 from django.test import SimpleTestCase
@@ -83,6 +84,13 @@ class Story(Rehearsal):
         self.assertEqual(post(r, r.get(link), "export").status_code, 403)
         reader.delete()
         self.assertNotEqual(r.get(link+"&ref=invoice").status_code, 200)
+
+    def test_changed_monitor_cannot_silently_rewrite_download(self):
+        save(self.c)
+        page = self.c.get(URL)
+        with patch("enterprise.month_context.note", return_value="New daily evidence"):
+            self.assertEqual(post(self.c, page, "export").status_code, 409)
+            self.assertContains(post(self.c, self.c.get(URL), "export"), "New daily evidence")
 
     def test_revised_comparison(self):
         c = self.c

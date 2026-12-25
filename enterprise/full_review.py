@@ -24,14 +24,14 @@ from . import month_context, month_story
 from .models import BudgetWatch, CostReview, Workspace
 
 URL = "/budget/full/"
-PURPOSE = "monthly-cost-v3"
+PURPOSE = "monthly-cost-v4"
 
 
 def tickets(request, seat):
-    _, (member, key, digest, invoice) = _read(request, seat, PURPOSE)
+    _, (member, key, digest, invoice, stamp) = _read(request, seat, PURPOSE)
     if seat.pk != member or any(len(v) != 1 for _, v in request.POST.lists()):
         raise store.Conflict
-    return key, digest, invoice
+    return key, digest, invoice, stamp
 
 
 def parse(request, action):
@@ -131,11 +131,11 @@ def locked(request, seat, action, data, error):
     for item in menu:
         current.setdefault((item.provider, item.month), item.pk)
     key = request.GET.get("review", str(menu[0].pk) if menu else "")
-    digest = invoice = None
+    stamp = digest = invoice = None
     if request.method == "POST":
         if action != "export" and not ctx["owner"] or action == "export" and not export:
             raise PermissionDenied
-        key, digest, invoice = tickets(request, seat)
+        key, digest, invoice, stamp = tickets(request, seat)
     selected = next((r for r in menu if str(r.pk) == key), None)
     if key and not selected:
         raise store.Conflict
@@ -216,12 +216,18 @@ def locked(request, seat, action, data, error):
                        review_url=f"?review={old.pk}&basis={basis}")
             if "ref" in request.GET and not action:
                 return proof_page(request, query, ctx, old, prior, story)
-            if action == "export":
-                ops.audit(seat, "cost.export")
-                return HttpResponse(history.brief(old, movement, story, prior, ctx["business"]), content_type="text/plain; charset=utf-8",
-                                    headers={"Content-Disposition": 'attachment; filename="cost-review.txt"'})
             if latest and not ctx.get("historical"):
                 ctx.update(month_context.outlook(seat, ctx["owner"]))
+            note = month_context.note(ctx)
+            current_stamp = sha256(note.encode()).hexdigest()
+            if action == "export":
+                if not stamp or stamp != current_stamp:
+                    raise store.Conflict
+                ops.audit(seat, "cost.export")
+                return HttpResponse(history.brief(old, movement, story, prior, ctx["business"], note),
+                                    content_type="text/plain; charset=utf-8",
+                                    headers={"Content-Disposition": 'attachment; filename="cost-review.txt"'})
+            stamp = current_stamp
         else:
             movement = history.trend(summary, prior) if latest or preview else None
         for group in summary["groups"]:
@@ -246,7 +252,7 @@ def locked(request, seat, action, data, error):
         from . import demo
         ctx["cedar"] = demo.cedar(seat)
     ctx.update(nonce=secrets.token_urlsafe(24), token=_issue(request, seat, PURPOSE,
-               [seat.pk, key, preview, invoice if ctx.get("matching") else None]),
+               [seat.pk, key, preview, invoice if ctx.get("matching") else None, stamp]),
                error=error, menu=menu, selected=old, latest=latest, can_export=export)
     response = render(request, "full.html", ctx, status=422 if error else 200)
     response.progress_nonce = ctx["nonce"]
