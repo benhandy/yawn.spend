@@ -107,3 +107,76 @@ header nav a, .monitor button {
   .cloud .delivery { padding:10px }
   .cloud input[type=file]::file-selector-button { margin-right:6px; padding-right:6px }
 }
+
+/* Monthly edition. Keep the ledger reachable underneath the guided view. */
+.journal .mast, .journal .turn, .journal .entry, .journal .plot div, .links {
+  display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:6px 18px
+}
+.links { justify-content:flex-start; font-size:.94rem }
+.links a, .journal a:not(.entry) { display:inline-flex; align-items:center; min-height:44px }
+.links a[aria-current] { text-decoration:underline }
+.journal .mast { align-items:end }
+.journal #edition, #proof h1 { font:550 clamp(1.5rem,3.3vw,2.7rem)/1.16 Inter,sans-serif; letter-spacing:-.055em; margin:6px 0 0 }
+.journal #edition span { font-weight:415; color:var(--muted); font-size:.64em; letter-spacing:-.035em }
+.journal .steps { display:flex; gap:5px; margin-top:10px }
+.journal .steps button { flex:1; min-width:0; padding:0 }
+.journal .steps button::after { content:""; display:block; width:100%; background:var(--line); height:3px }
+.journal .steps button:is([aria-current=true],:hover)::after { background:var(--ink) }
+.spread, .recap { display:grid; grid-template-columns:minmax(0,1.5fr) minmax(0,1fr); gap:6% }
+.spread { align-items:center; min-height:clamp(320px,41vh,490px); padding:22px 0; touch-action:pan-y pinch-zoom }
+.spread h2 { font-size:clamp(1.15rem,2vw,1.6rem); font-weight:510; letter-spacing:-.035em }
+.spread h2 a { font-size:.95rem; vertical-align:middle; justify-content:center; min-width:44px; letter-spacing:0 }
+.spread .figure { display:block; line-height:1.05; font-size:clamp(3.3rem,8vw,7.7rem); letter-spacing:-.082em; font-weight:510; font-variant-numeric:proportional-nums; margin:8px 0 18px }
+.spread .figure.precise { font-size:clamp(1.6rem,4vw,3.5rem); letter-spacing:-.055em }
+.figure small { font-size:.27em; font-weight:460; letter-spacing:-.04em }
+.spread p:not(.note), .recap p.advice, .aside { font-size:clamp(1.1rem,1.85vw,1.55rem); line-height:1.3; letter-spacing:-.04em; color:var(--ink); max-width:32em }
+.spread .aside .label { font-size:.88rem; margin-bottom:10px; color:var(--muted) }
+.journal .orbit { position:relative; width:min(100%,335px); justify-self:center }
+.journal .orbit svg { display:block; stroke-width:17 }
+.orbit div { position:absolute; inset:0; display:grid; place-content:center; text-align:center; font-size:.9rem }
+.orbit strong { font-weight:510; letter-spacing:-.065em; font-size:clamp(1.85rem,4vw,3.75rem); line-height:1.2 }
+.journal .rail { stroke:var(--line) }
+.journal .plot svg { stroke-width:32; margin:9px 0 14px; display:block }
+.journal .plot strong, .entry strong { font-weight:575 }
+.journal .turn { padding:12px 0; border-block:1px solid var(--line); font-size:.9rem; justify-content:flex-start }
+.turn a { margin-left:auto }
+.journal .turn button { font-size:1rem; padding:0 12px; justify-content:center }
+.journal #next { color:var(--paper); background:var(--ink); min-width:6.5em; border-radius:99px }
+.journal .turn button:disabled { opacity:.35; cursor:default }
+.recap { padding:clamp(28px,5vw,68px) 0; grid-template-columns:repeat(2,minmax(0,1fr)); border-bottom:1px solid var(--line) }
+.recap h2 { margin-bottom:16px }
+.journal .entry { padding:11px 0; border-top:1px solid var(--line); text-decoration:none }
+.journal .entry:hover { text-decoration:underline }
+.journal .entry + .note { margin:-3px 0 14px }
+.journal .recap form { margin-block:12px }
+.journal dialog { margin:0 0 0 auto; width:min(100%,42rem); max-width:100%; height:100dvh; max-height:100dvh; border:0; background:var(--paper); color:inherit; padding:0 clamp(18px,4vw,50px) 44px; overscroll-behavior:contain }
+.journal dialog::backdrop { background:#15151366 }
+.closebar { background:var(--paper); text-align:right; position:sticky; top:0; border-bottom:1px solid var(--line); margin-bottom:16px; z-index:1 }
+body:has(dialog[open]) { overflow:hidden }
+#proof h1 { font-size:1.65rem; margin-bottom:18px }
+#proof .charge { padding:14px 0; border-top:1px solid var(--line); font-size:.95rem }
+#proof details { margin-top:6px }
+#proof .charge summary { padding:4px 0; font-size:.87rem }
+#proof a, #proof summary { scroll-margin-top:68px }
+@media(prefers-reduced-motion:no-preference) {
+  .spread { animation:arrive .24s ease-out }
+  @keyframes arrive { from { opacity:.5; transform:translateY(5px) } }
+}
+@media(max-width:760px) {
+  .spread, .recap { display:grid; grid-template-columns:minmax(0,1fr); gap:26px }
+  .spread { padding:0 0 24px; min-height:0 }
+  .journal .orbit { width:min(66%,205px) }
+  .orbit div { font-size:.75rem }
+  .spread .figure { font-size:clamp(2.7rem,14.5vw,5.4rem) }
+  .journal .turn { gap:6px; font-size:.84rem }
+  .journal .turn button { padding:0 6px }
+  .journal #next { min-width:4.8em }
+  .journal .steps { margin:0 }
+  .journal .mast .links { gap:14px }
+  .journal .entry { font-size:.95rem }
+}
+@media print {
+  .journal .spread[hidden] { display:grid }
+  .journal .spread { break-inside:avoid; min-height:0; border-bottom:1px solid }
+  .journal .steps, .journal .turn, .journal .links, .cloud form, header, footer { display:none }
+}

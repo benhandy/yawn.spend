@@ -1,11 +1,11 @@
 {% extends "base.html" %}
 {% load ledger %}
-{% block title %}Cloud spending · {{ business }}{% endblock %}
+{% block title %}{% if story %}{{ report.provider }} · {{ story.month }}{% else %}Cloud spending{% endif %} · {{ business }}{% endblock %}
 {% block extra_head %}<link rel="stylesheet" href="/budget.css">{% endblock %}
 {% block content %}
 <article class="monitor service cloud">
-<p class="label">{{ business }} · Fictional data only</p>
-<p><a href="/budget/">← Budget</a>　<a href="/budget/providers/">Other provider files ↗</a></p>
+{% if not story %}<p class="label">{{ business }} · Fictional data only</p>
+<p><a href="/budget/">← Budget</a>　<a href="/budget/providers/">Other provider files ↗</a></p>{% endif %}
 {% if error %}<p>Saved evidence is unchanged. <a href="/budget/full/">Return to saved reviews</a></p>{% endif %}
 {% if pdf %}
 <section class="notice"><h2>Check these lines on your invoice</h2>
@@ -15,9 +15,18 @@
 {% if pdf.empty %}<p>No selectable text on pages {{ pdf.empty|join:", " }}.</p>{% endif %}</section>
 {% endif %}
 {% if report %}
+{% if story %}
+{% include "month.html" %}
+<div class="split"><div>
+<h2>Source records</h2>
+<p>{{ report.count }} rows · {{ account_count }} account{{ account_count|pluralize }} · {{ service_count }} service{{ service_count|pluralize }}</p>
+{% if report.manifest %}<p>{{ report.sources|length }} of {{ report.sources|length }} listed files received. Check the run and filters.</p>{% else %}<p>No manifest checked. Confirm all files were supplied.</p>{% endif %}
+</div><div>
+{% else %}
 <p class="label">{{ report.provider }} · {{ report.start }} – {{ report.end }} · {% if preview or matching %}Preview{% elif latest %}Saved v{{ selected.revision }}{% else %}Superseded v{{ selected.revision }} · historical only{% endif %}</p>
 <div class="split"><div>
-{% if report.ref %}
+{% if report.ref and not observed_ai %}<h1>Direct AI unknown</h1><p>No labeled usage rows. Missing labels cannot establish zero spending.</p>
+{% elif report.ref %}
 <h1>USD {{ report.ai|amount }}</h1>
 <p class="lead">Direct AI usage · {{ report.start|billing_date|date:"F Y" }}</p>
 <p>First-party usage labeled {% if report.provider == "AWS" %}AmazonBedrock{% else %}Azure OpenAI{% endif %}. Infrastructure may support AI. Its purpose is unknown.</p>
@@ -36,7 +45,7 @@
 {% if report.exceptions %}<p class="outcome">{{ report.exceptions }} row{{ report.exceptions|pluralize }} need{{ report.exceptions|pluralize:"s," }} separate review. Check purchases, credits, taxes or pricing terms below.</p>{% endif %}
 {% if report.multi %}<p>Linked AWS accounts are shown separately within this file. A consolidated bill needs additional evidence.</p>{% endif %}
 {% if movement %}
-{% if movement.change %}<h2>{{ movement.change|amount }} USD since {{ movement.month }}</h2>
+{% if movement.change and observed_ai %}<h2>{{ movement.change|amount }} USD since {{ movement.month }}</h2>
 <p>Change in direct AI usage over {{ movement.days.0 }} versus {{ movement.days.1 }} days. <a href="?review={{ movement.previous }}">See prior review →</a></p>
 {% if movement.changes %}<p class="label">Largest changes across all services</p>{% endif %}
 {% for change in movement.changes %}<p>{{ change.service }} · {{ change.account }} · {{ change.delta|amount }} USD</p>{% endfor %}
@@ -65,14 +74,9 @@
 <dt>Sum of {{ report.count }} row{{ report.count|pluralize }}</dt><dd>USD {{ report.total|amount }}</dd></dl>
 <p>{% if report.unknown != "0" %}Check the {{ report.unknown|amount }} USD in unclassified usage before estimating total AI spend. {% endif %}Only submitted rows count. Forecasts and alerts stay unchanged.</p>
 {% if invoice %}<dl><dt>Before tax</dt><dd>{{ invoice.before|amount }}</dd><dt>Tax</dt><dd>{{ invoice.tax|amount }}</dd><dt>Invoice · USD</dt><dd>{{ invoice.total|amount }}</dd></dl>{% endif %}
-<details><summary>Source and classification</summary>
-<p>{{ report.payer }} · {{ report.profile }} {% if report.ref %}· invoice {{ report.ref }}{% endif %}<br>{{ report.version }} · submission SHA-256</p>
-<code>{{ report.digest }}</code>
-{% if report.manifest %}<p>Run {{ report.manifest.run }} · manifest SHA-256</p><code>{{ report.manifest.digest }}</code>{% endif %}
-{% for part in report.sources %}<p>{{ part.name }} · {{ part.encoding }} {{ part.member }}<br>{{ part.count }} row{{ part.count|pluralize }} · {{ part.size }} bytes → {{ part.expanded }} bytes</p><code>{{ part.digest }}</code>{% endfor %}
-{% if invoice %}<p>{{ invoice.issuer }} · {{ invoice.ref }} · SHA-256</p><code>{{ invoice.digest }}</code>{% if invoice.gzip_digest %}<p>GZIP SHA-256</p><code>{{ invoice.gzip_digest }}</code>{% endif %}{% endif %}
-<p>Storage and compute are infrastructure. We leave unfamiliar services unclassified. No estimated allocation.</p></details>
-{% if not preview and not matching and latest and owner and report.comparable %}
+{% endif %}
+{% include "month_source.html" %}
+{% if not preview and not matching and latest and not historical and owner and report.comparable %}
 <details {% if error %}open{% endif %}><summary>{% if invoice %}Correct invoice{% else %}Check against invoice{% endif %}</summary>
 <form method="post" enctype="multipart/form-data">{% include "budget_token.html" %}
 <input type="hidden" name="provider" value="{{ report.provider }}">
@@ -96,7 +100,7 @@
 {% if not owner %}<p>Ask the owner to save a cloud review here.</p>{% endif %}
 {% endif %}
 {% if owner and not preview and not matching %}
-{% if report %}<details {% if error %}open{% endif %}><summary>Review another file or correct a month</summary>{% endif %}
+{% if report %}<details {% if error %}open{% endif %}><summary id="another">Review another file or correct a month</summary>{% endif %}
 <div class="split"><div>
 <form method="post" id="upload" enctype="multipart/form-data">{% include "budget_token.html" %}
 <label class="delivery">Choose or drop Azure or AWS files
@@ -124,10 +128,11 @@
 <p class="note">Preview expires in 15 minutes. Members can inspect saved amounts, identifiers, file names and source references. We discard uploaded files.</p>
 </div></div>{% if report %}</details>{% endif %}
 {% endif %}
-{% if menu %}<details><summary>Review history · {{ menu|length }}</summary>
+{% if menu %}<details id="history"><summary>Review history · {{ menu|length }}</summary>
 {% for item in menu %}<p><a href="?review={{ item.pk }}">{{ item.provider }} · {{ item.month|date:"F Y" }} · v{{ item.revision }}</a></p>{% endfor %}</details>{% endif %}
 </article>
 <script nonce="{{ nonce }}">
+{% include "month.js" %}
 document.addEventListener('change', event => {
   if (!event.target.matches('#upload input[type=file]')) return;
   const files = [...event.target.files];
@@ -190,6 +195,7 @@ if (window.fetch) document.addEventListener('submit', async event => {
     }
     if (controller.signal.aborted) return;
     document.querySelector('main').replaceWith(next);
+    setupReview();
     const target = next.querySelector('[role=alert], h1') || next;
     target.tabIndex = -1;
     target.focus();

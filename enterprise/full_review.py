@@ -20,6 +20,7 @@ from evidence.ingest import check
 from pilot import store
 from pilot.views import _context, _issue, _read
 from . import full_history as history, governance, ops, parser
+from . import month_context, month_story
 from .models import BudgetWatch, CostReview, Workspace
 
 URL = "/budget/full/"
@@ -83,6 +84,7 @@ def persist(seat, query, summary, pages, old, invoice, post):
     check(usage["count"] < 60 and (usage["size"] or 0) + sum(map(len, pages)) <= 32_000_000,
           "This workspace has reached its local review storage limit. Existing evidence is unchanged.")
     watch, _ = BudgetWatch.objects.get_or_create(workspace=seat.workspace)
+    summary = dict(summary, comparison=previous(query, summary).values_list("pk", flat=True).first())
     saved = CostReview.objects.create(watch=watch, provider=summary["provider"], month=summary["start"],
                                       summary=summary, pages=pages, invoice=invoice,
                                       revision=old.revision+1 if old else 1)
@@ -90,6 +92,30 @@ def persist(seat, query, summary, pages, old, invoice, post):
     seat.workspace.save(update_fields=["generation"])
     ops.audit(seat, "cost.matched" if invoice else "cost.recorded")
     return redirect(f"{URL}?review={saved.pk}")
+
+
+def previous(query, summary):
+    first = date.fromisoformat(summary["start"])
+    return query.filter(provider=summary["provider"], month=(first-timedelta(days=1)).replace(day=1)
+                        ).defer("pages").order_by("-pk")
+
+
+def proof_page(request, query, ctx, old, prior, story):
+    params = request.GET
+    item = next((f for f in story["items_list"] if f["key"] == params["ref"]), None)
+    if not item:
+        raise store.Conflict
+    row = prior if item.get("previous") and params.get("side") == "prior" else old
+    try:
+        page = int(params["block"]) if "block" in params else None
+        evidence = month_story.evidence(row.summary, item, lambda i:
+            query.filter(pk=row.pk).values_list(f"pages__{i}", flat=True).get(), page)
+    except ValueError:
+        raise store.Conflict from None
+    ctx.update(evidence=evidence, finding=item, row=row, report=row.summary,
+               invoice=row.invoice if item["key"] == "invoice" else None,
+               side="prior" if row == prior else "current")
+    return render(request, "month_proof.html", ctx)
 
 
 def locked(request, seat, action, data, error):
@@ -170,19 +196,40 @@ def locked(request, seat, action, data, error):
     except ValueError as exc:
         error = str(exc)
     if summary:
-        month = date.fromisoformat(summary["start"])
-        prior = query.filter(provider=summary["provider"], month=(month-timedelta(days=1)).replace(day=1)
-                             ).defer("pages").order_by("-pk").first()
-        movement = history.trend(summary, prior) if latest or preview else None
-        if action == "export":
-            ops.audit(seat, "cost.export")
-            return HttpResponse(history.brief(old, movement), content_type="text/plain; charset=utf-8",
-                                headers={"Content-Disposition": 'attachment; filename="cost-review.txt"'})
+        candidates = previous(query, summary)
+        prior = candidates.first()
+        saved_id = summary.get("comparison")
+        current_id = prior.pk if prior else None
+        if not preview and not ctx.get("matching") and not error:
+            # Default to the latest comparison. Keep the original basis reachable
+            # even after a correction, never silently rebind an open reference.
+            basis = request.GET.get("basis", str(current_id or 0) if latest else str(saved_id or 0))
+            if basis != str(current_id or 0) or not latest:
+                if basis != str(saved_id or 0) or action:
+                    raise store.Conflict
+                prior = candidates.filter(pk=saved_id).first()
+                ctx.update(historical=True)
+            story = month_story.findings(summary, proof, prior)
+            movement = story["movement"]
+            ctx.update(story=story, prior=prior, selected=old, basis=basis,
+                       changed="comparison" in summary and saved_id != current_id, original=saved_id or 0,
+                       review_url=f"?review={old.pk}&basis={basis}")
+            if "ref" in request.GET and not action:
+                return proof_page(request, query, ctx, old, prior, story)
+            if action == "export":
+                ops.audit(seat, "cost.export")
+                return HttpResponse(history.brief(old, movement, story, prior), content_type="text/plain; charset=utf-8",
+                                    headers={"Content-Disposition": 'attachment; filename="cost-review.txt"'})
+            if latest and not ctx.get("historical"):
+                ctx.update(month_context.outlook(seat, ctx["owner"]))
+        else:
+            movement = history.trend(summary, prior) if latest or preview else None
         for group in summary["groups"]:
             group["origin"] = history.coordinate(summary, group["first"])
         accounts = {g["account"] for g in summary["groups"]}
         services = {g["service"] for g in summary["groups"]}
-        ctx.update(account_count=len(accounts), service_count=len(services), report=summary, invoice=proof, movement=movement,
+        ctx.update(observed_ai=bool(month_story.select(summary, "ai")),
+                   account_count=len(accounts), service_count=len(services), report=summary, invoice=proof, movement=movement,
                    difference=history.compare_invoice(summary, proof) if proof else None)
         if not preview and request.GET.get("rows", "").isdigit():
             number = request.GET["rows"][:6]
@@ -200,7 +247,7 @@ def locked(request, seat, action, data, error):
         ctx["cedar"] = demo.cedar(seat)
     ctx.update(nonce=secrets.token_urlsafe(24), token=_issue(request, seat, PURPOSE,
                [seat.pk, key, preview, invoice if ctx.get("matching") else None]),
-               error=error, menu=menu, selected=selected, latest=latest, can_export=export)
+               error=error, menu=menu, selected=old, latest=latest, can_export=export)
     response = render(request, "full.html", ctx, status=422 if error else 200)
     response.progress_nonce = ctx["nonce"]
     return response

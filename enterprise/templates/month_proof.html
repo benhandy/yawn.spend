@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% load ledger %}
+{% block title %}Evidence · {{ finding.title }} · {{ business }}{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="/budget.css">{% endblock %}
+{% block content %}
+<article class="monitor service cloud">
+<a href="{{ review_url }}#{{ finding.key }}">← Back to review</a>
+<section id="proof">
+<p class="label">[{{ finding.number }}] · {{ business }} · Fictional</p>
+<h1>{{ finding.title }} · {{ finding.value }}</h1>
+<p>{{ finding.text }} {{ finding.why }}</p>
+{% for label, amount, width in finding.bars %}<p>{{ label }} · <strong>{{ amount }}</strong></p>{% endfor %}
+{% if invoice %}<p>{{ invoice.ref }} · {{ invoice.before|amount }} before tax + {{ invoice.tax|amount }} tax = {{ invoice.total|amount }} USD.</p>{% endif %}
+{% if finding.previous %}
+<nav class="links" aria-label="Source month">
+<a data-proof href="{{ review_url }}&amp;ref={{ finding.key }}" {% if side == "current" %}aria-current="page"{% endif %}>{{ selected.month|date:"M Y" }} · v{{ selected.revision }}</a>
+<a data-proof href="{{ review_url }}&amp;ref={{ finding.key }}&amp;side=prior" {% if side == "prior" %}aria-current="page"{% endif %}>{{ prior.month|date:"M Y" }} · v{{ prior.revision }}</a>
+</nav>{% endif %}
+<h2>{{ evidence.count }} contributing row{{ evidence.count|pluralize }}</h2>
+<p>{{ report.provider }} · {{ report.start }} – {{ report.end }} · v{{ row.revision }}<br>Saved {{ row.saved|date:"Y-m-d H:i T" }} · {{ report.payer }} {{ report.profile }}</p>
+{% include "month_source.html" %}
+<nav class="links" aria-label="Evidence pages">
+{% if evidence.back != None %}<a data-proof href="{{ review_url }}&amp;ref={{ finding.key }}&amp;side={{ side }}&amp;block={{ evidence.back }}">← Previous</a>{% endif %}
+Page {{ evidence.page }} of {{ evidence.pages }}
+{% if evidence.more != None %}<a data-proof href="{{ review_url }}&amp;ref={{ finding.key }}&amp;side={{ side }}&amp;block={{ evidence.more }}">Next →</a>{% endif %}
+</nav>
+{% for coordinate,g,day,meter,tag,amount in evidence.records %}
+<div class="charge"><strong>{{ amount|amount }} USD · {{ g.service }}</strong><br>{{ coordinate }}<br>{{ g.account }} · Day {{ day }} · {{ g.kind }} · {{ meter }}
+{% if tag %}<details><summary>Resource fingerprint</summary><code>{{ tag }}</code></details>{% endif %}</div>
+{% empty %}<p>No matching rows on this legacy page. Continue to the next page.</p>{% endfor %}
+</section></article>
+{% endblock %}

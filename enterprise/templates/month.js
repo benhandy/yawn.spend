@@ -1,0 +1,69 @@
+function setupReview() {
+  const root = document.querySelector('.journal');
+  if (!root || root.dataset.ready) return;
+  root.dataset.ready = '1';
+  const deck = root.querySelector('.chapters'), pages = [...deck.querySelectorAll('.spread')];
+  const steps = [...deck.querySelectorAll('.steps button')];
+  const last = pages.length-1, prev = deck.querySelector('#prev'), next = deck.querySelector('#next');
+  let current = 0;
+  function show(i) {
+    current = Math.max(0, Math.min(last, i));
+    pages.forEach((page,index) => {
+      page.hidden = index !== current;
+      steps[index].setAttribute('aria-current', String(index === current));
+    });
+    deck.querySelector('#position').textContent = (current+1)+' / '+pages.length;
+    deck.querySelector('#inspect').href = pages[current].querySelector('a').href;
+    prev.disabled = current === 0;
+    next.textContent = current === last ? 'Summary ↓' : 'Next →';
+  }
+  deck.querySelector('.turn').hidden = deck.querySelector('.steps').hidden = false;
+  steps.forEach((button,i) => button.onclick = () => show(i));
+  prev.onclick = () => show(current-1);
+  next.onclick = () => current === last ? root.querySelector('#overview').focus() : show(current+1);
+  deck.onkeydown = e => {
+    if (e.altKey || e.metaKey || e.ctrlKey || !['ArrowLeft','ArrowRight'].includes(e.key)) return;
+    e.preventDefault();
+    show(current+(e.key === 'ArrowRight' ? 1 : -1));
+    if (document.activeElement === document.body) deck.focus();
+  };
+  let touch;
+  deck.ontouchstart = e => { touch = e.touches.length === 1 ? e.touches[0] : null; };
+  deck.ontouchend = e => {
+    if (!touch || e.touches.length) return;
+    const end = e.changedTouches[0], dx = touch.clientX - end.clientX;
+    if (Math.abs(dx) > Math.max(50, Math.abs(end.clientY-touch.clientY)*2)) show(current+Math.sign(dx));
+    touch = null;
+  };
+  show(pages.findIndex(page => '#'+page.id === location.hash));
+  root.querySelectorAll('[data-open]').forEach(link => link.onclick = () => {
+    document.querySelector(link.hash).closest('details').open = true;
+  });
+  const modal = root.querySelector('dialog'), drawer = modal.querySelector('#drawer');
+  if (!modal.showModal || !window.fetch) return;
+  let job;
+  modal.querySelector('button').onclick = () => modal.close();
+  modal.onclose = () => { if (job) job.abort(); drawer.replaceChildren(); };
+  root.addEventListener('click',async e => {
+    const link = e.target.closest('a[data-proof]');
+    if (!link || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    if (job) job.abort();
+    const request = job = new AbortController();
+    if (!modal.open) modal.showModal();
+    drawer.textContent = 'Opening evidence…';
+    try {
+      const res = await fetch(link.href, {signal:request.signal});
+      const proof = new DOMParser().parseFromString(await res.text(),'text/html').querySelector('#proof');
+      if (!res.ok || !proof) throw Error();
+      if (request.signal.aborted) return;
+      drawer.replaceChildren(proof);
+    } catch {
+      if (request.signal.aborted) return;
+      drawer.textContent = 'Evidence unavailable. Refresh the review and check your access.';
+    }
+    drawer.focus({preventScroll:true});
+    modal.scrollTop = 0;
+  });
+}
+setupReview();

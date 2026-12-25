@@ -68,7 +68,7 @@ def coordinate(report, number):
     return f"CSV row {number}"
 
 
-def brief(row, movement):
+def brief(row, movement, story=None, prior=None):
     r = row.summary
     lines = [f"yawn.spend · {r['provider']} · {r['start']} through {r['end']} · USD · review {row.pk} v{row.revision}",
              f"Invoice {r['ref']} · billing account {r['payer']} · profile {r['profile'] or '—'}",
@@ -123,4 +123,11 @@ def brief(row, movement):
     for g in r["groups"]:
         lines.append(f"{coordinate(r, g['first'])} · {g['account']} · {g['service']} · {g['kind']} · {labels[g['category']]} · "
                      f"{g['count']} rows · USD {g['amount']}")
+    if story:
+        from .month_story import summary
+        lines.insert(1, summary(story))
+        if prior:
+            sources.append(f"Comparison basis · review {prior.pk} v{prior.revision} · {prior.summary['digest']}")
+            for part in prior.summary.get("sources", []):
+                sources.append(f"{part['name']} · SHA-256 {part['digest']}")
     return "\n".join(lines + sources) + "\n"

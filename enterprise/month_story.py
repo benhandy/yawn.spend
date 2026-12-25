@@ -1,6 +1,7 @@
 """Closed-month findings. Every value comes from the accepted ledger or its control."""
 from datetime import date
 from decimal import Decimal
+from fractions import Fraction
 from . import full_history
 from .invoice_history import signed
 from evidence.ingest import money
@@ -65,6 +66,13 @@ def findings(r, invoice, prior):
         add("ai", "Direct AI usage", usd(r["ai"]), f"{label} usage in {month(r)}.",
             "Only explicitly labeled usage rows count. Infrastructure and unclassified costs may also support AI.",
             "ai")
+        if not risk and Decimal(r["total"]) > 0 and all(Decimal(r[k]) >= 0 for k in ("other", "unknown")):
+            share = 1000 * Fraction(r["ai"]) / Fraction(r["total"])
+            # Do not round a small nonzero share to zero or a partial share to 100%.
+            if 0 < round(share) < 1000 or share in (0, 1000):
+                ticks = round(share)
+                items[-1].update(share=(ticks, f"{ticks//10}.{ticks%10}"),
+                                 why=items[-1]["why"] + f" Share of {usd(r['total'])}, rounded to 0.1%.")
     elif r["ref"]:
         add("absent", "Direct AI usage", "Unknown", "No direct AI labels in this export.",
             "The supplied services cannot establish zero AI spending.")
