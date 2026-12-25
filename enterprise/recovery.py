@@ -113,6 +113,8 @@ def inventory():
             digest.update(json.dumps([row.workspace_id, row.pk, row.version, row.data,
                                       row.followup],
                                      sort_keys=True, separators=(",", ":")).encode())
+            if row.close_check is not None:
+                digest.update(json.dumps(row.close_check, sort_keys=True, separators=(",", ":")).encode())
             count += 1
     return dict(records=count, digest=digest.hexdigest())
 

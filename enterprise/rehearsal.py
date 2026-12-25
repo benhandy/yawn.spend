@@ -43,8 +43,8 @@ def run():
         location.mkdir(mode=0o700)
         os.environ[name] = str(location)
     provision((("aster", "Aster Studio"), ("birch", "Birch Works"), ("pine", "Pine Studio"),
-               ("elm", "Elm Studio")))
-    a, b, c, d = Membership.objects.filter(role="owner").order_by("pk")
+               ("elm", "Elm Studio"), ("cedar", "Cedar Studio")))
+    a, b, c, d, cedar = Membership.objects.filter(role="owner").order_by("pk")
     reader = Membership.objects.get(workspace=b.workspace, role="reviewer")
     files = settings.ROOT / "examples/pilot"
 
@@ -109,6 +109,20 @@ def run():
     accepted = watch.read(c)
     require(accepted.get("provenance") and accepted["rows"] == [["2026-04-01", "5000"]],
             "Missing accepted source evidence")
+    from . import close_math
+    examples = settings.ROOT / "evaluation/close92/example"
+    statement = store.save(cedar, 0, finance.parse((examples / "charges.csv").read_bytes(), "csv"))
+    config = terms | dict(scope="Cedar / compute", start="2025-04-01", end="2025-04-04")
+    opened = watch.change(cedar, 0, "save", config, now=instant)
+    pair = close_math.compare((examples / "meter-source.csv").read_text(),
+                              (examples / "bill-source.csv").read_text())
+    rows = [[r["date"], r["amount"]] for r in pair["usage"]["rows"]]
+    closed = watch.change(cedar, opened["version"], "import", dict(rows=rows), now=instant)
+    with transaction.atomic():
+        store._workspace(cedar, write=True)
+        statement.close_check = dict(rule=close_math.RULE, usage=closed["version"], statement=statement.pk,
+                                     saved=instant.isoformat(), pair=close_math.bind(pair, closed, statement.data))
+        statement.save(update_fields=["close_check"])
     before = snapshot()
     retention.erase(a, 2)
     with transaction.atomic():
@@ -119,6 +133,10 @@ def run():
     after = snapshot()
 
     def inspect(blocked):
+        restored = store.get(cedar, statement.pk)
+        require(restored.close_check == statement.close_check and
+                close_math.bind(restored.close_check["pair"], watch.read(cedar), restored.data)["difference"] == "2400",
+                "Bound service close changed during recovery")
         require(not Membership.objects.filter(workspace_id=d.workspace_id).exists()
                 and Workspace.objects.get(pk=d.workspace_id).name == ""
                 and Audit.objects.filter(workspace_id=d.workspace_id, action__startswith=retention.CLOSED).exists(),
