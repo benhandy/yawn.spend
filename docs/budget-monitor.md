@@ -128,3 +128,7 @@ Check the last **accepted** day against yesterday. A successful read alone canno
 **Warning history → Local outbox** shows the latest update first. Open a thread for dated notices and links to the original revisions. Gaps and financial projections stay separate. An acknowledgement, changed terms, a correction or an archived cycle starts a new grouping. The view covers the latest 30 revisions. Older notices can leave the view. An update never reuses an old estimate during a hold.
 
 [Timing replay and costs](../evaluation/fresh91/PROTOCOL.md) · Catch-up can mean 96 local reads per day on a daily schedule. Enable it where same-day publication is realistic. It cannot make a provider publish sooner.
+
+## Check the recorded close
+
+From a completed imported USD cycle, choose **Check against bill**. [Compare a separate service statement](service-close.md), trace daily differences and share a revision-bound brief. A forecast can be accurate even when the statement differs.
