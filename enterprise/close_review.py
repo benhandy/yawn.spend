@@ -9,6 +9,7 @@ from django.shortcuts import redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_http_methods
 
+from evidence.ingest import money, display
 from pilot import store
 from pilot.views import _context, _issue, _read
 from . import close_math, governance, ingest, issued, monitor, native_cost, ops, watch
@@ -33,7 +34,13 @@ def eligibility(state, coverage, warning, revision):
 def daily_changes(pair, report):
     changes = close_math.differences(pair)
     if report:
+        costs = {row["date"]: row["amount"] for row in pair["usage"]["rows"]}
+        charges = {}
+        for row in pair["statement"]["rows"]:
+            charges[row["date"]] = charges.get(row["date"], 0) + money(row["amount"])
         for change in changes:
+            change["cost"] = costs[change["date"]]
+            change["charge"] = display(charges[change["date"]])
             change["usage"] = ", ".join(str(line["number"]) for line in report["lines"]
                                         if line["start"][:10] == change["date"])
     return changes
@@ -54,6 +61,8 @@ def brief(record, revision, forecasts, report=None):
     changes = daily_changes(pair, report)
     lines.append(f"Days with differences · {len(changes)}")
     for change in changes:
+        if report:
+            lines.append("Recorded USD {cost} · billed USD {charge}".format(**change))
         lines.append("{date} · USD {difference} · usage row {usage} · statement rows {statement}".format(**change))
     lines.append("")
     for label, details in forecasts.get("blocks", []):

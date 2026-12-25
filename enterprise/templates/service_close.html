@@ -6,7 +6,8 @@
 <article class="monitor service">
 <p class="label">{{ business }} · Fictional data only</p>
 <p><a href="/budget/">← Budget</a>　<a href="/">Spending</a></p>
-{% if policy %}<p class="account-line">{{ policy.scope }} · {{ policy.start }} – {{ policy.end }} UTC</p>{% endif %}
+{% if report %}<p class="account-line">{{ report.provider }} · {{ report.service }}<br>{{ policy.start }} – {{ policy.end }} UTC</p>
+{% elif policy %}<p class="account-line">{{ policy.scope }} · {{ policy.start }} – {{ policy.end }} UTC</p>{% endif %}
 {% if hold %}
 <h1>Check the evidence first.</h1><p class="lead">{{ hold }}</p>
 {% if owner and not bill %}<p><a href="/#upload">Review a separate statement in Spending →</a></p>{% endif %}
@@ -21,7 +22,7 @@
 <p class="decision">{% if pair.outcome == "agree" %}{% if changes %}Daily differences cancel out. Investigate the dates below before approving the bill.{% else %}Arithmetic agreement only. Verify both documents independently.{% endif %}{% else %}Check the dated charges and contract rates with the issuer before approving the bill.{% endif %}</p>
 {% if changes %}
 <details open><summary>{{ changes|length }} day{{ changes|length|pluralize }} to investigate</summary>
-{% for row in changes %}<p>{{ row.date }} · <strong>USD {{ row.difference }}</strong><br>Usage row {{ row.usage }} · Statement rows {{ row.statement }}</p>{% endfor %}
+{% for row in changes %}<p>{{ row.date }} · <strong>USD {{ row.difference|amount }}</strong>{% if report %}<br>Recorded {{ row.cost|amount }} · billed {{ row.charge|amount }}{% endif %}<br>Usage row {{ row.usage }} · Statement rows {{ row.statement }}</p>{% endfor %}
 </details>
 {% endif %}
 <p>Service charges only. Tax, credits, payments and previous balances are outside this check. It cannot prove authenticity, settlement, cause or savings.</p>
@@ -32,7 +33,7 @@
 <p class="label">Preview · Statement minus recorded costs</p>
 <h1>USD {{ preview_delta }}</h1>
 <dl><dt>Recorded costs</dt><dd>{{ report.total|amount }}</dd><dt>Service statement</dt><dd>{{ bill.data.total|amount }}</dd></dl>
-<p>{{ count }} day{{ count|pluralize }} with differences. Verify the sources before saving this check.</p>
+<p>{{ count }} day{{ count|pluralize }} to investigate. Verify the sources before saving this check.</p>
 {% else %}<h1>Does the bill agree?</h1>{% endif %}
 {% if reopened %}<p role="status">The previous check no longer applies. Check the current revisions again.</p>{% elif bill.version > 1 %}<p role="status">The saved bill was corrected. Check the new revision before using its total.</p>{% endif %}
 {% if mismatch %}<p class="notice">{{ mismatch }} Verify the account and export filters with the issuer.</p>
@@ -55,7 +56,7 @@
 <h2>Trace both totals</h2>
 <p>Usage revision {{ record.usage }} · <a href="/period/{{ bill.pk }}/">Spending {{ bill.pk }} v{{ bill.version }}</a> · Total row {{ bill.data.control }}</p>
 {% for part in parts %}
-<details><summary>{% if forloop.first %}{% if report %}Derived daily totals{% else %}Usage{% endif %}{% else %}Statement{% endif %} · {{ part.document }} · {{ part.rows|length }} lines</summary>
+<details><summary>{% if forloop.first %}{% if report %}Derived daily totals{% else %}Usage · {{ part.document }}{% endif %}{% else %}Statement · {{ part.document }}{% endif %} · {{ part.rows|length }} lines</summary>
 <p>Through {{ part.end }} UTC · USD service charges</p>
 <p class="note">Evidence text SHA-256<br><code>{{ part.digest }}</code></p>
 <ol>{% for row in part.rows %}<li>Row {{ row.number }} · {{ row.line }} · {{ row.date }}<br>{{ row.provider }} · USD {{ row.amount }}</li>{% endfor %}</ol>
@@ -75,7 +76,7 @@
 </details>{% endif %}
 <form method="post">{% include "budget_token.html" %}
 {% if not sources %}<input type="hidden" name="bill" value="{{ bill.pk }}">
-<p>{{ report.profile }} · {{ report.rows|length }} days　/　Statement {{ bill.data.identity.document }} · Revision {{ bill.version }}</p>
+<p>Account {{ report.account }} · Payer {{ report.payer }}<br>{{ report.profile }} · {{ report.rows|length }} days　/　Statement {{ bill.data.identity.document }} · Revision {{ bill.version }}</p>
 {% else %}<label>Statement in Spending<select name="bill" required><option value="">Select a matching bill</option>
 <option value="{{ bill.pk }}">{{ policy.start }} – {{ policy.end }} · USD {{ bill.data.total }} · v{{ bill.version }}</option></select></label>{% endif %}
 <div class="split">{% for kind in sources %}<div>

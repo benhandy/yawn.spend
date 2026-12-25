@@ -137,3 +137,21 @@ class Native(Rehearsal):
             self.assertFalse(inspectable(later, history))
             with self.assertRaises(finance.Hold):
                 validate(later, history)
+
+    def test_commitment_columns_and_split_source_coordinates(self):
+        from .native_cost import project
+        raw = b"\n".join(line + (b",CommitmentDiscountId" if not i else b",")
+                         for i, line in enumerate(FOCUS.splitlines()))
+        self.assertEqual(project(raw)["total"], "240000")
+        with self.assertRaises(ValueError):
+            project(raw + b"plan")
+        lines = CUR.splitlines()
+        original = lines[24]
+        lines[24] = original.replace(b"8000", b"4000.000000000001")
+        lines.append(original.replace(b"line24", b"second").replace(b"8000", b"3999.999999999999"))
+        self.assertEqual(self.accept(self.preview(b"\n".join(lines))).status_code, 302)
+        self.bill = store.save(self.owner_seat, 0, parser.parse(BILL, "csv"))
+        self.assertEqual(self.close().status_code, 302)
+        result = self.c.get(CLOSE)
+        self.assertContains(result, "Usage row 25, 32")
+        self.assertContains(result, "Recorded 8,000 · billed 10,400")
