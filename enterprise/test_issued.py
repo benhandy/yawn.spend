@@ -132,3 +132,16 @@ class Issued(Rehearsal):
         self.now = datetime(2026, 5, 1, 9, tzinfo=timezone.utc)
         self.change("import", rows=rows([10]*7 + [5]*3 + [8]*20))
         self.assertEqual(self.review()["comparisons"][0]["scores"][0]["classification"], "miss")
+
+    def test_zero_is_a_forecast_and_a_closed_only_import_is_not(self):
+        from .watch_report import variance
+
+        self.change("save", **self.policy)
+        self.change("import", rows=rows([0]*7))
+        self.now = datetime(2026, 5, 1, 9, tzinfo=timezone.utc)
+        self.change("import", rows=rows([0]*7 + [1]*23))
+        self.assertIn("$23 above", variance(watch.read(self.seat, include_issued=True)))
+        self.change("archive")
+        self.change("save", **self.policy)
+        self.change("import", rows=rows([1]*30))
+        self.assertFalse(variance(watch.read(self.seat, include_issued=True)))

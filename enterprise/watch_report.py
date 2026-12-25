@@ -39,7 +39,12 @@ def plot(policy, rows, result):
 
 def variance(state):
     first = state.get("original") or {}
-    if state["result"]["status"] != "closed" or not first.get("outlook_exact"):
+    if "issued" in state:
+        if not state["issued"]:
+            return ""
+        issue = state["issued"]["issues"][0]
+        first = dict(outlook_exact=issue["outlook"], outlook=forecast_evidence._amount(issue["outlook"], state["policy"]["kind"]))
+    if state["result"]["status"] != "closed" or first.get("outlook_exact") in (None, ""):
         return ""
     delta = sum(Fraction(amount) for _, amount in state["rows"]) - Fraction(first["outlook_exact"])
     if not delta:

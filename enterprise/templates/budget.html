@@ -171,7 +171,7 @@ Outlook · {{ pace_review.outlook }} · {{ pace_review.method }}</p>
 <p class="note">{{ issued_review.note }}</p>
 </details>
 {% endif %}
-{% if state.original %}<p>First projection · recent pace  {{ state.original.value }} on {{ state.original.at }} against {{ state.original.limit|amount }} {{ policy.kind }}. {% if result.status == "closed" %}Recorded close · {{ result.used }}. The difference alone does not establish savings.{% endif %}</p>{% endif %}
+{% if state.original and not issued_review %}<p>First projection · recent pace  {{ state.original.value }} on {{ state.original.at }} against {{ state.original.limit|amount }} {{ policy.kind }}. {% if result.status == "closed" %}Recorded close · {{ result.used }}. The difference alone does not establish savings.{% endif %}</p>{% endif %}
 {% if result.status == "closed" %}<p>Reconcile against the statement before archiving. Complete daily coverage can still change when a correction arrives.</p>{% endif %}
 {% if variance %}<p class="decision">{{ variance }}</p>{% endif %}
 {% if state.followup %}<p><strong>Follow-up {% if followup_due %}due{% else %}planned{% endif %} · {{ state.followup }} UTC</strong></p>{% endif %}
