@@ -6,7 +6,6 @@
 <p class="label">{{ business }} · Fictional data only</p>
 <p><a href="/budget/">← Budget</a>　<a href="/">Spending</a></p>
 {% if policy %}<p class="account-line">{{ policy.scope }} · {{ policy.start }} – {{ policy.end }} UTC</p>{% endif %}
-{% if error %}<p role="alert" class="notice">{{ error }} The previous accepted evidence is unchanged.</p>{% endif %}
 {% if hold %}
 <h1>Check the evidence first.</h1><p class="lead">{{ hold }}</p>
 {% else %}
@@ -28,7 +27,7 @@
 <p class="note">Checked {{ record.saved|slice:":10" }} at {{ record.saved|slice:"11:19" }} UTC · {{ record.rule }}</p>
 {% else %}
 <h1>Does the bill agree?</h1>
-{% if reopened %}<p role="status">The previous check no longer applies. Check the current revisions again.</p>{% endif %}
+{% if reopened %}<p role="status">The previous check no longer applies. Check the current revisions again.</p>{% elif bill.version > 1 %}<p role="status">The saved bill was corrected. Check the new revision before using its total.</p>{% endif %}
 <p class="lead">Compare the recorded daily totals with a separately issued service statement for this period.</p>
 <p><a href="/period/{{ bill.pk }}/">Open the saved bill · Revision {{ bill.version }} ↗</a></p>
 {% if not owner %}<p>Ask the workspace owner to check both source documents.</p>{% endif %}
@@ -37,7 +36,7 @@
 <div>
 <h2>Forecast versus recorded usage</h2>
 {% if forecasts %}
-<p>{{ forecasts.summary }}</p><p>Forecast error uses recorded daily totals. The bill difference is a separate check.</p>
+<p class="decision">{{ forecasts.blocks.0.0 }}</p><p>{{ forecasts.summary }}</p><p>Forecast error uses recorded daily totals. The bill difference is a separate check.</p>
 {% for label, lines in forecasts.blocks %}
 <details><summary>{{ label }}</summary>{% for line in lines %}<p>{{ line }}</p>{% endfor %}</details>
 {% endfor %}

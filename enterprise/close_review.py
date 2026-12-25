@@ -121,6 +121,10 @@ def review(request):
             pair = close_math.compare(request.POST.get("usage", ""), request.POST.get("statement", ""))
             close_math.bind(pair, state, revision.data)
             if binding:
+                if binding["usage"] == usage.pk:
+                    meter = binding["pair"]["usage"]
+                    if any(meter[k] != pair["usage"][k] for k in meter if k != "digest"):
+                        raise ValueError("This usage revision already has different source evidence.")
                 original = binding["pair"]["statement"]
                 if any(original[k] != pair["statement"][k] for k in original if k != "digest"):
                     raise ValueError("This bill already has different source evidence. Check its original account, "
@@ -137,7 +141,7 @@ def review(request):
         except store.Conflict:
             return render(request, "changed.html", _context(seat, []), status=409)
         except ValueError as exc:
-            error = str(exc)
+            error = str(exc) + " The previous accepted evidence is unchanged."
     context = _context(seat, [])
     context.update(policy=policy, bill=revision, hold=hold, error=error, forecasts=forecasts,
                    token=_issue(request, seat, "close", version), header=close_math.HEADER,
