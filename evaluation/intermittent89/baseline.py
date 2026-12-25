@@ -1,0 +1,126 @@
+"""Decide when to interrupt a reviewer without changing the financial result."""
+from datetime import date
+from fractions import Fraction
+
+
+ACTIVE = {"missing", "stale", "threshold", "projected", "over"}
+OPEN = {"watch", "projected", "threshold"}
+
+
+def _signal(policy, result):
+    """Priority for a forecast alone. Observed facts always take precedence."""
+    if not result.get("through"):
+        # Legacy partial snapshots cannot establish eligibility for deferral.
+        return True, "Check the projection against the original evidence."
+    days = (date.fromisoformat(result["through"]) - date.fromisoformat(policy["start"])).days + 1
+    method = result["method"]
+    if result["outlook_risk"] and method == "Steady week · v1":
+        return True, "Repeating the last seven identical daily amounts would exceed the budget."
+    if result["outlook_risk"] and method == "Acceleration · v1":
+        return True, "A week of accelerating usage would exceed the budget if the pattern continues."
+    if days < 10:
+        return False, "Fewer than ten days of evidence. Watch for a sustained rise or an imminent crossing."
+    if result["outlook_risk"] and method == "Trend · v1":
+        return True, "The trend points above budget after at least ten days of evidence."
+    low = min(Fraction(result["outlook_exact"]), Fraction(result["projected_exact"]))
+    if low * 100 >= 115 * Fraction(policy["limit"]):
+        return True, "Both the outlook and recent pace put the close at least 15% over budget."
+    if not (result["outlook_risk"] and result["projected_risk"]):
+        return False, "Only one estimate crosses the limit and the crossing is outside the urgent window."
+    return False, "At least one estimate is less than 15% over and neither crosses within three days."
+
+
+def transition(old, policy, result, corrected=False):
+    """Keep independent escalation memory through temporary dips in projected risk."""
+    prior = old["result"]
+    status = result["status"]
+    active = status in ACTIVE
+    same = prior.get("status") == status
+    terms = any(policy.get(k) != old["policy"].get(k) for k in ("limit", "threshold", "rate"))
+    ongoing = status in OPEN and prior.get("status") in OPEN
+    continuing = (same or ongoing) and not corrected and not terms
+    band = result.get("risk_band", 0)
+    outlook = result.get("outlook_band", 0)
+    previous = old.get("outlook_peak", 0)
+    urgent = status == "projected" and result.get("urgent", False)
+    seen = continuing and old.get("urgent_seen", False)
+    # Acknowledging a projection does not acknowledge a later response window.
+    # Keep the three-day escalation independent and avoid replaying an old
+    # deadline after an upgrade or a change in the owner's lead time.
+    due = status == "projected" and result.get("response_due", False)
+    same_lead = old["policy"].get("lead_days", 3) == policy.get("lead_days", 3)
+    response_seen = continuing and same_lead and old.get("response_seen", prior.get("response_due", False))
+    reviewed = continuing and old.get("review_open", prior.get("status") == "projected")
+    pace_mark = old.get("pace_mark", old["peak"])
+    outlook_mark = old.get("outlook_mark", previous)
+    actionable = active
+    message = ""
+    reason = result["headline"]
+    if corrected:
+        message, reason = "Corrected evidence", "Earlier usage changed. Review the revised result."
+    elif status == "closed" and not same and (result["reached"] or old["active"]):
+        message, reason = "Cycle closed", "All days are recorded. Reconcile the final total."
+    elif active and terms and (same or ongoing):
+        message = "Risk increased" if band > old["peak"] else "Budget terms changed"
+        reason = "The terms changed. Check the result against the revised budget."
+    elif status in ("stale", "missing", "over"):
+        if not same:
+            message = "Attention needed"
+        elif (band > old["peak"] or result.get("reached") and not prior.get("reached")
+              or result.get("exhausted") and not prior.get("exhausted")
+              or status == "stale" and result.get("crossing") and not prior.get("crossing")):
+            message = "Risk increased"
+        else:
+            reason = "This warning is still open. No new escalation."
+    elif active:
+        if result.get("exhausted") and not prior.get("exhausted"):
+            message, reason = "Risk increased", "Recorded usage has exhausted the budget."
+        elif result.get("reached") and not prior.get("reached"):
+            message, reason = "Risk increased", "Recorded usage has reached the review threshold."
+        elif urgent and not seen:
+            message, reason = "Review now", "A projection crosses the limit within three days or sooner."
+        elif reviewed and result.get("outlook_risk") and not old.get("outlook_seen", previous >= 10):
+            message, reason = "Risk increased", "The primary outlook now also projects an overrun."
+        elif reviewed and status == "projected" and (
+                band >= pace_mark + 3 and result.get("projected_risk")
+                or outlook >= outlook_mark + 3 and result.get("outlook_risk")):
+            message = "Risk increased"
+            reason = "A projection rose at least three 10%-of-budget bands since an earlier alert."
+        elif due and not response_seen and (not reviewed or same_lead):
+            message = "Review now"
+            reason = (f"A projection leaves at most {policy['lead_days']} calendar days to respond. "
+                      "Check the latest charges before deciding.")
+        elif status == "projected" and not reviewed:
+            actionable, reason = _signal(policy, result)
+            if actionable:
+                message = "Attention needed"
+            elif result.get("reached"):
+                actionable, reason = True, "The recorded threshold still applies. No new escalation."
+        else:
+            reason = "This risk has already been flagged. No new escalation."
+    elif old["active"] and status != "paused" and old.get("actionable", True):
+        message = "Review updated"
+        reason = "The previous warning has cleared."
+
+    if message:
+        message += " · " + result["headline"]
+    opened = reviewed or status == "projected" and actionable
+    remember = continuing and (reviewed or same and status != "projected")
+    # Anchor escalation to notified levels. Gradual increases must accumulate.
+    if reviewed and not (message and actionable):
+        pace, primary = pace_mark, outlook_mark
+    elif reviewed:
+        pace, primary = max(pace_mark, band), max(outlook_mark, outlook)
+    else:
+        pace, primary = band, outlook
+    return dict(active=active, actionable=actionable,
+                pace_mark=pace, outlook_mark=primary,
+                outlook_seen=bool(opened and (result.get("outlook_risk") or
+                                  reviewed and old.get("outlook_seen", previous >= 10))),
+                priority="Review now" if actionable else "Watch" if active else "Update",
+                rationale=reason, peak=max(band, old["peak"]) if remember else band,
+                outlook_peak=max(previous, outlook) if remember else outlook,
+                review_open=opened, urgent_seen=urgent or seen,
+                response_seen=due or response_seen, notice=message,
+                delivery="Local simulation · no email sent" if message else "",
+                acknowledged=active and old["acknowledged"] and not message)
