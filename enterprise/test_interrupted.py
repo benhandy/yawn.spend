@@ -68,3 +68,13 @@ class Interrupted(TestCase):
         result = evaluate(self.policy, [[str(self.start + timedelta(days=i)), "10" if i < 7 else "20"]
                                        for i in range(9)], self.start + timedelta(days=9))
         self.assertIn("bands", transition(self.old, self.policy, result)["rationale"])
+
+    def test_acknowledging_stale_data_never_reviews_a_fresh_threshold(self):
+        self.policy.update(limit="10", threshold=90)
+        self.check(2, 1, price="9")
+        rows = [[str(self.start), "9"], [str(self.start + timedelta(days=1)), "0"]]
+        fresh = evaluate(self.policy, rows, self.start + timedelta(days=2))
+        self.assertEqual(fresh["status"], "threshold")
+        state = transition(self.old, self.policy, fresh)
+        self.assertTrue(state["actionable"])
+        self.assertFalse(state["acknowledged"])

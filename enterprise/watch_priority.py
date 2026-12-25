@@ -50,6 +50,9 @@ def transition(old, policy, result, corrected=False):
     active = status in ACTIVE
     same = prior.get("status") == status
     terms = any(policy.get(k) != old["policy"].get(k) for k in ("limit", "threshold", "rate"))
+    # Reviewing the hold cannot acknowledge the restored financial result.
+    if prior.get("status") == "stale" and status != "stale":
+        old = dict(old, acknowledged=False)
     ongoing = status in OPEN and prior.get("status") in OPEN
     continuing = (same or ongoing) and not corrected and not terms
     # Staleness is a separate evidence incident. Remember only the escalation
@@ -63,7 +66,7 @@ def transition(old, policy, result, corrected=False):
             elif same:
                 carry = old.get("interrupted", {})
         elif prior.get("status") == "stale" and status in OPEN and old.get("interrupted"):
-            old = dict(old, **old["interrupted"], acknowledged=False)
+            old = dict(old, **old["interrupted"])
             continuing = True
     # A late report justifies a margin for the next interruption. Reset at
     # cycle boundaries, not when corrected amounts arrive.
