@@ -107,6 +107,17 @@ class Minimums(TestCase):
         self.assertIn("minimums", pace_review.explain(state, coverage)["message"])
         self.assertIn("do not fit", forecast_evidence.describe(state, coverage)["title"])
 
+    def test_same_shortfall_survives_a_gap_without_replaying_the_notice(self):
+        policy = self.add(amount="300")
+        result = watch_math.evaluate(policy, self.rows, self.today)
+        old = dict(result={}, policy={}, active=False, acknowledged=False, peak=0)
+        first = transition(old, policy, result)
+        stale = watch_math.evaluate(policy, self.rows, date(2028, 4, 9))
+        gap = transition(dict(first, policy=policy, result=result), policy, stale)
+        interrupted = dict(gap, policy=policy, result=stale)
+        self.assertFalse(transition(interrupted, policy, result)["notice"])
+        self.assertTrue(transition(interrupted, self.add(amount="301"), result)["notice"])
+
     def test_actual_breach_stays_primary_with_plans(self):
         self.policy["limit"] = "60"
         policy = self.add()
