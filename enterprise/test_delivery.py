@@ -8,7 +8,7 @@ from unittest import TestCase
 from evaluation.files97.examples import delivery, cur
 from evaluation.files97.panel import archive
 from evaluation.files97.verify import pack
-from . import full_bill, full_history, parser
+from . import full_bill, full_history, parser, retention
 from .test_full import AZ, ROOT, URL, preview, post, save
 from .test_ops import Rehearsal
 
@@ -111,6 +111,7 @@ class DeliveryReview(Rehearsal):
         self.assertContains(c.get(URL), "180,100")
 
     def test_deleted_ticket_never_reappears(self):
+        retention.initialize()
         raw = pack(delivery())
         page = preview(self.c, raw)
         self.assertEqual(self.c.post("/delete/", {"confirm": "yes", "token": self.c.get("/delete/").context["token"]}).status_code, 302)

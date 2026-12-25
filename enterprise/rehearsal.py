@@ -152,6 +152,17 @@ def run():
         from . import full_bill
         from .models import CostReview
         whole = full_bill.read((settings.ROOT / "evaluation/full96/example/azure-full.csv").read_bytes())
+        if os.environ.get("YAWN_SCALE_RESTORE") == "1":
+            from tempfile import TemporaryDirectory
+            from evaluation.files97.scale import generate
+            with TemporaryDirectory() as directory:
+                path = Path(directory) / "scale.csv.gz"
+                generate(path, 500_000)
+                with path.open("rb") as upload:
+                    upload.size = path.stat().st_size
+                    whole = parser.full(upload, local=True)
+            require(whole["count"] == 500_000 and whole["total"] == "16747017",
+                    "Scale fixture does not match the independent control")
         pages = whole.pop("pages")
         CostReview.objects.create(watch=register, provider="Azure", month=whole["start"], revision=1,
                                   summary=whole, pages=pages)
@@ -165,6 +176,8 @@ def run():
     reader_id = reader.user_id
     reader.delete()
     after = snapshot()
+    print("Encrypted backup bytes", (vault() / f"{after}.backup").stat().st_size,
+          "cloud rows", whole["count"])
 
     def inspect(blocked):
         with transaction.atomic():
