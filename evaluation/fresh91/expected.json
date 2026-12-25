@@ -1,0 +1,60 @@
+{
+  "histories": 400,
+  "overruns": 219,
+  "original": {
+    "daily": {
+      "early": 55,
+      "investigations": 32,
+      "p95_minutes": 1334,
+      "max_minutes": 1439,
+      "new_days_max": 1439,
+      "reads": 13813,
+      "notices": 4974,
+      "repeats": 123,
+      "threads": 1565,
+      "superseded": 2418
+    },
+    "catch_up": {
+      "early": 55,
+      "investigations": 35,
+      "p95_minutes": 14,
+      "max_minutes": 1423,
+      "new_days_max": 14,
+      "reads": 1064945,
+      "notices": 6017,
+      "repeats": 160,
+      "threads": 1642,
+      "superseded": 0
+    },
+    "digest": "941f3210e53b1e529f7040a41ecccd6e5522d4cc9a416b4730dbde8fcb23682f",
+    "lost": 0
+  },
+  "faster": {
+    "daily": {
+      "early": 204,
+      "investigations": 119,
+      "p95_minutes": 1334,
+      "max_minutes": 1439,
+      "new_days_max": 1439,
+      "reads": 13213,
+      "notices": 6625,
+      "repeats": 430,
+      "threads": 1999,
+      "superseded": 2418
+    },
+    "catch_up": {
+      "early": 209,
+      "investigations": 134,
+      "p95_minutes": 14,
+      "max_minutes": 1423,
+      "new_days_max": 14,
+      "reads": 661315,
+      "notices": 10001,
+      "repeats": 617,
+      "threads": 2294,
+      "superseded": 0
+    },
+    "digest": "d64f1a40bccc4532e23882df50fc90657cc30de3eb321d324c28efc19d89fef4",
+    "lost": 0
+  }
+}
