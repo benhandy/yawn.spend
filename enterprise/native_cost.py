@@ -120,8 +120,11 @@ def _read(reader, headers, layout, digest):
               f"Check row {n}. Use a single UTC calendar month with charges inside one UTC day each.")
         invoice = item.get("bill/InvoiceId" if aws else "InvoiceId")
         check(not item.get("lineItem/TaxType"), "Request service usage separately from tax.")
+        entity, seller = item.get("bill/BillingEntity"), item.get("bill/InvoicingEntity")
         if not lines:
+            origin = (entity, seller)
             identity = (label, a, b, invoice)
+        check(origin == (entity, seller), "Multiple invoice issuers. Request a single-issuer export.")
         check(identity == (label, a, b, invoice), f"Row {n} changes the account, service, invoice or month. "
               "Request a complete single-scope report.")
         value = money(cost)
@@ -144,7 +147,9 @@ def _read(reader, headers, layout, digest):
         check(re.fullmatch(r"[0-9]{1,12}(?:\.[0-9]{1,2})?", amount),
               f"USD on {day} cannot fit this budget exactly. Use a source with exact cent totals. Do not round.")
         rows.append([day, amount])
-    return dict(rule="cost-v1", profile=AWS if aws else STANDARD, digest=digest,
+    for field in (entity, seller, invoice):
+        check(field is None or (len(field) <= 150 and field.isprintable()), "Check issuer and invoice identifiers.")
+    return dict(invoice=invoice, entity=entity, seller=seller, rule="cost-v1", profile=AWS if aws else STANDARD, digest=digest,
                 schema=sha256("\n".join(sorted(headers)).encode()).hexdigest(),
                 account=account, scope=scope, label=label, provider=provider, payer=payer, service=service,
                 start=str(a.date()), end=str((b-timedelta(days=1)).date()), through=rows[-1][0],
