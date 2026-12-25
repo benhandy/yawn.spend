@@ -16,6 +16,7 @@ def group_key(g):
 def replacement(old, new):
     check(all(old[k] == new[k] for k in ("provider", "ref", "payer", "profile", "seller", "version")),
           "Different invoice or billing identity. Keep separate sources in different workspaces.")
+    check(old["ref"], "EA files lack an invoice and cost basis. Keep the saved observation unchanged.")
     check(old["coverage"] == new["coverage"],
           "The correction changes accounts, services or observed meter days. Verify the original scope first.")
     check(old["fingerprint"] != new["fingerprint"], "These charges are already saved, even if the order changed.")
@@ -34,7 +35,7 @@ def compare_invoice(report, doc):
 
 
 def trend(report, prior):
-    if not prior:
+    if not prior or not report["ref"]:
         return
     old = prior.summary
     if (old["end"] != str(date.fromisoformat(report["start"]) - timedelta(days=1)) or

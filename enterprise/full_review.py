@@ -121,7 +121,7 @@ def locked(request, seat, action, data, error):
             raise ValueError(error)
         if action in ("preview", "save"):
             check(data["end"] < str(timezone.now().date()), "Wait for this billing month to close.")
-            check(not query.filter(provider=data["provider"], summary__ref=data["ref"]).exclude(
+            check(not data["ref"] or not query.filter(provider=data["provider"], summary__ref=data["ref"]).exclude(
                 month=data["start"]).exists(), "Invoice ID already belongs to another month.")
             prior = query.filter(provider=data["provider"], month=data["start"]).defer("pages").order_by("-pk").first()
             if prior:

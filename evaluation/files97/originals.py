@@ -34,10 +34,22 @@ def controls(raw):
 
 
 if __name__ == '__main__':
-    from enterprise.full_bill import read
+    from enterprise import parser, full_history
     for path, raw in publisher(Path(sys.argv[1])):
         print(path.name, len(raw), controls(raw))
-        try:
-            print(read(raw)['total'])
-        except ValueError as exc:
-            print('Held', exc)
+        with path.open("rb") as upload:
+            upload.size = len(raw)
+            try:
+                result = parser.full(upload)
+            except ValueError as exc:
+                assert "Amortized" in path.name and "duplicate at row 24" in str(exc)
+                print("Held", exc)
+                continue
+        assert "Actual" in path.name and result["provider"] == "Azure EA"
+        assert not result["ref"] and not result["comparable"] and result["ai"] == "0"
+        assert (result["count"], Decimal(result["total"]), len({g["account"] for g in result["groups"]})) == controls(raw)
+        assert result["digest"] == PINS[path.name]
+        rows = list(csv.DictReader(io.StringIO(raw.decode("utf-8-sig"))))
+        lines = full_history.page_rows(result["pages"][0])
+        assert [Decimal(item[5]) for item in lines] == [Decimal(row["Cost"]) for row in rows]
+        print("Reported", result["total"], "including separate purchases", result["exception"])
