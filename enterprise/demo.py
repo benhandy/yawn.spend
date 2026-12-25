@@ -104,7 +104,9 @@ def enter(request):
     require_demo()
     if request.user.is_authenticated or len(request.POST.getlist("seat")) != 1:
         raise PermissionDenied
-    profile = _directory().get(request.POST["seat"])
+    choices = {} if study() else {"cedar-monthly": "cedar-owner", "cedar-read-monthly": "cedar-reviewer"}
+    monthly = choices.get(request.POST["seat"])
+    profile = _directory().get(monthly or request.POST["seat"])
     if not profile:
         raise PermissionDenied
     user = authenticate(request, username=profile["address"], password=profile["password"])
@@ -112,6 +114,8 @@ def enter(request):
                                           user=user, role=profile["role"]).exists():
         login(request, user)
         request.session["workspace"] = profile["workspace"]
+        if monthly:
+            return redirect("/budget/full/")
         if request.POST["seat"].startswith("cedar-"):
             return redirect("/budget/")
         if request.POST["seat"] == "aster-owner" and not study():
@@ -193,6 +197,13 @@ def cost_example(request, name):
 @login_required
 @require_GET
 def invoice_example(request, name):
+    if name in ("march", "april", "may"):
+        if not cedar(_owner(request)):
+            raise PermissionDenied
+        from evaluation.review98.cedar import documents
+        from evaluation.files97.verify import pack
+        return HttpResponse(pack(documents(name)), content_type="application/octet-stream",
+                            headers={"Content-Disposition": 'attachment; filename="delivery.bin"'})
     azure = name in ("azure.csv", "azure.json", "openai.json", "claude.json")
     full = name in ("azure-full.csv", "aws-full.csv", "april.zip")
     if not cedar(_owner(request)) or not (full or azure or name in ("cost.csv", "invoice.json")):

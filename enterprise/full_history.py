@@ -68,7 +68,7 @@ def coordinate(report, number):
     return f"CSV row {number}"
 
 
-def brief(row, movement):
+def brief(row, movement, story=None, prior=None, business="", note=""):
     r = row.summary
     lines = [f"yawn.spend · {r['provider']} · {r['start']} through {r['end']} · USD · review {row.pk} v{row.revision}",
              f"Invoice {r['ref']} · billing account {r['payer']} · profile {r['profile'] or '—'}",
@@ -110,7 +110,7 @@ def brief(row, movement):
             lines.append("Check invoice coverage, other services and contract rates before attributing the difference.")
     else:
         lines.append("No invoice checked for this revision.")
-    if movement and "change" in movement:
+    if movement and "change" in movement and (not story or "change" in story["lookup"]):
         lines.append(f"Direct AI change from review {movement['previous']} · {movement['change']} USD "
                      f"({movement['days'][0]} vs {movement['days'][1]} days)")
         if movement["changes"]:
@@ -123,4 +123,19 @@ def brief(row, movement):
     for g in r["groups"]:
         lines.append(f"{coordinate(r, g['first'])} · {g['account']} · {g['service']} · {g['kind']} · {labels[g['category']]} · "
                      f"{g['count']} rows · USD {g['amount']}")
+    if story:
+        from .month_story import summary
+        lines.insert(0, f"{business} · Fictional data only · Saved {row.saved.isoformat()}")
+        lines.insert(2, summary(story))
+        if note:
+            lines.insert(3, note + "\n")
+        if "absent" in story["lookup"]:
+            lines = [x.replace("Direct AI usage 0 ·", "Direct AI unknown ·") for x in lines]
+        if prior and "change" in story["lookup"]:
+            lines.insert(3, f"Prior direct AI · {prior.summary['start']} – {prior.summary['end']} · "
+                         f"{prior.summary['ai']} USD · v{prior.revision}. Totals cannot isolate price from volume.")
+        if prior:
+            sources.append(f"Comparison basis · review {prior.pk} v{prior.revision} · {prior.summary['digest']}")
+            for part in prior.summary.get("sources", []):
+                sources.append(f"{part['name']} · SHA-256 {part['digest']}")
     return "\n".join(lines + sources) + "\n"

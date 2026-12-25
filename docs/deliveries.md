@@ -1,6 +1,6 @@
 # Review an original billing delivery
 
-Start the disposable workspace with `python3 demo.py`. Choose Cedar Research owner, then **Budget → Review Azure or AWS files**. Only use fictional data. For one file, try the AWS ZIP link directly in the workspace. For a complete synthetic exercise run the following from the checkout.
+Start the disposable workspace with `python3 demo.py`. Choose Cedar Research owner, then **Budget → Monthly review · Azure or AWS**. Only use fictional data. For one file, try the AWS ZIP link directly in the workspace. For a complete synthetic exercise run the following from the checkout.
 
 ```sh
 python3 -m evaluation.files97.examples /tmp/yawn-examples

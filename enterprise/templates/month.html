@@ -1,0 +1,80 @@
+{% load ledger %}
+<section class="journal" aria-labelledby="edition">
+<div class="mast">
+<div><p class="label">{{ business }} · Fictional data only</p>
+<h1 id="edition">{{ story.month }} <span> / {{ report.provider }} · v{{ selected.revision }}</span></h1></div>
+<div class="links"><a href="#overview">Overview ↓</a>{% if not historical %}<a href="#outlook">Outlook</a>{% endif %}<a href="#history" data-open>History</a>
+{% if owner %}<a href="#another" data-open>New review</a>{% endif %}</div>
+</div>
+{% if historical %}<p class="notice">Historical only · {% if not latest %}Superseded v{{ selected.revision }}{% else %}Original comparison{% endif %}. <a href="/budget/full/">See latest review</a></p>
+{% elif changed %}<p class="notice">The previous month has changed since this review was saved. Showing its latest revision. <a href="?review={{ selected.pk }}&amp;basis={{ original }}">As saved ↗</a></p>{% endif %}
+{% if story.lookup.ai and story.items_list.0.urgent %}
+<p class="lead-in"><a data-proof href="{{ review_url }}&amp;ref=ai">Direct AI · {{ story.lookup.ai.value }} [{{ story.lookup.ai.number }}]</a>
+{% if story.lookup.change %}<a data-proof href="{{ review_url }}&amp;ref=change">{{ story.lookup.change.value }} vs {{ prior.month|date:"M Y" }} [{{ story.lookup.change.number }}]</a>{% endif %}</p>
+{% endif %}
+{% if caution %}<p class="notice"><a href="/budget/">Budget</a> · {{ caution }}</p>
+{% elif forecast.status == "projected" or forecast.status == "over" %}<p class="notice"><a href="#outlook">{{ policy.scope }} · separate forecast to {{ policy.end|billing_date|date:"j M Y" }}</a> · {{ forecast.headline }}</p>{% endif %}
+<div class="chapters" tabindex="0" role="region" aria-label="Guided monthly review. Use left and right arrows to move.">
+<div class="steps" hidden>{% for item in story.items_list %}<button type="button" aria-label="{{ item.number }} · {{ item.title }}"></button>{% endfor %}</div>
+<div class="leaves" aria-live="polite" aria-atomic="true">
+{% for item in story.items_list %}
+<section class="spread" id="{{ item.key }}">
+<div>
+<h2>{{ item.title }} <a data-proof aria-label="Evidence {{ item.number }} for {{ item.title }}" href="{{ review_url }}&amp;ref={{ item.key }}">[{{ item.number }}]</a></h2>
+<strong class="figure{% if item.value|length > 15 %} precise{% endif %}">{{ item.value|cut:" USD" }}{% if " USD" in item.value %} <small>USD</small>{% endif %}</strong>
+<p>{{ item.text }}</p>
+{% if item.key == "ai" %}<p class="note">Direct labels only. Other services may also support AI.{% if item.share %} <a data-proof href="{{ review_url }}&amp;ref=total">All services [{{ story.lookup.total.number }}]</a>{% endif %}</p>
+{% elif item.previous or item.key == "invoice" or item.key == "absent" %}<p class="note">{{ item.why }}</p>{% endif %}
+</div>
+{% if item.bars %}
+<div class="plot">{% for label,value,width in item.bars %}
+<div><span>{{ label }}</span><strong>{{ value }}</strong></div>
+<svg viewBox="0 0 1000 32" aria-hidden="true"><path d="M0 16H1000" class="rail"/><path d="M0 16H{{ width }}"/></svg>
+{% endfor %}</div>
+{% elif item.share %}
+<div class="orbit">
+<svg viewBox="0 0 220 220" aria-hidden="true">
+<circle class="rail" cx="110" cy="110" r="96"/>
+<circle cx="110" cy="110" r="96" pathLength="1000" stroke-dasharray="{{ item.share.0 }} 1000" transform="rotate(-90 110 110)"/>
+</svg><div><strong>{{ item.share.1 }}%</strong>of reported costs</div>
+</div>
+{% else %}<div class="aside"><p class="label">Next step</p>{{ story.action }}</div>{% endif %}
+</section>
+{% endfor %}
+</div>
+<div class="turn" hidden><button type="button" id="prev" aria-label="Previous chapter">←</button><span id="position"></span>
+<a data-proof id="inspect">View evidence</a><button type="button" id="next">Next →</button></div>
+</div>
+<div class="recap" id="overview" tabindex="-1">
+<div><h2>At a glance</h2>
+{% for item in story.items_list %}
+<a data-proof class="entry" href="{{ review_url }}&amp;ref={{ item.key }}"><span>{{ item.title }} [{{ item.number }}]</span><strong>{{ item.value }}{% if item.key == "invoice" %} difference{% endif %}</strong></a>
+{% if item.key == "driver" or item.key == "invoice" or item.key == "scope" or item.key == "limits" %}<p class="note">{{ item.text }}</p>{% endif %}
+{% endfor %}
+{% if prior %}<p><a href="?review={{ prior.pk }}">Open {{ prior.month|date:"F" }} · v{{ prior.revision }} ↗</a></p>{% endif %}
+</div>
+<div><h2>What to check</h2><p class="advice">{{ story.action }}</p>{% if story.follow_up %}<p>{{ story.follow_up }}</p>{% endif %}
+{% if can_export and not historical %}<form method="post">{% include "budget_token.html" %}
+<button name="action" value="export" class="primary">Download brief · TXT ↓</button></form>{% endif %}
+<button type="button" id="copy-month" hidden data-path="{{ review_url }}#overview">Copy review link</button>
+<a id="manual-link" hidden href="{{ review_url }}#overview">Review link</a>
+<p class="note">Only members of this workspace can open the link.</p>
+<a href="#edition">Back to the review ↑</a></div>
+</div>
+{% if not historical %}
+<div class="recap" id="outlook">
+<div><h2><a href="/budget/">Budget outlook ↗</a></h2>
+{% if policy %}<p>{{ policy.scope }} · {{ policy.limit|amount }} {{ policy.kind }} through {{ policy.end }}</p>
+{% if forecast %}<p><strong>{{ forecast.headline }}</strong> {% if forecast.outlook %}Data through {{ forecast.through }}. {{ forecast.method }}.{% endif %}</p>
+{% if forecast.planned %}<a href="/budget/#plans">Scheduled spending · {{ forecast.plan_lift }} above usage alone ↗</a>{% endif %}
+{% else %}<p>Current forecast unavailable. {{ coverage.action }}</p>{% endif %}
+{% else %}<p>No budget set. Track one account with complete daily totals.</p>{% endif %}
+<p class="note">Estimate only. Separate daily monitor. These monthly files never change its forecast.</p></div>
+<div><h2><a href="/capacity/">Agent capacity ↗</a></h2>
+{% if capacity %}<p>{% if example %}Aster example · {% endif %}{{ basis }}</p>
+{% if recent %}<p><strong>{{ capacity.tasks_left }} estimated tasks left</strong> at the observed average of {{ capacity.credits_per_task }} credits per task. {{ capacity.remaining }} credits remaining through {{ capacity.end|date:"M j" }}.</p>{% endif %}
+{% else %}<p>Estimate how many more tasks a dedicated credit pool can cover.</p>{% endif %}
+<p class="note">Independent scenario. Credits stay separate from the bill.</p></div></div>
+{% endif %}
+<dialog aria-label="Financial evidence"><div class="closebar"><button type="button">Close ×</button></div><div id="drawer" tabindex="-1" aria-live="polite"></div></dialog>
+</section>

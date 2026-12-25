@@ -1,6 +1,6 @@
 # Review a whole cloud cost file
 
-Start a disposable workspace with `python3 demo.py`. As Cedar Research owner open **Budget → Review Azure or AWS files**. Use fictional files only. Leave the services together. Select the [Azure April export](../evaluation/full96/example/azure-full.csv), preview, check scope and save. Optionally attach the independent [April invoice](../evaluation/multi95/example/azure.json). Try [AWS](../evaluation/full96/example/aws-full.csv) with [its invoice](../evaluation/invoice94/example/invoice.json). No keys, hand-built statement, service splitting or column mapping in these examples.
+Start a disposable workspace with `python3 demo.py`. As Cedar Research owner open **Budget → Monthly review · Azure or AWS**. Use fictional files only. Leave the services together. Select the [Azure April export](../evaluation/full96/example/azure-full.csv), preview, check scope and save. Optionally attach the independent [April invoice](../evaluation/multi95/example/azure.json). Try [AWS](../evaluation/full96/example/aws-full.csv) with [its invoice](../evaluation/invoice94/example/invoice.json). No keys, hand-built statement, service splitting or column mapping in these examples.
 
 ### Why this matters
 
