@@ -14,12 +14,12 @@
 <li>
 <strong>{{ day }} · {{ plan.amount }} {{ policy.kind }}</strong><br>
 {{ plan.type }} · {{ plan.label }}<br>
-{% if day <= result.through %}Covered by daily usage{% elif day < today %}Awaiting usage{% elif day == today %}Today · incomplete{% else %}Upcoming{% endif %}
+{% if day <= recorded_through %}Covered by daily usage{% elif day < today %}Awaiting usage{% elif day == today %}Today · incomplete{% else %}Upcoming{% endif %}
 {% if can_plan and day > today %}
 <details><summary>Remove {{ plan.label }} · {{ day }}</summary>
 <form method="post">{% include "budget_token.html" %}
 <input type="hidden" name="day" value="{{ day }}">
-<label class="check"><input type="checkbox" name="confirm" value="yes" required>Remove this minimum from the outlook. No provider order will change.</label>
+<label class="check"><input type="checkbox" name="plan_confirm" value="yes" required>Remove this minimum from the outlook. No provider order will change.</label>
 <button name="action" value="unplan">Remove minimum</button>
 </form></details>
 {% endif %}
@@ -39,7 +39,7 @@
 <label>Charge date · UTC<input type="date" name="day" required min="{{ earliest_plan }}" max="{{ policy.end }}" value="{{ request.POST.day }}"></label>
 <label>Account minimum · {{ policy.kind }}<input name="amount" inputmode="decimal" required value="{{ request.POST.amount }}" placeholder="12000"></label>
 <p class="note">If usage is estimated at 8,000 and the day's minimum is 12,000, the outlook increases by 4,000. Use one consolidated amount per date. Exclude payments, credits against invoices and amounts covering multiple days.</p>
-<label class="check"><input type="checkbox" name="confirm" value="yes" required>I checked this date, unit and amount for {{ policy.scope }}. The entry is visible to this workspace.</label>
+<label class="check"><input type="checkbox" name="plan_confirm" value="yes" required>I checked this date, unit and amount for {{ policy.scope }}. The entry is visible to this workspace.</label>
 {% if policy.plans %}<label class="check"><input type="checkbox" name="replace" value="yes">Replace the existing minimum on this date.</label>{% endif %}
 <button class="primary" name="action" value="plan">Save minimum →</button>
 </form></details>

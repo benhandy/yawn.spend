@@ -55,7 +55,7 @@
 {% if pace_review and not pace_review.sheet %}
 <p class="note"><strong>{{ pace_review.title }}</strong> · {{ pace_review.message }}</p>
 {% endif %}
-{% if not warning or not result.sustainable %}<p class="decision">{{ result.action }}</p>{% endif %}
+{% if not warning or not result.sustainable and not result.planned %}<p class="decision">{{ result.action }}</p>{% endif %}
 {% if result.status == "projected" and not warning and coverage.current and not policy.paused %}
 <p><strong>Review start · {{ response.deadline }} UTC</strong><br>{{ response.detail }}</p>
 {% endif %}

@@ -79,7 +79,7 @@ def mutation(request, state, action, today, context):
         if context["warning"]:
             raise ValueError("Refresh the monitoring check before changing scheduled spending.")
         return action, dict(day=data.get("day"), amount=data.get("amount"), type=data.get("type"),
-                            label=data.get("label", "").strip(), confirm=data.get("confirm") == "yes",
+                            label=data.get("label", "").strip(), confirm=data.get("plan_confirm") == "yes",
                             replace=data.get("replace") == "yes")
     if action == "import":
         if ops.paused():
@@ -114,7 +114,8 @@ def budget(request):
     context = _context(seat, [])
     source = ingest.read(seat, now=now)
     coverage, warning, feed = signals(state, source, now, context["owner"])
-    context.update(source=source, coverage=coverage, feed=feed, state=state, policy=policy,
+    context.update(recorded_through=state["rows"][-1][0] if state.get("rows") else "",
+                   source=source, coverage=coverage, feed=feed, state=state, policy=policy,
                    result=state.get("result"), warning=warning,
                    form=watch_input.Policy(initial=policy), can_export=governance.may_export(seat))
     if getattr(settings, "DEMO_MODE", False):

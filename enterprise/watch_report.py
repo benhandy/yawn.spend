@@ -75,7 +75,7 @@ def brief(state, coverage=None):
         lines += ["", "Scheduled spending · owner assumptions, one minimum per UTC day",
                   "A covered day uses recorded usage only. No invoice match or payment is inferred."]
         for day, item in policy["plans"].items():
-            status = "Covered" if day <= result.get("through", "") else "Scheduled"
+            status = "Covered" if state["rows"] and day <= state["rows"][-1][0] else "Scheduled"
             lines.append(f"{day} · {item['type']} · {item['label']} · {item['amount']} {policy['kind']} · {status}")
         if result.get("planned"):
             lines.append(f"Daily minimums total {result['plan_minimum']}. Only the selected outlook uses them.")

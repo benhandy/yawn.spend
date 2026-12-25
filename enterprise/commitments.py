@@ -34,11 +34,11 @@ def change(policy, payload, today, remove):
     if not isinstance(day, str) or day <= str(today):
         raise ValueError("Choose a future UTC day. Past plans remain in the record.")
     if remove:
-        if day not in plans or not payload.get("confirm"):
+        if day not in plans or payload.get("confirm") is not True:
             raise ValueError("Confirm removal of an existing plan.")
         del plans[day]
     else:
-        if not payload.get("confirm"):
+        if payload.get("confirm") is not True:
             raise ValueError("Confirm the total minimum for this scope and date.")
         if (day in plans) != payload.get("replace", False):
             raise ValueError("Check the existing date and confirm replacement instead of adding twice.")
