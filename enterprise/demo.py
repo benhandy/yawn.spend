@@ -194,9 +194,17 @@ def cost_example(request, name):
 @require_GET
 def invoice_example(request, name):
     azure = name in ("azure.csv", "azure.json", "openai.json", "claude.json")
-    full = name in ("azure-full.csv", "aws-full.csv")
+    full = name in ("azure-full.csv", "aws-full.csv", "april.zip")
     if not cedar(_owner(request)) or not (full or azure or name in ("cost.csv", "invoice.json")):
         raise PermissionDenied
+    if name == "april.zip":
+        from io import BytesIO
+        import zipfile
+        output = BytesIO()
+        with zipfile.ZipFile(output, "w", compression=zipfile.ZIP_DEFLATED) as bundle:
+            bundle.writestr("april.csv", (settings.ROOT / "evaluation/full96/example/aws-full.csv").read_bytes())
+        return HttpResponse(output.getvalue(), content_type="application/zip",
+                            headers={"Content-Disposition": 'attachment; filename="april.zip"'})
     raw = (settings.ROOT / "evaluation" / ("full96" if full else "multi95" if azure else "invoice94") / "example" / name).read_bytes()
     return HttpResponse(raw, content_type="application/octet-stream",
                         headers={"Content-Disposition": f'attachment; filename="{name}"'})

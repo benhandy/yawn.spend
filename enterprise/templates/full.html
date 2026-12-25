@@ -10,9 +10,21 @@
 {% if report %}
 <p class="label">{{ report.provider }} · {{ report.start }} – {{ report.end }} · {% if preview or matching %}Preview{% elif latest %}Saved v{{ selected.revision }}{% else %}Superseded v{{ selected.revision }} · historical only{% endif %}</p>
 <div class="split"><div>
+{% if report.ref %}
 <h1>USD {{ report.ai|amount }}</h1>
-<p class="lead">Direct AI usage in this file</p>
-<p>Includes first-party usage labeled {% if report.provider == "AWS" %}AmazonBedrock{% else %}Azure OpenAI{% endif %}. Infrastructure may support AI. Its purpose is unknown.</p>
+<p class="lead">Direct AI usage · {{ report.start|billing_date|date:"F Y" }}</p>
+<p>First-party usage labeled {% if report.provider == "AWS" %}AmazonBedrock{% else %}Azure OpenAI{% endif %}. Infrastructure may support AI. Its purpose is unknown.</p>
+{% else %}
+<h1>USD {{ report.total|amount }}</h1>
+<p class="lead">Reported EA cost · {{ report.start|billing_date|date:"F Y" }}</p>
+<p>Actual and amortized exports share this layout. Check the export settings before using this sum. AI attribution, invoice checks and comparisons are unavailable.</p>
+{% endif %}
+<p class="label">{{ account_count }} account{{ account_count|pluralize }} · {{ service_count }} service{{ service_count|pluralize }} · {{ report.count }} rows</p>
+{% if report.manifest %}
+<p class="outcome"><strong>{{ report.sources|length }} of {{ report.sources|length }} listed files received</strong><br>{{ report.manifest.mode }} · {% if report.provider == "Azure" %}Names, sizes and row counts match.{% else %}Names match the manifest keys.{% endif %} Confirm all files came from the same run. The manifest cannot prove every charge was included.</p>
+{% else %}
+<p class="note">{{ report.sources.0.encoding|default:"CSV" }} · No manifest checked. If this export was split, choose all parts with the original manifest.</p>
+{% endif %}
 {% if report.gaps %}<p class="outcome">{{ report.gaps }} usage series have missing days. Review the export dates and filters. We haven’t counted gaps as zero.</p>{% endif %}
 {% if report.exceptions %}<p class="outcome">{{ report.exceptions }} rows need separate review. Check purchases, credits, taxes or pricing terms below.</p>{% endif %}
 {% if report.multi %}<p>Linked AWS accounts are shown separately within this file. A consolidated bill needs additional evidence.</p>{% endif %}
@@ -37,7 +49,7 @@
 <button name="action" value="export" class="primary">Download brief · TXT ↓</button></form>{% endif %}
 </div><div>
 <h2>Reported charges · USD</h2>
-<dl><dt>Direct AI</dt><dd>{{ report.ai|amount }}</dd>
+<dl>{% if report.ref %}<dt>Direct AI</dt><dd>{{ report.ai|amount }}</dd>{% endif %}
 <dt>Infrastructure</dt><dd>{{ report.other|amount }}</dd>
 <dt>Unclassified usage</dt><dd>{{ report.unknown|amount }}</dd>
 <dt>Separate postings</dt><dd>{{ report.exception|amount }}</dd>
@@ -45,8 +57,10 @@
 <p>{% if report.unknown != "0" %}Check the {{ report.unknown|amount }} USD in unclassified usage before estimating total AI spend. {% endif %}Only submitted rows count. Forecasts and alerts stay unchanged.</p>
 {% if invoice %}<dl><dt>Before tax</dt><dd>{{ invoice.before|amount }}</dd><dt>Tax</dt><dd>{{ invoice.tax|amount }}</dd><dt>Invoice · USD</dt><dd>{{ invoice.total|amount }}</dd></dl>{% endif %}
 <details><summary>Source and classification</summary>
-<p>{{ report.payer }} · {{ report.profile }} · invoice {{ report.ref }}<br>{{ report.version }} · SHA-256</p>
+<p>{{ report.payer }} · {{ report.profile }} {% if report.ref %}· invoice {{ report.ref }}{% endif %}<br>{{ report.version }} · submission SHA-256</p>
 <code>{{ report.digest }}</code>
+{% if report.manifest %}<p>Run {{ report.manifest.run }} · manifest SHA-256</p><code>{{ report.manifest.digest }}</code>{% endif %}
+{% for part in report.sources %}<p>{{ part.name }} · {{ part.encoding }} {{ part.member }}<br>{{ part.count }} rows · {{ part.size }} bytes → {{ part.expanded }} bytes</p><code>{{ part.digest }}</code>{% endfor %}
 {% if invoice %}<p>{{ invoice.issuer }} · {{ invoice.ref }} · SHA-256</p><code>{{ invoice.digest }}</code>{% endif %}
 <p>Storage and compute are infrastructure. We leave unfamiliar services unclassified. No estimated allocation.</p></details>
 {% if not preview and not matching and latest and owner and report.comparable %}
@@ -55,33 +69,39 @@
 <input type="hidden" name="provider" value="{{ report.provider }}">
 <label>Original {% if report.provider == "AWS" %}ListInvoiceSummaries{% else %}Microsoft Invoices Get{% endif %} JSON · up to 200 KB<input type="file" name="source" required accept=".json"></label>
 <button name="action" value="invoice">Compare before tax →</button></form></details>
-{% elif not report.comparable %}<p>Reported only. Resolve coverage, account scope and separate postings before an invoice comparison.</p>{% endif %}
+{% elif report.ref and not report.comparable %}<p>Reported only. Resolve coverage, account scope and separate postings before an invoice comparison.</p>{% endif %}
 </div></div>
 <h2>By account and service</h2>
 <dl>{% for g in report.groups %}<dt>{{ g.service }} · {{ g.kind }}<br><span class="note">{{ g.account }} · {{ g.count }} rows · {% if g.category == "exception" %}separate posting{% elif g.category == "ai" %}direct AI{% elif g.category == "other" %}infrastructure{% else %}unclassified{% endif %}</span></dt>
-<dd>{{ g.amount|amount }} USD{% if not preview and not matching %}<br><a href="?review={{ selected.pk }}&amp;rows={{ g.first }}#row-{{ g.first }}">Row {{ g.first }} ↗</a>{% endif %}</dd>{% endfor %}</dl>
+<dd>{{ g.amount|amount }} USD{% if not preview and not matching %}<br><a href="?review={{ selected.pk }}&amp;rows={{ g.first }}#row-{{ g.first }}">{{ g.origin }} ↗</a>{% endif %}</dd>{% endfor %}</dl>
 {% if not preview and not matching %}
 <details id="rows" {% if lines %}open{% endif %}><summary>Trace original rows</summary>
-<form method="get" action="#rows"><input type="hidden" name="review" value="{{ selected.pk }}"><label>CSV row including header<input name="rows" type="number" required min="2" max="{{ report.count|add:1 }}" value="2"></label><button>Show source page</button></form>
-{% for line in lines %}<p id="row-{{ line.0 }}"{% if line.0 == requested %} class="outcome"{% endif %}>Row {{ line.0 }} · {{ line.1.account }} · {{ line.1.service }} · {{ line.1.kind }} · USD {{ line.5 }}<br>Day {{ line.2 }} · {{ line.3 }}{% if line.4 %} · Resource SHA-256 {{ line.4 }}{% endif %}</p>{% endfor %}
+<form method="get" action="#rows"><input type="hidden" name="review" value="{{ selected.pk }}"><label>{% if report.manifest %}Combined row (first is 2, in manifest order){% else %}CSV row including header{% endif %}<input name="rows" type="number" required min="2" max="{{ report.count|add:1 }}" value="2"></label><button>Show source page</button></form>
+{% for line in lines %}<p id="row-{{ line.0 }}"{% if line.0 == requested %} class="outcome"{% endif %}>Row {{ line.0 }} · {{ line.6 }} · {{ line.1.account }} · {{ line.1.service }} · {{ line.1.kind }} · USD {{ line.5 }}<br>Day {{ line.2 }} · {{ line.3 }}{% if line.4 %} · Resource SHA-256 {{ line.4 }}{% endif %}</p>{% endfor %}
 {% if back %}<a href="?review={{ selected.pk }}&amp;rows={{ back }}#rows">← Previous</a>{% endif %}
 {% if more %}<a href="?review={{ selected.pk }}&amp;rows={{ more }}#rows">Next →</a>{% endif %}</details>{% endif %}
 {% else %}
 <h1>How much went to AI?</h1>
-<p class="lead">Bring the whole cloud cost file. See direct AI charges, infrastructure and the services that need a closer look.</p>
+<p class="lead">Bring a cloud cost export, even if it came in parts. See direct AI charges, infrastructure and the services that need a closer look.</p>
 {% if not owner %}<p>Ask the owner to save a cloud review here.</p>{% endif %}
 {% endif %}
 {% if owner and not preview and not matching %}
 {% if report %}<details {% if error %}open{% endif %}><summary>Review another file or correct a month</summary>{% endif %}
 <div class="split"><div>
 <form method="post" id="upload" enctype="multipart/form-data">{% include "budget_token.html" %}
-<label>Azure or AWS cost CSV<input type="file" name="source" required accept=".csv"></label>
+<label class="delivery">Choose or drop Azure or AWS files
+<input type="file" name="source" multiple required accept=".csv,.gz,.zip,.json" aria-describedby="formats"></label>
+<p id="formats">CSV, GZIP or a ZIP containing one CSV. For a split report, select the manifest JSON and all parts together.</p>
+<noscript>Choose a single file. Selecting multiple files requires JavaScript.</noscript>
 <button class="primary" name="action" value="preview">Review costs →</button>
+<button type="button" hidden id="stop">Cancel preview</button>
 <p role="status" id="progress"></p></form>
-{% if cedar %}<p>Try April · <a href="/demo/invoice/azure-full.csv">Azure CSV ↓</a>　<a href="/demo/invoice/aws-full.csv">AWS CSV ↓</a></p>
+{% if cedar %}<p>Try April · <a href="/demo/invoice/april.zip">AWS ZIP ↓</a>　 <a href="/demo/invoice/azure-full.csv">Azure CSV ↓</a>　<a href="/demo/invoice/aws-full.csv">AWS CSV ↓</a></p>
 <p>Then check the <a href="/demo/invoice/azure.json">Azure invoice ↓</a> or <a href="/demo/invoice/invoice.json">AWS invoice ↓</a>.</p>{% endif %}
 </div><div><h2>Leave every service in.</h2>
-<p>Choose actual costs under a Microsoft Customer Agreement or a finalized legacy AWS CUR. Use one invoice, one closed USD month and original headers. Local demo limits · 100,000 rows and 160 MB.</p>
+<p>Use one closed USD month of Azure MCA actual costs or finalized AWS legacy CUR. Keep one invoice per review. Legacy Azure EA Cost files support a reported sum only.</p>
+<details><summary>File limits and evidence</summary>
+<p>Local demo · 32 parts plus a manifest, 160 MB uploaded, 320 MB expanded and up to 500,000 rows. Large evidence indexes may reach the limit sooner. Keep the original names and headers.</p><p>Don’t combine different deliveries. If a part is missing, return to the same export run.</p></details>
 <p class="note">Preview expires in 15 minutes. Members can inspect saved amounts, identifiers and source references. We discard uploaded files.</p>
 </div></div>{% if report %}</details>{% endif %}
 {% endif %}
@@ -89,32 +109,76 @@
 {% for item in menu %}<p><a href="?review={{ item.pk }}">{{ item.provider }} · {{ item.month|date:"F Y" }} · v{{ item.revision }}</a></p>{% endfor %}</details>{% endif %}
 </article>
 <script nonce="{{ nonce }}">
+document.addEventListener('change', event => {
+  if (!event.target.matches('#upload input[type=file]')) return;
+  const files = [...event.target.files];
+  document.querySelector('#progress').textContent = files.map(f => f.name).join(' · ');
+});
+for (const type of ['dragover','drop']) document.addEventListener(type, event => {
+  const target = event.target.closest('.delivery');
+  if (!target) return;
+  event.preventDefault();
+  if (type === 'drop') {
+    const input = target.querySelector('input');
+    input.files = event.dataTransfer.files;
+    input.dispatchEvent(new Event('change',{bubbles:true}));
+  }
+});
 if (window.fetch) document.addEventListener('submit', async event => {
   const form = event.target;
+  if (form.querySelector('#again')) {
+    form.querySelector('button').textContent = 'Rechecking files before saving…';
+    return;
+  }
   if (form.id !== 'upload') return;
   event.preventDefault();
   const button = form.querySelector('button'), status = document.querySelector('#progress');
-  const files = form.elements.source.files, body = new FormData(form);
+  if (button.disabled) return;
+  const input = form.elements.source, files = [...input.files], body = new FormData(form);
+  if (files.length > 33 || files.reduce((n,f) => n+f.size,0) > 160000000) {
+    status.textContent = 'Choose up to 32 parts and one manifest within 160 MB.';
+    return;
+  }
+  let upload = files[0];
+  if (files.length > 1) {
+    // Browser-backed Blob parts. No JS copies of billing contents or client-side parsing.
+    const names = files.map(f => [f.name,f.size]);
+    upload = new File(['YAWN-FILES-1\n', JSON.stringify(names), '\n', ...files], 'delivery.bin');
+    body.set('source',upload);
+  }
   body.set('action','preview');
-  button.disabled = true;
-  status.textContent = 'Checking rows and billing scope…';
+  const cancel = document.querySelector('#stop'), controller = new AbortController();
+  cancel.onclick = () => controller.abort();
+  cancel.hidden = false;
+  input.disabled = button.disabled = true;
+  status.textContent = 'Checking files, charges and billing scope…';
   try {
-    const res = await fetch(location.pathname, { method:'POST', body });
+    const res = await fetch(location.pathname, { method:'POST', body, signal:controller.signal });
+    if (res.status === 429) {
+      status.textContent = 'Another check is finishing. Try again shortly.';
+      return;
+    }
     if (![200,422,409].includes(res.status)) throw Error();
     const next = new DOMParser().parseFromString(await res.text(),'text/html').querySelector('main');
     if (!next) throw Error();
     const again = next.querySelector('#again');
     if (again) {
-      again.querySelector('input').files = files;
+      const selection = new DataTransfer();
+      selection.items.add(upload);
+      again.querySelector('input').files = selection.files;
       again.hidden = true;
     }
+    if (controller.signal.aborted) return;
     document.querySelector('main').replaceWith(next);
     const target = next.querySelector('[role=alert], h1') || next;
     target.tabIndex = -1;
     target.focus();
   } catch {
-    status.textContent = 'Review interrupted. Check the file limits and try again. Nothing was saved.';
-    button.disabled = false;
+    status.textContent = controller.signal.aborted ? 'Preview canceled. Nothing saved.' :
+      'Review interrupted. Check the file limits and try again. Nothing was saved.';
+  } finally {
+    cancel.hidden = true;
+    input.disabled = button.disabled = false;
   }
 });
 </script>
