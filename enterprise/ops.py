@@ -33,7 +33,9 @@ def observe(metric, milliseconds=0):
     hour = int(time() // 3600)
     ms = max(0, round(milliseconds))
     try:
-        with closing(sqlite3.connect(path, timeout=0.1)) as db, db:
+        # SQLite busy handler absorbs short overlapping writes. Persistent contention
+        # still drops only the counter, with no unbounded retry on the request path.
+        with closing(sqlite3.connect(path, timeout=0.25)) as db, db:
             db.execute("""CREATE TABLE IF NOT EXISTS counters(
                 hour INTEGER, metric TEXT, n INTEGER, elapsed INTEGER, peak INTEGER,
                 PRIMARY KEY(hour, metric))""")
