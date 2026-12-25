@@ -29,6 +29,32 @@ class BudgetJourney(Rehearsal):
         data = {"token": self.current(client)["token"], "action": action, **values}
         return client.post("/budget/", data)
 
+    def test_schedule_access_replacement_removal_and_revision(self):
+        from datetime import timedelta
+        from urllib.parse import urlencode
+        self.assertEqual(self.submit_budget("example").status_code, 302)
+        old = self.current()
+        data = dict(day=str(timezone.now().date() + timedelta(days=3)), type="Workload",
+                    label="April training", plan_confirm="yes", amount="20000")
+        self.assertEqual(self.submit_budget("plan", **data).status_code, 302)
+        self.assertContains(self.reader.get("/budget/"), "$227,500")
+        self.assertNotContains(self.reader.get("/budget/"), "Save minimum")
+        self.assertNotContains(self.west.get("/budget/"), "April training")
+        self.assertContains(self.submit_budget("export"), "April training")
+        self.assertEqual(self.submit_budget("export", token=old["token"]).status_code, 409)
+        for action in ("plan", "unplan"):
+            body = urlencode(dict(data, action=action, token=self.current(self.reader)["token"]))
+            self.assertEqual(self.reader.post("/budget/", body,
+                             content_type="application/x-www-form-urlencoded").status_code, 403)
+        self.assertEqual(self.submit_budget("plan", **data).status_code, 422)
+        self.assertEqual(self.submit_budget("plan", **dict(data, amount="0", replace="yes")).status_code, 422)
+        self.assertEqual(self.current()["result"]["plan_lift"], "$12,000")
+        self.assertEqual(self.submit_budget("plan", **dict(data, amount="25000", replace="yes")).status_code, 302)
+        self.assertEqual(self.current()["result"]["outlook"], "$232,500")
+        self.assertEqual(self.submit_budget("unplan", day=data["day"]).status_code, 422)
+        self.assertEqual(self.submit_budget("unplan", **data).status_code, 302)
+        self.assertEqual(self.current()["result"]["outlook"], "$215,500")
+
     def test_notice_outbox_and_version_bound_brief(self):
         self.assertEqual(self.submit_budget("example").status_code, 302)
         old = self.current()

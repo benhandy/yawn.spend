@@ -8,6 +8,7 @@ from forecast import DAY, Plan, amount, iso_day, scenarios
 from planner import deadline, safe_target
 
 from . import intervention
+from . import commitments
 from .agent_math import number
 from .watch_outlook import alternatives, outlook
 
@@ -84,16 +85,18 @@ def _percent(value):
     return number(Fraction(floor, 100)) + "%"
 
 
-def paths(policy, rows):
+def paths(policy, rows, *, planned=False):
     """For charts of validated, forecastable snapshots too long to store daily paths."""
     left = (iso_day(policy["end"]) - iso_day(policy["start"])).days + 1 - len(rows)
     values = [Fraction(v) for _, v in rows]
-    return [list(map(str, totals)) for _, _, totals in alternatives(values, left)]
+    floors = commitments.floors(policy, iso_day(rows[-1][0])) if planned else None
+    return [list(map(str, totals)) for _, _, totals in alternatives(values, left, floors)]
 
 
 def evaluate(policy, rows, today):
     """Compute decisions on fractions. Round only when producing display strings."""
     plan, values, rate = _inputs(policy, rows, today)
+    commitments.checked(policy)
     money = policy["kind"] == "USD"
 
     def show(value):
@@ -169,7 +172,19 @@ def evaluate(policy, rows, today):
                       risk_band=recent.end_total * 10 // limit, excess=show(excess),
                       excess_exact=str(excess), headroom=show(max(0, limit - recent.end_total)),
                       cost=_usd(recent.over_cost) if rate is not None else "")
-        result.update(outlook(values, left, through, limit, show, lag))
+        floors = commitments.floors(policy, through) if not lag else {}
+        result.update(outlook(values, left, through, limit, show, lag, floors))
+        if floors:
+            cases = result["scenarios"]
+            base = cases[1] if cases[0]["name"].startswith("Scheduled · ") else cases[0]
+            lift = Fraction(result["outlook_exact"]) - Fraction(base["exact"])
+            total = sum(floors.values())
+            result.update(plan_shortfall=show(total - balance) if 0 <= balance < total else "",
+                          planned=True, first_plan_step=min(floors), plan_base=base["total"], plan_lift=show(lift),
+                          plan_minimum=show(total),
+                          plan_risk=result["outlook_risk"] and not base["crossing"])
+            result["reason"] += (f" Usage-only outlook {base['total']}. "
+                                 f"Scheduled increase {show(lift)}.")
         result["urgent"] = any(d and (iso_day(d)-today).days <= 3 for d in
                                (result["outlook_crossing"], str(recent.first_over or "")))
         window = min(7, len(values))
@@ -180,6 +195,16 @@ def evaluate(policy, rows, today):
         if lag:
             action = "Refresh to yesterday before choosing a new daily pace."
             method += f" Includes {lag} unobserved past days at the same pace."
+        elif floors:
+            target = commitments.daily_target(balance, left, floors)
+            if target is None:
+                action = (f"Planned minimums exceed the remaining budget by {result['plan_shortfall']}. "
+                          "Check dates and request approval or move work.")
+            else:
+                scale = 100 if money else 10**6
+                result["sustainable"] = show(Fraction((target * scale) // 1, scale))
+                action = (f"Keep daily totals at or below {result['sustainable']}, except on days with a "
+                          "higher minimum. On those days allow only the planned amount.")
         elif balance >= 0:
             target = safe_target(balance, left) if money else Fraction((balance*10**6)//left, 10**6)
             result["sustainable"] = show(target)

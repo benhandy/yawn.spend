@@ -5,7 +5,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from pilot import store
-from . import issued, ops, watch_math
+from . import commitments, issued, ops, watch_math
 from .models import BudgetWatch, BudgetEvent, Membership, UsageSource
 
 from .watch_priority import transition as _transition
@@ -111,7 +111,16 @@ def change(seat, version, action, payload, *, now=None, provenance=None):
             raise ValueError("Archive this cycle before changing its dates, source, unit or scope.")
         if payload.get("interval") not in INTERVALS:
             raise ValueError("Select a monitoring interval.")
+        if "plans" in payload:
+            raise ValueError("Change scheduled spending separately.")
+        previous = policy.get("plans")
         policy = dict(payload, paused=policy.get("paused", False))
+        if previous:
+            policy["plans"] = previous
+    elif action in ("plan", "unplan"):
+        if policy["paused"] or ops.paused():
+            raise ValueError("Resume monitoring before changing scheduled spending.")
+        policy = commitments.change(policy, payload, now.date(), action == "unplan")
     elif action == "import":
         if policy.get("synthetic") or policy["paused"] or ops.paused():
             raise ValueError("Manual imports are unavailable for a simulated feed or paused monitor.")

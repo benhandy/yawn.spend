@@ -74,6 +74,13 @@ def mutation(request, state, action, today, context):
                                             synthetic=bool(policy and policy.get("synthetic")))
     if not policy:
         raise ValueError("Create a budget first.")
+    if action in ("plan", "unplan"):
+        context["planning"] = True
+        if context["warning"]:
+            raise ValueError("Refresh the monitoring check before changing scheduled spending.")
+        return action, dict(day=data.get("day"), amount=data.get("amount"), type=data.get("type"),
+                            label=data.get("label", "").strip(), confirm=data.get("plan_confirm") == "yes",
+                            replace=data.get("replace") == "yes")
     if action == "import":
         if ops.paused():
             raise ValueError("Imports are temporarily paused.")
@@ -107,7 +114,8 @@ def budget(request):
     context = _context(seat, [])
     source = ingest.read(seat, now=now)
     coverage, warning, feed = signals(state, source, now, context["owner"])
-    context.update(source=source, coverage=coverage, feed=feed, state=state, policy=policy,
+    context.update(recorded_through=state["rows"][-1][0] if state.get("rows") else "",
+                   source=source, coverage=coverage, feed=feed, state=state, policy=policy,
                    result=state.get("result"), warning=warning,
                    form=watch_input.Policy(initial=policy), can_export=governance.may_export(seat))
     if getattr(settings, "DEMO_MODE", False):
@@ -166,7 +174,7 @@ def budget(request):
                 command, payload = mutation(request, state, action, now.date(), context)
                 watch.change(seat, state["version"], command, payload)
                 messages.success(request, "Budget review updated." if action != "run" else "Check completed.")
-                return redirect("/budget/")
+                return redirect("/budget/#plans" if action in ("plan", "unplan") else "/budget/")
         except store.Conflict:
             context["error"] = "This review changed or expired. Check the latest figures and try again."
             status = 409
@@ -184,6 +192,11 @@ def budget(request):
         context["previous_close"] = review_context.adjacent_close(state)
         context["correction"] = review_context.correction_review(state)
         context["issued_review"] = issued.describe(state.get("issued"))
+        context["today"] = str(now.date())
+        earliest = max(policy["start"], str(now.date() + timedelta(days=1)))
+        context["earliest_plan"] = earliest
+        context["can_plan"] = (context["owner"] and not warning and not policy["paused"]
+                               and not ops.paused() and earliest <= policy["end"])
         context["variance"] = watch_report.variance(state)
         if not warning:
             context["forecast_evidence"] = forecast_evidence.describe(state, coverage)

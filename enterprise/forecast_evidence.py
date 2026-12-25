@@ -38,7 +38,13 @@ def describe(state, coverage):
     paths = result["scenarios"]
     high = max(paths, key=lambda row: Fraction(row["exact"]))
     low = min(paths, key=lambda row: Fraction(row["exact"]))
-    if (primary > limit) != (recent > limit):
+    if result.get("plan_shortfall"):
+        title = "Scheduled minimums do not fit"
+        detail = "Even with no other spending, the planned amounts exceed the balance. Verify the schedule."
+    elif result.get("plan_risk") and recent <= limit:
+        title = "Scheduled spending changes the decision"
+        detail = "Usage alone fits. Check the charge dates before committing more work."
+    elif (primary > limit) != (recent > limit):
         title = "Estimates disagree"
         higher = "the selected outlook" if primary > limit else "recent pace"
         lower = "recent pace" if primary > limit else "the selected outlook"
@@ -71,7 +77,9 @@ def describe(state, coverage):
     basis = f"{len(rows)} complete UTC days."
     if len(rows) < 7:
         basis += " Less than one week of evidence."
-    if primary == recent:
+    if result.get("planned"):
+        basis += f" The outlook uses daily minimums. Recent pace uses charges alone. Gap · {show(abs(primary - recent))}."
+    elif primary == recent:
         # alternatives emits recent pace second unless it exactly duplicates the selected path.
         if any(row["name"] == "Recent pace" for row in paths):
             basis += " Outlook and recent pace reach the same total on different paths."
@@ -79,6 +87,8 @@ def describe(state, coverage):
             basis += " Outlook and recent pace are the same projection."
     else:
         basis += f" Outlook and recent pace use the same data and differ by {show(abs(primary - recent))}."
+    if policy.get("plans"):
+        basis += " Next-day checks replay usage only. They exclude scheduled minimums."
     return dict(title=title, detail=detail, basis=basis, error=error,
                 caution="Each check uses the method selected at that point on the accepted data, including corrections. This does not establish cycle-end accuracy or the probability of an overrun.",
                 checks=[(day, method, show(predicted), show(actual), show(miss))

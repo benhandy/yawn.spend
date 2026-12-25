@@ -81,20 +81,27 @@ def _choices(values, left):
     yield "10% higher", "Use 10% more each day than the recent average.", [week*11/10]*left
 
 
-def alternatives(values, left):
+def alternatives(values, left, floors=None):
     """Distinct paths only. Preserve selection order and the primary explanation."""
     seen = set()
     for name, assumption, daily in _choices(values, left):
+        if not seen and floors:
+            planned = tuple(max(v, floors.get(i, 0)) for i, v in enumerate(daily, 1))
+            if planned != tuple(daily):
+                seen.add(planned)
+                yield ("Scheduled · " + name,
+                       assumption + " Use the higher of each planned daily minimum and that day's estimate.",
+                       list(accumulate(planned, initial=sum(values)))[1:])
         key = tuple(daily)
         if key not in seen:
             seen.add(key)
             yield name, assumption, list(accumulate(daily, initial=sum(values)))[1:]
 
 
-def outlook(values, left, through, limit, show, lag):
+def outlook(values, left, through, limit, show, lag, floors=None):
     rows = []
     within = sum(values) <= limit
-    for name, assumption, totals in alternatives(values, left):
+    for name, assumption, totals in alternatives(values, left, floors):
         crossing = next((str(through + i*DAY) for i, v in enumerate(totals, 1)
                          if within and v > limit), "")
         rows.append(dict(name=name, assumption=assumption, total=show(totals[-1]),

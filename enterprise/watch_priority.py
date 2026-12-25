@@ -13,7 +13,14 @@ def _signal(policy, result):
         # Legacy partial snapshots cannot establish eligibility for deferral.
         return True, "Check the projection against the original evidence."
     days = (date.fromisoformat(result["through"]) - date.fromisoformat(policy["start"])).days + 1
-    method = result["method"]
+    if result.get("plan_risk"):
+        # A distant, conditional plan alone stays visible on Watch. Never
+        # defer a shortfall, a usage crossing or the owner's response window.
+        if (not result.get("projected_risk") and not result.get("plan_shortfall")
+                and result.get("first_plan_step", 0) > 1 + max(7, policy.get("lead_days", 3))):
+            return False, "Only the schedule crosses. Review before the first planned day enters the response window."
+        return True, "Scheduled spending puts the outlook over budget. Check dates and approval lead time."
+    method = result["method"].removeprefix("Scheduled · ")
     if result["outlook_risk"] and method == "Steady week · v1":
         return True, "Repeating the last seven identical daily amounts would exceed the budget."
     if result["outlook_risk"] and method == "Acceleration · v1":
@@ -58,16 +65,23 @@ def transition(old, policy, result, corrected=False):
     # Staleness is a separate evidence incident. Remember only the escalation
     # marks, never an estimate or acknowledgement, across an unchanged hold.
     carry = {}
+    restored_shortfall = False
     if not (corrected or terms) and old["policy"].get("lead_days", 3) == policy.get("lead_days", 3):
         if status == "stale":
             if prior.get("status") in OPEN and old.get("review_open"):
                 carry = {k: old[k] for k in ("review_open", "pace_mark", "outlook_mark",
                          "urgent_seen", "response_seen", "outlook_seen") if k in old}
+                if prior.get("plan_shortfall"):
+                    carry["shortfall_seen"] = True
             elif same:
                 carry = old.get("interrupted", {})
+            if policy.get("plans") != old["policy"].get("plans"):
+                carry = {k: v for k, v in carry.items() if k != "shortfall_seen"}
         elif prior.get("status") == "stale" and status in OPEN and old.get("interrupted"):
             old = dict(old, **old["interrupted"])
             continuing = True
+            restored_shortfall = (old.get("shortfall_seen", False)
+                                  and policy.get("plans") == old["policy"].get("plans"))
     # A late report justifies a margin for the next interruption. Reset at
     # cycle boundaries, not when corrected amounts arrive.
     gaps = status == "stale" or old.get("had_gap", False)
@@ -109,6 +123,9 @@ def transition(old, policy, result, corrected=False):
             message, reason = "Risk increased", "Recorded usage has exhausted the budget."
         elif result.get("reached") and not prior.get("reached"):
             message, reason = "Risk increased", "Recorded usage has reached the review threshold."
+        elif result.get("plan_shortfall") and not prior.get("plan_shortfall") and not restored_shortfall:
+            message = "Review now"
+            reason = "Planned minimums alone exceed the remaining budget."
         elif urgent and not seen:
             message, reason = "Review now", "A projection crosses the limit within three days or sooner."
         elif reviewed and result.get("outlook_risk") and not old.get("outlook_seen", previous >= 10):

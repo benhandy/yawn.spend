@@ -1,0 +1,47 @@
+<section id="plans" class="ruled">
+<h2>Scheduled spending</h2>
+<p>{{ policy.scope }} · {{ policy.kind }} · UTC</p>
+{% if result.planned and not warning %}
+<p class="decision">Usage alone {{ result.plan_base }} → with plans {{ result.outlook }}</p>
+<p>Daily minimums total {{ result.plan_minimum }}. Only {{ result.plan_lift }} is above the usage estimate. Recorded spending stays at {{ result.used }}.</p>
+{% elif policy.plans %}
+<p>Plans remain on file. No current adjustment is shown. Only a forecast with complete data through yesterday can include plans.</p>
+{% endif %}
+<p>For each date, the outlook uses the higher of expected usage and the minimum for the whole account. A recorded day replaces its plan, even if the charge is lower. This does not verify a payment.</p>
+{% if policy.plans %}
+<ul class="checks">
+{% for day, plan in policy.plans.items %}
+<li>
+<strong>{{ day }} · {{ plan.amount }} {{ policy.kind }}</strong><br>
+{{ plan.type }} · {{ plan.label }}<br>
+{% if day <= recorded_through %}Covered by daily usage{% elif day < today %}Awaiting usage{% elif day == today %}Today · incomplete{% else %}Upcoming{% endif %}
+{% if can_plan and day > today %}
+<details><summary>Remove {{ plan.label }} · {{ day }}</summary>
+<form method="post">{% include "budget_token.html" %}
+<input type="hidden" name="day" value="{{ day }}">
+<label class="check"><input type="checkbox" name="plan_confirm" value="yes" required>Remove this minimum from the outlook. No provider order will change.</label>
+<button name="action" value="unplan">Remove minimum</button>
+</form></details>
+{% endif %}
+</li>
+{% endfor %}
+</ul>
+{% endif %}
+{% if can_plan %}
+<details {% if planning or not policy.plans %}open{% endif %}>
+<summary>Add or replace a daily minimum</summary>
+<form method="post" class="planned-spend">{% include "budget_token.html" %}
+<label>Source<select name="type">
+<option{% if request.POST.type == "Workload" %} selected{% endif %}>Workload</option>
+<option{% if request.POST.type == "Commitment" %} selected{% endif %}>Commitment</option>
+</select></label>
+<label>Fictional reference<input name="label" required maxlength="60" value="{{ request.POST.label }}" placeholder="April training run"></label>
+<label>Charge date · UTC<input type="date" name="day" required min="{{ earliest_plan }}" max="{{ policy.end }}" value="{{ request.POST.day }}"></label>
+<label>Account minimum · {{ policy.kind }}<input name="amount" inputmode="decimal" required value="{{ request.POST.amount }}" placeholder="12000"></label>
+<p class="note">If usage is estimated at 8,000 and the day's minimum is 12,000, the outlook increases by 4,000. Use one consolidated amount per date. Exclude payments, credits against invoices and amounts covering multiple days.</p>
+<label class="check"><input type="checkbox" name="plan_confirm" value="yes" required>I checked this date, unit and amount for {{ policy.scope }}. The entry is visible to this workspace.</label>
+{% if policy.plans %}<label class="check"><input type="checkbox" name="replace" value="yes">Replace the existing minimum on this date.</label>{% endif %}
+<button class="primary" name="action" value="plan">Save minimum →</button>
+</form></details>
+{% endif %}
+</section>

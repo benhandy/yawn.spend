@@ -1,0 +1,106 @@
+{
+  "all": {
+    "histories": 400,
+    "usage": {
+      "advance": 156,
+      "short": 30,
+      "same": 10,
+      "late": 1,
+      "absent": 22,
+      "investigate": 89,
+      "quiet": 92,
+      "overruns": 219,
+      "strict": 156,
+      "repeats": 292,
+      "all_notices": 2784,
+      "corrections": 200
+    },
+    "planned": {
+      "advance": 209,
+      "short": 6,
+      "same": 3,
+      "late": 0,
+      "absent": 1,
+      "investigate": 134,
+      "quiet": 47,
+      "overruns": 219,
+      "strict": 209,
+      "repeats": 618,
+      "all_notices": 3039,
+      "corrections": 200
+    },
+    "gained": 53,
+    "lost": 0,
+    "target": false
+  },
+  "revised": {
+    "histories": 200,
+    "usage": {
+      "advance": 83,
+      "short": 12,
+      "same": 5,
+      "late": 1,
+      "absent": 11,
+      "investigate": 41,
+      "quiet": 47,
+      "overruns": 112,
+      "strict": 83,
+      "repeats": 149,
+      "all_notices": 1502,
+      "corrections": 200
+    },
+    "planned": {
+      "advance": 108,
+      "short": 3,
+      "same": 0,
+      "late": 0,
+      "absent": 1,
+      "investigate": 61,
+      "quiet": 27,
+      "overruns": 112,
+      "strict": 108,
+      "repeats": 323,
+      "all_notices": 1618,
+      "corrections": 200
+    },
+    "gained": 25,
+    "lost": 0,
+    "target": false
+  },
+  "unchanged": {
+    "histories": 200,
+    "usage": {
+      "advance": 73,
+      "short": 18,
+      "same": 5,
+      "late": 0,
+      "absent": 11,
+      "investigate": 48,
+      "quiet": 45,
+      "overruns": 107,
+      "strict": 73,
+      "repeats": 143,
+      "all_notices": 1282,
+      "corrections": 0
+    },
+    "planned": {
+      "advance": 101,
+      "short": 3,
+      "same": 3,
+      "late": 0,
+      "absent": 0,
+      "investigate": 73,
+      "quiet": 20,
+      "overruns": 107,
+      "strict": 101,
+      "repeats": 295,
+      "all_notices": 1421,
+      "corrections": 0
+    },
+    "gained": 28,
+    "lost": 0,
+    "target": false
+  },
+  "inputs": "81787e308c82a99f00dec366ee929b28a4975346113ae5cf7e1cb362ed1eb7ad",
+  "outcomes": "2631851c00bbe39081b5d45314eb298c6b7881898bfc8a39a22cafbd20836592"
+}
