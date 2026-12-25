@@ -42,12 +42,13 @@ def main():
         if sys.argv[1] == "csv":
             from enterprise.service_statement import read
             data = read(raw)
-        elif sys.argv[1] in ("cost", "pdf", "json"):
+        elif sys.argv[1] in ("cost", "pdf", "json", "provider"):
             from enterprise.native_cost import project
             from enterprise.invoice_math import read
             from enterprise.invoice_pdf import locate
+            from enterprise.provider_cost import parse
             try:
-                data = {"cost": project, "json": read, "pdf": locate}[sys.argv[1]](raw)
+                data = {"provider": parse, "cost": project, "json": read, "pdf": locate}[sys.argv[1]](raw)
             except ValueError as exc:
                 raise finance.Hold(str(exc)) from None
         else:

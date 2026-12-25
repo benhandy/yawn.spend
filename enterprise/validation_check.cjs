@@ -14,6 +14,20 @@ const budget = new URL('/budget/',base).href;
    await p.locator('button[value="'+value+'"]').press('Enter');
    await p.waitForLoadState();
  };
+ // Acknowledgement and consecutive notes redirect to the same URL. Observe
+ // each actual POST and its replacement document before touching the next form.
+ async function update(value, expected={}) {
+   const [response] = await Promise.all([
+     p.waitForResponse(r => r.url() === budget && r.request().method() === 'POST'),
+     p.waitForEvent('domcontentloaded'),
+     p.locator('button[value="'+value+'"]').click()
+   ]);
+   const fields = new URLSearchParams(response.request().postData());
+   for (const [key, wanted] of Object.entries({action:value,...expected}))
+     assert.equal(fields.get(key),wanted);
+   assert.equal(response.status(),302);
+   assert.equal(p.url().split('#')[0],budget);
+ }
  const start = performance.now();
  async function inspect(name) {
    console.log(engine,name,Math.round(performance.now()-start),'ms elapsed including prior inspections');
@@ -75,7 +89,7 @@ const budget = new URL('/budget/',base).href;
    await upload('close',/162,000 recorded/);
    await p.selectOption('#decision-stage','investigate');
    await p.fill('#note','Recheck the batch contract at the next close');
-   await act('note');
+   await update('note',{decision:'investigate',note:'Recheck the batch contract at the next close'});
    await inspect('close');
    const brief = p.waitForEvent('download');
    await act('export');
@@ -97,11 +111,11 @@ const budget = new URL('/budget/',base).href;
    assert.match(await p.locator('details:target').textContent(),/162,000/);
    await p.evaluate(()=>window.scrollTo(0,0));
    await inspect('fresh');
-   await act('ack');
+   await update('ack');
    for(const [stage,note] of [['investigate','Check batch pricing'],['plan','Defer optional batches']]){
      await p.selectOption('#decision-stage',stage);
      await p.fill('#note',note);
-     await act('note');
+     await update('note',{decision:stage,note});
      // Wait for the persisted decision, never the previous document or editable value.
      await p.locator('#decision p').filter({hasText:note}).first().waitFor();
      assert((await text()).includes(note));

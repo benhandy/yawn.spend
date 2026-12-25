@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% load ledger %}
+{% block title %}Provider review · {{ business }}{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="/budget.css">{% endblock %}
+{% block content %}
+<article class="monitor service">
+<p class="label">{{ business }} · Fictional data only</p>
+<p><a href="/budget/">← Budget</a>　<a href="/budget/invoice/">AWS invoices &amp; PDF hints ↗</a></p>
+{% if error %}<p>No saved figures changed.</p>{% endif %}
+{% if reading %}
+<p class="label">{{ reading.api }} · {{ reading.start }} – {{ reading.end }} UTC</p>
+<h1>USD {{ reading.cost|amount }}</h1>
+<p class="lead">Reported API costs · preview only</p>
+<p>{% if reading.api == "Claude API" %}The report gives cents after discounts and before credits. Commitment fees may be separate.{% else %}Uses the reported amount in dollars. ChatGPT subscriptions are separate.{% endif %} List prices are excluded.</p>
+<p>This file cannot confirm the account, filters, tax or final invoice. Compare it with the provider’s billing page. Nothing enters saved reviews, forecasts or alerts.</p>
+<details><summary>Daily costs · {{ reading.lines|length }} days</summary>
+<p>JSON · {% if reading.api == "Claude API" %}cost.amount ÷ 100{% else %}results[0].amount.value{% endif %}</p>
+{% for line in reading.lines %}<p>{{ line.day }} · USD {{ line.amount }} · data[{{ line.number }}]</p>{% endfor %}
+<code>{{ reading.digest }}</code></details>
+{% elif row %}
+{% with d=row.doc r=row.report %}
+<div class="split"><div>
+<p class="label">Azure · {{ d.start }} – {{ d.end }} · {% if candidate %}Preview{% else %}Saved{% endif %} v{{ row.version }}</p>
+<h1>{% if row.delta == "0" %}Same pretax total{% else %}{{ row.delta|amount }} USD{% endif %}</h1>
+<p class="lead">{% if row.delta == "0" %}Invoice before tax and exported usage agree.{% elif row.delta.0 == "-" %}The invoice before tax is lower than exported usage.{% else %}The invoice before tax exceeds exported usage.{% endif %}</p>
+<dl><dt>Before tax</dt><dd>{{ d.before|amount }}</dd><dt>{{ r.service }}</dt><dd>{{ r.cost|amount }}</dd></dl>
+<p>Check other services, subscriptions and rates on invoice {{ d.ref }}. One meter category cannot prove full coverage, even if the totals agree.</p>
+{% if candidate %}
+<form method="post">{% include "budget_token.html" %}
+{% if row.version > 1 %}<p>Previously · USD {{ previous.doc.before|amount }} before tax, {{ previous.report.cost|amount }} in usage, {{ previous.delta|amount }} difference.</p><label class="check"><input type="checkbox" name="corrected" value="yes" required>I verified the correction. This will replace the current review for {{ d.start }}.</label>{% endif %}
+<label class="check"><input name="confirm" type="checkbox" value="yes" required>I checked both sources and their scope.</label>
+<button class="primary" name="action" value="save">Save Azure review →</button></form>
+<p class="note">Members can read the saved controls, source references and usage rows. We discard the files.</p>
+{% elif can_export %}<form method="post">{% include "budget_token.html" %}<button class="primary" name="action" value="export">Download Azure brief · TXT ↓</button></form>{% endif %}
+</div><div>
+<h2>Invoice {{ d.ref }}</h2>
+<dl><dt>Before tax</dt><dd>{{ d.before|amount }}</dd><dt>Tax</dt><dd>{{ d.tax|amount }}</dd><dt>Total · USD</dt><dd>{{ d.total|amount }}</dd></dl>
+<details><summary>Trace both sources · {{ r.lines|length }} rows</summary>
+<p>Account {{ d.payer }} · Profile {{ d.profile }} · Subscription {{ r.subscription }}</p>
+<p>Invoice JSON · properties<br>subTotal + taxAmount = totalAmount</p><code>{{ d.digest }}</code>
+<p>Actual costs CSV · costInBillingCurrency</p><code>{{ r.digest }}</code>
+{% for line in r.lines %}<p>Row {{ line.number }} · {{ line.day }} · {{ line.meter }} · USD {{ line.amount }}</p>{% endfor %}</details>
+{% if prior %}<h2>Since {{ prior.start }}</h2><p>{{ prior.difference|amount }} USD change in exported usage. Prior USD {{ prior.cost|amount }} · {{ prior.ref }} v{{ prior.version }}. Comparing {{ prior.days.0 }} and {{ prior.days.1 }} days.</p>{% endif %}
+<p class="note">This monthly check doesn’t change the active budget, forecast or alerts.</p>
+</div></div>
+{% endwith %}
+{% elif pair %}
+<p class="label">Microsoft Azure · 1 of 2</p>
+{% if pair.doc %}<h1>Add the actual costs.</h1><p>Invoice {{ pair.doc.ref }} · {{ pair.doc.start }} · USD {{ pair.doc.before|amount }} before tax</p>
+{% else %}<h1>Add the invoice.</h1><p>{{ pair.report.service }} · {{ pair.report.start }} · USD {{ pair.report.cost|amount }} for {{ pair.report.ref }}</p>{% endif %}
+{% else %}
+<h1>Check a provider bill.</h1>
+{% if owner %}<p class="lead">Compare an Azure invoice with usage, or inspect daily OpenAI and Claude API costs.</p>
+{% else %}<p>Ask the owner to save an Azure invoice review. API cost previews are visible only to the owner.</p>{% endif %}
+{% endif %}
+{% if pair or reading %}<p><a href="/budget/providers/">Discard preview and start again</a></p>{% endif %}
+{% if owner and not candidate and not reading %}
+{% if row %}<details {% if error %}open{% endif %}><summary>Add a month or correct a review</summary>{% endif %}
+<div class="split"><div><form method="post" enctype="multipart/form-data">{% include "budget_token.html" %}
+<label>{% if pair.doc %}Azure actual cost CSV{% elif pair.report %}Azure invoice JSON{% else %}Choose a JSON or CSV export{% endif %}<input type="file" name="document" required accept=".json,.csv"></label>
+<button class="primary" name="action" value="preview">{% if pair %}Compare files{% else %}Review file{% endif %} →</button>
+<p class="note">One file at a time · JSON up to 200 KB · CSV up to 1 MB. Previews expire after 15 minutes.</p></form>
+{% if cedar %}<p>Try April · Azure <a href="/demo/invoice/azure.json">Invoice ↓</a>　<a href="/demo/invoice/azure.csv">Usage ↓</a></p>{% endif %}
+</div><div><h2>Which file?</h2>
+<p>Azure · Microsoft Invoices Get JSON and MCA actual cost CSV, in either order. Choose a full USD month, one subscription and one meter category.</p>
+<details><summary>Azure requirements</summary><p>Use a monthly invoice marked Due with no credits or prepayments. In Cost Management, request actual costs with the same invoice ID, billing account and profile. Include one Microsoft on-demand usage row per meter per day. Keep adjustments intact for separate review.</p></details>
+{% if not pair %}<details><summary>OpenAI and Claude API</summary><p>Request the OpenAI organization costs or Claude Analytics cost response as JSON. Use 1–31 closed UTC days, daily buckets and no grouping. Upload only the response. Never include keys.{% if cedar %} Examples · <a href="/demo/invoice/openai.json">OpenAI ↓</a>　<a href="/demo/invoice/claude.json">Claude ↓</a>.{% endif %} This preview cannot confirm a subscription or invoice.</p></details>{% endif %}
+</div></div>
+{% if row %}</details>{% endif %}
+{% endif %}
+{% if aws %}
+<hr><h2>Also on file · AWS</h2>
+<p>{{ aws.doc.start }} – {{ aws.doc.end }} · USD {{ aws.doc.before|amount }} before tax · <a href="/budget/invoice/">Review {{ aws.doc.ref }} →</a></p>
+<p>Each invoice can include non-AI services. Keep these totals separate until service coverage and overlap are known.</p>
+{% endif %}
+{% if records %}<details><summary>Azure history · {{ records|length }} revision{{ records|length|pluralize }}</summary>
+{% for item in records %}<p><a href="?month={{ item.doc.start }}">{{ item.doc.start }} · open current review</a><br>{{ item.doc.ref }} v{{ item.version }} · USD {{ item.doc.total|amount }} including tax · saved {{ item.saved|slice:":10" }}</p>{% endfor %}
+<p>Corrections supersede earlier versions. Only the current review for each month can be exported.</p></details>{% endif %}
+</article>
+{% endblock %}
