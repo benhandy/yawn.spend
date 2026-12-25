@@ -67,6 +67,7 @@ assert(/^http:\/\/127\.0\.0\.1:\d+\/demo\/$/.test(base));
     assert.equal(await p.locator('#proof .charge').count(),31);
     await p.keyboard.press('Escape');
     await p.waitForFunction(()=>!document.querySelector("dialog").open && !history.state?.evidence);
+    console.log("after Escape",p.url(),await p.evaluate(()=>document.activeElement.id));
     await p.locator("#inspect:focus").waitFor();
     assert(await p.locator('#inspect').evaluate(e=>e===document.activeElement));
     await p.locator('#next').press('Enter');

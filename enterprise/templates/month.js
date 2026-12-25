@@ -56,7 +56,15 @@ function setupReview() {
   }
   let job, opener;
   modal.querySelector('button').onclick = () => modal.close();
-  window.addEventListener('popstate', () => { if (modal.open) modal.close(); });
+  window.addEventListener('popstate', () => {
+    if (modal.open) modal.close();
+    // History traversal can refocus a fragment after the dialog has closed.
+    if (opener && !history.state?.evidence) {
+      const target = opener;
+      requestAnimationFrame(() => { if (!modal.open) target.focus({preventScroll:true}); });
+      opener = null;
+    }
+  });
   modal.onclose = () => {
     if (job) job.abort();
     drawer.replaceChildren();
