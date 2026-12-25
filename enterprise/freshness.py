@@ -81,3 +81,22 @@ def file_exceptions(history):
             current.update(resolved=event["at"], through=event["through"], revision=event["revision"])
             current = None
     return episodes[::-1]
+
+
+def next_read(policy, now, through):
+    """Bound local read latency after UTC rollover. Never assume a file exists."""
+    now = utc(now)
+    usual = now + timedelta(minutes=policy["interval"])
+    if policy.get("catch_up") is not True or policy["interval"] <= 15:
+        return usual
+    start, end = (date.fromisoformat(policy[key]) for key in ("start", "end"))
+    # Limit accelerated reads to the cycle and its seven-day close window.
+    if through == policy["end"] or (now.date() - end).days > 7:
+        return usual
+    missing = ((now.date() - date.fromisoformat(through)).days > 1 if through
+               else now.date() > start)
+    if missing:
+        return now + timedelta(minutes=15)
+    # Start looking for the next complete day at midnight, even on a daily timer.
+    midnight = now.replace(hour=0, minute=0, second=0, microsecond=0) + timedelta(days=1)
+    return min(usual, midnight) if now.date() >= start else usual

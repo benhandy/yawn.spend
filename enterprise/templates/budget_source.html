@@ -5,6 +5,7 @@
 <p class="note">{% if source.automatic %}New days accepted automatically · corrections require review{% else %}Owner approval for every update{% endif %}<br>
 Last read {{ source.checked|date:"Y-m-d H:i"|default:"pending" }} · Last match or acceptance {{ source.success|date:"Y-m-d H:i"|default:"none" }} UTC<br>
 {% if policy.paused %}Budget paused · reads suspended{% elif source.due %}Next read {{ source.due|date:"Y-m-d H:i" }} UTC{% else %}Reads suspended{% endif %}</p>
+{% if policy.catch_up %}<p class="note">Catch-up enabled · The worker looks for missing days every 15 minutes or sooner through seven days after close. Read failures use a separate retry schedule.</p>{% endif %}
 {% if owner %}
 <details {% if not source.success %}open{% endif %}><summary>Where to publish</summary>
 <p>Publish one complete file of up to 64 KiB. Use an atomic rename. Never edit the watched file in place.</p>
@@ -59,7 +60,7 @@ Only changed or added days appear below. The current budget still uses the accep
 {% endif %}
 {% elif owner and not policy.paused %}
 <details {% if not state.rows %}open{% endif %}><summary>Schedule a local export</summary>
-<p>Read a file every {{ policy.interval }} minute{{ policy.interval|pluralize }}. You’ll get a private folder for your exporter. Only this workspace can review accepted days.</p>
+<p>Read a file every {{ policy.interval }} minute{{ policy.interval|pluralize }}.{% if policy.catch_up %} Late files get extra checks.{% endif %} You’ll get a private folder for your exporter. Only this workspace can review accepted days.</p>
 <form method="post">{% include "budget_token.html" %}
 <label>Source format<select name="kind"><option value="csv">Daily totals · CSV</option>
 {% if policy.kind == "USD" %}<option value="json">OpenAI API costs · JSON replay</option>{% endif %}</select></label>

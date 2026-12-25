@@ -116,3 +116,15 @@ Try $20,000 tomorrow in the Aster example. The forecast already allows $8,000 fo
 - Other members can see the schedule. Check the dated assumptions in warning history and the revision-bound download. Use fictional labels only. No external alerts are sent.
 
 The [paired simulation](../evaluation/commitments90/PROTOCOL.md) found earlier warnings and **more repeats**. Leave the schedule empty for the original usage-only behavior.
+
+## Catch a late local file
+
+When a daily check runs just before the exporter finishes, yesterday’s figures can sit unread until tomorrow. In Budget settings, select **Catch up on late local files**, confirm the terms and save. Connect a scheduled local file and leave the worker running. The owner can turn this option off without deleting the evidence.
+
+For hourly and daily schedules, the worker checks again at UTC rollover and every 15 minutes while closed days are missing. Faster intervals stay as configured. Normal polling resumes once caught up, when the final day is covered, or after the seventh day following the cycle. Read failures keep their retry backoff. A complete cycle can still receive corrections at the ordinary cadence. An owner approval requirement, a paused worker or a file that hasn't been published can extend the wait indefinitely.
+
+Check the last **accepted** day against yesterday. A successful read alone cannot fill a missing day. If the file is current but coverage is behind, check for an approval request or a validation hold. If the file itself is late, check the exporter. Never insert zero rows to clear a hold.
+
+**Warning history → Local outbox** shows the latest update first. Open a thread for dated notices and links to the original revisions. Gaps and financial projections stay separate. An acknowledgement, changed terms, a correction or an archived cycle starts a new grouping. The view covers the latest 30 revisions. Older notices can leave the view. An update never reuses an old estimate during a hold.
+
+[Timing replay and costs](../evaluation/fresh91/PROTOCOL.md) · Catch-up can mean 96 local reads per day on a daily schedule. Enable it where same-day publication is realistic. It cannot make a provider publish sooner.
