@@ -128,6 +128,12 @@ def locked(request, seat, action, data, error):
             prior = query.filter(provider=data["provider"], month=data["start"]).defer("pages").order_by("-pk").first()
             if prior:
                 history.replacement(prior.summary, data)
+                series = query.filter(provider=data["provider"], month=data["start"])
+                check(not series.filter(summary__fingerprint=data["fingerprint"]).exists(),
+                      "These charges belong to a superseded review. Check the newest delivery.")
+                if data.get("manifest"):
+                    check(not series.filter(summary__manifest__run=data["manifest"]["run"]).exists(),
+                          "This delivery ID belongs to a historical review. Check the newest delivery.")
             binding = sha256(json.dumps([data["digest"], data["sources"], data["version"]],
                                         sort_keys=True).encode()).hexdigest()
             if action == "save":

@@ -17,6 +17,10 @@ def replacement(old, new):
     check(all(old[k] == new[k] for k in ("provider", "ref", "payer", "profile", "seller", "version")),
           "Different invoice or billing identity. Keep separate sources in different workspaces.")
     check(old["ref"], "EA files lack an invoice and cost basis. Keep the saved observation unchanged.")
+    if old.get("manifest"):
+        check(new.get("manifest"), "Use the complete corrected delivery with its new manifest.")
+        check(old["manifest"]["run"] != new["manifest"]["run"],
+              "This run is already saved. Request a new delivery ID for corrected charges.")
     check(old["coverage"] == new["coverage"],
           "The correction changes accounts, services or observed meter days. Verify the original scope first.")
     check(old["fingerprint"] != new["fingerprint"], "These charges are already saved, even if the order changed.")

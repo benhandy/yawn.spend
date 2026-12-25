@@ -8,11 +8,14 @@ from evaluation.full96.samples import ROOT
 from .panel import archive, gz
 
 
-def delivery():
-    raw = (ROOT / "full96/example/azure-full.csv").read_bytes()
+def delivery(corrected=False):
+    name = "corrected.csv" if corrected else "azure-full.csv"
+    raw = (ROOT / "full96/example" / name).read_bytes()
     header, *rows = raw.splitlines(keepends=True)
     root = "exports/cedar/20250401-20250430/"
     run = "a8abcdea-6264-4ee4-937a-0760aa41adac"
+    if corrected:
+        run = run[:-1] + "e"
     blobs = []
     files = {}
     for i in range(3):
@@ -51,6 +54,9 @@ if __name__ == "__main__":
     root.mkdir(exist_ok=True)
     for name, raw in (delivery() | cur()).items():
         (root / name).write_bytes(raw)
+    (root / "revision").mkdir(exist_ok=True)
+    for name, raw in delivery(corrected=True).items():
+        (root / "revision" / name).write_bytes(raw)
     for name in ("may", "corrected"):
         (root / (name+".csv.gz")).write_bytes(gz((ROOT / f"full96/example/{name}.csv").read_bytes()))
     (root / "april.zip").write_bytes(archive({"april.csv": (ROOT / "full96/example/aws-full.csv").read_bytes()}))
