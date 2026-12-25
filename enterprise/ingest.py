@@ -18,7 +18,7 @@ from django.utils import timezone
 
 from pilot import store
 from . import ops, watch, watch_input, watch_math
-from .freshness import utc
+from .freshness import next_read, utc
 from .models import Membership, UsageSource
 from .publish import FILES, LIMIT, folder as _folder
 
@@ -128,7 +128,7 @@ def _sync(source, seat, state, now, *, approve=False, confirmed=False, reconside
     policy = state["policy"]
     previous = source.history[0]
     source.checked = now
-    source.due = now + timedelta(minutes=policy["interval"])
+    source.due = next_read(policy, now, state["rows"][-1][0] if state["rows"] else "")
     digest = ""
     try:
         loaded = _load(source)
@@ -179,6 +179,7 @@ def _sync(source, seat, state, now, *, approve=False, confirmed=False, reconside
     new = watch.change(seat, state["version"], "import", dict(rows=rows, corrected=corrected),
                        now=now, provenance=provenance)
     source.cursor, source.success = through, now
+    source.due = next_read(policy, now, through)
     return _record(source, seat, now, "accepted", "Correction accepted." if corrected else "Snapshot accepted.",
                    digest=digest, revision=new["version"], through=through, corrected=corrected)
 

@@ -16,6 +16,20 @@ HOUR = timedelta(hours=1)
 
 
 class Coverage(TestCase):
+    def test_catch_up_rollover_close_and_normal_cadence(self):
+        daily = POLICY | dict(interval=1440, catch_up=True)
+        noon = START + DAY + 12*HOUR
+        for policy, cutoff, now, expected in (
+            (daily, "", noon, noon + HOUR/4),
+            (daily, POLICY["start"], noon, START + 2*DAY),
+            (daily, POLICY["start"], START + 2*DAY, START + 2*DAY + HOUR/4),
+            (daily, POLICY["end"], START + 5*DAY, START + 6*DAY),
+            (daily, "", START + 11*DAY, START + 12*DAY),
+            (daily | dict(interval=1), "", noon, noon + HOUR/60),
+            (POLICY, "", noon, noon + HOUR),
+        ):
+            self.assertEqual(freshness.next_read(policy, now.astimezone(timezone(-8*HOUR)), cutoff), expected)
+
     def test_calendar_and_tolerance(self):
         state = dict(policy=POLICY, rows=[["2028-02-28", "30"]])
         for offset, status, lag in ((1, "current", 0), (2, "stale", 1), (40, "stale", 3)):
@@ -88,6 +102,31 @@ class ScheduledCoverage(Rehearsal):
         self.assertEqual(final["cutoff"], "2028-02-29")
         ops.set_pause(True)
         self.assertEqual(self.describe()["status"], "paused")
+
+    def test_daily_catch_up_accepts_late_publication_but_never_a_correction(self):
+        seat = self.owner_seat
+        self.now += 12*HOUR
+        watch.change(seat, watch.read(seat)["version"], "save",
+                     POLICY | dict(interval=1440, catch_up=True), now=self.now)
+        self.assertTrue(ingest.tick(seat, now=self.now))
+        self.assertEqual(self.describe()["status"], "waiting")
+        self.path.write_text("date,scope,unit,amount\n2028-02-28,Trial,USD,30\n")
+        self.assertFalse(ingest.tick(seat, now=self.now + HOUR/5))
+        self.now += HOUR/4
+        self.assertTrue(ingest.tick(seat, now=self.now))
+        self.assertEqual(ingest.read(seat, now=self.now)["due"], START + 2*DAY)
+        self.assertEqual(self.describe()["status"], "current")
+        self.now = START + 2*DAY
+        version = watch.read(seat)["version"]
+        self.assertTrue(ingest.tick(seat, now=self.now))
+        self.assertEqual(watch.read(seat)["version"], version)
+        self.assertEqual(self.publish(0, 1, first=31)["status"], "review")
+        self.now += HOUR/4
+        self.assertTrue(ingest.tick(seat, now=self.now))
+        self.assertEqual(self.describe()["status"], "review")
+        self.assertEqual(watch.read(seat)["version"], version)
+        self.assertEqual(self.change("pause")["due"], None)
+        self.assertFalse(ingest.tick(seat, now=self.now + DAY))
 
     def test_partial_day_utc_leap_backfill_and_changed_contract(self):
         self.now = (START+DAY-HOUR).astimezone(timezone(8*HOUR))
