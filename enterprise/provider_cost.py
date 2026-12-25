@@ -27,7 +27,7 @@ def openai(row):
     check(item["object"] == "organization.costs.result" and all(item.get(k) is None for k in dimensions),
           "Choose ungrouped organization costs, separate from ChatGPT subscriptions.")
     for key in ("list_amount", "amount"):
-        if key in item:
+        if key == "amount" or item.get(key) is not None:
             unit = fields(item[key], ("currency", "value"))
             check(unit["currency"] == "usd", "Use USD costs only.")
             numeric(unit["value"])
@@ -72,6 +72,8 @@ def daily(data, raw):
 
 
 def parse(raw):
+    if raw.startswith((b"%PDF-", b"PK\x03\x04")):
+        raise ValueError("For PDF text hints choose AWS invoices & PDF hints. For XLSX statements choose Spending.")
     if not raw.removeprefix(b"\xef\xbb\xbf").lstrip().startswith(b"{"):
         return {"report": azure_invoice.read_cost(raw)}
     data = decode(raw)

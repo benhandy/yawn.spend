@@ -115,3 +115,35 @@ class Providers(Rehearsal):
         prior = monthly.evaluate(pair | parser.provider(double), [], today)
         with self.assertRaises(ValueError):
             monthly.evaluate(pair, [prior], today)
+
+    def test_api_units_and_incomplete_daily_pages(self):
+        import json
+        from .provider_cost import parse
+        for name, expected in (("openai", "6400.25"), ("claude", "7880.1223")):
+            doc = json.loads((ROOT / (name + ".json")).read_text())
+            row = doc["data"][0]
+            if name == "openai":
+                row["results"][0]["list_amount"] = None
+            self.assertEqual(parse(json.dumps(doc).encode())["reading"]["cost"], expected)
+            for change in (dict(data=[row, row]), dict(next_page="after"), dict(has_more=True)):
+                with self.assertRaises(ValueError):
+                    parse(json.dumps(doc | change).encode())
+            if name == "openai":
+                row["results"][0]["amount"]["currency"] = "eur"
+            else:
+                row["cost"]["amount"] = "0.000000000001"
+            with self.assertRaises(ValueError):
+                parse(json.dumps(doc).encode())
+
+    def test_month_change_uses_latest_prior(self):
+        c = self.c
+        self.assertEqual(submit(c, preview(c, DOC, preview(c, CSV))).status_code, 302)
+        may = DOC.replace(b"2025-04-30", b"2025-05-31").replace(b"2025-04-", b"2025-05-").replace(b"G95000425", b"G95000525")
+        costs = (CSV + CSV.splitlines()[-1].replace(b",04/30/2025,SUB", b",04/31/2025,SUB"))
+        costs = costs.replace(b",04/", b",05/").replace(b"05/30/2025,05/", b"05/31/2025,05/")
+        costs = costs.replace(b"G95000425", b"G95000525")
+        self.assertEqual(submit(c, preview(c, may, preview(c, costs))).status_code, 302)
+        self.assertContains(c.get(URL), "+6,500 USD")
+        prior = preview(c, DOC, preview(c, CSV.replace(b"5500", b"5600", 1)))
+        self.assertEqual(submit(c, prior, corrected="yes").status_code, 302)
+        self.assertContains(c.get(URL), "+6,400 USD")
