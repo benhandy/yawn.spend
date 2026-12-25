@@ -13,7 +13,7 @@
 {% if story.lookup.change %}<a data-proof href="{{ review_url }}&amp;ref=change">{{ story.lookup.change.value }} vs {{ prior.month|date:"M Y" }} [{{ story.lookup.change.number }}]</a>{% endif %}</p>
 {% endif %}
 {% if caution %}<p class="notice"><a href="/budget/">Budget</a> · {{ caution }}</p>
-{% elif forecast.status == "projected" or forecast.status == "over" %}<p class="notice"><a href="#outlook">{{ policy.scope }} · separate forecast to {{ policy.end }}</a> · {{ forecast.headline }}</p>{% endif %}
+{% elif forecast.status == "projected" or forecast.status == "over" %}<p class="notice"><a href="#outlook">{{ policy.scope }} · separate forecast to {{ policy.end|billing_date|date:"j M Y" }}</a> · {{ forecast.headline }}</p>{% endif %}
 <div class="chapters" tabindex="0" role="region" aria-label="Guided monthly review. Use left and right arrows to move.">
 <div class="steps" hidden>{% for item in story.items_list %}<button type="button" aria-label="{{ item.number }} · {{ item.title }}"></button>{% endfor %}</div>
 <div class="leaves" aria-live="polite" aria-atomic="true">
@@ -56,6 +56,9 @@
 <div><h2>What to check</h2><p class="advice">{{ story.action }}</p>{% if story.follow_up %}<p>{{ story.follow_up }}</p>{% endif %}
 {% if can_export and not historical %}<form method="post">{% include "budget_token.html" %}
 <button name="action" value="export" class="primary">Download brief · TXT ↓</button></form>{% endif %}
+<button type="button" id="copy-month" hidden data-path="{{ review_url }}#overview">Copy review link</button>
+<a id="manual-link" hidden href="{{ review_url }}#overview">Review link</a>
+<p class="note">Only members of this workspace can open the link.</p>
 <a href="#edition">Back to the review ↑</a></div>
 </div>
 {% if not historical %}
@@ -66,10 +69,10 @@
 {% if forecast.planned %}<a href="/budget/#plans">Scheduled spending · {{ forecast.plan_lift }} above usage alone ↗</a>{% endif %}
 {% else %}<p>Current forecast unavailable. {{ coverage.action }}</p>{% endif %}
 {% else %}<p>No budget set. Track one account with complete daily totals.</p>{% endif %}
-<p class="note">Separate daily monitor. These monthly files never change its forecast.</p></div>
+<p class="note">Estimate only. Separate daily monitor. These monthly files never change its forecast.</p></div>
 <div><h2><a href="/capacity/">Agent capacity ↗</a></h2>
 {% if capacity %}<p>{% if example %}Aster example · {% endif %}{{ basis }}</p>
-{% if recent %}<p><strong>{{ capacity.tasks_left }} estimated tasks left</strong> at {{ capacity.credits_per_task }} credits per task. {{ capacity.remaining }} credits remaining through {{ capacity.end|date:"M j" }}.</p>{% endif %}
+{% if recent %}<p><strong>{{ capacity.tasks_left }} estimated tasks left</strong> at the observed average of {{ capacity.credits_per_task }} credits per task. {{ capacity.remaining }} credits remaining through {{ capacity.end|date:"M j" }}.</p>{% endif %}
 {% else %}<p>Estimate how many more tasks a dedicated credit pool can cover.</p>{% endif %}
 <p class="note">Independent scenario. Credits stay separate from the bill.</p></div></div>
 {% endif %}

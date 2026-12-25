@@ -104,8 +104,9 @@ def enter(request):
     require_demo()
     if request.user.is_authenticated or len(request.POST.getlist("seat")) != 1:
         raise PermissionDenied
-    monthly = request.POST["seat"] == "cedar-monthly" and not study()
-    profile = _directory().get("cedar-owner" if monthly else request.POST["seat"])
+    choices = {} if study() else {"cedar-monthly": "cedar-owner", "cedar-read-monthly": "cedar-reviewer"}
+    monthly = choices.get(request.POST["seat"])
+    profile = _directory().get(monthly or request.POST["seat"])
     if not profile:
         raise PermissionDenied
     user = authenticate(request, username=profile["address"], password=profile["password"])

@@ -4,7 +4,7 @@ from decimal import Decimal
 from fractions import Fraction
 from . import full_history
 from .invoice_history import signed
-from evidence.ingest import money
+from evidence.ingest import display, money
 
 
 def usd(value):
@@ -106,9 +106,12 @@ def findings(r, invoice, prior):
                 step = g["step"]
                 when = date.fromisoformat(r["start"]).strftime("%B") + f" {step['day']}"
                 before_day, after_day = step["before"], step["after"]
+                after_count = int(r["end"][-2:]) - step["day"] + 1
+                after_total = money(after_day, aggregate=True) * after_count
                 items[-1].update(title="Where costs shifted", value=when,
                     text=f"{g['service']} · {g['account']} moved from {usd(before_day)} to {usd(after_day)} a day.",
-                    why=f"The largest direct AI movement was {usd(signed(change))} month to month. "
+                    why=f"{after_count} days from {when} totaled {usd(display(after_total))}. "
+                    f"The group changed by {usd(signed(change))} month to month. "
                     "Every observed day on each side had the same respective total. The cause is unknown.",
                     bars=[("Before " + when, before_day), ("From " + when, after_day)])
                 follow_up = f"Check {g['account']} usage volume and unit rates around {when}."

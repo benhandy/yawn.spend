@@ -122,15 +122,15 @@ header nav a, .monitor button {
 .journal .steps button { flex:1; min-width:0; padding:0 }
 .journal .steps button::after { content:""; display:block; width:100%; background:var(--line); height:3px }
 .journal .steps button:is([aria-current=true],:hover)::after { background:var(--ink) }
-.spread, .recap { display:grid; grid-template-columns:minmax(0,1.5fr) minmax(0,1fr); gap:6% }
-.spread { align-items:center; min-height:clamp(320px,41vh,490px); padding:22px 0; touch-action:pan-y pinch-zoom }
-.spread h2 { font-size:clamp(1.15rem,2vw,1.6rem); font-weight:510; letter-spacing:-.035em }
-.spread h2 a { font-size:.95rem; vertical-align:middle; justify-content:center; min-width:44px; letter-spacing:0 }
-.spread .figure { display:block; line-height:1.05; font-size:clamp(3.3rem,8vw,7.7rem); letter-spacing:-.082em; font-weight:510; font-variant-numeric:proportional-nums; margin:8px 0 18px }
-.spread .figure.precise { font-size:clamp(1.6rem,4vw,3.5rem); letter-spacing:-.055em }
+.journal .spread, .recap { display:grid; grid-template-columns:minmax(0,1.5fr) minmax(0,1fr); gap:6% }
+.journal .spread { align-items:center; min-height:clamp(320px,41vh,490px); padding:22px 0; touch-action:pan-y pinch-zoom }
+.journal .spread h2 { font-size:clamp(1.15rem,2vw,1.6rem); font-weight:510; letter-spacing:-.035em }
+.journal .spread h2 a { font-size:.95rem; vertical-align:middle; justify-content:center; min-width:44px; letter-spacing:0 }
+.journal .spread .figure { display:block; line-height:1.05; font-size:clamp(3.3rem,8vw,7.7rem); letter-spacing:-.082em; font-weight:510; font-variant-numeric:proportional-nums; margin:8px 0 18px }
+.journal .spread .figure.precise { font-size:clamp(1.6rem,4vw,3.5rem); letter-spacing:-.055em }
 .figure small { font-size:.27em; font-weight:460; letter-spacing:-.04em }
-.spread p:not(.note), .recap p.advice, .aside { font-size:clamp(1.1rem,1.85vw,1.55rem); line-height:1.3; letter-spacing:-.04em; color:var(--ink); max-width:32em }
-.spread .aside .label { font-size:.88rem; margin-bottom:10px; color:var(--muted) }
+.journal .spread p:not(.note), .recap p.advice, .aside { font-size:clamp(1.1rem,1.85vw,1.55rem); line-height:1.3; letter-spacing:-.04em; color:var(--ink); max-width:32em }
+.journal .spread .aside .label { font-size:.88rem; margin-bottom:10px; color:var(--muted) }
 .journal .orbit { position:relative; width:min(100%,335px); justify-self:center }
 .journal .orbit svg { display:block; stroke-width:17 }
 .orbit div { position:absolute; inset:0; display:grid; place-content:center; text-align:center; font-size:.9rem }
@@ -159,15 +159,15 @@ body:has(dialog[open]) { overflow:hidden }
 #proof .charge summary { padding:4px 0; font-size:.87rem }
 #proof a, #proof summary { scroll-margin-top:68px }
 @media(prefers-reduced-motion:no-preference) {
-  .spread { animation:arrive .24s ease-out }
+  .journal .spread { animation:arrive .24s ease-out }
   @keyframes arrive { from { opacity:.5; transform:translateY(5px) } }
 }
 @media(max-width:760px) {
-  .spread, .recap { display:grid; grid-template-columns:minmax(0,1fr); gap:26px }
-  .spread { padding:0 0 24px; min-height:0 }
+  .journal .spread, .recap { display:grid; grid-template-columns:minmax(0,1fr); gap:26px }
+  .journal .spread { padding:0 0 24px; min-height:0 }
   .journal .orbit { width:min(66%,205px) }
   .orbit div { font-size:.75rem }
-  .spread .figure { font-size:clamp(2.7rem,14.5vw,5.4rem) }
+  .journal .spread .figure { font-size:clamp(2.7rem,14.5vw,5.4rem) }
   .journal .turn { gap:6px; font-size:.84rem }
   .journal .turn button { padding:0 6px }
   .journal #next { min-width:4.8em }
@@ -183,7 +183,7 @@ body:has(dialog[open]) { overflow:hidden }
 .journal .lead-in { display:flex; gap:0 18px; flex-wrap:wrap; color:var(--ink); font-weight:540; margin-top:8px }
 .journal .lead-in a { text-decoration:none }
 .journal .lead-in a:hover { text-decoration:underline }
-.journal .notice { font-size:.92rem; margin:8px 0; padding:6px 0 6px 14px }
+.journal .notice { max-width:none; font-size:.92rem; margin:8px 0; padding:6px 0 6px 14px }
 .journal .notice a { min-height:28px }
 @media screen and (max-width:760px) {
   .journal .links { flex-wrap:wrap; font-size:.86rem }
@@ -195,4 +195,14 @@ body:has(dialog[open]) { overflow:hidden }
   .journal .spread { scroll-margin-top:65px }
   .journal .turn + * { scroll-margin-top:65px }
   .journal .steps button { min-height:34px }
+}
+
+.journal #copy-month { padding-left:0; text-decoration:underline; text-underline-offset:4px }
+@media(max-width:530px) {
+  .journal .mast .links { gap:0 12px }
+  .journal .notice { margin:2px 0; padding:2px 0 2px 10px; font-size:.84rem }
+  .journal .notice a { min-height:24px }
+  .journal .steps { gap:3px }
+  .journal .lead-in { gap:0 12px; font-size:.86rem; margin-top:0 }
+  .journal .lead-in a { min-height:25px }
 }

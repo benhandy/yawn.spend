@@ -41,12 +41,26 @@ function setupReview() {
   });
   const modal = root.querySelector('dialog'), drawer = modal.querySelector('#drawer');
   if (!modal.showModal || !window.fetch) return;
-  let job;
+  const copy = root.querySelector('#copy-month');
+  if (copy && navigator.clipboard) {
+    copy.hidden = false;
+    copy.onclick = async () => {
+      try {
+        await navigator.clipboard.writeText(new URL(copy.dataset.path,location.href).href);
+        copy.textContent = 'Link copied · membership required';
+      } catch {
+        copy.textContent = 'Select the review link below';
+        root.querySelector('#manual-link').hidden = false;
+      }
+    };
+  }
+  let job, opener;
   modal.querySelector('button').onclick = () => modal.close();
   window.addEventListener('popstate', () => { if (modal.open) modal.close(); });
   modal.onclose = () => {
     if (job) job.abort();
     drawer.replaceChildren();
+    opener?.focus({preventScroll:true});
     if (history.state?.evidence) history.back();
   };
   root.addEventListener('click',async e => {
@@ -56,6 +70,7 @@ function setupReview() {
     if (job) job.abort();
     const request = job = new AbortController();
     if (!modal.open) {
+      opener = link;
       history.pushState({evidence:true},'');
       modal.showModal();
     }

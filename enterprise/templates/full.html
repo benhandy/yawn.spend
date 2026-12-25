@@ -67,7 +67,7 @@
 <button name="action" value="export" class="primary">Download brief · TXT ↓</button></form>{% endif %}
 </div><div>
 <h2>Reported charges · USD</h2>
-<dl>{% if report.ref %}<dt>Direct AI</dt><dd>{{ report.ai|amount }}</dd>{% endif %}
+<dl>{% if observed_ai %}<dt>Direct AI</dt><dd>{{ report.ai|amount }}</dd>{% endif %}
 <dt>Infrastructure</dt><dd>{{ report.other|amount }}</dd>
 <dt>Unclassified usage</dt><dd>{{ report.unknown|amount }}</dd>
 <dt>Separate postings</dt><dd>{{ report.exception|amount }}</dd>

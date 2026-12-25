@@ -43,7 +43,8 @@
         <h2 id="cedar">Cedar Research</h2>
         <p>{% if study %}Compute budget · US dollars{% else %}Monthly cloud review · Separate two-cycle budget practice{% endif %}</p>
         <div class="actions">
-          {% if not study %}<button class="primary" name="seat" value="cedar-monthly">Open monthly review →</button>{% endif %}
+          {% if not study %}<button class="primary" name="seat" value="cedar-monthly">Open monthly review →</button>
+          <button name="seat" value="cedar-read-monthly">Review as read-only</button>{% endif %}
           <button name="seat" value="cedar-owner" aria-label="Open as owner of Cedar Research">Open as owner →</button>
           <button name="seat" value="cedar-reviewer" aria-label="Read-only reviewer at Cedar Research">Read-only reviewer</button>
         </div>
