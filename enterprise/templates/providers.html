@@ -68,7 +68,7 @@
 </div><div><h2>Which file?</h2>
 <p>Azure · Microsoft Invoices Get JSON and MCA actual cost CSV, in either order. Choose a full USD month, one subscription and one meter category.</p>
 <details><summary>Azure requirements</summary><p>Use a monthly invoice marked Due with no credits or prepayments. In Cost Management, request actual costs with the same invoice ID, billing account and profile. Include one Microsoft on-demand usage row per meter per day. Keep adjustments intact for separate review.</p></details>
-{% if not pair %}<details><summary>OpenAI and Claude API</summary><p>Request the OpenAI organization costs or Claude Analytics cost response as JSON. Use 1–31 closed UTC days, daily buckets and no grouping. Upload only the response. Never include keys. This preview cannot confirm a subscription or invoice.</p></details>{% endif %}
+{% if not pair %}<details><summary>OpenAI and Claude API</summary><p>Request the OpenAI organization costs or Claude Analytics cost response as JSON. Use 1–31 closed UTC days, daily buckets and no grouping. Upload only the response. Never include keys.{% if cedar %} Examples · <a href="/demo/invoice/openai.json">OpenAI ↓</a>　<a href="/demo/invoice/claude.json">Claude ↓</a>.{% endif %} This preview cannot confirm a subscription or invoice.</p></details>{% endif %}
 </div></div>
 {% if row %}</details>{% endif %}
 {% endif %}

@@ -193,8 +193,9 @@ def cost_example(request, name):
 @login_required
 @require_GET
 def invoice_example(request, name):
-    if not cedar(_owner(request)) or name not in ("cost.csv", "invoice.json"):
+    azure = name in ("azure.csv", "azure.json", "openai.json", "claude.json")
+    if not cedar(_owner(request)) or not (azure or name in ("cost.csv", "invoice.json")):
         raise PermissionDenied
-    raw = (settings.ROOT / "evaluation/invoice94/example" / name).read_bytes()
+    raw = (settings.ROOT / "evaluation" / ("multi95" if azure else "invoice94") / "example" / name).read_bytes()
     return HttpResponse(raw, content_type="application/octet-stream",
                         headers={"Content-Disposition": f'attachment; filename="{name}"'})
