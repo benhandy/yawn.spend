@@ -1,15 +1,23 @@
 """Compare actual notice dates, paired by business history, without refitting."""
 from collections import Counter
-from hashlib import sha256
-from pathlib import Path
 
 from enterprise.watch_priority import transition
 from evaluation.reliability88.replay import measure
 from evaluation.reliability88.verify import digest
 from . import baseline
 
-PANEL = "186882d97b544ef868cde07766d068ca62f8a3f08b47a92dc53e0184d1d997be"
+FIRST = "f3b52cee8f3d01fa806a814d745837c79b54395d672c8d139485b9c330c5ed6d"
 MODES = ("outages", "outages_corrected")
+
+
+def cutoffs(record):
+    releases = dict(record["releases"])
+    count = 0
+    for day in range(1, 39):
+        if day in releases:
+            count = len(releases[day])
+        yield count
+
 
 
 def validate(panel):
@@ -29,14 +37,6 @@ def validate(panel):
                 assert values == r["truth"][:len(values)]
             previous, last = values, day
         assert previous == r["truth"]
-        def cutoffs(record):
-            releases = dict(record["releases"])
-            count = 0
-            for day in range(1, 39):
-                if day in releases:
-                    count = len(releases[day])
-                yield count
-
         visible = list(cutoffs(r))
         assert visible == list(cutoffs(partner))
         assert any(visible[i] < i + 1 and visible[i+1] == i + 2 for i in range(29))
@@ -54,12 +54,17 @@ def summary(rows):
     return dict(totals)
 
 
-def run():
+def run(confirmation=False):
     if not __debug__:
         raise SystemExit("Run with assertions enabled.")
-    assert sha256(Path(__file__).with_name("panel.py").read_bytes()).hexdigest() == PANEL
     from .panel import cases
     panel = list(cases())
+    assert digest(panel) == FIRST
+    if confirmation:
+        fresh = list(cases(519909995))
+        assert {tuple(r["truth"]) for r in fresh}.isdisjoint(tuple(r["truth"]) for r in panel)
+        assert digest(fresh) == "4f0d123d578301b1a318c69f4e5ee131f48938b021a8af9acaec78df5f8b6ff7"
+        panel = fresh
     validate(panel)
     results = {"inputs": digest(panel)}
     audit = []

@@ -30,9 +30,9 @@ def ledger(r, family):
     return result
 
 
-def cases():
+def cases(seed=3240021):
     for n in range(400):
-        r = Random(3240021 + 7919 * n)
+        r = Random(seed + 7919 * n)
         family = FAMILIES[n % len(FAMILIES)]
         truth = ledger(r, family)
         margin = r.choice((1, 3, 6, 10, 15, 25, 40))
