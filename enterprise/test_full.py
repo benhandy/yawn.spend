@@ -134,3 +134,12 @@ class Full(Rehearsal):
         with self.assertRaises(ValueError):
             replacement(old, full_bill.read(AZ))
         replacement(old, full_bill.read(two.replace(b",5500,", b",5501,", 1)))
+
+    def test_two_providers_in_one_month(self):
+        c = self.c
+        for file, provider, name in [(AZ, "Azure", "multi95/example/azure.json"),
+                                     (AWS, "AWS", "invoice94/example/invoice.json")]:
+            self.assertEqual(save(c, file).status_code, 302)
+            page = post(c, c.get(URL), "invoice", (ROOT/name).read_bytes(), provider=provider)
+            self.assertContains(page, "0 USD difference")
+            self.assertEqual(post(c, page, "match", confirm="yes").status_code, 302)

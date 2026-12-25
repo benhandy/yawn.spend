@@ -4,7 +4,7 @@ from datetime import date, timedelta
 import json
 import zlib
 
-from evidence.ingest import check, money
+from evidence.ingest import check, display, money
 from . import azure_invoice, invoice_math
 from .invoice_history import signed
 
