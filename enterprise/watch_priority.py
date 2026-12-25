@@ -40,7 +40,7 @@ def _near_term(policy, result):
         return False
     dates = [date.fromisoformat(result[key]) for key in ("crossing", "outlook_crossing")
              if result.get(key)]
-    return bool(dates) and min(dates) <= today + timedelta(days=7)
+    return len(dates) == 2 and max(dates) <= today + timedelta(days=7)
 
 
 def transition(old, policy, result, corrected=False):
@@ -126,7 +126,7 @@ def transition(old, policy, result, corrected=False):
             actionable, reason = _signal(policy, result)
             if not actionable and gaps and _near_term(policy, result):
                 actionable = True
-                reason = ("Both estimates exceed budget and one crosses within a week. "
+                reason = ("Both estimates cross the budget within a week. "
                           "Reporting has fallen behind before. Check planned usage now.")
             if actionable:
                 message = "Attention needed"

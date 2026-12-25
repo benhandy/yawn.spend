@@ -78,3 +78,15 @@ class Interrupted(TestCase):
         state = transition(self.old, self.policy, fresh)
         self.assertTrue(state["actionable"])
         self.assertFalse(state["acknowledged"])
+
+    def test_extra_warning_requires_both_dates_within_a_week(self):
+        self.check(4, 3)
+        result = dict(status="projected", through="2028-02-29", headline="Conditional",
+                      method="Recent average · v1", outlook_exact="130", projected_exact="140",
+                      outlook_risk=True, projected_risk=True, risk_band=11, outlook_band=10,
+                      crossing="2028-03-06", outlook_crossing="2028-03-09", urgent=False)
+        self.assertFalse(transition(self.old, self.policy, result)["notice"])
+        result["outlook_crossing"] = "2028-03-08"
+        self.assertIn("within a week", transition(self.old, self.policy, result)["rationale"])
+        result.update(urgent=True, crossing="2028-03-04", outlook_crossing="")
+        self.assertIn("Review now", transition(self.old, self.policy, result)["notice"])
