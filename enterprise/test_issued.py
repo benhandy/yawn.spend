@@ -97,6 +97,14 @@ class Issued(Rehearsal):
         self.assertEqual(review["comparisons"][-1]["scores"][0]["classification"], "hit")
         self.assertEqual(review["comparisons"][-1]["scores"][1]["classification"], "clear")
         self.assertIn("7 UTC days later", review["comparisons"][-1]["timing"])
+        score = review["comparisons"][-1]["scores"][0]
+        # First seven days change from 84 to 331. Remaining 23 days cost 115 vs 276.
+        self.assertEqual((score["revised_days"], score["correction"], score["remaining"]), (7, 247, -161))
+        self.assertEqual(score["correction"] + score["remaining"], 446 - 360)
+        self.change("import", rows=rows([5]*30), corrected=True)
+        reverted = self.review()["comparisons"]
+        self.assertEqual(reverted[-1]["version"], self.version)
+        self.assertEqual(reverted[-1]["changes"], 0)
         self.change("archive")
         self.change("save", **self.policy)
         self.change("import", rows=rows([12]*30))

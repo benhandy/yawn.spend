@@ -24,7 +24,8 @@ def _issue(event, label):
     predicted = min(filter(None, (primary_date, recent_date)), default="")
     path = ("outlook and recent pace" if primary_date == recent_date else
             "outlook" if predicted == primary_date else "recent pace")
-    return dict(label=label, version=event.pk, at=at, through=result["through"],
+    observed = tuple(Fraction(value) for _, value in event.snapshot["rows"])
+    return dict(observed=observed, label=label, version=event.pk, at=at, through=result["through"],
                 method=result["method"], outlook=outlook, recent=recent, limit=limit,
                 over=outlook > limit, crossing=predicted, path=path)
 
@@ -32,7 +33,15 @@ def _issue(event, label):
 def _outcome(issue, rows):
     close = sum(Fraction(value) for _, value in rows)
     crossing = _crossing(rows, issue["limit"])
+    # The signed difference is the sum of two disjoint periods. Never
+    # attribute a revision of observed inputs to later usage.
+    observed = issue["observed"]
+    deltas = [Fraction(rows[i][1]) - amount for i, amount in enumerate(observed)]
+    correction = sum(deltas, Fraction())
+    remaining = close - issue["outlook"] - correction
     return dict(close=close, error=abs(close - issue["outlook"]),
+                revised_days=sum(bool(delta) for delta in deltas),
+                correction=correction, remaining=remaining,
                 pace_error=abs(close - issue["recent"]), crossing=crossing,
                 classification=(("hit" if crossing else "false_alarm") if issue["over"]
                                 else ("miss" if crossing else "clear")))
@@ -85,10 +94,9 @@ def review(events, state, owner):
         changes = sum(Fraction(a[1]) != Fraction(b[1]) for a, b in zip(original, state["rows"], strict=True))
         statements = [("First close", closed.pk, original)]
         # A note, preference change or resume cannot take credit for a correction.
-        if changes:
-            revision = closes.filter(action="import", pk__gt=closed.pk).values_list("pk", flat=True).last()
-            if revision:
-                statements.append(("Revised close", revision, state["rows"]))
+        revision = closes.filter(action="import", pk__gt=closed.pk).values_list("pk", flat=True).last()
+        if revision:
+            statements.append(("Revised close", revision, state["rows"]))
         for label, version, rows in statements:
             comparisons.append(dict(label=label, version=version, changes=changes,
                                     scores=[_outcome(issue, rows) for issue in issues],
@@ -113,13 +121,17 @@ def describe(review):
     def show(amount):
         return _amount(amount, review["kind"])
 
+    def signed(value):
+        sign = "−" if value < 0 else "+" if value else ""
+        return sign + show(abs(value))
+
     def stamp(issue):
         return f"{issue['at']:%Y-%m-%d %H:%M} UTC · revision {issue['version']}"
 
     issues, comparisons = review["issues"], review["comparisons"]
     blocks = []
     for issue in issues:
-        lines = [f"{stamp(issue)} · usage through {issue['through']}",
+        lines = [f"{stamp(issue)} · {show(sum(issue['observed']))} recorded through {issue['through']}",
                  f"{issue['method']} · recent pace {show(issue['recent'])} · limit {show(issue['limit'])}"]
         if issue["crossing"]:
             lines.append(f"Earliest projected crossing on {issue['crossing']} · {issue['path']}.")
@@ -132,7 +144,8 @@ def describe(review):
     if len(comparisons) == 2:
         before, after = [show(c["scores"][0]["error"]) for c in comparisons]
         changes = comparisons[-1]["changes"]
-        summary = f"First outlook error · {before} → {after} after corrections to {changes} day{'s' if changes != 1 else ''}."
+        summary = (f"First outlook error · {before} → {after} · {changes} revised day{'s' if changes != 1 else ''}."
+                   if changes else "The latest daily amounts match the first close again.")
 
     if review["owner"]:
         notice = review["notice"]
@@ -148,14 +161,18 @@ def describe(review):
         scores = comparison["scores"]
         lines = [f"Revision {comparison['version']}"]
         for issue, score in zip(issues, scores, strict=True):
-            lines.append(f"{issue['label']} · {_VERDICTS[score['classification']]} at {show(issue['limit'])}. "
+            lines.append(f"{issue['label']} · limit {show(issue['limit'])}. {_VERDICTS[score['classification']]}. "
                          f"Absolute error · outlook {show(score['error'])}, recent pace {show(score['pace_error'])}.")
+            if score["revised_days"]:
+                lines.append(f"Close minus outlook · {signed(score['correction'])} from corrections through "
+                             f"{issue['through']}, {signed(score['remaining'])} from later days versus forecast.")
         if comparison["timing"]:
             lines.append("Local notice · " + comparison["timing"])
         elif review["owner"] and scores[0]["crossing"]:
             lines.append(f"Over the first forecast limit on {scores[0]['crossing']}. No advance projection notice recorded.")
         blocks.append((f"{comparison['label']} · {show(scores[0]['close'])}", lines))
     return dict(summary=summary, blocks=blocks,
-                note="First and last outlooks before recorded overrun or close use their original limits. A correct close prediction can still be late. "
+                note="Only forecasts issued while within budget and before close are scored, using their original limits. "
+                     "A correct close prediction can still be late. "
                      "Exact amounts determine the result. Corrections can change the close. "
                      "A difference alone cannot establish savings.")
