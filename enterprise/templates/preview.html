@@ -8,6 +8,8 @@
       <h1>{{ candidate.currency }} {{ candidate.total|amount }} in charges</h1>
       <p class="lead">{{ candidate.start }}{% if candidate.start != candidate.end %} to {{ candidate.end }}{% endif %}</p>
       {% include "status.html" with p=candidate %}
+      {% if candidate.identity %}<p>Service statement · {{ candidate.identity.document }}<br>{{ candidate.identity.account }} / {{ candidate.identity.scope }}</p>
+      <p class="note">Saving retains the statement detail, account, service, line references and file fingerprint for the bill check.</p>{% endif %}
       {% if candidate.resolution %}<p class="notice">The export matches your source decision. All other charges are unchanged. Check the row references in Source evidence before saving.</p>{% endif %}
 
       {% if duplicate %}

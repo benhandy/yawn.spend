@@ -17,6 +17,16 @@ SECONDS = 8
 def parse(raw, extension):
     if extension not in ("csv", "xlsx") or len(raw) > finance.MAX_BYTES:
         raise finance.Hold(finance.FORMAT)
+    return _child(raw, extension)
+
+
+def cost(raw):
+    if len(raw) > finance.MAX_BYTES:
+        raise finance.Hold("Choose an export up to 1 MB.")
+    return _child(raw, "cost")
+
+
+def _child(raw, extension):
     command = [sys.executable, "-IB", str(ROOT / "enterprise/parse_child.py"), extension]
     if sys.platform == "darwin":
         command = ["/usr/bin/sandbox-exec", "-D", f"PRIVATE={ROOT / 'private'}",

@@ -71,6 +71,10 @@
     const text = new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer());
     const lines = text.replace(/(?:\r\n|\r|\n)$/,'').split(/\r\n|\r|\n/,rules.rows+4);
     const source = columns(lines.shift());
+    if(source.join(',')==='source,document,account,scope,start,end,currency,basis,date,provider,line,amount')
+      return {kind:'preview',title:'Service statement',detail:'Preview will check every line and the printed USD Total. Keep the independent cost export in Budget.'};
+    if(source.includes('lineItem/UnblendedCost') || source.includes('BilledCost'))
+      return {kind:'cost',title:'This looks like a cost report',detail:'Use Budget to review recorded costs. Spending needs a separate statement.'};
     const labels = source.map(label=>{
       const name=label.replace(/^ +| +$/g,'');
       if (name.length>64 || !/^[A-Za-z][ A-Za-z0-9_.-]*$/.test(name)) return null;
@@ -176,6 +180,13 @@
     label.textContent='Browser check only · Nothing submitted yet.';
     note.replaceChildren(title,detail,label);
     note.dataset.kind=result.kind;
+    if(result.kind==='cost'){
+      action.href='/budget/native/';
+      action.textContent='Review in Budget →';
+      preview.before(action);
+      preview.classList.remove('primary');
+      return;
+    }
     const paired=result.kind==='repeat' && 'FormDataEvent' in window;
     if (paired || !['preview','checked','scope','groups','repeat'].includes(result.kind)) {
       action.href=paired?'#posting-count':'#file';

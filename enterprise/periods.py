@@ -28,6 +28,11 @@ def validate(data, history):
     """Apply the engine's comparison holds to every possible new pair."""
     matching = None
     for prior in history:
+        identity = prior.data.get("identity")
+        if identity and not data.get("identity"):
+            raise finance.Hold("Keep the source identifiers. Supply a service statement with a printed Total.")
+        if identity and any(identity[k] != data["identity"][k] for k in ("account", "scope")):
+            raise finance.Hold("This statement changes the saved account or service. Use a separate workspace.")
         if (prior.data["start"], prior.data["end"]) == (data["start"], data["end"]):
             if prior.data["currency"] != data["currency"]:
                 raise finance.Hold("Keep the original currency when correcting a period.")
