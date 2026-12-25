@@ -53,6 +53,8 @@ assert(/^http:\/\/127\.0\.0\.1:\d+\/demo\/$/.test(base));
     assert.match(await main(),/April 16/);
     await snap('gap');
     await p.locator('.chapters').press('ArrowRight');
+    assert.equal(await p.locator(".journal .spread:visible").count(),1);
+    assert(await p.isVisible("#ai"));
     await snap('direct');
     await p.locator('#next').press('Enter');
     await snap('movement');
