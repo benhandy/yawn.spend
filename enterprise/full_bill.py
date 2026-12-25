@@ -1,4 +1,4 @@
-"""Read a single USD cost file as reported. No daily budget or coverage inference."""
+"""Read a USD cost delivery as reported. No daily budget or coverage inference."""
 import base64
 from hashlib import sha256
 import io
@@ -27,7 +27,7 @@ def layout(headers):
         return ea_cost.PROVIDER, headers, ea_cost.decode
     check(az.REQUIRED <= set(headers) <= az.REQUIRED | az.EMPTY | az.OPTIONAL,
           "Choose an Azure MCA actual cost CSV or finalized AWS legacy CUR. "
-          "Keep all columns intact. Enterprise Agreement and FOCUS have different controls.")
+          "Keep all columns intact. Legacy EA requires the full Cost layout. Use single-service review for supported FOCUS data.")
     return "Azure", headers, rules.azure
 
 

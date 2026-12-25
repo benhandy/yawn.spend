@@ -86,13 +86,15 @@ def aws(obj):
     check(isinstance(keys, list) and 1 <= len(keys) <= MAX_PARTS, BAD)
     for path in keys:
         file = safe(path)
-        check(file.startswith(name+"-") and file.endswith(ext), BAD)
+        check(re.fullmatch(re.escape(name) + r"-[0-9]+" + re.escape(ext), file), BAD)
         folder = path.split("/")[:-1]
         month = f"{start:%Y%m%d}-"
-        check(len(folder) >= 2 and (
-            folder[-1] == assembly and len(folder) >= 3 and folder[-3] == name
-            or folder[-2] == name), BAD)
-        interval = folder[-2] if folder[-1] == assembly else folder[-1]
+        if folder and folder[-1] == assembly:
+            folder = folder[:-1]
+        check(len(folder) >= 2 and folder[-2] == name, BAD)
+        if "prefix" in obj:
+            check("/".join(folder[:-2]) == obj["prefix"].strip("/"), BAD)
+        interval = folder[-1]
         check(interval in {month+f"{d:%Y%m%d}" for d in (end, end-timedelta(days=1))}, SCOPE)
     accounts = [obj[k] for k in ("payerAccountId", "accountId", "account") if k in obj]
     payer = accounts[0] if accounts else None
@@ -122,6 +124,10 @@ def plan(parts):
         item = parts[0]
         check(not re.fullmatch(r"(?:part[-_]?\d+.*|.+-\d+\.csv\.(?:zip|gz))", item.name, re.I),
               "This looks like a report partition. Include the original manifest and all listed files.")
+        lower = item.name.lower()
+        if lower.endswith((".gz", ".zip")):
+            check(item.encoding() == ("GZIP" if lower.endswith(".gz") else "ZIP"),
+                  "Compression differs from the file name. Check the original download.")
         return None, [(item, None)]
     check(len(manifests) == 1, "Choose one manifest JSON with all its original files. No reports were combined.")
     manifest, = manifests
@@ -132,7 +138,7 @@ def plan(parts):
         meta, items = azure(obj) if "blobs" in obj else aws(obj)
     except (KeyError, TypeError, AttributeError, IndexError, RecursionError, json.JSONDecodeError, UnicodeError):
         raise ValueError(BAD) from None
-    meta["digest"] = manifest.sha()
+    meta.update(digest=manifest.sha(), name=manifest.name, size=manifest.size)
     names = [safe(path) for path, _, _ in items]
     check(len({n.casefold() for n in names}) == len(names) and
           len({path.rpartition("/")[0] for path, _, _ in items}) == 1, MEMBERS)

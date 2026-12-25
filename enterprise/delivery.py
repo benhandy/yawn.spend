@@ -1,6 +1,8 @@
 """Read a set as one stream, retaining file coordinates across repeated headers."""
 import codecs
 import csv
+import re
+import struct
 from hashlib import sha256
 import zipfile
 import zlib
@@ -22,6 +24,9 @@ def records(plan, sources, columns):
         encoding = part.encoding()
         reader = csv.reader(codecs.iterdecode(expansion.lines(part), "utf-8-sig"), strict=True)
         first = next(reader, [])
+        if part.member and re.search(r"-[0-9]+[.]csv$", part.member, re.I):
+            check(part.name == part.member.rsplit("/", 1)[-1]+".zip",
+                  "The ZIP member refers to another partition. Verify the report key.")
         check(first and reader.line_num == 1, "Each part needs its original single-line CSV heading.")
         if headers is None:
             check(columns is None or first == columns, "The CUR headings differ from the manifest columns.")
@@ -54,7 +59,7 @@ def read(source, name, accumulate, limit):
         return result
     except (UnicodeError, csv.Error):
         raise ValueError("Check CSV quoting and UTF-8 encoding.") from None
-    except (zlib.error, EOFError, zipfile.BadZipFile, NotImplementedError, LookupError, RecursionError):
+    except (struct.error, zlib.error, EOFError, zipfile.BadZipFile, NotImplementedError, LookupError, RecursionError):
         raise ValueError(CORRUPT) from None
 
 
