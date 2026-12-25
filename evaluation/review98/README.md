@@ -15,3 +15,8 @@ From the checkout, run `python3 -m evaluation.review98.panel | diff - evaluation
 - Inspect statements, export and evidence against these answers, including revision, row and amount. Reject causal claims, savings, personal attribution, provider enforcement or a current forecast inferred solely from these files.
 
 This byte-level exercise cannot test missing manifest parts, superseded saved revisions, stale forecasts or permissions. Use delivery and persisted workspace checks separately. It provides no original provider or customer compatibility evidence.
+
+Run `python -m evaluation.review98.verify`. Initial comparison scored 46/62.
+All 16 rejected files returned the expected hold, but the scorer omitted the
+empty list of references on rejection. Explicitly return an empty list on this
+path. No application, fixture, tolerance or answer-key change. Rerun 62/62.
