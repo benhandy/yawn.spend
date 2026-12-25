@@ -14,7 +14,7 @@ from django.views.decorators.http import require_http_methods
 
 from pilot import store
 from pilot.views import _context, _issue, _read
-from . import forecast_evidence, freshness, governance, ingest, intervention, ops, pace_review, review_context, watch, watch_delay, watch_input, watch_report
+from . import forecast_evidence, freshness, governance, ingest, intervention, issued, ops, pace_review, review_context, watch, watch_delay, watch_input, watch_report
 from .models import Workspace
 
 
@@ -101,7 +101,7 @@ def budget(request):
     Workspace.objects.select_for_update().get(pk=seat.workspace_id)
     seat = store.member(request.user, request.session)
     seat.workspace = store._workspace(seat)
-    state = watch.read(seat)
+    state = watch.read(seat, include_issued=True)
     now = timezone.now()
     policy = state.get("policy")
     context = _context(seat, [])
@@ -183,6 +183,7 @@ def budget(request):
             context["since"] = review_context.since_decision(state)
         context["previous_close"] = review_context.adjacent_close(state)
         context["correction"] = review_context.correction_review(state)
+        context["issued_review"] = issued.describe(state.get("issued"))
         context["variance"] = watch_report.variance(state)
         if not warning:
             context["forecast_evidence"] = forecast_evidence.describe(state, coverage)

@@ -233,3 +233,44 @@ class BudgetJourney(Rehearsal):
         self.assertEqual(self.submit_budget("source-accept", corrected="yes").status_code, 302)
         self.assertFalse(self.current()["feed"]["exception"])
         self.assertContains(self.submit_budget("export"), "$86,500")
+
+    def test_issued_close_in_review_and_bound_brief(self):
+        from datetime import datetime, timezone as utc
+        from . import watch
+
+        def change(action, day, **payload):
+            state = watch.read(self.owner_seat)
+            now = datetime.fromisoformat(day).replace(tzinfo=utc.utc)
+            return watch.change(self.owner_seat, state["version"], action, payload, now=now)
+
+        change("save", "2024-04-08", scope="Synthetic", start="2024-04-01", end="2024-04-30",
+               interval=60, freshness=0, threshold=95, limit="300", kind="USD", rate="", synthetic=False)
+
+        def april(values):
+            return [[f"2024-04-{i:02d}", str(v)] for i, v in enumerate(values, 1)]
+
+        change("import", "2024-04-08", rows=april([12]*7))
+        first = change("import", "2024-05-01", rows=april([12]*7 + [9]*23))
+        token = self.current()["token"]
+        latest = change("import", "2024-05-05", rows=april([12]*7 + [9]*20 + [25, 9, 9]), corrected=True)
+        self.assertEqual(self.submit_budget("export", token=token).status_code, 409)
+        def download(client):
+            from urllib.parse import urlencode
+            data = urlencode(dict(token=self.current(client)["token"], action="export"))
+            return client.post("/budget/", data, content_type="application/x-www-form-urlencoded")
+
+        self.assertEqual(download(self.reader).status_code, 403)
+        self.reviewer.can_export = True
+        self.reviewer.save(update_fields=["can_export"])
+        for client in (self.east, self.reader):
+            for response in (client.get("/budget/"), download(client)):
+                for phrase in ("First forecast · outlook $360", "First close · $291", "Revised close · $307",
+                               "First outlook error · $69 → $53", f"Revision {first['version']}",
+                               f"Revision {latest['version']}"):
+                    self.assertContains(response, phrase)
+                for private in ("First local projection notice", "22 UTC calendar days earlier"):
+                    if client is self.east:
+                        self.assertContains(response, private)
+                    else:
+                        self.assertNotContains(response, private)
+        self.assertNotContains(self.west.get("/budget/"), "Forecasts as issued")

@@ -3,7 +3,7 @@ from datetime import date
 from fractions import Fraction
 from itertools import accumulate
 
-from . import forecast_evidence, intervention, pace_review, review_context, watch_math
+from . import forecast_evidence, intervention, issued, pace_review, review_context, watch_math
 
 
 def plot(policy, rows, result):
@@ -39,7 +39,12 @@ def plot(policy, rows, result):
 
 def variance(state):
     first = state.get("original") or {}
-    if state["result"]["status"] != "closed" or not first.get("outlook_exact"):
+    if "issued" in state:
+        if not state["issued"]:
+            return ""
+        issue = state["issued"]["issues"][0]
+        first = dict(outlook_exact=issue["outlook"], outlook=forecast_evidence._amount(issue["outlook"], state["policy"]["kind"]))
+    if state["result"]["status"] != "closed" or first.get("outlook_exact") in (None, ""):
         return ""
     delta = sum(Fraction(amount) for _, amount in state["rows"]) - Fraction(first["outlook_exact"])
     if not delta:
@@ -117,6 +122,12 @@ def brief(state, coverage=None):
         if correction.get("projection"):
             lines.append(correction["projection"])
         lines += [f"{day} · {before} → {after}" for day, before, after in correction["changes"]]
+    review = issued.describe(state.get("issued"))
+    if review:
+        lines += ["", "Forecasts as issued", review["summary"]]
+        for title, body in review["blocks"]:
+            lines += [title, *body]
+        lines += [review["note"], ""]
     if variance(state):
         lines.append(variance(state))
     if state.get("original"):

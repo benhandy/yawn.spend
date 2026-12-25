@@ -5,7 +5,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from pilot import store
-from . import ops, watch_math
+from . import issued, ops, watch_math
 from .models import BudgetWatch, BudgetEvent, Membership, UsageSource
 
 from .watch_priority import transition as _transition
@@ -27,7 +27,7 @@ def _snapshot(event):
 
 
 @transaction.atomic
-def read(seat, *, history_limit=30):
+def read(seat, *, history_limit=30, include_issued=False):
     """Use one revision on the spending page, retain fuller history for the monitor."""
     if not 1 <= history_limit <= 30:
         raise ValueError("Choose from one to thirty monitoring revisions.")
@@ -39,6 +39,8 @@ def read(seat, *, history_limit=30):
         for item in history:
             item["notice"] = item["delivery"] = ""
     state = history[0] if history else _snapshot(None)
+    if include_issued and state["policy"]:
+        state = dict(state, issued=issued.review(_history(workspace), state, owner))
     return dict(state, history=history,
                 checked=schedule.checked.isoformat() if schedule and schedule.checked else "",
                 due=schedule.due.isoformat() if schedule and schedule.due else "",

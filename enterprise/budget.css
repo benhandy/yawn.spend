@@ -73,3 +73,5 @@ header nav a, .monitor button {
 }
 .monitor .checks { list-style: none; padding: 0; font-variant-numeric: tabular-nums }
 .monitor .checks li { border-top: 1px solid var(--line); padding: 12px 0 }
+.monitor .issued-entry { border-top: 1px solid var(--line); padding: 16px 0; font-variant-numeric: tabular-nums }
+.monitor .issued-entry p { margin: 6px 0 0 }
