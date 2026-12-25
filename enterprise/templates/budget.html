@@ -31,7 +31,7 @@
   <div>Recorded<strong>{{ result.used }}</strong>Through {{ result.through }}</div>
   <div>Remaining<strong>{{ result.remaining }}</strong>Of {{ policy.limit|amount }} {{ policy.kind }}</div>
   {% if result.outlook %}<div>Estimated close<strong>{{ result.outlook }}</strong>{{ result.method }}</div>{% endif %}
-  {% if result.sustainable %}<div>Daily pace that fits<strong>{{ result.sustainable }}</strong>For the rest of this cycle</div>{% endif %}
+  {% if result.sustainable and not warning and coverage.current %}<div>Daily pace that fits<strong>{{ result.sustainable }}</strong>For the rest of this cycle</div>{% endif %}
 </div>
 {% endif %}
 <div class="tools">
@@ -49,13 +49,19 @@
 {% if coverage.status == "delayed" or warning %}<br>{{ coverage.action }}{% endif %}
 <br><a href="#monitoring">Last check · {{ state.checked|slice:":10" }} {{ state.checked|slice:"11:16" }} UTC ↓</a>{% if source.connected %} · <a href="#source">File {{ source.status }}</a>{% endif %}
 </div>
-<p class="lead">{{ result.detail }}</p>
+
 {% if pace_review and not pace_review.sheet %}
 <p class="note"><strong>{{ pace_review.title }}</strong> · {{ pace_review.message }}</p>
 {% endif %}
-<p class="decision">{{ result.action }}</p>
+{% if not warning or not result.sustainable %}<p class="decision">{{ result.action }}</p>{% endif %}
+{% if result.status == "projected" and not warning and coverage.current and not policy.paused %}
+<p><strong>Review start · {{ response.deadline }} UTC</strong><br>{{ response.detail }}</p>
+{% endif %}
+{% if forecast_evidence %}
+<p><strong>{{ forecast_evidence.title }}</strong><br>{{ forecast_evidence.basis }} {{ forecast_evidence.detail }}</p>
+{% endif %}
+<p class="note">{{ result.detail }}</p>
 {% if result.status == "projected" %}
-{% if not warning and not policy.paused %}<p><strong>Review start · {{ response.deadline }} UTC</strong><br>{{ response.detail }}</p>{% endif %}
 <details><summary>How soon should I act?</summary>
 <p>Start with the time you need to change workloads or obtain approval. If that takes several days, investigate while the risk is on watch. Waiting for a stronger signal can leave too little time.</p>
 <p>In a synthetic test, asking owners to review fewer projections cut false alarm cycles by 30%. Median advance notice fell from 15 days to 8. Check the daily charges and keep native provider alerts enabled.</p>
@@ -94,6 +100,21 @@
 {% if result.outlook %}
 <p class="note">Actual spend can fall outside these scenarios.</p>
 <p>{{ result.reason }}{% if result.outlook_crossing %} First projected over on {{ result.outlook_crossing }} UTC.{% endif %}</p>
+{% if forecast_evidence %}
+<details id="forecast-check">
+<summary>Check the forecast<br><span class="note">{{ forecast_evidence.error }}</span></summary>
+
+{% if forecast_evidence.checks %}
+<p>For each day, we estimated the charge using only earlier days in this cycle. A miss counts equally in either direction. Figures are rounded for display.</p>
+<p class="note">{{ forecast_evidence.caution }}</p>
+<ol class="checks">
+{% for day, method, predicted, actual, miss in forecast_evidence.checks %}
+<li><strong>{{ day }} UTC · {{ method }}</strong><br>Estimated {{ predicted }} · Recorded {{ actual }}<br>Absolute miss {{ miss }}</li>
+{% endfor %}
+</ol>
+{% endif %}
+</details>
+{% endif %}
 <details><summary>Compare {{ result.scenarios|length }} scenarios</summary>
 <p>Warnings cover both the selected outlook and recent pace. The shaded range tests different assumptions.</p>
 {% for case in result.scenarios %}<p><strong>{{ case.name }} · {{ case.total }}</strong>{% if forloop.first %} · Selected{% endif %}<br>{{ case.assumption }}{% if case.crossing %} Over on {{ case.crossing }}.{% endif %}</p>{% endfor %}
@@ -108,7 +129,7 @@ Outlook · {{ pace_review.outlook }} · {{ pace_review.method }}</p>
 {% endif %}
 <details><summary>How this was calculated</summary>
 <p>Recent pace extends the average of up to seven complete days. The full cycle averages {{ result.average }} per day and would project {{ result.cycle_projection }}. Both assume steady use. Neither anticipates new workloads.</p>
-{% if result.wait_cost %}<p>Waiting seven days at the recent pace before switching to {{ result.sustainable }} a day would mean {{ result.wait_cost }} in estimated excess cost.</p>{% endif %}
+{% if result.wait_cost and not warning and coverage.current %}<p>Waiting seven days at the recent pace before switching to {{ result.sustainable }} a day would mean {{ result.wait_cost }} in estimated excess cost.</p>{% endif %}
 </details>{% endif %}
 </div></div>
 <div class="split ruled">

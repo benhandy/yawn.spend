@@ -38,6 +38,9 @@ class BudgetJourney(Rehearsal):
         page = self.reader.get("/budget/")
         self.assertContains(page, "$35,500")
         self.assertContains(page, "Review start ·")
+        self.assertContains(page, "Outlook and recent pace are the same projection")
+        self.assertContains(page, "Average absolute miss · $1,714.29 over 7 next-day checks")
+        self.assertNotContains(self.west.get("/budget/"), "Average absolute miss")
         self.assertNotContains(page, "at the latest")
         self.assertLess(page.content.index(b"Recorded<strong>$87,500"),
                         page.content.index(b"Estimated close<strong>$215,500"))
@@ -47,6 +50,9 @@ class BudgetJourney(Rehearsal):
         self.assertEqual(self.submit_budget("example", self.west, token=old["token"]).status_code, 409)
         self.assertContains(self.submit_budget("compare", target="5000"), "$188,500")
         with patch("enterprise.monitor.health", return_value="Check missed"):
+            held = self.east.get("/budget/")
+            for guidance in ("Waiting seven days at", "Average absolute miss", "Stay at or below", "Review start ·"):
+                self.assertNotContains(held, guidance)
             self.assertEqual(self.submit_budget("compare", target="5000").status_code, 422)
             self.assertEqual(self.submit_budget("export").status_code, 422)
         self.assertEqual(self.submit_budget("ack").status_code, 302)
@@ -57,6 +63,8 @@ class BudgetJourney(Rehearsal):
         self.assertContains(report, "Spreadsheet · $87,500 ÷ 14 complete days × 30 cycle days = $187,500")
         self.assertContains(self.reader.get("/budget/"), "$28,000 above straight-line pace")
         self.assertNotContains(self.west.get("/budget/"), "Compare spreadsheet pace")
+        self.assertContains(report, "Average absolute miss · $1,714.29 over 7 next-day checks")
+        self.assertContains(report, " · absolute miss ", count=7)
         self.assertContains(report, "$215,500")
         self.assertContains(report, "$35,500")
         self.assertEqual(self.submit_budget("archive", confirm="yes").status_code, 302)
@@ -125,6 +133,9 @@ class BudgetJourney(Rehearsal):
         for report in [self.reader.get("/budget/"), self.submit_budget("export")]:
             self.assertContains(report, "Revised days · 1. New days · 0. Recorded · $87,500 → $79,501.")
         with patch("enterprise.monitor.health", return_value="Check missed"):
+            held = self.east.get("/budget/")
+            for guidance in ("Waiting seven days at", "Average absolute miss", "Stay at or below", "Review start ·"):
+                self.assertNotContains(held, guidance)
             self.assertNotContains(self.reader.get("/budget/"), "Since <a")
         self.assertNotContains(self.west.get("/"), "Check price")
         self.assertNotEqual(self.current()["state"]["version"], before)

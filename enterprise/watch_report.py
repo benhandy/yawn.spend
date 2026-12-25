@@ -3,7 +3,7 @@ from datetime import date
 from fractions import Fraction
 from itertools import accumulate
 
-from . import intervention, pace_review, review_context, watch_math
+from . import forecast_evidence, intervention, pace_review, review_context, watch_math
 
 
 def plot(policy, rows, result):
@@ -79,7 +79,7 @@ def brief(state, coverage=None):
         lines.extend(f"Source {key} · {value}" for key, value in sorted(provenance.items()))
     plan = intervention.describe(policy, result, date.fromisoformat(state["checked"][:10]))
     lines.append(f"Response allowance · {plan['lead_days']} UTC calendar days")
-    if plan["deadline"] and not policy.get("paused"):
+    if plan["deadline"] and not policy.get("paused") and (not coverage or coverage["status"] == "current"):
         lines += [f"Review start · {plan['deadline']} UTC at this check", plan["detail"]]
     if result.get("outlook"):
         lines += [f"Outlook · {result['outlook']} · {result['method']}", result["reason"],
@@ -87,9 +87,16 @@ def brief(state, coverage=None):
         for case in result["scenarios"]:
             lines.append(f"{case['name']} · {case['total']} · {case['assumption']}" +
                          (" First projected over " + case["crossing"] if case["crossing"] else ""))
+    evidence = forecast_evidence.describe(state, coverage)
+    if evidence:
+        lines += ["", evidence["title"], evidence["detail"], evidence["basis"],
+                  evidence["error"], evidence["caution"]]
+        for day, method, predicted, actual, miss in evidence["checks"]:
+            lines.append(f"{day} UTC · {method} · estimated {predicted} · recorded {actual} · absolute miss {miss}")
+        lines.append("")
     comparison = pace_review.explain(state, coverage)
     if comparison:
-        lines += [comparison["title"], comparison["message"]]
+        lines += ["Spreadsheet comparison", comparison["title"], comparison["message"]]
         if "sheet" in comparison:
             lines += [f"Spreadsheet · {comparison['math']} = {comparison['sheet']}", comparison["assumption"]]
     prior = review_context.adjacent_close(state)

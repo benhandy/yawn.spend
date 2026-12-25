@@ -8,7 +8,8 @@
 {% if item.policy %}
 <p>Revision {{ item.version }} · {{ item.policy.scope }} · {{ item.policy.limit }} {{ item.policy.kind }} · {{ item.policy.start }} – {{ item.policy.end }}</p>
 {% if item.priority %}<p><strong>{{ item.priority }}</strong> · {{ item.rationale }}</p>{% endif %}
-<p>{{ item.result.detail }} {{ item.result.action }}</p>
+<p>{{ item.result.detail }}</p>
+{% if not warning and coverage.current %}<p>Guidance at this check · {{ item.result.action }}</p>{% endif %}
 {% if item.result.outlook %}<p>{{ item.result.method }} · {{ item.result.outlook }} estimated · {{ item.result.lower }} – {{ item.result.upper }} across scenarios</p>{% endif %}
 {% if item.note %}<p>{{ item.stage }} · {{ item.note }}</p>{% endif %}
 {% if item.notice and owner %}

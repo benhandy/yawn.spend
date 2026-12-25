@@ -44,6 +44,12 @@ def transition(old, policy, result, corrected=False):
     previous = old.get("outlook_peak", 0)
     urgent = status == "projected" and result.get("urgent", False)
     seen = continuing and old.get("urgent_seen", False)
+    # Acknowledging a projection does not acknowledge a later response window.
+    # Keep the three-day escalation independent and avoid replaying an old
+    # deadline after an upgrade or a change in the owner's lead time.
+    due = status == "projected" and result.get("response_due", False)
+    same_lead = old["policy"].get("lead_days", 3) == policy.get("lead_days", 3)
+    response_seen = continuing and same_lead and old.get("response_seen", prior.get("response_due", False))
     reviewed = continuing and old.get("review_open", prior.get("status") == "projected")
     pace_mark = old.get("pace_mark", old["peak"])
     outlook_mark = old.get("outlook_mark", previous)
@@ -80,7 +86,7 @@ def transition(old, policy, result, corrected=False):
                 or outlook >= outlook_mark + 3 and result.get("outlook_risk")):
             message = "Risk increased"
             reason = "A projection rose at least three 10%-of-budget bands since an earlier alert."
-        elif status == "projected" and not reviewed and result.get("response_due"):
+        elif due and not response_seen and (not reviewed or same_lead):
             message = "Review now"
             reason = (f"A projection leaves at most {policy['lead_days']} calendar days to respond. "
                       "Check the latest charges before deciding.")
@@ -114,6 +120,7 @@ def transition(old, policy, result, corrected=False):
                 priority="Review now" if actionable else "Watch" if active else "Update",
                 rationale=reason, peak=max(band, old["peak"]) if remember else band,
                 outlook_peak=max(previous, outlook) if remember else outlook,
-                review_open=opened, urgent_seen=urgent or seen, notice=message,
+                review_open=opened, urgent_seen=urgent or seen,
+                response_seen=due or response_seen, notice=message,
                 delivery="Local simulation · no email sent" if message else "",
                 acknowledged=active and old["acknowledged"] and not message)

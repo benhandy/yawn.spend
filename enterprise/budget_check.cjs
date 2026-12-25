@@ -27,6 +27,7 @@ assert(/^http:\/\/127\.0\.0\.1:\d+\/demo\/$/.test(url));
     assert.deepEqual(targets,[],name+' '+width+' target size '+JSON.stringify(targets));
     assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),name+' '+width);
     if ([390,1440].includes(width)) {
+      if(name==='confidence') await p.locator('#forecast-check').evaluate(n=>n.scrollIntoView());
       if(out) await p.screenshot({path:out+'/'+name+width+'.png'});
       const issues = await p.evaluate(async()=> (await axe.run(document,{
         runOnly:['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22aa']
@@ -53,6 +54,11 @@ assert(/^http:\/\/127\.0\.0\.1:\d+\/demo\/$/.test(url));
   }
   await inspect('warning-owner');
   assert.match(await p.innerText('main'),/35,500[\s\S]*215,500/);
+  const check = p.locator('#forecast-check summary');
+  await check.press('Enter');
+  assert.equal(await p.locator('#forecast-check li:visible').count(),7);
+  await inspect('confidence');
+  await check.press('Enter');
   await p.fill('#target','5000');
   await p.locator('[value=compare]').press('Enter');
   assert.match(await p.innerText('#decision'),/167,500[\s\S]*188,500[\s\S]*8,500/);
@@ -66,6 +72,8 @@ assert(/^http:\/\/127\.0\.0\.1:\d+\/demo\/$/.test(url));
   const text = fs.readFileSync(await file.path(),'utf8');
   assert.match(text,/Review scheduled work/);
   assert.match(text,/35,500/);
+  assert.match(text,/Average absolute miss .*7 next-day checks/);
+  assert.equal((text.match(/ · absolute miss /g)||[]).length,7);
   if(out) fs.writeFileSync(out+'/budget.txt',text);
   await p.locator('#history-watch details').filter({hasText:'Local outbox'}).last().locator('summary').first().click();
   await inspect('outbox');
