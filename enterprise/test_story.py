@@ -9,7 +9,7 @@ from evaluation.files97.verify import pack
 from evaluation.review98.cedar import documents
 from evaluation.review98.verify import verify
 from . import full_bill, month_story
-from .models import CostReview, Membership
+from .models import Membership
 from .test_ops import Rehearsal
 from .test_full import AZ, FIX, MAY, ROOT, URL, post, preview, save
 
@@ -51,7 +51,7 @@ class Story(Rehearsal):
         self.assertContains(candidate, "7,240 USD difference")
         changed = pack(dict(documents("april"), **{"april.json": (ROOT/"multi95/example/azure.json").read_bytes()}))
         self.assertEqual(post(c, candidate, "save", changed, confirm="yes").status_code, 409)
-        self.assertEqual(CostReview.objects.count(), 1)
+        self.assertEqual(len(c.get(URL).context["menu"]), 1)
         self.assertEqual(post(c, candidate, "save", april, confirm="yes").status_code, 302)
         page = c.get(URL)
         link = URL + page.context["review_url"]
@@ -92,4 +92,4 @@ class Story(Rehearsal):
         response = self.c.post(URL, dict(action="invoice", token=self.c.get(URL).context["token"],
                                          source=SimpleUploadedFile("empty.pdf", b"%PDF-1.7\n")))
         self.assertEqual(response.status_code, 422)
-        self.assertIsNone(CostReview.objects.get().invoice)
+        self.assertIsNone(self.c.get(URL).context["invoice"])
