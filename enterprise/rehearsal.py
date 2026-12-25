@@ -144,6 +144,13 @@ def run():
         require(row["delta"] == "+2400", "Monthly invoice did not match")
         invoice_review.persist(bay, BudgetWatch.objects.get(workspace=bay.workspace), [], None,
                                row, dict(confirm="yes"), instant)
+        from . import monthly
+        files95 = settings.ROOT / "evaluation/multi95/example"
+        pair = parser.provider((files95 / "azure.json").read_bytes()) | parser.provider((files95 / "azure.csv").read_bytes())
+        azure = monthly.evaluate(pair, [], instant.date())
+        register = BudgetWatch.objects.get(workspace=bay.workspace)
+        register.azure_reviews = [dict(azure, saved=instant.isoformat())]
+        register.save()
     before = snapshot()
     retention.erase(a, 2)
     with transaction.atomic():
@@ -155,7 +162,11 @@ def run():
 
     def inspect(blocked):
         with transaction.atomic():
-            recovered = BudgetWatch.objects.get(workspace=store._workspace(bay)).invoices[-1]
+            watch_row = BudgetWatch.objects.get(workspace=store._workspace(bay))
+            recovered = watch_row.invoices[-1]
+            require(watch_row.azure_reviews == [dict(azure, saved=instant.isoformat())] and
+                    "minus exported charges 9000" in monthly.brief(watch_row.azure_reviews[-1], None),
+                    "Azure review changed during recovery")
             require(recovered["doc"] == doc and recovered["usage"] == event.pk and
                     invoice_math.compare(recovered["doc"], watch.read(bay)["cost_report"]) == "2400",
                     "Monthly invoice evidence changed during recovery")
