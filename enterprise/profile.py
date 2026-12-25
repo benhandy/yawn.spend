@@ -11,6 +11,7 @@ def application_settings():
     middleware.remove(auth)
     csrf = middleware.index("django.middleware.csrf.CsrfViewMiddleware")
     middleware[csrf:csrf] = [auth, "enterprise.intake.authorize_upload"]
+    middleware.insert(middleware.index("pilot.boundary.local"), "enterprise.intake.cost_envelope")
     middleware.insert(0, "enterprise.ops.measure")
     middleware.insert(middleware.index("pilot.boundary.local") + 1, "enterprise.limits.local_identity")
     return {key: value for key, value in vars(pilot).items() if key.isupper()} | dict(

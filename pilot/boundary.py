@@ -14,7 +14,7 @@ def local(get_response):
             size = -1
         if request.META.get("REMOTE_ADDR") != "127.0.0.1" or size < 0:
             response = HttpResponse(status=400)
-        elif size > settings.DATA_UPLOAD_MAX_MEMORY_SIZE:
+        elif size > getattr(request, "local_envelope_limit", settings.DATA_UPLOAD_MAX_MEMORY_SIZE):
             response = render(request, "too_large.html", status=413)
         else:
             response = get_response(request)

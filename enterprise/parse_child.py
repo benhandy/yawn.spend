@@ -27,7 +27,8 @@ def deny_network():
 
 
 def main():
-    resource.setrlimit(resource.RLIMIT_CPU, (4, 5))
+    large = sys.argv[1] == "full"
+    resource.setrlimit(resource.RLIMIT_CPU, (18, 19) if large else (4, 5))
     resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
     resource.setrlimit(resource.RLIMIT_FSIZE, (0, 0))
     if sys.platform == "linux":
@@ -37,9 +38,15 @@ def main():
         raise RuntimeError
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
     from pilot import finance
-    raw = sys.stdin.buffer.read(finance.MAX_BYTES + 1)
+    raw = None if large else sys.stdin.buffer.read(finance.MAX_BYTES + 1)
     try:
-        if sys.argv[1] == "csv":
+        if large:
+            from enterprise.full_bill import stream
+            try:
+                data = stream(sys.stdin.buffer)
+            except ValueError as exc:
+                raise finance.Hold(str(exc)) from None
+        elif sys.argv[1] == "csv":
             from enterprise.service_statement import read
             data = read(raw)
         elif sys.argv[1] in ("cost", "pdf", "json", "provider"):
