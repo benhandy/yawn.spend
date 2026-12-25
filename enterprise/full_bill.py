@@ -39,7 +39,7 @@ def stream(source, name="report.csv", *, local=False):
     from . import delivery
     def collect(rows, digest):
         return accumulate(rows, digest, local=local)
-    return delivery.read(source, name, collect, MAX_FILE)
+    return delivery.read(source, name, collect, MAX_FILE, pair=local)
 
 
 def ordered_digest(hashes):

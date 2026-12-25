@@ -49,21 +49,9 @@ def main():
             except ValueError as exc:
                 raise finance.Hold(str(exc)) from None
         elif sys.argv[1] in ("aws-summary", "azure-summary"):
-            from hashlib import sha256
-            from enterprise.delivery import invoice_bytes
-            from enterprise.invoice_math import read
-            from enterprise.provider_cost import parse
+            from enterprise.delivery import control
             try:
-                response = invoice_bytes(raw)
-                if sys.argv[1] == "aws-summary":
-                    data = read(response)
-                else:
-                    result = parse(response)
-                    if "doc" not in result:
-                        raise ValueError("Choose an Azure Invoices Get response.")
-                    data = result["doc"]
-                if response is not raw:
-                    data["gzip_digest"] = sha256(raw).hexdigest()
+                data = control(raw, "AWS" if sys.argv[1] == "aws-summary" else "Azure")
             except ValueError as exc:
                 raise finance.Hold(str(exc)) from None
         elif sys.argv[1] == "csv":

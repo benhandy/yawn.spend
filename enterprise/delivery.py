@@ -45,17 +45,24 @@ def records(plan, sources, columns):
                             size=part.size, expanded=part.expanded, first=start, count=count))
 
 
-def read(source, name, accumulate, limit):
+def read(source, name, accumulate, limit, *, pair=False):
     size = source.seek(0, 2)
     check(0 < size <= limit, "Choose one delivery up to 160 MB.")
     try:
         digest = Part("", source, 0, size).sha()
-        meta, plan = manifests.plan(select(source, size, name))
+        parts = select(source, size, name)
+        files, invoice = separate(parts) if pair else (parts, None)
+        meta, plan = manifests.plan(files)
         sources = []
         columns = meta.pop("columns", None) if meta else None
         result = accumulate(records(plan, sources, columns), digest)
         manifests.verify(meta, result)
         result.update(sources=sources, manifest=meta)
+        if invoice:
+            from .full_history import compare_invoice
+            doc = control(invoice[1], result["provider"])
+            compare_invoice(result, doc)
+            result["control"] = dict(doc, filename=invoice[0])
         return result
     except (UnicodeError, csv.Error):
         raise ValueError("Check CSV quoting and UTF-8 encoding.") from None
@@ -76,3 +83,41 @@ def invoice_bytes(raw):
     check(decoder.eof and not decoder.unused_data and 0 < len(data) <= 200_000,
           "Use one GZIP invoice JSON up to 200 KB after expansion.")
     return data
+
+
+def control(raw, provider):
+    """An invoice remains a second, separately hashed source, even in one upload."""
+    from . import azure_invoice, invoice_math, provider_json
+    response = invoice_bytes(raw)
+    data = provider_json.decode(response)
+    if provider == "AWS":
+        doc = invoice_math.read(response)
+    else:
+        check(provider == "Azure", "This cost basis cannot be checked against an invoice.")
+        if "value" in data:
+            check(set(data) == {"value"} and isinstance(data["value"], list) and len(data["value"]) == 1,
+                  "Choose a complete Azure response with one invoice and no continuation.")
+            doc = azure_invoice.invoice(data["value"][0], response)
+            doc["origin"] = "value[0]"
+        else:
+            doc = azure_invoice.invoice(data, response)
+    if response is not raw:
+        doc["gzip_digest"] = sha256(raw).hexdigest()
+    return doc
+
+
+def separate(parts):
+    """Identify a single invoice by its document keys. All other files must pass the manifest reader."""
+    from .provider_json import decode
+    files, invoice = [], None
+    for part in parts:
+        if len(parts) > 1 and part.name.lower().endswith((".json", ".json.gz")) and part.size <= 200_000:
+            raw = b"".join(part.blocks())
+            obj = decode(invoice_bytes(raw))
+            if obj.keys() & {"InvoiceSummaries", "properties", "value"}:
+                check(invoice is None, "Choose one invoice and one delivery at a time.")
+                invoice = (part.name, raw)
+                continue
+        files.append(part)
+    check(files, "Include the corresponding cost export.")
+    return files, invoice
