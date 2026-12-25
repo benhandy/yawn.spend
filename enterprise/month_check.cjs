@@ -66,6 +66,8 @@ assert(/^http:\/\/127\.0\.0\.1:\d+\/demo\/$/.test(base));
     await p.getByText(/march.csv.gz · CSV row 32/).waitFor();
     assert.equal(await p.locator('#proof .charge').count(),31);
     await p.keyboard.press('Escape');
+    await p.waitForFunction(()=>!document.querySelector("dialog").open && !history.state?.evidence);
+    await p.locator("#inspect:focus").waitFor();
     assert(await p.locator('#inspect').evaluate(e=>e===document.activeElement));
     await p.locator('#next').press('Enter');
     await snap('shift');
