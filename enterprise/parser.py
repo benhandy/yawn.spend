@@ -40,13 +40,16 @@ def _child(raw, extension):
                          '(deny file-read* (subpath (param "PRIVATE")))', *command]
     elif sys.platform != "linux":
         raise RuntimeError("No parser isolation available")
-    deadline = monotonic() + SECONDS
-    with subprocess.Popen(command, env={}, cwd=ROOT, stdin=subprocess.PIPE,
+    large = extension == "full"
+    deadline = monotonic() + (25 if large else SECONDS)
+    if large:
+        raw.seek(0)
+    with subprocess.Popen(command, env={}, cwd=ROOT, stdin=raw if large else subprocess.PIPE,
                           stdout=subprocess.PIPE, stderr=subprocess.DEVNULL) as child:
         # One continuous pipe transfer. Restarting communicate after a timeout
         # can strand a partially written CSV larger than the OS pipe buffer.
         with ThreadPoolExecutor(max_workers=1) as pool:
-            transfer = pool.submit(child.communicate, raw)
+            transfer = pool.submit(child.communicate, None if large else raw)
             try:
                 process = psutil.Process(child.pid)
                 while not wait([transfer], timeout=0.05).done:
@@ -58,7 +61,7 @@ def _child(raw, extension):
                 if not transfer.done() and child.poll() is None:
                     child.kill()
             output, _ = transfer.result()
-    if child.returncode != 0 or len(output) > 2_000_000:
+    if child.returncode != 0 or len(output) > (10_000_000 if large else 2_000_000):
         raise RuntimeError("Parser unavailable")
     try:
         result = json.loads(output)
@@ -76,3 +79,9 @@ def provider(raw):
     if len(raw) > finance.MAX_BYTES:
         raise finance.Hold("Choose one uncompressed provider export up to 1 MB.")
     return _child(raw, "provider")
+
+def full(upload):
+    from .full_bill import MAX_FILE
+    if not upload or upload.size > MAX_FILE:
+        raise finance.Hold("Use one original cost CSV up to 160 MB.")
+    return _child(upload, "full")

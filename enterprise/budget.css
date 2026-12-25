@@ -82,3 +82,10 @@ header nav a, .monitor button {
 .service dl { grid-template-columns: minmax(0,1fr) minmax(0,1fr) }
 .service form { max-width: 840px }
 .service .check { margin-top: 22px }
+.cloud, .cloud dt, .cloud code { overflow-wrap: anywhere }
+.cloud dl + p { margin-top: 18px }
+.cloud .split + h2 { margin-top: 44px }
+.cloud [hidden] { display: none }
+
+.cloud p + h2, .cloud form + h2 { margin-top: 30px }
+.cloud dl dt, .cloud dl dd { padding-block: 5px }

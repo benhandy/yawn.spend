@@ -1,0 +1,185 @@
+"""Monthly cost exports live separately from the single-service budget."""
+from datetime import date, timedelta
+import secrets
+
+from django.conf import settings
+from django.contrib.auth.decorators import login_required
+from django.core.exceptions import PermissionDenied
+from django.db import transaction
+from django.db.models import Count, Sum
+from django.db.models.functions import Length, Cast
+from django.db.models import TextField
+from django.http import HttpResponse
+from django.shortcuts import redirect, render
+from django.utils import timezone
+from django.views.decorators.http import require_http_methods
+
+from evidence.ingest import check
+from pilot import store
+from pilot.views import _context, _issue, _read
+from . import full_history as history, governance, ops, parser
+from .models import BudgetWatch, CostReview, Workspace
+
+URL = "/budget/full/"
+PURPOSE = "monthly-cost-v1"
+
+
+def tickets(request, seat):
+    _, (member, key, digest, invoice) = _read(request, seat, PURPOSE)
+    if seat.pk != member or any(len(v) != 1 for _, v in request.POST.lists()):
+        raise store.Conflict
+    return key, digest, invoice
+
+
+def parse(request, action):
+    upload = request.FILES.get("source")
+    check(upload and not ops.paused(), "Choose one file while imports are enabled.")
+    if getattr(settings, "SHARED_REHEARSAL", False):
+        from . import entitlements, shared
+        check(shared.admit("preview", upload.size, entitlements.limit("MB_PER_MINUTE") * 1_000_000),
+              "The preview service is busy. Try again in a minute.")
+    if action == "invoice":
+        check(upload.size <= 200_000, "Use a single original invoice summary up to 200 KB.")
+        raw = upload.read()
+        if request.POST.get("provider") == "AWS":
+            return parser.invoice(raw, "json")
+        result = parser.provider(raw)
+        check("doc" in result, "Choose an Azure Invoices Get response.")
+        return result["doc"]
+    return parser.full(upload)
+
+
+@login_required
+@require_http_methods(["GET", "POST"])
+def review(request):
+    seat = store.member(request.user, request.session)
+    action = request.POST.get("action") if request.method == "POST" else ""
+    error, data = "", None
+    try:
+        if request.method == "POST":
+            if action != "export" and seat.role != "owner":
+                raise PermissionDenied
+            tickets(request, seat)
+            if action in ("preview", "save", "invoice"):
+                try:
+                    data = parse(request, action)
+                except ValueError as exc:
+                    error = str(exc)
+                except RuntimeError:
+                    error = "Processing stopped. Try the original export again. Saved reviews are unchanged."
+        with transaction.atomic():
+            return locked(request, seat, action, data, error)
+    except store.Conflict:
+        return render(request, "changed.html", _context(seat, []), status=409)
+
+
+def persist(seat, query, summary, pages, old, invoice, post):
+    check(not ops.paused() and post.get("confirm") == "yes", "Check scope before saving.")
+    if old:
+        check(post.get("corrected") == "yes" or invoice and not old.invoice,
+              "Confirm the correction before replacing a saved result.")
+    usage = query.aggregate(count=Count("pk"), size=Sum(Length(Cast("pages", TextField()))))
+    check(usage["count"] < 60 and (usage["size"] or 0) + sum(map(len, pages)) <= 32_000_000,
+          "This workspace has reached its local review storage limit. Existing evidence is unchanged.")
+    watch, _ = BudgetWatch.objects.get_or_create(workspace=seat.workspace)
+    saved = CostReview.objects.create(watch=watch, provider=summary["provider"], month=summary["start"],
+                                      summary=summary, pages=pages, invoice=invoice,
+                                      revision=old.revision+1 if old else 1)
+    seat.workspace.generation += 1
+    seat.workspace.save(update_fields=["generation"])
+    ops.audit(seat, "cost.matched" if invoice else "cost.recorded")
+    return redirect(f"{URL}?review={saved.pk}")
+
+
+def locked(request, seat, action, data, error):
+    Workspace.objects.select_for_update().get(pk=seat.workspace_id)
+    seat = store.member(request.user, request.session)
+    seat.workspace = store._workspace(seat)
+    ctx = _context(seat, [])
+    export = governance.may_export(seat)
+    query = CostReview.objects.filter(watch_id=seat.workspace_id)
+    menu = list(query.only("pk", "month", "provider", "revision").order_by("-month", "-pk"))
+    current = {}
+    for item in menu:
+        current.setdefault((item.provider, item.month), item.pk)
+    key = request.GET.get("review", str(menu[0].pk) if menu else "")
+    digest = invoice = None
+    if request.method == "POST":
+        if action != "export" and not ctx["owner"] or action == "export" and not export:
+            raise PermissionDenied
+        key, digest, invoice = tickets(request, seat)
+    selected = next((r for r in menu if str(r.pk) == key), None)
+    if key and not selected:
+        raise store.Conflict
+    latest = selected and current[(selected.provider, selected.month)] == selected.pk
+    old = query.defer("pages").get(pk=selected.pk) if selected else None
+    summary = old.summary if old else None
+    proof = old.invoice if old else None
+    preview = None
+    try:
+        if error:
+            raise ValueError(error)
+        if action in ("preview", "save"):
+            check(data["end"] < str(timezone.now().date()), "Wait for this billing month to close.")
+            check(not query.filter(provider=data["provider"], summary__ref=data["ref"]).exclude(
+                month=data["start"]).exists(), "Invoice ID already belongs to another month.")
+            prior = query.filter(provider=data["provider"], month=data["start"]).defer("pages").order_by("-pk").first()
+            if prior:
+                history.replacement(prior.summary, data)
+            if action == "save":
+                if digest != data["digest"] or invoice:
+                    raise store.Conflict
+                pages = data.pop("pages")
+                return persist(seat, query, data, pages, prior, None, request.POST)
+            preview = data["digest"]
+            summary, proof = data, None
+            ctx.update(preview=True, replacing=prior)
+        elif action in ("invoice", "match"):
+            if not latest or digest:
+                raise store.Conflict
+            doc = data if action == "invoice" else invoice
+            if not doc:
+                raise store.Conflict
+            history.compare_invoice(summary, doc)
+            check(not proof or proof["digest"] != doc["digest"], "This invoice check is already saved.")
+            if action == "match":
+                return persist(seat, query, summary, old.pages, old, doc, request.POST)
+            invoice = proof = doc
+            ctx.update(matching=True, replacing=old if old.invoice else None)
+        elif action == "export":
+            if not latest or digest or invoice:
+                raise store.Conflict
+        elif request.method == "POST":
+            raise store.Conflict
+    except ValueError as exc:
+        error = str(exc)
+    if summary:
+        month = date.fromisoformat(summary["start"])
+        prior = query.filter(provider=summary["provider"], month=(month-timedelta(days=1)).replace(day=1)
+                             ).defer("pages").order_by("-pk").first()
+        movement = history.trend(summary, prior) if latest or preview else None
+        if action == "export":
+            ops.audit(seat, "cost.export")
+            return HttpResponse(history.brief(old, movement), content_type="text/plain; charset=utf-8",
+                                headers={"Content-Disposition": 'attachment; filename="cost-review.txt"'})
+        ctx.update(report=summary, invoice=proof, movement=movement,
+                   difference=history.compare_invoice(summary, proof) if proof else None)
+        if not preview and request.GET.get("rows", "").isdigit():
+            number = request.GET["rows"][:6]
+            if number.isascii() and 2 <= int(number) <= summary["count"]+1:
+                index = (int(number)-2)//250
+                page = query.filter(pk=old.pk).values_list(f"pages__{index}", flat=True).get()
+                lines = history.page_rows(page)
+                for line in lines:
+                    line[1] = summary["groups"][line[1]]
+                ctx.update(lines=lines, requested=int(number), back=index*250+1 if index else None,
+                           more=index*250+252 if index*250+250 < summary["count"] else None)
+    if getattr(settings, "DEMO_MODE", False) and ctx["owner"]:
+        from . import demo
+        ctx["cedar"] = demo.cedar(seat)
+    ctx.update(nonce=secrets.token_urlsafe(24), token=_issue(request, seat, PURPOSE,
+               [seat.pk, key, preview, invoice if ctx.get("matching") else None]),
+               error=error, menu=menu, selected=selected, latest=latest, can_export=export)
+    response = render(request, "full.html", ctx, status=422 if error else 200)
+    response.progress_nonce = ctx["nonce"]
+    return response

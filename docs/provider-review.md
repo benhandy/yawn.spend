@@ -1,5 +1,7 @@
 # Check a provider bill
 
+For a file spanning several services or subscriptions, start with [Review cloud costs](full-bill.md).
+
 Run `python3 demo.py` in a checkout. Choose Cedar Research as owner, then **Budget → Provider review**. Only use fictional files. Try the [Azure invoice](../evaluation/multi95/example/azure.json) and [actual costs](../evaluation/multi95/example/azure.csv) in either order. Choose Review file, supply the second file and compare. Check the scope before saving. A reviewer can inspect the row references and download a brief if permitted.
 
 Cedar’s fictional April invoice comes to **$204,120**. Tax accounts for $15,120. The $189,000 subtotal exceeds $180,000 of reported Azure OpenAI usage by **$9,000**. Check other services and subscriptions before investigating rates. That difference alone cannot establish overbilling. Tracing the first and last 15 days gives $82,500 and $97,500 respectively. These are CSV amounts. The invoice supplies no daily allocation.

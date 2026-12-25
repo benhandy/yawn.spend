@@ -4,6 +4,6 @@ GRANT USAGE ON ALL SEQUENCES IN SCHEMA public TO reader_writer;
 GRANT SELECT, INSERT, UPDATE, DELETE ON auth_user, django_session, enterprise_workspace,
   enterprise_membership, enterprise_invitation, enterprise_revision, enterprise_importjob,
   enterprise_agentplan, enterprise_budgetwatch, enterprise_usagesource TO reader_writer;
-GRANT SELECT, INSERT, DELETE ON enterprise_budgetevent TO reader_writer;
+GRANT SELECT, INSERT, DELETE ON enterprise_budgetevent, enterprise_costreview TO reader_writer;
 GRANT SELECT, INSERT, DELETE ON enterprise_admission TO reader_writer;
 GRANT SELECT, INSERT ON enterprise_audit TO reader_writer;

@@ -107,9 +107,12 @@ def exercise(root):
     run("--reset")
     with launch(root, offline) as url:
         sp.run(["node", "enterprise/invoice_check.cjs", url], check=True, timeout=90)
+        sp.run(["node", "enterprise/full_check.cjs", url], check=True, timeout=90)
     with launch(root, offline) as url:
         sp.run(["node", "enterprise/invoice_check.cjs", url],
                env=dict(os.environ, INVOICE_MODE="reader"), check=True, timeout=60)
+        sp.run(["node", "enterprise/full_check.cjs", url],
+               env=dict(os.environ, FULL_RESTART="1"), check=True, timeout=60)
     assert "Different demo mode" in run("--study", fails=True)
     run("--reset")
     with launch(root, offline, "--study") as url:

@@ -12,8 +12,34 @@ from pilot.views import _owner, _context, _issue, _read
 from . import jobs, ops, periods, reviews
 
 
+def cost_envelope(get_response):
+    """One local streaming upload at a time. Shared and other routes keep their existing limits."""
+    from threading import BoundedSemaphore
+    from django.conf import settings
+    from django.http import HttpResponse
+    from .full_bill import MAX_FILE
+    slot = BoundedSemaphore(1)
+
+    def handle(request):
+        if (request.path_info != "/budget/full/" or request.method != "POST" or
+                request.content_type != "multipart/form-data" or getattr(settings, "SHARED_REHEARSAL", False)):
+            return get_response(request)
+        if not slot.acquire(blocking=False):
+            return HttpResponse("Another file is processing. Try again shortly.", status=429, content_type="text/plain")
+        try:
+            request.local_envelope_limit = MAX_FILE + 64_000
+            return get_response(request)
+        finally:
+            slot.release()
+    return handle
+
+
 def authorize_upload(get_response):
     def check(request):
+        if request.path_info == "/budget/full/" and request.method == "POST" and request.content_type == "multipart/form-data":
+            from django.core.files.uploadhandler import TemporaryFileUploadHandler
+            _owner(request)
+            request.upload_handlers = [TemporaryFileUploadHandler(request)]
         if request.method == "POST" and (request.path_info == "/preview/" or (request.path_info in ("/budget/", "/budget/native/", "/budget/invoice/", "/budget/providers/") and request.content_type == "multipart/form-data")):
             _owner(request)
         return get_response(request)

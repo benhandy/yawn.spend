@@ -132,3 +132,20 @@ class UsageSource(models.Model):
     cursor = models.CharField(max_length=10, blank=True)
     pending = models.JSONField(default=list)
     history = models.JSONField(default=list)
+
+
+class CostReview(models.Model):
+    """Submitted evidence only. The watch owns erasure, independent of its active cycle."""
+    watch = models.ForeignKey(BudgetWatch, db_column="workspace_id", on_delete=models.CASCADE)
+    provider = models.CharField(max_length=12)
+    month = models.DateField()
+    revision = models.PositiveIntegerField()
+    summary = models.JSONField()
+    pages = models.JSONField()
+    invoice = models.JSONField(null=True)
+    saved = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["watch", "provider", "month", "revision"], name="cost_review_revision")
+        ]
