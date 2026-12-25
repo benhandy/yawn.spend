@@ -1,6 +1,6 @@
 # Check a provider bill
 
-For a file spanning several services or subscriptions, start with [Review cloud costs](full-bill.md).
+For a file spanning several services or subscriptions, start with [Review Azure or AWS files](deliveries.md).
 
 Run `python3 demo.py` in a checkout. Choose Cedar Research as owner, then **Budget → Provider review**. Only use fictional files. Try the [Azure invoice](../evaluation/multi95/example/azure.json) and [actual costs](../evaluation/multi95/example/azure.csv) in either order. Choose Review file, supply the second file and compare. Check the scope before saving. A reviewer can inspect the row references and download a brief if permitted.
 
