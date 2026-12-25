@@ -24,7 +24,7 @@
 {% if not pdf %}<h1>{% if row.delta == "0" %}Same pretax total{% else %}{{ row.delta|amount }} USD{% endif %}</h1>{% endif %}
 <p class="lead">Invoice before tax minus reported costs</p>
 <dl><dt>Invoice before tax</dt><dd>{{ row.doc.before|amount }}</dd><dt>{{ report.service }}</dt><dd>{{ row.cost|amount }}</dd></dl>
-<p>Check other services, discounts and contract rates in the itemized bill. The invoice covers the account. The export covers one service. Even equal totals cannot prove full coverage.</p>
+<p>Check other services, discounts and contract rates in the itemized bill. This invoice may cover several services. The export covers only {{ report.service }}. Even equal totals cannot prove full coverage.</p>
 {% else %}
 {% if not pdf %}<h1>USD {{ row.doc.total|amount }}</h1>{% endif %}
 <p class="lead">Invoice including tax</p>
@@ -33,12 +33,12 @@
 {% endif %}
 {% if candidate %}
 <form method="post">{% include "budget_token.html" %}
-{% if replacing %}<p>Previous pretax · USD {{ selected.doc.before|amount }}. Saving replaces the current review.</p>
+{% if replacing %}<p>Previous invoice {{ previous.doc.ref }} · {{ previous.doc.start }} · USD {{ previous.doc.before|amount }} before tax. Saving replaces the current review.</p>
 <label class="check"><input name="corrected" type="checkbox" value="yes" required>I checked the issuer’s correction.</label>{% endif %}
 <label class="check"><input name="confirm" type="checkbox" value="yes" required>{% if report %}I checked both original sources and their scope. This comparison is monthly only.{% else %}I checked the invoice and want to match it later.{% endif %}</label>
 <button class="primary" name="action" value="save">{% if report %}Save monthly review{% else %}Save invoice{% endif %} →</button>
 <p class="note">Members can see the invoice details and fingerprint. We discard the file. This preview lasts 15 minutes.</p></form>
-<a href="/budget/invoice/">Cancel preview</a>
+<a href="/budget/invoice/?choose=1">Cancel and choose another invoice</a>
 {% elif saved and can_export %}<form method="post">{% include "budget_token.html" %}<button class="primary" name="action" value="export">Download review · TXT ↓</button></form>{% endif %}
 </div>
 <div>
@@ -52,9 +52,9 @@
 <p>TotalAmountBeforeTax + AmountBreakdown.Taxes.TotalAmount = TotalAmount</p>
 <p>Original SHA-256<br><code>{{ row.doc.digest }}</code></p></details>
 {% if report %}{% include "native_lines.html" %}{% endif %}
-{% if forecast %}<h2>Forecast as issued</h2><p>{{ forecast.summary }}</p>
+{% if forecast %}<h2>Forecast as issued</h2><p>{{ forecast.summary }}</p><p class="note">{{ forecast.note }}</p>
 {% for title,lines in forecast.blocks %}<details><summary>{{ title }}</summary>{% for line in lines %}<p>{{ line }}</p>{% endfor %}</details>{% endfor %}
-{% elif report %}<p>No prior forecast available for this cycle.</p>{% endif %}
+{% elif report %}<p>No eligible pre-close forecast available for this cycle.</p>{% endif %}
 {% if adjacent and not candidate %}<h2>Previous month</h2>
 <p>{{ adjacent.prior_ref }} · {{ adjacent.days.0 }} days versus {{ adjacent.days.1 }} days now.</p>
 <p>Reported cost changed by USD {{ adjacent.change|amount }}. Pretax invoice change was USD {{ adjacent.pretax|amount }}.</p>
@@ -67,6 +67,7 @@
 {% if report %}<p>On file · {{ report.service }} · USD {{ report.total|amount }} · {{ report.start }} – {{ report.end }}</p>{% else %}<p>{{ notice }}{% if owner %} <a href="/budget/native/">Review costs ↗</a>{% endif %}</p>{% endif %}
 {% endif %}
 {% if owner and not candidate %}
+{% if saved %}<details {% if error or request.GET.choose %}open{% endif %}><summary>Inspect another document or correct this invoice</summary>{% endif %}
 <div class="split">
 <div><h2>{% if selected %}Review another document{% else %}Choose a document{% endif %}</h2>
 <form method="post" enctype="multipart/form-data">{% include "budget_token.html" %}
@@ -76,6 +77,7 @@
 <p>Use a single AWS ListInvoiceSummaries JSON response, up to 200 KB. Choose a monthly USD invoice with its tax breakdown. PDF files up to 1 MB provide text hints only.</p>
 {% if cedar %}<p>Try the independent April examples with a $250,000 budget.</p><p><a href="/demo/invoice/invoice.json">Invoice JSON ↓</a>　<a href="/demo/invoice/cost.csv">AWS cost CSV ↓</a></p>{% endif %}
 </div></div>
+{% if saved %}</details>{% endif %}
 {% endif %}
 {% if records %}<details><summary>Invoice history · {{ records|length }} revision{{ records|length|pluralize }}</summary>
 {% for record in records %}<p>{{ record.doc.start }} · {{ record.doc.ref }} v{{ record.version }} · USD {{ record.doc.total|amount }} including tax<br>Saved {{ record.saved|slice:":10" }} · {% if record.usage %}Budget import {{ record.usage }}{% else %}Invoice only{% endif %}</p>{% endfor %}

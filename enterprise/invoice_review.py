@@ -31,11 +31,20 @@ def source(seat, state, now):
     report = event.snapshot.get("cost_report") if event else None
     if (not report or report["digest"] != state["native"] or report["rows"] != state["rows"]
             or report["rule"] != "cost-v1" or not report.get("invoice")):
-        return None, "Request the final AWS CUR with bill/InvoiceId on every row. Earlier imports may need updating."
+        return None, "Request the final AWS CUR with bill/InvoiceId on every row. If the original layout lacked that column, export your review and archive the cycle first."
     return event, ""
 
 
-def brief(record, report, forecast):
+def trend(workspace, records, current):
+    result = invoice_history.adjacent(records, current)
+    if result:
+        last = BudgetEvent.objects.filter(workspace=workspace, action="import",
+                                          snapshot__policy__start=result["start"]).order_by("-pk").first()
+        if last and last.pk == result["usage"]:
+            return result
+
+
+def brief(record, report, forecast, adjacent=None):
     doc = record["doc"]
     lines = ["Monthly invoice review · fictional data · " + doc["rule"], record["saved"],
              f"Invoice revision {record['version']} · Budget import {record['usage']}",
@@ -52,8 +61,12 @@ def brief(record, report, forecast):
         lines.append("Row {number} · {ref} · {start} to {end} exclusive · USD {amount}".format(**row))
     for title, items in forecast.get("blocks", []):
         lines.extend([title, *items])
-    if not forecast:
-        lines.append("No forecast issued before close.")
+    lines.append(forecast.get("note") or "No eligible pre-close forecast available.")
+    if adjacent:
+        lines.extend(["Prior month · " + adjacent["prior_ref"],
+                      f"CUR total change USD {adjacent['change']} · pretax change USD {adjacent['pretax']}",
+                      f"Daily pace {adjacent['direction']} · {adjacent['previous']} / {adjacent['days'][0]} "
+                      f"versus {report['total']} / {adjacent['days'][1]} USD"])
     return "\n".join(lines) + "\n"
 
 
@@ -138,7 +151,7 @@ def locked(request, seat, action, preview, error, pdf):
     ctx = _context(seat, [])
     state = watch.read(seat, history_limit=1, include_issued=True)
     register = BudgetWatch.objects.filter(workspace=workspace).first()
-    records = register.invoices or [] if register else []
+    records = (register.invoices or []) if register else []
     latest = {row["doc"]["start"]: row for row in records}
     event, notice = source(seat, state, now)
     report = event.snapshot["cost_report"] if event else None
@@ -165,15 +178,17 @@ def locked(request, seat, action, preview, error, pdf):
         if selected and event and selected["usage"] == event.pk:
             current = candidate(selected["doc"], event, notice, selected, records, now)
             check(all(selected[k] == v for k, v in current.items()), "Source changed. Check both exports again.")
+        adjacent = trend(workspace, records, selected) if current else None
         if action == "export":
             if not current:
                 raise store.Conflict
             ops.audit(seat, "invoice.export")
-            return HttpResponse(brief(selected, report, forecast), content_type="text/plain; charset=utf-8",
+            return HttpResponse(brief(selected, report, forecast, adjacent), content_type="text/plain; charset=utf-8",
                                 headers={"Content-Disposition": 'attachment; filename="invoice-review.txt"'})
         if current:
-            ctx.update(saved=selected, adjacent=invoice_history.adjacent(records, selected))
-        if selected and event and not current and ctx["owner"] and not preview and not pdf and not error:
+            ctx.update(saved=selected, adjacent=adjacent)
+        if (request.method == "GET" and "choose" not in request.GET and selected and event
+                and not current and ctx["owner"]):
             preview = selected["doc"]
         if preview:
             check(not active or active == preview["start"], "This is a different month. Check the selected cycle.")
@@ -186,7 +201,7 @@ def locked(request, seat, action, preview, error, pdf):
             check(not previous or previous["doc"]["digest"] != preview["digest"] or previous["usage"] != row["usage"],
                   "This invoice is already saved.")
             token_doc = preview
-            ctx.update(candidate=row, replacing=previous and previous["doc"]["digest"] != preview["digest"])
+            ctx.update(candidate=row, previous=previous, replacing=previous and previous["doc"]["digest"] != preview["digest"])
     except store.Conflict:
         return render(request, "changed.html", ctx, status=409)
     except ValueError as exc:

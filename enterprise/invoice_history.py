@@ -27,4 +27,4 @@ def adjacent(records, current):
     return dict(start=left["start"], previous=prior["cost"], days=days,
                 change=signed(b-a), pretax=signed(money(doc["before"])-money(left["before"])),
                 direction="higher" if pace > 0 else "lower" if pace < 0 else "unchanged",
-                prior_ref=left["ref"])
+                prior_ref=left["ref"], usage=prior["usage"])
