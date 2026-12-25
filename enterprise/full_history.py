@@ -25,7 +25,7 @@ def compare_invoice(report, doc):
     check(report["comparable"], "Keep this observation separate from the invoice.")
     if report["provider"] == "Azure":
         check(doc["rule"] == azure_invoice.RULE, "Choose a Microsoft invoice.")
-        return azure_invoice.match(doc, report)
+        return azure_invoice.match(doc, dict(report, cost=report["total"]))
     check(doc["rule"] == invoice_math.RULE and doc["payer"] == report["payer"] and
           doc["ref"] == report["ref"] and doc["start"] == report["start"] and doc["end"] == report["end"]
           and (not report["seller"] or report["seller"] == doc["issuer"]),
