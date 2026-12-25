@@ -102,6 +102,16 @@ def findings(r, invoice, prior):
                 "ai", previous=True, group=full_history.group_key(g),
                 bars=[(month(old), previous["amount"]), (month(r), g["amount"])])
             follow_up = f"Compare usage volume and unit rates for {g['service']} in {g['account']}."
+            if g.get("step"):
+                step = g["step"]
+                when = date.fromisoformat(r["start"]).strftime("%B") + f" {step['day']}"
+                before_day, after_day = step["before"], step["after"]
+                items[-1].update(title="Where costs shifted", value=when,
+                    text=f"{g['service']} · {g['account']} moved from {usd(before_day)} to {usd(after_day)} a day.",
+                    why=f"The largest direct AI movement was {usd(signed(change))} month to month. "
+                    "Every observed day on each side had the same respective total. The cause is unknown.",
+                    bars=[("Before " + when, before_day), ("From " + when, after_day)])
+                follow_up = f"Check {g['account']} usage volume and unit rates around {when}."
             if diff == "0" and not select(r, "unknown"):
                 action, follow_up = follow_up, ""
         # A fall in infrastructure is separate from the change in direct AI.

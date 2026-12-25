@@ -59,6 +59,7 @@ def accumulate(reader, digest, *, local=False):
     display = ea_cost.display if ea else standard_display
     seen, resources, groups, coverage = set(), {}, {}, {}
     buckets = dict.fromkeys(CATEGORIES, 0)
+    daily_ai = {}
     gross = count = index_size = 0
     fingerprints, positions, pages, block = [], [], [], []
     scope = None
@@ -101,6 +102,9 @@ def accumulate(reader, digest, *, local=False):
         group[1] += 1
         group[2] += value
         group[4] |= 1 << len(pages)
+        if category == "ai":
+            series = daily_ai.setdefault(group[0], {})
+            series[day] = series.get(day, 0) + value
         if kind == "Usage":
             unit = (account, service, meter if provider != "AWS" else "")
             coverage[unit] = coverage.get(unit, 0) | (1 << (day-1))
@@ -128,6 +132,11 @@ def accumulate(reader, digest, *, local=False):
     gaps = sum(mask != full for mask in coverage.values())
     lines = [dict(account=k[0], service=k[1], kind=k[2], category=k[3], index=v[0], first=v[3], count=v[1],
                   blocks=hex(v[4]), amount=display(v[2])) for k, v in groups.items()]
+    if not gaps and not multi and not ea:
+        for index, series in daily_ai.items():
+            step = daily_step(series, int(end[-2:]))
+            if step:
+                lines[index]["step"] = step
     check(sum(buckets.values()) == gross == sum(g[2] for g in groups.values()) and
           sum(g[1] for g in groups.values()) == count, "Source controls failed.")
     exceptions = sum(g["count"] for g in lines if g["category"] == "exception")
@@ -140,3 +149,12 @@ def accumulate(reader, digest, *, local=False):
                 fingerprint=ordered_digest(fingerprints), version=ea_cost.VERSION if ea else rules.VERSION,
                 gaps=gaps, multi=multi, exceptions=exceptions, comparable=not (ea or gaps or exceptions or multi),
                 **{k: display(v) for k, v in buckets.items()})
+
+
+def daily_step(series, days):
+    """Surface one sustained change between two constant daily amounts, never a rate."""
+    if set(series) != set(range(1, days+1)):
+        return
+    changes = [i for i in range(2, days+1) if series[i] != series[i-1]]
+    if len(changes) == 1 and 4 <= changes[0] <= days-2:
+        return dict(day=changes[0], before=standard_display(series[1]), after=standard_display(series[days]))

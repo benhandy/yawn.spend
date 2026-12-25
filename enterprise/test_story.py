@@ -29,6 +29,14 @@ class Scenarios(SimpleTestCase):
             with self.assertRaises(ValueError):
                 full_bill.stream(BytesIO(pack({"azure.csv": AZ, "invoice.json.gz": invalid})), local=True)
 
+    def test_one_observed_shift(self):
+        days = {i: 200 if i <= 15 else 400 for i in range(1, 31)}
+        self.assertEqual(full_bill.daily_step(days, 30)["day"], 16)
+        self.assertIsNone(full_bill.daily_step(dict(days, **{"31": 0}), 30))
+        self.assertIsNone(full_bill.daily_step({**days, 9: 1}, 30))
+        del days[14]
+        self.assertIsNone(full_bill.daily_step(days, 30))
+
     def test_no_false_zero(self):
         result = full_bill.read(AZ.replace(b"Azure OpenAI", b"SomethingElse"))
         self.assertEqual(month_story.findings(result, None, None)["items_list"][0]["key"], "absent")
@@ -57,6 +65,8 @@ class Story(Rehearsal):
         link = URL + page.context["review_url"]
         self.assertContains(page, "+56,000 USD")
         self.assertContains(page, "-6,400 USD")
+        self.assertContains(page, "April 16")
+        self.assertContains(page, "5,500 USD to 6,500 USD a day")
         proof = c.get(link+"&ref=invoice")
         self.assertEqual(proof.context["evidence"]["count"], 90)
         self.assertContains(proof, "part2.csv.gz · CSV row 31")
