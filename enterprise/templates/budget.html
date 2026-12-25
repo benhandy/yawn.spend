@@ -5,7 +5,7 @@
 {% block content %}
 <article class="monitor">
 <p class="label">{{ business }} · Budget monitor · Fictional data only{% if policy.synthetic %}<br>Simulated feed · Rolling practice cycle, separate from saved bills and the April demo{% endif %}</p>
-<p><a href="/budget/full/">Monthly review · Azure or AWS →</a>　<a href="/budget/providers/">Provider review →</a>　{% if not policy or state.native %}<a href="/budget/invoice/">Monthly AWS invoice →</a>{% endif %}</p>
+<nav class="links" aria-label="Billing reviews"><a href="/budget/full/">Monthly review · Azure or AWS →</a><a href="/budget/providers/">Provider review →</a>{% if not policy or state.native %}<a href="/budget/invoice/">Monthly AWS invoice →</a>{% endif %}</nav>
 {% if warning %}<p class="notice" role="alert">{% if feed %}<strong>{{ feed.label }}</strong> · {% endif %}{{ warning }}</p>{% endif %}
 {% if not policy %}
 <div class="split">
