@@ -132,6 +132,9 @@ def budget(request):
                 for name, terms in [("close", prior), ("current", current)]:
                     if all(policy[k] == terms[k] for k in ("start", "end", "kind", "scope", "limit")):
                         context["practice"] = name
+    if state.get("native"):
+        from .native_review import prior_report
+        context["cost_report"] = prior_report(seat.workspace)
     if source.get("path"):
         context["exceptions"] = freshness.file_exceptions(source["history"])
         context["publish_path"] = quote(source["path"])

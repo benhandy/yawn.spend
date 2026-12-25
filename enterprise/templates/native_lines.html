@@ -1,0 +1,5 @@
+<details><summary>Source detail · {{ report.lines|length }} rows</summary>
+<p>{{ report.profile }} · {{ report.rule }}<br>Original file SHA-256<br><code>{{ report.digest }}</code></p>
+<p>Each day sums the rows starting on that UTC date. End times are exclusive.</p>
+<ol>{% for line in report.lines %}<li>Row {{ line.number }} · {{ line.ref }} · USD {{ line.amount }}<br>{{ line.start }} → {{ line.end }}</li>{% endfor %}</ol>
+</details>
