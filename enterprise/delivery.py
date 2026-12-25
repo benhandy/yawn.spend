@@ -56,3 +56,18 @@ def read(source, name, accumulate, limit):
         raise ValueError("Check CSV quoting and UTF-8 encoding.") from None
     except (zlib.error, EOFError, zipfile.BadZipFile, NotImplementedError, LookupError, RecursionError):
         raise ValueError(CORRUPT) from None
+
+
+def invoice_bytes(raw):
+    """One exact JSON response, under both transport and expanded invoice limits."""
+    check(0 < len(raw) <= 200_000, "Choose an invoice summary up to 200 KB.")
+    if not raw.startswith(b"\x1f\x8b"):
+        return raw
+    decoder = zlib.decompressobj(31)
+    try:
+        data = decoder.decompress(raw, 200_001)
+    except zlib.error:
+        raise ValueError(CORRUPT) from None
+    check(decoder.eof and not decoder.unused_data and 0 < len(data) <= 200_000,
+          "Use one GZIP invoice JSON up to 200 KB after expansion.")
+    return data

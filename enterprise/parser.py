@@ -88,3 +88,9 @@ def full(upload, *, local=False):
     # The original leaf name matters for recognizing orphaned partitions.
     name = Path(str(getattr(upload, "name", "report.csv"))).name
     return _child(upload, "delivery" if local else "full", name=name)
+
+
+def full_invoice(raw, provider):
+    if provider not in ("Azure", "AWS") or not 0 < len(raw) <= 200_000:
+        raise finance.Hold("Use one supported invoice summary up to 200 KB.")
+    return _child(raw, provider.lower()+"-summary")

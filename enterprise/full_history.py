@@ -104,6 +104,8 @@ def brief(row, movement):
         lines += [f"Invoice before tax {d['before']} + tax {d['tax']} = {d['total']}",
                   "Pretax less report " + compare_invoice(r, d) + " USD"]
         sources.append("Invoice SHA-256 " + d["digest"])
+        if d.get("gzip_digest"):
+            sources.append("GZIP SHA-256 " + d["gzip_digest"])
         if compare_invoice(r, d) != "0":
             lines.append("Check invoice coverage, other services and contract rates before attributing the difference.")
     else:

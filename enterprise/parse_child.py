@@ -48,6 +48,24 @@ def main():
                 data = stream(sys.stdin.buffer, os.environ.pop("UPLOAD_LEAF", "report.csv"), local=local)
             except ValueError as exc:
                 raise finance.Hold(str(exc)) from None
+        elif sys.argv[1] in ("aws-summary", "azure-summary"):
+            from hashlib import sha256
+            from enterprise.delivery import invoice_bytes
+            from enterprise.invoice_math import read
+            from enterprise.provider_cost import parse
+            try:
+                response = invoice_bytes(raw)
+                if sys.argv[1] == "aws-summary":
+                    data = read(response)
+                else:
+                    result = parse(response)
+                    if "doc" not in result:
+                        raise ValueError("Choose an Azure Invoices Get response.")
+                    data = result["doc"]
+                if response is not raw:
+                    data["gzip_digest"] = sha256(raw).hexdigest()
+            except ValueError as exc:
+                raise finance.Hold(str(exc)) from None
         elif sys.argv[1] == "csv":
             from enterprise.service_statement import read
             data = read(raw)

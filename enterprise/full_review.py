@@ -42,12 +42,7 @@ def parse(request, action):
               "The preview service is busy. Try again in a minute.")
     if action == "invoice":
         check(upload.size <= 200_000, "Use a single original invoice summary up to 200 KB.")
-        raw = upload.read()
-        if request.POST.get("provider") == "AWS":
-            return parser.invoice(raw, "json")
-        result = parser.provider(raw)
-        check("doc" in result, "Choose an Azure Invoices Get response.")
-        return result["doc"]
+        return parser.full_invoice(upload.read(), request.POST.get("provider"))
     return parser.full(upload, local=not getattr(settings, "SHARED_REHEARSAL", False))
 
 

@@ -62,14 +62,14 @@
 <code>{{ report.digest }}</code>
 {% if report.manifest %}<p>Run {{ report.manifest.run }} · manifest SHA-256</p><code>{{ report.manifest.digest }}</code>{% endif %}
 {% for part in report.sources %}<p>{{ part.name }} · {{ part.encoding }} {{ part.member }}<br>{{ part.count }} rows · {{ part.size }} bytes → {{ part.expanded }} bytes</p><code>{{ part.digest }}</code>{% endfor %}
-{% if invoice %}<p>{{ invoice.issuer }} · {{ invoice.ref }} · SHA-256</p><code>{{ invoice.digest }}</code>{% endif %}
+{% if invoice %}<p>{{ invoice.issuer }} · {{ invoice.ref }} · SHA-256</p><code>{{ invoice.digest }}</code>{% if invoice.gzip_digest %}<p>GZIP SHA-256</p><code>{{ invoice.gzip_digest }}</code>{% endif %}{% endif %}
 <p>Storage and compute are infrastructure. We leave unfamiliar services unclassified. No estimated allocation.</p></details>
 {% if not preview and not matching and latest and owner and report.comparable %}
 <details {% if error %}open{% endif %}><summary>{% if invoice %}Correct invoice{% else %}Check against invoice{% endif %}</summary>
 <form method="post" enctype="multipart/form-data">{% include "budget_token.html" %}
 <input type="hidden" name="provider" value="{{ report.provider }}">
 <p>Ask your billing administrator for the original API response. A PDF cannot provide these controls here. You can still review costs without it.</p>
-<label>Original {% if report.provider == "AWS" %}ListInvoiceSummaries{% else %}Microsoft Invoices Get{% endif %} JSON · up to 200 KB<input type="file" name="source" required accept=".json"></label>
+<label>Original {% if report.provider == "AWS" %}ListInvoiceSummaries{% else %}Microsoft Invoices Get{% endif %} JSON or JSON.gz · up to 200 KB<input type="file" name="source" required accept=".json,.gz"></label>
 <button name="action" value="invoice">Compare before tax →</button></form></details>
 {% elif report.ref and not report.comparable %}<p>Reported only. Resolve coverage, account scope and separate postings before an invoice comparison.</p>{% endif %}
 </div></div>
