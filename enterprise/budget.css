@@ -93,3 +93,6 @@ header nav a, .monitor button {
 .cloud .delivery:focus-within { outline:2px solid currentColor; outline-offset:3px }
 .cloud .delivery input { margin-top:12px; display:block; max-width:100%; width:100% }
 .cloud #progress { overflow-wrap:anywhere; font-size:15px }
+.cloud #upload + p a, .cloud #upload + p + p a { display:inline-block }
+.cloud #upload + p, .cloud #formats { margin-top:12px }
+.cloud #progress:empty { display:none }

@@ -51,6 +51,9 @@ def trend(report, prior):
     if (not result["added"] and not result["missing"] and old["comparable"] and report["comparable"]
             and old["meters"] == report["meters"]):
         result["change"] = signed(money(report["ai"], aggregate=True)-money(old["ai"], aggregate=True))
+        deltas = {k: money(b[k], aggregate=True) - money(a[k], aggregate=True) for k in b}
+        result["changes"] = [dict(account=k[0], service=k[1], delta=signed(deltas[k]))
+                             for k in sorted(deltas, key=lambda k: -abs(deltas[k])) if deltas[k]][:3]
     return result
 
 
@@ -75,19 +78,20 @@ def brief(row, movement):
 
              "Direct labels only. No inference of full coverage, payment, AI share of infrastructure or savings.",
              "Submission SHA-256 " + r["digest"] + " · " + r["version"]]
+    sources = ["", "Evidence", lines.pop()]
     if not r["ref"]:
         lines[1] = f"EA enrollment {r['payer']} · cost basis unverified · no invoice ID"
         lines[3] = f"Infrastructure {r['other']} · unclassified {r['unknown']} · AI attribution unavailable"
         lines.append("Actual and amortized files share this layout. Do not interpret as an invoice.")
     if r.get("manifest"):
         manifest = r["manifest"]
-        lines.append(f"All {len(r['sources'])} listed parts supplied · run {manifest['run']} · "
+        sources.append(f"All {len(r['sources'])} listed parts supplied · run {manifest['run']} · "
                      f"manifest SHA-256 {manifest['digest']}")
-        lines.append("Names and controls do not authenticate a run or establish full billing coverage.")
+        sources.append("Names and controls do not authenticate a run or establish full billing coverage.")
     else:
-        lines.append("No delivery manifest. Check whether the export was split or filtered.")
+        sources.append("No delivery manifest. Check whether the export was split or filtered.")
     for source in r.get("sources", []):
-        lines.append(f"{source['name']} · {source['encoding']} {source['member']} · {source['count']} rows · "
+        sources.append(f"{source['name']} · {source['encoding']} {source['member']} · {source['count']} rows · "
                      f"SHA-256 {source['digest']}")
     if r["unknown"] != "0":
         lines.append(f"Investigate USD {r['unknown']} of unclassified usage before estimating AI share.")
@@ -98,8 +102,8 @@ def brief(row, movement):
     if row.invoice:
         d = row.invoice
         lines += [f"Invoice before tax {d['before']} + tax {d['tax']} = {d['total']}",
-                  "Pretax less report " + compare_invoice(r, d) + " USD",
-                  "Invoice SHA-256 " + d["digest"]]
+                  "Pretax less report " + compare_invoice(r, d) + " USD"]
+        sources.append("Invoice SHA-256 " + d["digest"])
         if compare_invoice(r, d) != "0":
             lines.append("Check invoice coverage, other services and contract rates before attributing the difference.")
     else:
@@ -107,8 +111,12 @@ def brief(row, movement):
     if movement and "change" in movement:
         lines.append(f"Direct AI change from review {movement['previous']} · {movement['change']} USD "
                      f"({movement['days'][0]} vs {movement['days'][1]} days)")
+        for item in movement["changes"]:
+            lines.append(f"{item['account']} · {item['service']} · {item['delta']} USD")
+    labels = dict(ai="direct AI", other="infrastructure", unknown="unclassified", exception="separate posting")
+    lines.append("")
     lines.append("Source groups · first CSV row shown including header")
     for g in r["groups"]:
-        lines.append(f"{coordinate(r, g['first'])} · {g['account']} · {g['service']} · {g['kind']} · {g['category']} · "
+        lines.append(f"{coordinate(r, g['first'])} · {g['account']} · {g['service']} · {g['kind']} · {labels[g['category']]} · "
                      f"{g['count']} rows · USD {g['amount']}")
-    return "\n".join(lines) + "\n"
+    return "\n".join(lines + sources) + "\n"

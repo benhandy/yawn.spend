@@ -5,14 +5,14 @@
 {% block content %}
 <article class="monitor">
 <p class="label">{{ business }} · Budget monitor · Fictional data only{% if policy.synthetic %}<br>Simulated feed · Rolling practice cycle, separate from saved bills and the April demo{% endif %}</p>
-<p><a href="/budget/full/">Review cloud costs →</a>　<a href="/budget/providers/">Provider review →</a>　{% if not policy or state.native %}<a href="/budget/invoice/">Monthly AWS invoice →</a>{% endif %}</p>
+<p><a href="/budget/full/">Review Azure or AWS files →</a>　<a href="/budget/providers/">Provider review →</a>　{% if not policy or state.native %}<a href="/budget/invoice/">Monthly AWS invoice →</a>{% endif %}</p>
 {% if warning %}<p class="notice" role="alert">{% if feed %}<strong>{{ feed.label }}</strong> · {% endif %}{{ warning }}</p>{% endif %}
 {% if not policy %}
 <div class="split">
 <div><h1>Catch an overage before the bill arrives.</h1>
 <p class="lead">Use complete daily totals for one USD account or one credit pool. Check a completed USD period against a saved bill. This monitor flags risk but cannot stop spending.</p>
 {% if owner %}
-<p class="decision"><a href="/budget/native/">Start with an AWS CUR or FOCUS export →</a></p>
+<p class="decision"><a href="/budget/native/">Track one service with CUR or FOCUS →</a></p>
 {% if practice %}
 <h2>Two cycles to try</h2>
 <p><a href="?cycle=close" {% if practice == "close" %}aria-current="step"{% endif %}>1 · Close last cycle</a>　<a href="?cycle=current" {% if practice == "current" %}aria-current="step"{% endif %}>2 · Catch a delay</a></p>

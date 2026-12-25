@@ -31,6 +31,7 @@
 {% if movement %}
 {% if movement.change %}<h2>{{ movement.change|amount }} USD since {{ movement.month }}</h2>
 <p>Change in direct AI usage over {{ movement.days.0 }} versus {{ movement.days.1 }} days. <a href="?review={{ movement.previous }}">See prior review →</a></p>
+{% for change in movement.changes %}<p>{{ change.service }} · {{ change.account }} · {{ change.delta|amount }} USD</p>{% endfor %}
 {% else %}<p>Scope or coverage changed. A like-for-like change is unavailable.</p>
 {% for key in movement.added %}<p>Newly observed · {{ key.0 }} · {{ key.1 }} · {{ key.2 }}</p>{% endfor %}
 {% for key in movement.missing %}<p>Missing from this file · {{ key.0 }} · {{ key.1 }} · {{ key.2 }}</p>{% endfor %}{% endif %}
@@ -67,13 +68,14 @@
 <details {% if error %}open{% endif %}><summary>{% if invoice %}Correct invoice{% else %}Check against invoice{% endif %}</summary>
 <form method="post" enctype="multipart/form-data">{% include "budget_token.html" %}
 <input type="hidden" name="provider" value="{{ report.provider }}">
+<p>Ask your billing administrator for the original API response. A PDF cannot provide these controls here. You can still review costs without it.</p>
 <label>Original {% if report.provider == "AWS" %}ListInvoiceSummaries{% else %}Microsoft Invoices Get{% endif %} JSON · up to 200 KB<input type="file" name="source" required accept=".json"></label>
 <button name="action" value="invoice">Compare before tax →</button></form></details>
 {% elif report.ref and not report.comparable %}<p>Reported only. Resolve coverage, account scope and separate postings before an invoice comparison.</p>{% endif %}
 </div></div>
 <h2>By account and service</h2>
 <dl>{% for g in report.groups %}<dt>{{ g.service }} · {{ g.kind }}<br><span class="note">{{ g.account }} · {{ g.count }} rows · {% if g.category == "exception" %}separate posting{% elif g.category == "ai" %}direct AI{% elif g.category == "other" %}infrastructure{% else %}unclassified{% endif %}</span></dt>
-<dd>{{ g.amount|amount }} USD{% if not preview and not matching %}<br><a href="?review={{ selected.pk }}&amp;rows={{ g.first }}#row-{{ g.first }}">{{ g.origin }} ↗</a>{% endif %}</dd>{% endfor %}</dl>
+<dd>{{ g.amount|amount }} USD{% if not preview and not matching %}<br><a href="?review={{ selected.pk }}&amp;rows={{ g.first }}#row-{{ g.first }}">First row · {{ g.origin }} ↗</a>{% endif %}</dd>{% endfor %}</dl>
 {% if not preview and not matching %}
 <details id="rows" {% if lines %}open{% endif %}><summary>Trace original rows</summary>
 <form method="get" action="#rows"><input type="hidden" name="review" value="{{ selected.pk }}"><label>{% if report.manifest %}Combined row (first is 2, in manifest order){% else %}CSV row including header{% endif %}<input name="rows" type="number" required min="2" max="{{ report.count|add:1 }}" value="2"></label><button>Show source page</button></form>
@@ -96,13 +98,13 @@
 <button class="primary" name="action" value="preview">Review costs →</button>
 <button type="button" hidden id="stop">Cancel preview</button>
 <p role="status" id="progress"></p></form>
-{% if cedar %}<p>Try April · <a href="/demo/invoice/april.zip">AWS ZIP ↓</a>　 <a href="/demo/invoice/azure-full.csv">Azure CSV ↓</a>　<a href="/demo/invoice/aws-full.csv">AWS CSV ↓</a></p>
-<p>Then check the <a href="/demo/invoice/azure.json">Azure invoice ↓</a> or <a href="/demo/invoice/invoice.json">AWS invoice ↓</a>.</p>{% endif %}
+{% if cedar %}<p>April costs · <a href="/demo/invoice/april.zip">AWS ZIP ↓</a>　 <a href="/demo/invoice/azure-full.csv">Azure CSV ↓</a>　<a href="/demo/invoice/aws-full.csv">AWS CSV ↓</a></p>
+<p>Optional API responses · <a href="/demo/invoice/azure.json">Azure invoice ↓</a>　 <a href="/demo/invoice/invoice.json">AWS invoice ↓</a></p>{% endif %}
 </div><div><h2>Leave every service in.</h2>
 <p>Use one closed USD month of Azure MCA actual costs or finalized AWS legacy CUR. Keep one invoice per review. Legacy Azure EA Cost files support a reported sum only.</p>
 <details><summary>File limits and evidence</summary>
-<p>Local demo · 32 parts plus a manifest, 160 MB uploaded, 320 MB expanded and up to 500,000 rows. Large evidence indexes may reach the limit sooner. Keep the original names and headers.</p><p>Don’t combine different deliveries. If a part is missing, return to the same export run.</p></details>
-<p class="note">Preview expires in 15 minutes. Members can inspect saved amounts, identifiers and source references. We discard uploaded files.</p>
+<p>Local demo · 32 parts plus a manifest, 160 MB uploaded, 320 MB expanded and up to 500,000 rows. Large evidence indexes may reach the limit sooner. Keep the original names and headers.</p><p>Don’t combine different deliveries. If a part is missing, return to the same export run. For corrections, use the new manifest and all revised parts.</p></details>
+<p class="note">Preview expires in 15 minutes. Members can inspect saved amounts, identifiers, file names and source references. We discard uploaded files.</p>
 </div></div>{% if report %}</details>{% endif %}
 {% endif %}
 {% if menu %}<details><summary>Review history · {{ menu|length }}</summary>
@@ -120,6 +122,7 @@ for (const type of ['dragover','drop']) document.addEventListener(type, event =>
   event.preventDefault();
   if (type === 'drop') {
     const input = target.querySelector('input');
+    if (input.disabled) return;
     input.files = event.dataTransfer.files;
     input.dispatchEvent(new Event('change',{bubbles:true}));
   }
