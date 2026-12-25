@@ -87,9 +87,11 @@ class Issued(Rehearsal):
         self.now = datetime(2026, 5, 1, 9, tzinfo=timezone.utc)
         self.change("import", rows=rows([5]*30))
         self.change("import", rows=rows([301]+[5]*29), corrected=True)
+        revision = self.version
         for i in range(31):
             self.change("note", note=f"Follow-up {i}")
         review = self.review()
+        self.assertEqual(review["comparisons"][-1]["version"], revision)
         self.assertEqual(review["issues"][0], original["issues"][0])
         self.assertEqual(review["issues"][-1]["limit"], 600)
         self.assertEqual(review["comparisons"][-1]["scores"][0]["classification"], "hit")
@@ -108,3 +110,17 @@ class Issued(Rehearsal):
         close = self.review()["comparisons"][0]
         self.assertEqual(close["scores"][0]["error"], Fraction("59.999999"))
         self.assertIn("order unknown", close["timing"])
+
+    def test_only_recent_pace_crosses_without_an_owner_interruption(self):
+        self.now = self.now.replace(day=11)
+        self.change("save", **(self.policy | dict(limit="220")))
+        self.change("import", rows=rows([10]*7 + [5]*3))
+        review = self.review()
+        issue = review["issues"][0]
+        self.assertEqual(issue["outlook"], 185)
+        self.assertEqual(issue["path"], "recent pace")
+        self.assertEqual(issue["crossing"], "2026-04-28")
+        self.assertFalse(review["notice"])
+        self.now = datetime(2026, 5, 1, 9, tzinfo=timezone.utc)
+        self.change("import", rows=rows([10]*7 + [5]*3 + [8]*20))
+        self.assertEqual(self.review()["comparisons"][0]["scores"][0]["classification"], "miss")

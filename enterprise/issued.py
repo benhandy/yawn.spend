@@ -20,10 +20,13 @@ def _issue(event, label):
     limit = Fraction(policy["limit"])
     outlook = Fraction(result["outlook_exact"])
     recent = Fraction(result["projected_exact"])
-    predicted = min(filter(None, (result["outlook_crossing"], result["crossing"])), default="")
+    primary_date, recent_date = result["outlook_crossing"], result["crossing"]
+    predicted = min(filter(None, (primary_date, recent_date)), default="")
+    path = ("outlook and recent pace" if primary_date == recent_date else
+            "outlook" if predicted == primary_date else "recent pace")
     return dict(label=label, version=event.pk, at=at, through=result["through"],
                 method=result["method"], outlook=outlook, recent=recent, limit=limit,
-                over=outlook > limit, crossing=predicted)
+                over=outlook > limit, crossing=predicted, path=path)
 
 
 def _outcome(issue, rows):
@@ -56,7 +59,8 @@ def review(events, state, owner):
     events = events.filter(pk__lte=state["version"])
     boundary = events.filter(action="archive").order_by("-pk").values_list("pk", flat=True).first()
     cycle = events.filter(pk__gt=boundary or 0).exclude(action__in=("note", "ack")).order_by("pk")
-    closed = cycle.filter(snapshot__result__status="closed").first()
+    closes = cycle.filter(snapshot__result__status="closed")
+    closed = closes.first()
     if closed:
         cycle = cycle.filter(pk__lt=closed.pk)
     # An estimate made after the last day is already over cannot earn advance warning.
@@ -79,15 +83,18 @@ def review(events, state, owner):
     if closed and state["result"]["status"] == "closed":
         original = closed.snapshot["rows"]
         changes = sum(Fraction(a[1]) != Fraction(b[1]) for a, b in zip(original, state["rows"], strict=True))
-        for label, version, rows in [("First close", closed.pk, original),
-                                     ("Revised close", state["version"], state["rows"])]:
-            if label == "Revised close" and not changes:
-                continue
+        statements = [("First close", closed.pk, original)]
+        # A note, preference change or resume cannot take credit for a correction.
+        if changes:
+            revision = closes.filter(action="import", pk__gt=closed.pk).values_list("pk", flat=True).last()
+            if revision:
+                statements.append(("Revised close", revision, state["rows"]))
+        for label, version, rows in statements:
             comparisons.append(dict(label=label, version=version, changes=changes,
                                     scores=[_outcome(issue, rows) for issue in issues],
                                     timing=_timing(notice, rows) if notice else ""))
     return dict(issues=issues, comparisons=comparisons, owner=owner, notice=notice,
-                kind=state["policy"]["kind"], limit=Fraction(state["policy"]["limit"]))
+                kind=state["policy"]["kind"])
 
 
 _VERDICTS = {
@@ -115,12 +122,13 @@ def describe(review):
         lines = [f"{stamp(issue)} · usage through {issue['through']}",
                  f"{issue['method']} · recent pace {show(issue['recent'])} · limit {show(issue['limit'])}"]
         if issue["crossing"]:
-            lines.append(f"Earliest projected crossing on {issue['crossing']} across outlook and recent pace.")
+            lines.append(f"Earliest projected crossing on {issue['crossing']} · {issue['path']}.")
         blocks.append((f"{issue['label']} · outlook {show(issue['outlook'])}", lines))
 
     summary = "Waiting for complete daily totals."
     if comparisons:
-        summary = "First outlook missed by " + show(comparisons[0]["scores"][0]["error"]) + "."
+        error = comparisons[0]["scores"][0]["error"]
+        summary = f"First outlook error · {show(error)}." if error else "First outlook matched the recorded close."
     if len(comparisons) == 2:
         before, after = [show(c["scores"][0]["error"]) for c in comparisons]
         changes = comparisons[-1]["changes"]
@@ -130,7 +138,7 @@ def describe(review):
         notice = review["notice"]
         if notice:
             blocks.append((notice["label"], [stamp(notice),
-                           f"Limit {show(notice['limit'])} · projected crossing {notice['crossing']}. "
+                           f"Limit {show(notice['limit'])} · projected crossing {notice['crossing']} · {notice['path']}. "
                            "Local record only. Delivery and action are unknown."]))
         else:
             blocks.append(("No local projection notice recorded",
@@ -144,8 +152,10 @@ def describe(review):
                          f"Absolute error · outlook {show(score['error'])}, recent pace {show(score['pace_error'])}.")
         if comparison["timing"]:
             lines.append("Local notice · " + comparison["timing"])
+        elif review["owner"] and scores[0]["crossing"]:
+            lines.append(f"Over the first forecast limit on {scores[0]['crossing']}. No advance projection notice recorded.")
         blocks.append((f"{comparison['label']} · {show(scores[0]['close'])}", lines))
     return dict(summary=summary, blocks=blocks,
-                note="Each outlook is compared with its own budget as issued. "
+                note="First and last outlooks before recorded overrun or close use their original limits. A correct close prediction can still be late. "
                      "Exact amounts determine the result. Corrections can change the close. "
                      "A difference alone cannot establish savings.")
