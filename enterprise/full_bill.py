@@ -35,12 +35,25 @@ def read(raw):
     return stream(io.BytesIO(raw))
 
 
-def stream(source, name="report.csv"):
+def stream(source, name="report.csv", *, local=False):
     from . import delivery
-    return delivery.read(source, name, accumulate, MAX_FILE)
+    def collect(rows, digest):
+        return accumulate(rows, digest, local=local)
+    return delivery.read(source, name, collect, MAX_FILE)
 
 
-def accumulate(reader, digest):
+def ordered_digest(hashes):
+    # Preserve legacy correction digests without building a second copy of all hashes.
+    hashes.sort()
+    result = sha256()
+    for h in hashes:
+        result.update(h)
+    hashes.clear()
+    return result.hexdigest()
+
+
+def accumulate(reader, digest, *, local=False):
+    max_rows, max_index = (500_000, 14_000_000) if local else (MAX_ROWS, MAX_INDEX)
     provider, headers, decode = layout(next(reader, []))
     ea = provider == ea_cost.PROVIDER
     display = ea_cost.display if ea else standard_display
@@ -55,12 +68,12 @@ def accumulate(reader, digest):
         nonlocal index_size
         page = base64.b64encode(zlib.compress(json.dumps(block, separators=(",", ":")).encode(), 3))
         index_size += len(page)
-        check(index_size <= MAX_INDEX, "The evidence index exceeds 8 MB. No partial result was saved.")
+        check(index_size <= max_index, f"The evidence index exceeds {max_index // 1_000_000} MB. No partial result was saved.")
         pages.append(page.decode())
         block.clear()
 
     for n, cells in enumerate(reader, 2):
-        check(n <= MAX_ROWS+1, "More than 100,000 records. No partial totals were accepted.")
+        check(n <= max_rows+1, f"More than {max_rows:,} records. No partial totals were accepted.")
         check(len(cells) == len(headers), f"Check columns or wrapped text at row {n}.")
         try:
             identity, account, service, meter, day, kind, value, key, resource = decode(dict(zip(headers, cells)), n)
@@ -73,7 +86,8 @@ def accumulate(reader, digest):
             check(key not in resources or resource and resources[key],
                   f"Ambiguous repeated meter on row {n}. Check the resource IDs.")
             resources[key] = bool(resource)
-            key = (key, resource)
+            # Drop full resource paths immediately. Any digest collision holds both rows.
+            key = sha256(("\0".join(key) + "\0" + resource).encode()).digest()
         elif account != scope[0]:
             multi = True
         check(key not in seen, f"Possible duplicate at row {n}. Compare the source references.")
@@ -105,6 +119,9 @@ def accumulate(reader, digest):
     check(count, "No charge rows were found.")
     if block:
         flush()
+    del seen, resources
+    check(ea or abs(gross) < 10**32 and all(abs(v) < 10**32 for v in buckets.values()),
+          "The aggregate exceeds the financial review limit.")
     payer, profile, ref, start, end, seller = scope
     full = (1 << int(end[-2:])) - 1
     gaps = sum(mask != full for mask in coverage.values())
@@ -115,10 +132,10 @@ def accumulate(reader, digest):
     exceptions = sum(g["count"] for g in lines if g["category"] == "exception")
     def digest_scope(parts):
         return sha256(json.dumps(sorted(parts)).encode()).hexdigest()
-    scopes = sha256(b"".join(sorted(positions))).hexdigest()
+    scopes = ordered_digest(positions)
     return dict(meters=digest_scope(coverage), coverage=scopes + digest_scope(coverage.items()),
                 provider=provider, ref=ref, payer=payer, profile=profile, seller=seller, start=start, end=end,
                 count=count, total=display(gross), groups=lines, digest=digest, pages=pages,
-                fingerprint=sha256(b"".join(sorted(fingerprints))).hexdigest(), version=ea_cost.VERSION if ea else rules.VERSION,
+                fingerprint=ordered_digest(fingerprints), version=ea_cost.VERSION if ea else rules.VERSION,
                 gaps=gaps, multi=multi, exceptions=exceptions, comparable=not (ea or gaps or exceptions or multi),
                 **{k: display(v) for k, v in buckets.items()})

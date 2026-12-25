@@ -2,6 +2,7 @@
 import ctypes
 import errno
 import json
+import os
 from pathlib import Path
 import resource
 import sys
@@ -27,8 +28,9 @@ def deny_network():
 
 
 def main():
-    large = sys.argv[1] == "full"
-    resource.setrlimit(resource.RLIMIT_CPU, (18, 19) if large else (4, 5))
+    large = sys.argv[1] in ("full", "delivery")
+    local = sys.argv[1] == "delivery"
+    resource.setrlimit(resource.RLIMIT_CPU, (45, 46) if local else (18, 19) if large else (4, 5))
     resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
     resource.setrlimit(resource.RLIMIT_FSIZE, (0, 0))
     if sys.platform == "linux":
@@ -43,7 +45,7 @@ def main():
         if large:
             from enterprise.full_bill import stream
             try:
-                data = stream(sys.stdin.buffer)
+                data = stream(sys.stdin.buffer, os.environ.pop("UPLOAD_LEAF", "report.csv"), local=local)
             except ValueError as exc:
                 raise finance.Hold(str(exc)) from None
         elif sys.argv[1] == "csv":

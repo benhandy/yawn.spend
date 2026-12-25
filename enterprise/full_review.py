@@ -46,7 +46,7 @@ def parse(request, action):
         result = parser.provider(raw)
         check("doc" in result, "Choose an Azure Invoices Get response.")
         return result["doc"]
-    return parser.full(upload)
+    return parser.full(upload, local=not getattr(settings, "SHARED_REHEARSAL", False))
 
 
 @login_required
