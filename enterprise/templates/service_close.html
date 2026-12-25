@@ -8,6 +8,7 @@
 {% if policy %}<p class="account-line">{{ policy.scope }} · {{ policy.start }} – {{ policy.end }} UTC</p>{% endif %}
 {% if hold %}
 <h1>Check the evidence first.</h1><p class="lead">{{ hold }}</p>
+{% if owner and not bill %}<p><a href="/#upload">Review a separate statement in Spending →</a></p>{% endif %}
 {% else %}
 <div class="split">
 <div>
@@ -41,11 +42,13 @@
 <details><summary>{{ label }}</summary>{% for line in lines %}<p>{{ line }}</p>{% endfor %}</details>
 {% endfor %}
 {% else %}<p>No eligible forecast was recorded before this close. A later estimate cannot fill that gap.</p>{% endif %}
+{% if report %}{% include "native_lines.html" %}{% endif %}
+{% if detail %}<p>Statement {{ bill.data.identity.document }} · File SHA-256<br><code>{{ bill.data.statement_hash }}</code></p>{% endif %}
 {% if pair %}
 <h2>Trace both totals</h2>
 <p>Usage revision {{ record.usage }} · <a href="/period/{{ bill.pk }}/">Spending {{ bill.pk }} v{{ bill.version }}</a> · Total row {{ bill.data.control }}</p>
 {% for part in parts %}
-<details><summary>{% if forloop.first %}Usage{% else %}Statement{% endif %} · {{ part.document }} · {{ part.rows|length }} lines</summary>
+<details><summary>{% if forloop.first %}{% if report %}Derived daily totals{% else %}Usage{% endif %}{% else %}Statement{% endif %} · {{ part.document }} · {{ part.rows|length }} lines</summary>
 <p>Through {{ part.end }} UTC · USD service charges</p>
 <p class="note">Evidence text SHA-256<br><code>{{ part.digest }}</code></p>
 <ol>{% for row in part.rows %}<li>Row {{ row.number }} · {{ row.line }} · {{ row.date }}<br>{{ row.provider }} · USD {{ row.amount }}</li>{% endfor %}</ol>
@@ -55,14 +58,16 @@
 </div></div>
 {% if owner %}
 <details {% if not pair or error %}open{% endif %}><summary>{% if pair %}Replace the current check{% else %}Check both source documents{% endif %}</summary>
-<p>Use separate fictional source exports with explicit identifiers. Never invent missing fields or use the bill to recreate the usage log. These details will be shared with workspace members.</p>
+{% if report %}<p>Recorded · USD {{ report.total }} from {{ report.profile }}. Daily totals are ready from the accepted source.</p>{% endif %}
+{% if detail %}<p>Statement · USD {{ bill.data.total }} from {{ bill.data.identity.document }} with its printed Total.</p>{% endif %}
+{% if sources %}<p>Use separate fictional source exports with explicit identifiers. Never invent missing fields or use the bill to recreate the usage log. These details will be shared with workspace members.</p>
 <details><summary>Required CSV format</summary>
 <code>{{ header }}</code>
 <p>Repeat the document details on each row. Use source <b>usage</b> with provider ALL once per day, or <b>statement</b> with the original provider and saved row order, excluding the Total. Use unique line IDs, USD, basis <b>service</b> and YYYY-MM-DD dates. Include every UTC day.</p>
 <p>Use distinct document IDs. Account and scope must exactly reproduce the monitored Account / Scope. Up to 500 lines and 200,000 bytes per file.</p>
-</details>
+</details>{% endif %}
 <form method="post">{% include "budget_token.html" %}
-<label>Statement in Spending<select name="bill" required><option value="">Select a matching bill</option>
+<label>Statement in Spending<select name="bill" required>{% if sources %}<option value="">Select a matching bill</option>{% endif %}
 <option value="{{ bill.pk }}">{{ policy.start }} – {{ policy.end }} · USD {{ bill.data.total }} · v{{ bill.version }}</option></select></label>
 <div class="split">{% for kind in sources %}<div>
 <div hidden class="picker"><label>{{ kind|capfirst }} evidence · CSV<input type="file" accept=".csv,text/csv" data-kind="{{ kind }}"></label></div>
@@ -70,7 +75,7 @@
 <label class="check"><input type="checkbox" required name="confirm" value="yes">I verified that these are independent sources for the same account, period and service charges. This replaces any previous check.</label>
 <button class="primary" name="action" value="bind">Check and save →</button>
 </form></details>
-<script nonce="{{ nonce }}">
+{% if sources %}<script nonce="{{ nonce }}">
 for(const field of document.querySelectorAll('.picker input')){
  field.closest('.picker').hidden=false;
  field.onchange=async()=>{
@@ -88,7 +93,7 @@ for(const field of document.querySelectorAll('.picker input')){
   }
  };
 }
-</script>
+</script>{% endif %}
 {% endif %}
 {% endif %}
 </article>
