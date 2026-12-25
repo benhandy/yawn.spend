@@ -1,5 +1,13 @@
 # Budget review priority
 
+## Current behavior after a reporting gap
+
+After an overdue evidence hold, with zero tolerated lag, the first restored forecast can justify earlier review. Require at least four complete days and both the selected outlook and recent pace to cross within the coming week. This extra check continues for the rest of the cycle. The estimates can be the same projection. Either path alone still triggers the existing three-day urgent rule and the owner’s response window.
+
+An overdue check still withholds the forecast. During a hold, retain escalation marks for an open review without carrying the old projection into the new result. Restoring fresh data clears any acknowledgement of the hold. An unchanged risk stays visible without a duplicate interruption. New urgency, exposure increases, threshold crossings, confirmed corrections and changes to financial terms retain their independent rules. Pauses reset review memory.
+
+See [the independent synthetic comparison](../evaluation/intermittent89/README.md) for timing, repeated notices and the missed coverage target. The historical rules below describe prior releases.
+
 ## Development protocol
 
 Compare against the notification transition at 7744b3f on the original
