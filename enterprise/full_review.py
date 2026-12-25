@@ -23,7 +23,7 @@ from . import full_history as history, governance, ops, parser
 from .models import BudgetWatch, CostReview, Workspace
 
 URL = "/budget/full/"
-PURPOSE = "monthly-cost-v2"
+PURPOSE = "monthly-cost-v3"
 
 
 def tickets(request, seat):
@@ -41,8 +41,12 @@ def parse(request, action):
         check(shared.admit("preview", upload.size, entitlements.limit("MB_PER_MINUTE") * 1_000_000),
               "The preview service is busy. Try again in a minute.")
     if action == "invoice":
+        if upload.name.lower().endswith(".pdf"):
+            check(upload.size <= 1_000_000, "Use one text invoice PDF up to 1 MB.")
+            return {"locator": parser.invoice(upload.read(), "pdf")}
         check(upload.size <= 200_000, "Use a single original invoice summary up to 200 KB.")
-        return parser.full_invoice(upload.read(), request.POST.get("provider", "Azure"))
+        return dict(parser.full_invoice(upload.read(), request.POST.get("provider", "Azure")),
+                    filename=upload.name)
     return parser.full(upload, local=not getattr(settings, "SHARED_REHEARSAL", False))
 
 
@@ -73,7 +77,7 @@ def review(request):
 def persist(seat, query, summary, pages, old, invoice, post):
     check(not ops.paused() and post.get("confirm") == "yes", "Check scope before saving.")
     if old:
-        check(post.get("corrected") == "yes" or invoice and not old.invoice,
+        check(post.get("corrected") == "yes" or invoice and not old.invoice and post.get("action") == "match",
               "Confirm the correction before replacing a saved result.")
     usage = query.aggregate(count=Count("pk"), size=Sum(Length(Cast("pages", TextField()))))
     check(usage["count"] < 60 and (usage["size"] or 0) + sum(map(len, pages)) <= 32_000_000,
@@ -93,6 +97,7 @@ def locked(request, seat, action, data, error):
     seat = store.member(request.user, request.session)
     seat.workspace = store._workspace(seat)
     ctx = _context(seat, [])
+    ctx["local_pair"] = not getattr(settings, "SHARED_REHEARSAL", False)
     export = governance.may_export(seat)
     query = CostReview.objects.filter(watch_id=seat.workspace_id)
     menu = list(query.only("pk", "month", "provider", "revision").order_by("-month", "-pk"))
@@ -129,15 +134,18 @@ def locked(request, seat, action, data, error):
                 if data.get("manifest"):
                     check(not series.filter(summary__manifest__run=data["manifest"]["run"]).exists(),
                           "This delivery ID belongs to a historical review. Check the newest delivery.")
-            binding = sha256(json.dumps([data["digest"], data["sources"], data["version"]],
+            paired = data.pop("control", None)
+            if paired:
+                history.compare_invoice(data, paired)
+            binding = sha256(json.dumps([data["digest"], data["sources"], data["version"], paired],
                                         sort_keys=True).encode()).hexdigest()
             if action == "save":
                 if digest != binding or invoice:
                     raise store.Conflict
                 pages = data.pop("pages")
-                return persist(seat, query, data, pages, prior, None, request.POST)
+                return persist(seat, query, data, pages, prior, paired, request.POST)
             preview = binding
-            summary, proof = data, None
+            summary, proof = data, paired
             ctx.update(preview=True, replacing=prior)
         elif action in ("invoice", "match"):
             if not latest or digest:
@@ -145,6 +153,9 @@ def locked(request, seat, action, data, error):
             doc = data if action == "invoice" else invoice
             if not doc:
                 raise store.Conflict
+            if "locator" in doc:
+                ctx["pdf"] = doc["locator"]
+                raise ValueError("PDF references only. Verify the original pages. No comparison was saved.")
             history.compare_invoice(summary, doc)
             check(not proof or proof["digest"] != doc["digest"], "This invoice check is already saved.")
             if action == "match":

@@ -7,6 +7,13 @@
 <p class="label">{{ business }} · Fictional data only</p>
 <p><a href="/budget/">← Budget</a>　<a href="/budget/providers/">Other provider files ↗</a></p>
 {% if error %}<p>Saved evidence is unchanged. <a href="/budget/full/">Return to saved reviews</a></p>{% endif %}
+{% if pdf %}
+<section class="notice"><h2>Check these lines on your invoice</h2>
+<p>Text extraction can miss signs, columns or adjustments. These are locations only. Ask the billing administrator for the invoice JSON to compare before tax.</p>
+{% for hint in pdf.hints %}<p>Page {{ hint.page }} · text line {{ hint.line }} · {{ hint.label }} · {{ hint.amount }}</p>
+{% empty %}<p>No clear printed totals were located.</p>{% endfor %}
+{% if pdf.empty %}<p>No selectable text on pages {{ pdf.empty|join:", " }}.</p>{% endif %}</section>
+{% endif %}
 {% if report %}
 <p class="label">{{ report.provider }} · {{ report.start }} – {{ report.end }} · {% if preview or matching %}Preview{% elif latest %}Saved v{{ selected.revision }}{% else %}Superseded v{{ selected.revision }} · historical only{% endif %}</p>
 <div class="split"><div>
@@ -42,10 +49,10 @@
 {% if preview or matching %}
 <form method="post" {% if preview %}enctype="multipart/form-data"{% endif %}>{% include "budget_token.html" %}
 {% if preview %}<label id="again">Reselect the same original file to verify its contents<input name="source" type="file" required></label>{% endif %}
-{% if replacing %}<p>Previous review · USD {{ replacing.summary.ai|amount }} direct AI. {% if preview %}A corrected file requires a new invoice check.{% endif %}</p>
+{% if replacing %}<p>Previous review · USD {{ replacing.summary.ai|amount }} direct AI. {% if preview %}A correction replaces the previous invoice check.{% endif %}</p>
 <label class="check"><input type="checkbox" name="corrected" value="yes" required>I verified this replacement.</label>{% endif %}
 <label class="check"><input type="checkbox" name="confirm" value="yes" required>I checked these sources and their scope.</label>
-<button class="primary" name="action" value="{% if preview %}save{% else %}match{% endif %}">Save {% if preview %}review{% else %}invoice check{% endif %} →</button>
+<button class="primary" name="action" value="{% if preview %}save{% else %}match{% endif %}">Save {% if preview %}review{% if invoice %} and invoice check{% endif %}{% else %}invoice check{% endif %} →</button>
 <p><a href="/budget/full/">Discard preview</a></p></form>
 {% elif latest and can_export %}<form method="post">{% include "budget_token.html" %}
 <button name="action" value="export" class="primary">Download brief · TXT ↓</button></form>{% endif %}
@@ -69,9 +76,9 @@
 <details {% if error %}open{% endif %}><summary>{% if invoice %}Correct invoice{% else %}Check against invoice{% endif %}</summary>
 <form method="post" enctype="multipart/form-data">{% include "budget_token.html" %}
 <input type="hidden" name="provider" value="{{ report.provider }}">
-<p>Ask your billing administrator for the original API response. A PDF cannot provide these controls here. You can still review costs without it.</p>
-<label>Original {% if report.provider == "AWS" %}ListInvoiceSummaries{% else %}Microsoft Invoices Get{% endif %} JSON or JSON.gz · up to 200 KB<input type="file" name="source" required accept=".json,.gz"></label>
-<button name="action" value="invoice">Compare before tax →</button></form></details>
+<p>Use the original API response for a comparison. If you only have a text PDF, find the printed totals by page. We cannot verify the account or balance from PDF text alone.</p>
+<label>Original {% if report.provider == "AWS" %}ListInvoiceSummaries{% else %}Microsoft Invoices Get{% endif %} JSON or JSON.gz · 200 KB, or PDF · 1 MB<input type="file" name="source" required accept=".json,.gz,.pdf"></label>
+<button name="action" value="invoice">Check document →</button></form></details>
 {% elif report.ref and not report.comparable %}<p>Reported only. Resolve coverage, account scope and separate postings before an invoice comparison.</p>{% endif %}
 </div></div>
 <h2>By account and service</h2>
@@ -94,7 +101,7 @@
 <form method="post" id="upload" enctype="multipart/form-data">{% include "budget_token.html" %}
 <label class="delivery">Choose or drop Azure or AWS files
 <input type="file" name="source" multiple required accept=".csv,.gz,.zip,.json" aria-describedby="formats"></label>
-<p id="formats">CSV, GZIP or a ZIP containing one CSV. For a split report, select the manifest JSON and all parts together.</p>
+<p id="formats">CSV, GZIP or a ZIP containing one CSV. For a split report, select the manifest JSON and all parts together.{% if local_pair %} You can include one matching invoice API response (JSON or JSON.gz) in the same selection.{% endif %}</p>
 <noscript>Choose a single file. Selecting multiple files requires JavaScript.</noscript>
 <button class="primary" name="action" value="preview">Review costs →</button>
 <button type="button" hidden id="stop">Cancel preview</button>
