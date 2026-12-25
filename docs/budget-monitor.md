@@ -103,3 +103,16 @@ The last command uses an isolated source archive, pinned downloads and the exist
 
 
 For a timed worker rehearsal run `node enterprise/source_check.cjs http://127.0.0.1:PORT/demo/ "$PWD"` with Playwright and axe installed against a fresh demo checkout with an unused Birch budget. Allow about 90 seconds. This publishes fictional data, exercises a correction and disconnects the test file. Do not point it at an existing business.
+
+## Scheduled spending
+
+In the team demo, open **Budget → Scheduled spending** as the owner. Enter a fictional reference, a future UTC date in this cycle and the minimum **total for the monitored account on that day** in the budget unit. Choose Workload for a planned run or Commitment for a spending obligation. Both use the same math. Consolidate overlapping plans yourself. Never enter an invoice payment, a credit adjustment or an entire multi-day contract as a daily minimum.
+
+Try $20,000 tomorrow in the Aster example. The forecast already allows $8,000 for tomorrow. Only the $12,000 difference lifts the estimated close from $215,500 to $227,500. Recorded usage stays at $87,500. At most $4,833.33 per other day fits if tomorrow costs exactly $20,000. A higher charge can still break the budget.
+
+- Confirm a replacement explicitly or remove a future plan. Past days stay in the record. The actual daily total replaces the minimum even if the actual is zero. No payment or provider action is inferred.
+- Plans require complete history through yesterday and at least three observations to affect a forecast. Refresh missing reports. Never add zeros to fill gaps. Recent pace remains a usage-only check.
+- A distant risk from the schedule alone can appear on Watch until the first planned date is within seven days or the owner's longer response window. Unfunded minimums, urgent crossings and recorded thresholds still escalate. Review high-impact commitments before booking.
+- Other members can see the schedule. Check the dated assumptions in warning history and the revision-bound download. Use fictional labels only. No external alerts are sent.
+
+The [paired simulation](../evaluation/commitments90/PROTOCOL.md) found earlier warnings and **more repeats**. Leave the schedule empty for the original usage-only behavior.
