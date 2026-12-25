@@ -13,7 +13,9 @@ def _signal(policy, result):
         # Legacy partial snapshots cannot establish eligibility for deferral.
         return True, "Check the projection against the original evidence."
     days = (date.fromisoformat(result["through"]) - date.fromisoformat(policy["start"])).days + 1
-    method = result["method"]
+    if result.get("plan_risk"):
+        return True, "Scheduled spending puts the outlook over budget. Check dates and approval lead time."
+    method = result["method"].removeprefix("Scheduled · ")
     if result["outlook_risk"] and method == "Steady week · v1":
         return True, "Repeating the last seven identical daily amounts would exceed the budget."
     if result["outlook_risk"] and method == "Acceleration · v1":

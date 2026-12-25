@@ -16,7 +16,7 @@ def plot(policy, rows, result):
     scenarios = result.get("scenarios", [])
     curves = [row["path"] for row in scenarios]
     if curves and not curves[0]:
-        curves = watch_math.paths(policy, rows)
+        curves = watch_math.paths(policy, rows, planned=result.get("planned", False))
     peak = max(limit, totals[-1], forecast, *(Fraction(row["exact"]) for row in scenarios))
 
     def y(value):
@@ -71,6 +71,16 @@ def brief(state, coverage=None):
              "Source · " + ("simulated daily feed" if policy.get("synthetic") else
                            "scheduled " + provenance["kind"] if provenance else "owner-confirmed daily CSV"),
              "Responsible · workspace owner", "", result["headline"], result["detail"], result["action"]]
+    if policy.get("plans"):
+        lines += ["", "Scheduled spending · owner assumptions, one minimum per UTC day",
+                  "A covered day uses recorded usage only. No invoice match or payment is inferred."]
+        for day, item in policy["plans"].items():
+            status = "Covered" if day <= result.get("through", "") else "Scheduled"
+            lines.append(f"{day} · {item['type']} · {item['label']} · {item['amount']} {policy['kind']} · {status}")
+        if result.get("planned"):
+            lines.append(f"Daily minimums total {result['plan_minimum']}. Only the selected outlook uses them.")
+        else:
+            lines.append("No scheduled adjustment applied.")
     if state.get("priority"):
         lines += [state["priority"] + " · " + state["rationale"],
                   "Acknowledged · " + ("yes" if state.get("acknowledged") else "no")]

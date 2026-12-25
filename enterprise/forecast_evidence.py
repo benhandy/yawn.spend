@@ -71,7 +71,9 @@ def describe(state, coverage):
     basis = f"{len(rows)} complete UTC days."
     if len(rows) < 7:
         basis += " Less than one week of evidence."
-    if primary == recent:
+    if result.get("planned"):
+        basis += f" The outlook uses daily minimums. Recent pace uses charges alone. Gap · {show(abs(primary - recent))}."
+    elif primary == recent:
         # alternatives emits recent pace second unless it exactly duplicates the selected path.
         if any(row["name"] == "Recent pace" for row in paths):
             basis += " Outlook and recent pace reach the same total on different paths."
@@ -79,6 +81,8 @@ def describe(state, coverage):
             basis += " Outlook and recent pace are the same projection."
     else:
         basis += f" Outlook and recent pace use the same data and differ by {show(abs(primary - recent))}."
+    if policy.get("plans"):
+        basis += " Next-day checks replay usage only. They exclude scheduled minimums."
     return dict(title=title, detail=detail, basis=basis, error=error,
                 caution="Each check uses the method selected at that point on the accepted data, including corrections. This does not establish cycle-end accuracy or the probability of an overrun.",
                 checks=[(day, method, show(predicted), show(actual), show(miss))
