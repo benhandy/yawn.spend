@@ -107,8 +107,11 @@ def score(crossed, notices):
     return "same" if days == 0 else "late"
 
 
-def measure(record, lead, rule=transition):
-    events = list(simulate(terms(record["limit"], lead), record["releases"], rule))
+def measure(record, lead, rule=transition, *, plans=None):
+    policy = terms(record["limit"], lead)
+    if plans:
+        policy["plans"] = plans
+    events = list(simulate(policy, record["releases"], rule))
     # Scoring data becomes available only after every issuance has been frozen.
     first = next(values for _, values in record["releases"] if len(values) == 30)
     initial = breach(first, record["limit"])
