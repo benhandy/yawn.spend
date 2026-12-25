@@ -22,7 +22,7 @@
 <p class="decision">{% if pair.outcome == "agree" %}{% if changes %}Daily differences cancel out. Investigate the dates below before approving the bill.{% else %}Arithmetic agreement only. Verify both documents independently.{% endif %}{% else %}Check the dated charges and contract rates with the issuer before approving the bill.{% endif %}</p>
 {% if changes %}
 <details open><summary>{{ changes|length }} day{{ changes|length|pluralize }} to investigate</summary>
-{% for row in changes %}<p>{{ row.date }} · <strong>USD {{ row.difference|amount }}</strong>{% if report %}<br>Recorded {{ row.cost|amount }} · billed {{ row.charge|amount }}{% endif %}<br>Usage row {{ row.usage }} · Statement rows {{ row.statement }}</p>{% endfor %}
+{% for row in changes %}<p>{{ row.date }} · <strong>USD {% if report %}{{ row.difference|amount }}{% else %}{{ row.difference }}{% endif %}</strong>{% if report %}<br>Recorded {{ row.cost|amount }} · billed {{ row.charge|amount }}{% endif %}<br>Usage row {{ row.usage }} · Statement rows {{ row.statement }}</p>{% endfor %}
 </details>
 {% endif %}
 <p>Service charges only. Tax, credits, payments and previous balances are outside this check. It cannot prove authenticity, settlement, cause or savings.</p>
