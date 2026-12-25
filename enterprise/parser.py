@@ -70,3 +70,9 @@ def _child(raw, extension):
     if "hold" in result:
         raise finance.Hold(result["hold"])
     return result["data"]
+
+
+def provider(raw):
+    if len(raw) > finance.MAX_BYTES:
+        raise finance.Hold("Choose one uncompressed provider export up to 1 MB.")
+    return _child(raw, "provider")
