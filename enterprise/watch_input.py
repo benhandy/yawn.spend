@@ -25,6 +25,8 @@ class Policy(forms.Form):
         help_text="Allow 0–14 days. Count weekends and your own holidays. Allow extra time for partial days and local cutoffs. More than three days may prompt earlier, more frequent reviews.")
     interval = forms.TypedChoiceField(label="Check every", coerce=int, initial=60,
         choices=[(1, "Minute"), (15, "15 minutes"), (60, "Hour"), (1440, "24 hours")])
+    catch_up = forms.BooleanField(required=False, label="Catch up on late local files",
+        help_text="Check at UTC rollover and at least every 15 minutes while days are missing, through seven days after close. Read errors still back off. No live provider access.")
     freshness = forms.IntegerField(label="Allow this many days behind yesterday", min_value=0, max_value=7, initial=0)
     agree = forms.BooleanField(label="I checked these terms for one fictional account. The workspace owner is responsible.")
 
