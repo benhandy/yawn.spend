@@ -1,5 +1,5 @@
 """Decide when to interrupt a reviewer without changing the financial result."""
-from datetime import date
+from datetime import date, timedelta
 from fractions import Fraction
 
 
@@ -30,6 +30,19 @@ def _signal(policy, result):
     return False, "At least one estimate is less than 15% over and neither crosses within three days."
 
 
+def _near_term(policy, result):
+    """Allow time for another missed check before the urgent three-day floor."""
+    if (policy.get("freshness") != 0 or not result.get("through")
+            or not (result.get("outlook_risk") and result.get("projected_risk"))):
+        return False
+    today = date.fromisoformat(result["through"]) + timedelta(days=1)
+    if (today - date.fromisoformat(policy["start"])).days < 4:
+        return False
+    dates = [date.fromisoformat(result[key]) for key in ("crossing", "outlook_crossing")
+             if result.get(key)]
+    return bool(dates) and min(dates) <= today + timedelta(days=7)
+
+
 def transition(old, policy, result, corrected=False):
     """Keep independent escalation memory through temporary dips in projected risk."""
     prior = old["result"]
@@ -39,6 +52,22 @@ def transition(old, policy, result, corrected=False):
     terms = any(policy.get(k) != old["policy"].get(k) for k in ("limit", "threshold", "rate"))
     ongoing = status in OPEN and prior.get("status") in OPEN
     continuing = (same or ongoing) and not corrected and not terms
+    # Staleness is a separate evidence incident. Remember only the escalation
+    # marks, never an estimate or acknowledgement, across an unchanged hold.
+    carry = {}
+    if not (corrected or terms) and old["policy"].get("lead_days", 3) == policy.get("lead_days", 3):
+        if status == "stale":
+            if prior.get("status") in OPEN and old.get("review_open"):
+                carry = {k: old[k] for k in ("review_open", "pace_mark", "outlook_mark",
+                         "urgent_seen", "response_seen", "outlook_seen") if k in old}
+            elif same:
+                carry = old.get("interrupted", {})
+        elif prior.get("status") == "stale" and status in OPEN and old.get("interrupted"):
+            old = dict(old, **old["interrupted"], acknowledged=False)
+            continuing = True
+    # A late report justifies a margin for the next interruption. Reset at
+    # cycle boundaries, not when corrected amounts arrive.
+    gaps = status == "stale" or old.get("had_gap", False)
     band = result.get("risk_band", 0)
     outlook = result.get("outlook_band", 0)
     previous = old.get("outlook_peak", 0)
@@ -92,6 +121,10 @@ def transition(old, policy, result, corrected=False):
                       "Check the latest charges before deciding.")
         elif status == "projected" and not reviewed:
             actionable, reason = _signal(policy, result)
+            if not actionable and gaps and _near_term(policy, result):
+                actionable = True
+                reason = ("Both estimates exceed budget and one crosses within a week. "
+                          "Reporting has fallen behind before. Check planned usage now.")
             if actionable:
                 message = "Attention needed"
             elif result.get("reached"):
@@ -113,7 +146,7 @@ def transition(old, policy, result, corrected=False):
         pace, primary = max(pace_mark, band), max(outlook_mark, outlook)
     else:
         pace, primary = band, outlook
-    return dict(active=active, actionable=actionable,
+    return dict(active=active, actionable=actionable, interrupted=carry, had_gap=gaps,
                 pace_mark=pace, outlook_mark=primary,
                 outlook_seen=bool(opened and (result.get("outlook_risk") or
                                   reviewed and old.get("outlook_seen", previous >= 10))),
