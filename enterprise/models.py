@@ -35,6 +35,7 @@ class Revision(models.Model):
     version = models.PositiveBigIntegerField()
     data = models.JSONField()
     followup = models.JSONField(default=dict)
+    close_check = models.JSONField(null=True, editable=False)
 
     class Meta:
         constraints = [

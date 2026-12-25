@@ -1,0 +1,5 @@
+source,document,account,scope,start,end,currency,basis,date,provider,line,amount
+usage,M123,Cedar,compute,2025-04-01,2025-04-04,USD,service,2025-04-01,ALL,M1,45000
+usage,M123,Cedar,compute,2025-04-01,2025-04-04,USD,service,2025-04-02,ALL,M2,45000
+usage,M123,Cedar,compute,2025-04-01,2025-04-04,USD,service,2025-04-03,ALL,M3,45000
+usage,M123,Cedar,compute,2025-04-01,2025-04-04,USD,service,2025-04-04,ALL,M4,45000

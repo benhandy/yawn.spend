@@ -91,8 +91,12 @@ def exercise(root):
                env=dict(os.environ, CEDAR_RESTART="delete"), check=True, timeout=50)
     run("--reset")
     assert not state.exists() and cache.exists()
-    with launch(root, offline):
+    with launch(root, offline) as url:
         assert (state / "initialized").exists()
+        sp.run(["node", "enterprise/close_check.cjs", url], check=True, timeout=90)
+    with launch(root, offline) as url:
+        sp.run(["node", "enterprise/close_check.cjs", url],
+               env=dict(os.environ, CLOSE_RESTART="1"), check=True, timeout=60)
     assert "Different demo mode" in run("--study", fails=True)
     run("--reset")
     with launch(root, offline, "--study") as url:

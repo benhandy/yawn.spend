@@ -1,0 +1,5 @@
+source,document,account,scope,start,end,currency,basis,date,provider,line,amount
+statement,S123,Cedar,compute,2025-04-01,2025-04-04,USD,service,2025-04-01,Pine,S1,45000
+statement,S123,Cedar,compute,2025-04-01,2025-04-04,USD,service,2025-04-02,Pine,S2,45000
+statement,S123,Cedar,compute,2025-04-01,2025-04-04,USD,service,2025-04-03,Pine,S3,45000
+statement,S123,Cedar,compute,2025-04-01,2025-04-04,USD,service,2025-04-04,Pine,S4,47400
