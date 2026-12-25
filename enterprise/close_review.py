@@ -90,6 +90,13 @@ def signed(pair):
     return value if value.startswith("-") or value == "0" else "+" + value
 
 
+def matching_pair(report, meter, detail, state, revision):
+    pair = close_math.compare(meter, detail)
+    if report and any(row["provider"] != report["provider"] for row in pair["statement"]["rows"]):
+        raise ValueError("Check the provider on every statement row against the cost export.")
+    return close_math.bind(pair, state, revision.data)
+
+
 @login_required
 @require_http_methods(["GET", "POST"])
 @transaction.atomic
@@ -112,6 +119,8 @@ def review(request):
         hold = "The original accepted daily import is unavailable."
     report = usage.snapshot.get("cost_report") if not hold else None
     detail = revision.data.get("service") if not hold else None
+    if not hold and state.get("native") and not report:
+        hold = "The original cost export is unavailable."
     if report and (report["digest"] != state.get("native") or report["rule"] != "cost-v1"
                    or report["rows"] != state["rows"]):
         hold = "Review the original cost report before comparing."
@@ -120,6 +129,17 @@ def review(request):
                close_math.RULE, binding["saved"] if binding else None]
     current = bool(not hold and binding and binding["usage"] == usage.pk
                    and binding["rule"] == close_math.RULE and binding["statement"] == revision.pk)
+    ready = None
+    mismatch = ""
+    if report and detail and not hold:
+        try:
+            ready = matching_pair(report, native_cost.evidence(report), detail, state, revision)
+            if current and ready != binding["pair"]:
+                hold = "The original evidence changed. Recheck the saved documents."
+                current = False
+        except ValueError as exc:
+            mismatch = str(exc)
+            current = False
     forecasts = issued.describe(state.get("issued")) if not hold else {}
     error = ""
     if request.method == "POST":
@@ -143,10 +163,7 @@ def review(request):
             if (report and "usage" in request.POST) or (detail and "statement" in request.POST):
                 raise store.Conflict
             meter = native_cost.evidence(report) if report else request.POST.get("usage", "")
-            pair = close_math.compare(meter, detail or request.POST.get("statement", ""))
-            if report and any(row["provider"] != report["provider"] for row in pair["statement"]["rows"]):
-                raise ValueError("Check the provider on every statement row against the cost export.")
-            close_math.bind(pair, state, revision.data)
+            pair = ready or matching_pair(report, meter, detail or request.POST.get("statement", ""), state, revision)
             if binding:
                 if binding["usage"] == usage.pk:
                     meter = binding["pair"]["usage"]
@@ -170,7 +187,9 @@ def review(request):
         except ValueError as exc:
             error = str(exc) + " The previous accepted evidence is unchanged."
     context = _context(seat, [])
-    context.update(policy=policy, bill=revision, hold=hold, error=error, forecasts=forecasts,
+    if ready and not current and owner:
+        context.update(preview_delta=readable(signed(ready)), count=len(daily_changes(ready, report)))
+    context.update(mismatch=mismatch, policy=policy, bill=revision, hold=hold, error=error, forecasts=forecasts,
                    token=_issue(request, seat, "close", version), header=close_math.HEADER,
                    can_export=governance.may_export(seat), nonce=secrets.token_urlsafe(24),
                    reopened=bool(binding and not current), report=report, detail=detail,
