@@ -43,8 +43,8 @@ def run():
         location.mkdir(mode=0o700)
         os.environ[name] = str(location)
     provision((("aster", "Aster Studio"), ("birch", "Birch Works"), ("pine", "Pine Studio"),
-               ("elm", "Elm Studio"), ("cedar", "Cedar Studio")))
-    a, b, c, d, cedar = Membership.objects.filter(role="owner").order_by("pk")
+               ("elm", "Elm Studio"), ("cedar", "Cedar Studio"), ("fir", "Fir Studio")))
+    a, b, c, d, cedar, fir = Membership.objects.filter(role="owner").order_by("pk")
     reader = Membership.objects.get(workspace=b.workspace, role="reviewer")
     files = settings.ROOT / "examples/pilot"
 
@@ -123,6 +123,13 @@ def run():
         statement.close_check = dict(rule=close_math.RULE, usage=closed["version"], statement=statement.pk,
                                      saved=instant.isoformat(), pair=close_math.bind(pair, closed, statement.data))
         statement.save(update_fields=["close_check"])
+    from . import native_cost, parser
+    native = settings.ROOT / "evaluation/native93/example"
+    report = parser.cost((native / "cur.csv").read_bytes())
+    invoice = store.save(fir, 0, parser.parse((native / "statement.csv").read_bytes(), "csv"))
+    budget = terms | dict(scope=report["label"], start=report["start"], end=report["end"])
+    first = watch.change(fir, 0, "save", budget, now=instant)
+    watch.change(fir, first["version"], "import", dict(rows=report["rows"], cost_report=report), now=instant)
     before = snapshot()
     retention.erase(a, 2)
     with transaction.atomic():
@@ -133,6 +140,12 @@ def run():
     after = snapshot()
 
     def inspect(blocked):
+        costs = watch.read(fir)
+        source = store.get(fir, invoice.pk).data
+        check = close_math.compare(native_cost.evidence(costs["cost_report"]), source["service"])
+        require(costs["cost_report"] == report and source == invoice.data and
+                close_math.bind(check, costs, source)["difference"] == "2400",
+                "Native costs or independent statement changed during recovery")
         restored = store.get(cedar, statement.pk)
         require(restored.close_check == statement.close_check and
                 close_math.bind(restored.close_check["pair"], watch.read(cedar), restored.data)["difference"] == "2400",
