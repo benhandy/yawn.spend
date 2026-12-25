@@ -3,7 +3,7 @@ from datetime import date
 from fractions import Fraction
 from itertools import accumulate
 
-from . import forecast_evidence, intervention, pace_review, review_context, watch_math
+from . import forecast_evidence, intervention, issued, pace_review, review_context, watch_math
 
 
 def plot(policy, rows, result):
@@ -117,6 +117,12 @@ def brief(state, coverage=None):
         if correction.get("projection"):
             lines.append(correction["projection"])
         lines += [f"{day} · {before} → {after}" for day, before, after in correction["changes"]]
+    review = issued.describe(state.get("issued"))
+    if review:
+        lines += ["", "Forecasts as issued", review["summary"]]
+        for title, body in review["blocks"]:
+            lines += [title, *body]
+        lines += [review["note"], ""]
     if variance(state):
         lines.append(variance(state))
     if state.get("original"):

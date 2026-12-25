@@ -37,6 +37,7 @@
 <div class="tools">
   {% if feed.exception %}<a href="#{{ feed.target }}"><strong>{{ feed.action }} ↓</strong></a>{% endif %}
   <a href="#decision">Next decision ↓</a>
+  {% if issued_review %}<a href="#issued">Forecast record ↓</a>{% endif %}
   {% if state.rows %}<a href="#daily">Daily evidence ↓</a>{% endif %}
   <a href="#monitoring">Monitoring ↓</a>
 </div>
@@ -158,6 +159,18 @@ Outlook · {{ pace_review.outlook }} · {{ pace_review.method }}</p>
 <p>Only changes to existing days appear in the table. New days are separate.</p><table><caption>{{ policy.kind }} · accepted daily totals</caption>
 <thead><tr><th>UTC day</th><th><a href="#revision-{{ correction.before }}">Rev {{ correction.before }}</a></th><th><a href="#revision-{{ correction.after }}">Rev {{ correction.after }}</a></th></tr></thead>
 <tbody>{% for day, before, after in correction.changes %}<tr><th scope="row">{{ day }}</th><td>{{ before }}</td><td>{{ after }}</td></tr>{% endfor %}</tbody></table></details>{% endif %}
+{% if issued_review %}
+<details id="issued"{% if result.status == "closed" %} open{% endif %}>
+<summary>Forecasts as issued<br><span class="note">{{ issued_review.summary }}</span></summary>
+{% for title, lines in issued_review.blocks %}
+<div class="issued-entry">
+<strong>{{ title }}</strong>
+{% for line in lines %}<p>{{ line }}</p>{% endfor %}
+</div>
+{% endfor %}
+<p class="note">{{ issued_review.note }}</p>
+</details>
+{% endif %}
 {% if state.original %}<p>First projection · recent pace  {{ state.original.value }} on {{ state.original.at }} against {{ state.original.limit|amount }} {{ policy.kind }}. {% if result.status == "closed" %}Recorded close · {{ result.used }}. The difference alone does not establish savings.{% endif %}</p>{% endif %}
 {% if result.status == "closed" %}<p>Reconcile against the statement before archiving. Complete daily coverage can still change when a correction arrives.</p>{% endif %}
 {% if variance %}<p class="decision">{{ variance }}</p>{% endif %}

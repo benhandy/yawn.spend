@@ -88,3 +88,64 @@ def review(events, state, owner):
                                     timing=_timing(notice, rows) if notice else ""))
     return dict(issues=issues, comparisons=comparisons, owner=owner, notice=notice,
                 kind=state["policy"]["kind"], limit=Fraction(state["policy"]["limit"]))
+
+
+_VERDICTS = {
+    "hit": "Projected over and closed over",
+    "false_alarm": "Projected over but closed within budget",
+    "miss": "Projected within budget but closed over",
+    "clear": "Projected and closed within budget",
+}
+
+
+def describe(review):
+    """Use the same rounded display and exact classifications in HTML and text."""
+    if not review:
+        return {}
+
+    def show(amount):
+        return _amount(amount, review["kind"])
+
+    def stamp(issue):
+        return f"{issue['at']:%Y-%m-%d %H:%M} UTC · revision {issue['version']}"
+
+    issues, comparisons = review["issues"], review["comparisons"]
+    blocks = []
+    for issue in issues:
+        lines = [f"{stamp(issue)} · usage through {issue['through']}",
+                 f"{issue['method']} · recent pace {show(issue['recent'])} · limit {show(issue['limit'])}"]
+        if issue["crossing"]:
+            lines.append(f"Earliest projected crossing on {issue['crossing']} across outlook and recent pace.")
+        blocks.append((f"{issue['label']} · outlook {show(issue['outlook'])}", lines))
+
+    summary = "Waiting for complete daily totals."
+    if comparisons:
+        summary = "First outlook missed by " + show(comparisons[0]["scores"][0]["error"]) + "."
+    if len(comparisons) == 2:
+        before, after = [show(c["scores"][0]["error"]) for c in comparisons]
+        changes = comparisons[-1]["changes"]
+        summary = f"First outlook error · {before} → {after} after corrections to {changes} day{'s' if changes != 1 else ''}."
+
+    if review["owner"]:
+        notice = review["notice"]
+        if notice:
+            blocks.append((notice["label"], [stamp(notice),
+                           f"Limit {show(notice['limit'])} · projected crossing {notice['crossing']}. "
+                           "Local record only. Delivery and action are unknown."]))
+        else:
+            blocks.append(("No local projection notice recorded",
+                           ["The monitor can show risk without interrupting the owner. Threshold notices are separate."]))
+
+    for comparison in comparisons:
+        scores = comparison["scores"]
+        lines = [f"Revision {comparison['version']}"]
+        for issue, score in zip(issues, scores, strict=True):
+            lines.append(f"{issue['label']} · {_VERDICTS[score['classification']]} at {show(issue['limit'])}. "
+                         f"Absolute error · outlook {show(score['error'])}, recent pace {show(score['pace_error'])}.")
+        if comparison["timing"]:
+            lines.append("Local notice · " + comparison["timing"])
+        blocks.append((f"{comparison['label']} · {show(scores[0]['close'])}", lines))
+    return dict(summary=summary, blocks=blocks,
+                note="Each outlook is compared with its own budget as issued. "
+                     "Exact amounts determine the result. Corrections can change the close. "
+                     "A difference alone cannot establish savings.")
