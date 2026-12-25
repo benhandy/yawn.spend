@@ -29,9 +29,8 @@ const snapshot = 'date,scope,unit,amount\n'+data.join('\n')+'\n';
    // A keyboard press can resolve while the old document still shows a duplicate.
    const response=p.waitForResponse(r=>r.request().method()==='POST' && r.url().endsWith('/budget/'));
    const loaded=p.waitForEvent('load');
-   await button.press('Enter');
-   assert.equal((await response).status(),302,name);
-   await loaded;
+   const [posted] = await Promise.all([response, loaded, button.press('Enter')]);
+   assert.equal(posted.status(),302,name);
   }
   async function inspect(name) {
    await p.waitForLoadState();
