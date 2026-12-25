@@ -12,7 +12,7 @@
 <div class="split"><div>
 <h1>USD {{ report.ai|amount }}</h1>
 <p class="lead">Direct AI usage in this file</p>
-<p>Counts first-party usage labeled {% if report.provider == "AWS" %}AmazonBedrock{% else %}Azure OpenAI{% endif %}. Infrastructure may support AI. Its purpose is unknown.</p>
+<p>Includes first-party usage labeled {% if report.provider == "AWS" %}AmazonBedrock{% else %}Azure OpenAI{% endif %}. Infrastructure may support AI. Its purpose is unknown.</p>
 {% if report.gaps %}<p class="outcome">{{ report.gaps }} usage series have missing days. Review the export dates and filters. We haven’t counted gaps as zero.</p>{% endif %}
 {% if report.exceptions %}<p class="outcome">{{ report.exceptions }} rows need separate review. Check purchases, credits, taxes or pricing terms below.</p>{% endif %}
 {% if report.multi %}<p>Linked AWS accounts are shown separately within this file. A consolidated bill needs additional evidence.</p>{% endif %}
@@ -24,7 +24,7 @@
 {% for key in movement.missing %}<p>Missing from this file · {{ key.0 }} · {{ key.1 }} · {{ key.2 }}</p>{% endfor %}{% endif %}
 {% endif %}
 {% if invoice %}<h2>{{ difference|amount }} USD difference</h2>
-<p>Invoice before tax less reported costs. Check coverage, other services and contract rates. Equal totals cannot prove completeness or payment.</p>{% endif %}
+<p>{% if difference == "0" %}The reported costs add up to the invoice before tax. This cannot prove completeness or payment.{% else %}Invoice before tax less reported costs. Check coverage, other services and contract rates before attributing the difference.{% endif %}</p>{% endif %}
 {% if preview or matching %}
 <form method="post" {% if preview %}enctype="multipart/form-data"{% endif %}>{% include "budget_token.html" %}
 {% if preview %}<label id="again">Reselect the same original file to verify its contents<input name="source" type="file" required></label>{% endif %}
@@ -36,13 +36,13 @@
 {% elif latest and can_export %}<form method="post">{% include "budget_token.html" %}
 <button name="action" value="export" class="primary">Download brief · TXT ↓</button></form>{% endif %}
 </div><div>
-<h2>Where the charges sit</h2>
+<h2>Reported charges · USD</h2>
 <dl><dt>Direct AI</dt><dd>{{ report.ai|amount }}</dd>
 <dt>Infrastructure</dt><dd>{{ report.other|amount }}</dd>
 <dt>Unclassified usage</dt><dd>{{ report.unknown|amount }}</dd>
 <dt>Separate postings</dt><dd>{{ report.exception|amount }}</dd>
 <dt>Sum of {{ report.count }} rows</dt><dd>USD {{ report.total|amount }}</dd></dl>
-<p>Check unclassified services before estimating total AI spend. The sum reflects the submitted rows only. It does not update forecasts or trigger alerts.</p>
+<p>{% if report.unknown != "0" %}Check the {{ report.unknown|amount }} USD in unclassified usage before estimating total AI spend. {% endif %}Only submitted rows count. Forecasts and alerts stay unchanged.</p>
 {% if invoice %}<dl><dt>Before tax</dt><dd>{{ invoice.before|amount }}</dd><dt>Tax</dt><dd>{{ invoice.tax|amount }}</dd><dt>Invoice · USD</dt><dd>{{ invoice.total|amount }}</dd></dl>{% endif %}
 <details><summary>Source and classification</summary>
 <p>{{ report.payer }} · {{ report.profile }} · invoice {{ report.ref }}<br>{{ report.version }} · SHA-256</p>
@@ -81,7 +81,7 @@
 {% if cedar %}<p>Try April · <a href="/demo/invoice/azure-full.csv">Azure CSV ↓</a>　<a href="/demo/invoice/aws-full.csv">AWS CSV ↓</a></p>
 <p>Then check the <a href="/demo/invoice/azure.json">Azure invoice ↓</a> or <a href="/demo/invoice/invoice.json">AWS invoice ↓</a>.</p>{% endif %}
 </div><div><h2>Leave every service in.</h2>
-<p>Choose actual costs under a Microsoft Customer Agreement or a finalized legacy AWS CUR. Use one invoice, one closed USD month and original headers. Up to 100,000 rows or 160 MB in the local demo.</p>
+<p>Choose actual costs under a Microsoft Customer Agreement or a finalized legacy AWS CUR. Use one invoice, one closed USD month and original headers. Local demo limits · 100,000 rows and 160 MB.</p>
 <p class="note">Preview expires in 15 minutes. Members can inspect saved amounts, identifiers and source references. We discard uploaded files.</p>
 </div></div>{% if report %}</details>{% endif %}
 {% endif %}
@@ -109,7 +109,9 @@ if (window.fetch) document.addEventListener('submit', async event => {
       again.hidden = true;
     }
     document.querySelector('main').replaceWith(next);
-    next.focus();
+    const target = next.querySelector('[role=alert], h1') || next;
+    target.tabIndex = -1;
+    target.focus();
   } catch {
     status.textContent = 'Review interrupted. Check the file limits and try again. Nothing was saved.';
     button.disabled = false;

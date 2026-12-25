@@ -4,7 +4,7 @@ from datetime import date, timedelta
 import json
 import zlib
 
-from evidence.ingest import check, display, money
+from evidence.ingest import check, money
 from . import azure_invoice, invoice_math
 from .invoice_history import signed
 
@@ -60,18 +60,29 @@ def brief(row, movement):
              f"Reported rows {r['count']} · signed sum {r['total']}",
              f"Direct AI usage {r['ai']} · infrastructure {r['other']} · unclassified usage {r['unknown']}",
              f"Separate postings {r['exceptions']} · signed sum {r['exception']}",
-             f"Check {r['gaps']} incomplete usage series and any unclassified or separate charges.",
+
              "Direct labels only. No inference of full coverage, payment, AI share of infrastructure or savings.",
              "File SHA-256 " + r["digest"] + " · " + r["version"]]
+    if r["unknown"] != "0":
+        lines.append(f"Investigate USD {r['unknown']} of unclassified usage before estimating AI share.")
+    if r["gaps"]:
+        lines.append(f"Check {r['gaps']} usage series for missing days. No zeros inferred.")
+    if r["exceptions"]:
+        lines.append("Inspect the individual postings below. Their signed sum can conceal offsets.")
     if row.invoice:
         d = row.invoice
         lines += [f"Invoice before tax {d['before']} + tax {d['tax']} = {d['total']}",
-                  "Pretax less report " + compare_invoice(r, d) + " · check coverage and contract rates.",
+                  "Pretax less report " + compare_invoice(r, d) + " USD",
                   "Invoice SHA-256 " + d["digest"]]
+        if compare_invoice(r, d) != "0":
+            lines.append("Check invoice coverage, other services and contract rates before attributing the difference.")
+    else:
+        lines.append("No invoice checked for this revision.")
     if movement and "change" in movement:
         lines.append(f"Direct AI change from review {movement['previous']} · {movement['change']} USD "
                      f"({movement['days'][0]} vs {movement['days'][1]} days)")
+    lines.append("Source groups · first CSV row shown including header")
     for g in r["groups"]:
-        lines.append(f"{g['account']} · {g['service']} · {g['kind']} · {g['category']} · "
+        lines.append(f"Row {g['first']} · {g['account']} · {g['service']} · {g['kind']} · {g['category']} · "
                      f"{g['count']} rows · USD {g['amount']}")
     return "\n".join(lines) + "\n"
