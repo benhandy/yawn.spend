@@ -10,6 +10,7 @@
 {% elif policy %}<p class="account-line">{{ policy.scope }} · {{ policy.start }} – {{ policy.end }} UTC</p>{% endif %}
 {% if hold %}
 <h1>Check the evidence first.</h1><p class="lead">{{ hold }}</p>
+{% if not bill %}<p><a href="/budget/invoice/">Have an AWS invoice summary? Check the monthly totals →</a></p>{% endif %}
 {% if owner and not bill %}<p><a href="/#upload">Review a separate statement in Spending →</a></p>{% endif %}
 {% else %}
 <div class="split">

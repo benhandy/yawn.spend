@@ -194,6 +194,7 @@ def locked(request, seat, action, preview, error, pdf):
     if getattr(settings, "DEMO_MODE", False) and ctx["owner"]:
         from . import demo
         ctx["cedar"] = demo.cedar(seat)
+    ctx["shown"] = ctx.get("candidate") or ctx.get("saved") or selected
     ctx.update(error=error, notice=notice, pdf=pdf, report=report, forecast=forecast, can_export=export,
                selected=selected, records=records[::-1], token=_issue(request, seat, "invoice", [version, token_doc]))
     return render(request, "invoice.html", ctx, status=422 if error else 200)
