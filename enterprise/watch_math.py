@@ -180,7 +180,7 @@ def evaluate(policy, rows, today):
             lift = Fraction(result["outlook_exact"]) - Fraction(base["exact"])
             total = sum(floors.values())
             result.update(plan_shortfall=show(total - balance) if 0 <= balance < total else "",
-                          planned=True, plan_base=base["total"], plan_lift=show(lift),
+                          planned=True, first_plan_step=min(floors), plan_base=base["total"], plan_lift=show(lift),
                           plan_minimum=show(total),
                           plan_risk=result["outlook_risk"] and not base["crossing"])
             result["reason"] += (f" Usage-only outlook {base['total']}. "

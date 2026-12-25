@@ -14,6 +14,11 @@ def _signal(policy, result):
         return True, "Check the projection against the original evidence."
     days = (date.fromisoformat(result["through"]) - date.fromisoformat(policy["start"])).days + 1
     if result.get("plan_risk"):
+        # A distant, conditional plan alone stays visible on Watch. Never
+        # defer a shortfall, a usage crossing or the owner's response window.
+        if (not result.get("projected_risk") and not result.get("plan_shortfall")
+                and result.get("first_plan_step", 0) > 1 + max(7, policy.get("lead_days", 3))):
+            return False, "Only the schedule crosses. Review before the first planned day enters the response window."
         return True, "Scheduled spending puts the outlook over budget. Check dates and approval lead time."
     method = result["method"].removeprefix("Scheduled · ")
     if result["outlook_risk"] and method == "Steady week · v1":

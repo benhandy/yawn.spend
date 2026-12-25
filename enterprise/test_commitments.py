@@ -35,6 +35,13 @@ class Minimums(TestCase):
         timing = watch_delay.compare(policy, self.rows, self.today, "5")
         self.assertEqual((timing["now"], timing["later"], timing["difference"]), ("$230", "$260", "$30"))
 
+    def test_distant_plan_only_watch_respects_longer_response_allowance(self):
+        policy = self.add(day="2028-04-18")
+        result = watch_math.evaluate(policy, self.rows, self.today)
+        old = dict(result={}, policy={}, acknowledged=False, active=False, peak=0)
+        self.assertEqual(transition(old, policy, result)["priority"], "Watch")
+        self.assertTrue(transition(old, policy | dict(lead_days=10), result)["notice"])
+
     def test_lower_minimum_equality_and_unfunded(self):
         for minimum, total in (("3", "$300"), ("30", "$320")):
             result = watch_math.evaluate(self.add(amount=minimum), self.rows, self.today)
