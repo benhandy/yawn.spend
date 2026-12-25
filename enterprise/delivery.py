@@ -10,7 +10,7 @@ from . import delivery_manifest as manifests
 from .delivery_files import CORRUPT, Expansion, Part, select
 
 
-def records(plan, sources):
+def records(plan, sources, columns):
     headers = None
     cursor = 2
     expansion = Expansion()
@@ -24,6 +24,7 @@ def records(plan, sources):
         first = next(reader, [])
         check(first and reader.line_num == 1, "Each part needs its original single-line CSV heading.")
         if headers is None:
+            check(columns is None or first == columns, "The CUR headings differ from the manifest columns.")
             headers = first
             yield first
         check(headers == first, "Report columns changed between parts. Choose one report version.")
@@ -46,7 +47,8 @@ def read(source, name, accumulate, limit):
         digest = Part("", source, 0, size).sha()
         meta, plan = manifests.plan(select(source, size, name))
         sources = []
-        result = accumulate(records(plan, sources), digest)
+        columns = meta.pop("columns", None) if meta else None
+        result = accumulate(records(plan, sources, columns), digest)
         manifests.verify(meta, result)
         result.update(sources=sources, manifest=meta)
         return result

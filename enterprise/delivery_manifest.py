@@ -45,26 +45,34 @@ def azure(obj):
     mode = {"none": "CSV", "gzip": "GZIP"}[delivery["compressionMode"].lower()]
     blobs = obj["blobs"]
     check(isinstance(blobs, list) and number(obj["blobCount"]) == len(blobs) <= MAX_PARTS, BAD)
+    start, end = day(run["startDate"]), day(run["endDate"])
+    suffix = [config["exportName"], f"{start:%Y%m%d}-{end:%Y%m%d}", run_id]
     items = []
     for blob in blobs:
         fields(blob, "blobName byteCount dataRowCount")
         path = blob["blobName"]
         check(safe(path).lower().endswith(".csv.gz" if mode == "GZIP" else ".csv"), BAD)
+        check(path.split("/")[-4:-1] == suffix,
+              "The Azure partition folder differs from the export, billing dates or run ID.")
+        if "rootFolderPath" in delivery:
+            check("/".join(path.split("/")[:-4]) == delivery["rootFolderPath"].strip("/"), BAD)
         items.append((path, number(blob["byteCount"]), number(blob["dataRowCount"])))
     check(sum(v[1] for v in items) == number(obj["byteCount"]) and
           sum(v[2] for v in items) == number(obj["dataRowCount"]), "Azure manifest controls disagree.")
     return dict(provider="Azure", payer=identifier(scope[1]), profile=scope[2], run=run_id,
-                start=str(day(run["startDate"])), end=str(day(run["endDate"])), mode=mode), items
+                start=str(start), end=str(end), mode=mode), items
 
 
 def instant(value):
+    if re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T00:00:00(?:\.0+)?Z", value):
+        return day(value)
     check(re.fullmatch(r"[0-9]{8}T000000(?:\.0+)?Z", value), BAD)
     return date.fromisoformat(value[:8])
 
 
 def aws(obj):
     fields(obj, "assemblyId reportName reportId reportKeys billingPeriod compression contentType "
-                "payerAccountId accountId bucket prefix columns additionalArtifactKeys charset")
+                "payerAccountId accountId account bucket prefix columns additionalArtifactKeys charset")
     period = fields(obj["billingPeriod"], "start end")
     start, end = instant(period["start"]), instant(period["end"])
     assembly = identifier(obj["assemblyId"])
@@ -86,10 +94,18 @@ def aws(obj):
             or folder[-2] == name), BAD)
         interval = folder[-2] if folder[-1] == assembly else folder[-1]
         check(interval in {month+f"{d:%Y%m%d}" for d in (end, end-timedelta(days=1))}, SCOPE)
-    payer = obj.get("payerAccountId", obj.get("accountId"))
-    if "payerAccountId" in obj or "accountId" in obj:
-        check(re.fullmatch("[0-9]{12}", payer) and obj.get("accountId", payer) == payer, BAD)
-    return dict(provider="AWS", payer=payer, profile=None, run=assembly,
+    accounts = [obj[k] for k in ("payerAccountId", "accountId", "account") if k in obj]
+    payer = accounts[0] if accounts else None
+    if accounts:
+        check(re.fullmatch("[0-9]{12}", payer) and all(k == payer for k in accounts), BAD)
+    columns = None
+    if "columns" in obj:
+        check(isinstance(obj["columns"], list) and 1 <= len(obj["columns"]) <= 256, BAD)
+        columns = []
+        for column in obj["columns"]:
+            fields(column, "category name")
+            columns.append(column["category"] + "/" + column["name"])
+    return dict(provider="AWS", payer=payer, profile=None, run=assembly, columns=columns,
                 start=str(start), end=str(end-timedelta(days=1)), mode=mode), [(k, None, None) for k in keys]
 
 
