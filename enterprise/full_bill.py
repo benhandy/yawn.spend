@@ -1,6 +1,5 @@
 """Read a single USD cost file as reported. No daily budget or coverage inference."""
 import base64
-import csv
 from hashlib import sha256
 import io
 import json
@@ -34,19 +33,9 @@ def read(raw):
     return stream(io.BytesIO(raw))
 
 
-def stream(source):
-    digest = sha256()
-    size = 0
-    while chunk := source.read(131072):
-        size += len(chunk)
-        check(size <= MAX_FILE, "Choose one file up to 160 MB.")
-        digest.update(chunk)
-    source.seek(0)
-    try:
-        reader = csv.reader(io.TextIOWrapper(source, encoding="utf-8-sig", newline=""), strict=True)
-        return accumulate(reader, digest.hexdigest())
-    except (UnicodeError, csv.Error):
-        raise ValueError("Check CSV quoting and UTF-8 encoding.") from None
+def stream(source, name="report.csv"):
+    from . import delivery
+    return delivery.read(source, name, accumulate, MAX_FILE)
 
 
 def accumulate(reader, digest):
@@ -68,7 +57,7 @@ def accumulate(reader, digest):
 
     for n, cells in enumerate(reader, 2):
         check(n <= MAX_ROWS+1, "More than 100,000 records. No partial totals were accepted.")
-        check(n == reader.line_num and len(cells) == len(headers), f"Check columns or wrapped text at row {n}.")
+        check(len(cells) == len(headers), f"Check columns or wrapped text at row {n}.")
         try:
             identity, account, service, meter, day, kind, value, key, resource = decode(dict(zip(headers, cells)), n)
         except ValueError as exc:
