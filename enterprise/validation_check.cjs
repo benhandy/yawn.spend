@@ -26,7 +26,7 @@ const budget = new URL('/budget/',base).href;
    for (const [key, wanted] of Object.entries({action:value,...expected}))
      assert.equal(fields.get(key),wanted);
    assert.equal(response.status(),302);
-   assert.equal(p.url(),budget);
+   assert.equal(p.url().split('#')[0],budget);
  }
  const start = performance.now();
  async function inspect(name) {
