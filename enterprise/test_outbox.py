@@ -24,3 +24,9 @@ class Inbox(TestCase):
             self.assertEqual(groups[0], [latest])
             self.assertEqual(groups[-1], [prior])
             self.assertEqual(len(groups), 2 + bool(middle["notice"]))
+
+    def test_late_file_and_recovery_stay_separate_from_financial_risk(self):
+        events = [dict(version=i, action="scheduled", result=dict(status=status), notice="Update")
+                  for i, status in enumerate(["missing", "stale", "watch", "projected", "stale", "projected"])]
+        groups = threads(events[::-1])
+        self.assertEqual([[e["version"] for e in g] for g in groups], [[5, 3], [4, 2, 1], [0]])

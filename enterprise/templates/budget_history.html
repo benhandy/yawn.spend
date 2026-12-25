@@ -5,7 +5,7 @@
 {% if outbox %}
 <details id="local-outbox">
 <summary>Local outbox · {{ outbox|length }} thread{{ outbox|length|pluralize }} · {{ notice_count }} notice{{ notice_count|pluralize }}</summary>
-<p>Workspace owner only · No email sent. Related projections share a thread. Check the current budget above before acting on earlier estimates.</p>
+<p>Workspace owner only · No email sent. Reporting gaps and projected overruns have separate threads. Check the current budget above before acting on earlier estimates.</p>
 {% for thread in outbox %}
 <details>
 <summary>{{ thread.0.at|slice:":10" }} · {{ thread.0.notice }}{% if thread|length > 1 %} · {{ thread|length }} updates{% endif %}</summary>

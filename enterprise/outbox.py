@@ -1,25 +1,32 @@
-"""Group local projection updates without rewriting issuance or acknowledgement."""
+"""Group local updates without rewriting issuance or acknowledgement."""
 
 
 def threads(history):
     """Newest first, within the caller's bounded, owner-visible history."""
     groups = []
-    current = None
+    active = {}
+    previous = None
     for event in reversed(history):
         status = event["result"].get("status")
-        if (status not in {"projected", "threshold", "watch", "stale"}
-                or event["action"] in {"ack", "save", "archive"}
-                or event["notice"].startswith("Corrected evidence")):
-            current = None
+        corrected = event["notice"].startswith("Corrected evidence")
+        if (status in {None, "closed", "paused"} or corrected
+                or event["action"] in {"ack", "save", "archive"}):
+            active.clear()
+        if status == "over":
+            active.pop("projected", None)
+        # Keep data availability separate from financial risk. A cleared hold
+        # belongs with the gap, never with an unrelated projection.
+        channel = status if status in {"projected", "stale", "missing"} else None
+        if status == "watch" and previous in {"stale", "missing"}:
+            channel = previous
+        previous = status
         if not event["notice"]:
             continue
-        # A hold is a separate incident. Keep the underlying projection thread
-        # across it, never the estimate or a prior acknowledgement.
-        if status != "projected" or event["notice"].startswith("Corrected evidence"):
+        if corrected or not channel:
             groups.append([event])
-        elif current is None:
-            current = [event]
-            groups.append(current)
         else:
-            current.append(event)
+            if channel not in active:
+                active[channel] = []
+                groups.append(active[channel])
+            active[channel].append(event)
     return sorted((group[::-1] for group in groups), key=lambda group: group[0]["version"], reverse=True)
