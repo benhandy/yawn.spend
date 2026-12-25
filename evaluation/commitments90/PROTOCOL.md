@@ -1,0 +1,7 @@
+# Scheduled spending · paired synthetic evaluation
+
+Compare the same immutable publication stream and budget with and without a plan known at setup. Use one fresh independent AI panel of 400 distinct 30-day USD histories with temporary reporting gaps. Score all cases, including inaccurate schedules. No calibration or selecting cases by outcome. Retain both prior zero-plan panels.
+
+Use the [previous timing definition](../intermittent89/PROTOCOL.md). A local projected-risk notice qualifies at least three UTC dates before the first strict crossing calculated from the final daily statement. Include every overrun in the denominator. Count each further projected-risk notice, including corrections and mandatory escalations, as a repeat. Target strictly above 80% overall and no increase in total repeats versus the same histories without plans. Report provisional and other histories separately, including within-budget investigations, sensitivity excluding correction-triggered notices, total local notices, gains and losses. The owner approves valid corrections immediately. No inference about actual receipt, human response or savings.
+
+Forecast each planned date at the higher of the ordinary selected estimate and the owner's minimum for the entire account that day. Never add the whole amount to baseline usage. Do not modify observed spending, recent pace, thresholds or the held-data rules. Report failed goals.
