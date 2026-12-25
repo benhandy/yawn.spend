@@ -89,8 +89,9 @@
 {% for item in menu %}<p><a href="?review={{ item.pk }}">{{ item.provider }} · {{ item.month|date:"F Y" }} · v{{ item.revision }}</a></p>{% endfor %}</details>{% endif %}
 </article>
 <script nonce="{{ nonce }}">
-const form = document.querySelector('#upload');
-if (form && window.fetch) form.addEventListener('submit', async event => {
+if (window.fetch) document.addEventListener('submit', async event => {
+  const form = event.target;
+  if (form.id !== 'upload') return;
   event.preventDefault();
   const button = form.querySelector('button'), status = document.querySelector('#progress');
   const files = form.elements.source.files, body = new FormData(form);
@@ -98,7 +99,7 @@ if (form && window.fetch) form.addEventListener('submit', async event => {
   button.disabled = true;
   status.textContent = 'Checking rows and billing scope…';
   try {
-    const res = await fetch(form.action, { method:'POST', body });
+    const res = await fetch(location.pathname, { method:'POST', body });
     if (![200,422,409].includes(res.status)) throw Error();
     const next = new DOMParser().parseFromString(await res.text(),'text/html').querySelector('main');
     if (!next) throw Error();
