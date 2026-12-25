@@ -1,0 +1,19 @@
+{
+  "data": [
+    {
+      "starting_at": "2025-04-01T00:00:00Z",
+      "ending_at": "2025-04-02T00:00:00Z",
+      "group": {
+        "model": null
+      },
+      "cost": {
+        "currency": "USD",
+        "amount": "788012.230000",
+        "list_amount": "900000.000000",
+        "requests": 37000
+      }
+    }
+  ],
+  "has_more": false,
+  "next_page": null
+}

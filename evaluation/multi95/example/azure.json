@@ -1,0 +1,45 @@
+{
+  "name": "G95000425",
+  "id": "/providers/Microsoft.Billing/billingAccounts/CEDAR-427/invoices/G95000425",
+  "type": "Microsoft.Billing/billingAccounts/invoices",
+  "properties": {
+    "documentType": "Invoice",
+    "status": "Due",
+    "isMonthlyInvoice": true,
+    "billingProfileId": "/providers/Microsoft.Billing/billingAccounts/CEDAR-427/billingProfiles/BP-444",
+    "invoicePeriodStartDate": "2025-04-01T00:00:00Z",
+    "invoicePeriodEndDate": "2025-04-30T00:00:00Z",
+    "creditAmount": {
+      "currency": "USD",
+      "value": 0
+    },
+    "azurePrepaymentApplied": {
+      "currency": "USD",
+      "value": 0
+    },
+    "freeAzureCreditApplied": {
+      "currency": "USD",
+      "value": 0
+    },
+    "billedAmount": {
+      "currency": "USD",
+      "value": 189000
+    },
+    "subTotal": {
+      "currency": "USD",
+      "value": 189000
+    },
+    "taxAmount": {
+      "currency": "USD",
+      "value": 15120
+    },
+    "totalAmount": {
+      "currency": "USD",
+      "value": 204120
+    },
+    "amountDue": {
+      "currency": "USD",
+      "value": 204120
+    }
+  }
+}
