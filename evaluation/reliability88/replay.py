@@ -116,7 +116,14 @@ def measure(record, lead):
     notices = [(d, status) for d, status, message, _ in events if message]
     projections = [day for day, status in notices if status == "projected"]
     assert all(d < 30 for d in projections)
+    # A projection can accompany a correction even if it would otherwise
+    # have been silent. Show a stricter sensitivity without changing policy.
+    ordinary = [d for d, status, message, corrected in events
+                if message and status == "projected" and not corrected]
+    eligible = next((d for d, status, _, _ in events
+                     if d >= 3 and status in ("watch", "projected", "threshold")), None)
     return dict(id=record["id"], family=record["family"], mode=record["mode"], lead=lead,
+                first_eligible=eligible, excluding_corrections=score(final, ordinary),
                 original=initial, final=final, projections=projections, notices=notices,
                 corrections=[d for d, _, _, changed in events if changed],
                 stale=sum(status == "stale" for _, status, _, _ in events),
@@ -136,6 +143,9 @@ def summarize(rows):
             totals["lost"] += prior and not early
             totals["gained"] += early and not prior
             totals["seven"] += int(early and r["final"] - r["projections"][0] >= 7)
+            totals["strict_advance"] += r["excluding_corrections"] == "advance"
+            totals["no_chance"] += (r["final"] is not None and
+                                    (r["first_eligible"] is None or r["final"] - r["first_eligible"] < 3))
             totals["repeats"] += max(0, len(r["projections"]) - 1)
             totals["notices"] += len(r["notices"])
             totals["evidence"] += sum(s in ("stale", "missing") for _, s in r["notices"])
