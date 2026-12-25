@@ -92,6 +92,17 @@ class Story(Rehearsal):
             self.assertEqual(post(self.c, page, "export").status_code, 409)
             self.assertContains(post(self.c, self.c.get(URL), "export"), "New daily evidence")
 
+    def test_superseded_control_cannot_return_rewrapped(self):
+        c = self.c
+        files = documents("april")
+        save(c, pack(files))
+        revised = (ROOT/"multi95/example/azure.json").read_bytes()
+        candidate = post(c, c.get(URL), "invoice", revised)
+        self.assertEqual(post(c, candidate, "match", corrected="yes", confirm="yes").status_code, 302)
+        old = b'{"value":[' + files["april.json"] + b']}'
+        self.assertEqual(post(c, c.get(URL), "invoice", old).status_code, 422)
+        self.assertContains(c.get(URL), "0 USD difference")
+
     def test_revised_comparison(self):
         c = self.c
         save(c)

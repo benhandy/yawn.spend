@@ -100,6 +100,18 @@ def previous(query, summary):
                         ).defer("pages").order_by("-pk")
 
 
+def verify_control(query, summary, doc):
+    """An older control must not reappear as a correction after a reissue."""
+    history.compare_invoice(summary, doc)
+    previous_docs = query.filter(provider=summary["provider"], month=summary["start"],
+                                 invoice__isnull=False).order_by("-pk").values_list("invoice", flat=True)
+    def terms(item):
+        return tuple(item[k] for k in ("ref", "payer", "issuer", "before", "tax", "total"))
+    previous_terms = [terms(item) for item in previous_docs]
+    check(not previous_terms or terms(doc) == previous_terms[0] or terms(doc) not in previous_terms,
+          "These invoice totals belong to a superseded check. Confirm the latest reissue first.")
+
+
 def proof_page(request, query, ctx, old, prior, story):
     params = request.GET
     item = next((f for f in story["items_list"] if f["key"] == params["ref"]), None)
@@ -162,7 +174,7 @@ def locked(request, seat, action, data, error):
                           "This delivery ID belongs to a historical review. Check the newest delivery.")
             paired = data.pop("control", None)
             if paired:
-                history.compare_invoice(data, paired)
+                verify_control(query, data, paired)
             binding = sha256(json.dumps([data["digest"], data["sources"], data["version"], paired],
                                         sort_keys=True).encode()).hexdigest()
             if action == "save":
@@ -182,7 +194,7 @@ def locked(request, seat, action, data, error):
             if "locator" in doc:
                 ctx["pdf"] = doc["locator"]
                 raise ValueError("PDF references only. Verify the original pages. No comparison was saved.")
-            history.compare_invoice(summary, doc)
+            verify_control(query, summary, doc)
             check(not proof or proof["digest"] != doc["digest"], "This invoice check is already saved.")
             if action == "match":
                 return persist(seat, query, summary, old.pages, old, doc, request.POST)
