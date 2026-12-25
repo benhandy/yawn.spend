@@ -14,6 +14,7 @@ from django.views.decorators.http import require_http_methods
 
 from pilot import store
 from pilot.views import _context, _issue, _read
+from . import outbox
 from . import forecast_evidence, freshness, governance, ingest, intervention, issued, ops, pace_review, review_context, watch, watch_delay, watch_input, watch_report
 from .models import Workspace
 
@@ -181,6 +182,9 @@ def budget(request):
         except ValueError as error:
             context["error"] = str(error)
             status = 422
+    if context["owner"]:
+        groups = outbox.threads(state["history"])
+        context.update(outbox=groups, notice_count=sum(map(len, groups)))
     for event in state["history"]:
         event["stage"] = watch_report.stage(event)
     context["stage"] = watch_report.stage(state)

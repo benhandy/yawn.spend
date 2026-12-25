@@ -2,6 +2,21 @@
 <section class="ruled" id="history-watch">
 <h2>Warning history</h2>
 <p>Latest 30 changes · UTC · Acknowledging a warning leaves the underlying risk open. A lower bill alone cannot prove savings.</p>
+{% if outbox %}
+<details id="local-outbox">
+<summary>Local outbox · {{ outbox|length }} thread{{ outbox|length|pluralize }} · {{ notice_count }} notice{{ notice_count|pluralize }}</summary>
+<p>Workspace owner only · No email sent. Related projections share a thread. Check the current budget above before acting on earlier estimates.</p>
+{% for thread in outbox %}
+<details>
+<summary>{{ thread.0.at|slice:":10" }} · {{ thread.0.notice }}{% if thread|length > 1 %} · {{ thread|length }} updates{% endif %}</summary>
+<ol>{% for entry in thread %}<li>
+<a href="#revision-{{ entry.version }}">{{ entry.at|slice:":10" }} {{ entry.at|slice:"11:19" }} UTC · Revision {{ entry.version }}</a><br>
+{{ entry.notice }}{% if entry.rationale != entry.result.headline %}<br>{{ entry.rationale }}{% endif %}
+</li>{% endfor %}</ol>
+</details>
+{% endfor %}
+</details>
+{% endif %}
 {% for item in state.history %}
 <details id="revision-{{ item.version }}">
 <summary>{{ item.at|slice:":10" }} · {{ item.at|slice:"11:19" }} · {{ item.action|capfirst }} · {% if item.archived %}Cycle archived{% else %}{{ item.result.headline }}{% endif %}</summary>
@@ -16,7 +31,7 @@
 </details>{% endif %}
 {% if item.note %}<p>{{ item.stage }} · {{ item.note }}</p>{% endif %}
 {% if item.notice and owner %}
-<div class="outcome"><h3>Local outbox · Workspace owner</h3>
+<div class="outcome"><h3>Notice at this revision</h3>
 <p>{{ item.delivery }}</p><strong>{{ item.notice }}</strong>
 <p>Open the budget review to inspect the complete days and decide what to change.</p></div>
 {% endif %}
