@@ -75,3 +75,96 @@ def invoice(data, raw):
     return dict(rule=RULE, digest=sha256(raw).hexdigest(), issuer="Microsoft Azure",
                 payer=account, profile=profile, ref=ref, start=str(a), end=str(b),
                 before=display(before), tax=display(tax), total=display(total))
+
+
+REQUIRED = set("""
+invoiceId billingAccountId billingProfileId billingPeriodStartDate billingPeriodEndDate date
+SubscriptionId meterId meterCategory publisherType chargeType billingCurrency pricingModel
+costInBillingCurrency
+""".lower().split())
+EMPTY = set("""
+previousInvoiceId resellerName resellerMpnId reservationId reservationName costAllocationRuleName
+benefitId benefitName priceFactors supplementalChargeDetails term
+""".lower().split())
+OPTIONAL = set("""
+billingAccountName billingProfileName invoiceSectionId invoiceSectionName costCenter
+servicePeriodEndDate servicePeriodStartDate serviceFamily productOrderId productOrderName
+consumedService meterName meterSubCategory meterRegion ProductId ProductName subscriptionName
+publisherId publisherName resourceGroupName ResourceId resourceLocation location effectivePrice
+quantity unitOfMeasure pricingCurrency costInPricingCurrency costInUsd paygCostInBillingCurrency
+paygCostInUsd exchangeRatePricingToBilling exchangeRateDate isAzureCreditEligible serviceInfo1
+serviceInfo2 additionalInfo tags PayGPrice frequency unitPrice provider
+""".lower().split())
+
+
+def day(value):
+    if re.fullmatch(r"[0-9]{2}/[0-9]{2}/[0-9]{4}", value):
+        m, d, y = value.split("/")
+        return date(int(y), int(m), int(d))
+    check(re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", value),
+          "Use Azure dates in YYYY-MM-DD or MM/DD/YYYY format.")
+    return date.fromisoformat(value)
+
+
+def read_cost(raw):
+    check(0 < len(raw) <= 1_000_000, "Use an uncompressed Azure actual cost CSV up to 1 MB.")
+    try:
+        reader = csv.reader(StringIO(raw.decode("utf-8-sig"), newline=""), strict=True)
+        headers = [h.lower() for h in next(reader, [])]
+        check(len(set(headers)) == len(headers) and REQUIRED <= set(headers) <= REQUIRED | OPTIONAL | EMPTY,
+              "Request Azure MCA actual costs with invoice, account, profile, subscription, meter, dates and USD charges. "
+              "Unknown or repeated columns need separate review.")
+        seen, dates, lines, total = set(), set(), [], 0
+        for n, values in enumerate(reader, 2):
+            check(reader.line_num == n <= 501 and len(values) == len(headers),
+                  f"Check row {n}. Use up to 500 complete, single-line records.")
+            r = dict(zip(headers, values))
+            check(not any(r.get(k) for k in EMPTY) and r["chargetype"] == "Usage"
+                  and r["publishertype"] == "Microsoft" and r["pricingmodel"] == "OnDemand"
+                  and r.get("frequency", "UsageBased") == "UsageBased",
+                  f"Row {n} needs first-party on-demand usage. Keep reservations, credits and marketplace items separate.")
+            check(r["billingcurrency"] == r.get("pricingcurrency", "USD") == "USD",
+                  f"Check currency on row {n}. Use USD without conversions.")
+            cost = money(r["costinbillingcurrency"])
+            check(all(money(r[key]) == cost for key in ("costinpricingcurrency", "costinusd") if key in r)
+                  and money(r.get("exchangeratepricingtobilling", "1")) == money("1"),
+                  f"Pricing views differ on row {n}. Check adjustments or exchange rates.")
+            start, end, when = map(day, (r["billingperiodstartdate"], r["billingperiodenddate"], r["date"]))
+            calendar(start, end)
+            check(start <= when <= end, f"Row {n} falls outside the billing month.")
+            service = r["metercategory"]
+            check(re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9 &()._/-]{0,99}", service) and service == service.strip()
+                  and service.lower() not in ("unknown", "null", "none", "n/a"), f"Check the meter category on row {n}.")
+            scope = dict(payer=identifier(r["billingaccountid"]), profile=identifier(r["billingprofileid"]),
+                         ref=identifier(r["invoiceid"]), subscription=identifier(r["subscriptionid"]),
+                         service=service, start=str(start), end=str(end))
+            if not lines:
+                first = scope
+            check(first == scope, f"Row {n} changes the month, invoice, account, profile, subscription or meter category.")
+            meter = identifier(r["meterid"])
+            key = (when, meter.lower())
+            check(key not in seen, f"Repeated day and meter on row {n}. Check for overlapping usage before comparing.")
+            seen.add(key)
+            dates.add(when)
+            total += cost
+            lines.append(dict(number=n, day=str(when), meter=meter, amount=display(cost)))
+    except (UnicodeError, csv.Error):
+        raise ValueError("Request the original UTF-8, comma-separated cost file.") from None
+    check(lines, "No Azure usage rows found.")
+    for i in range(end.day):
+        expected = start + timedelta(days=i)
+        check(expected in dates, f"Missing {expected}. Request all days. A gap cannot establish zero usage.")
+    return dict(first, lines=lines, cost=display(total), digest=sha256(raw).hexdigest())
+
+
+def match(doc, report):
+    for key in ("payer", "profile", "ref", "start", "end"):
+        check(doc[key] == report[key], f"Different {key}. Check the Azure invoice, billing profile and export period.")
+    return display(money(doc["before"]) - money(report["cost"], aggregate=True))
+
+
+def compare(raw_invoice, raw_csv):
+    doc = invoice(decode(raw_invoice), raw_invoice)
+    report = read_cost(raw_csv)
+    return dict(before=doc["before"], tax=doc["tax"], total=doc["total"],
+                cost=report["cost"], delta=match(doc, report))
