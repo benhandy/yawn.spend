@@ -16,6 +16,11 @@ def group_key(g):
 def replacement(old, new):
     check(all(old[k] == new[k] for k in ("provider", "ref", "payer", "profile", "seller", "version")),
           "Different invoice or billing identity. Keep separate sources in different workspaces.")
+    check(old["ref"], "EA files lack an invoice and cost basis. Keep the saved observation unchanged.")
+    if old.get("manifest"):
+        check(new.get("manifest"), "Use the complete corrected delivery with its new manifest.")
+        check(old["manifest"]["run"] != new["manifest"]["run"],
+              "This run is already saved. Request a new delivery ID for corrected charges.")
     check(old["coverage"] == new["coverage"],
           "The correction changes accounts, services or observed meter days. Verify the original scope first.")
     check(old["fingerprint"] != new["fingerprint"], "These charges are already saved, even if the order changed.")
@@ -34,7 +39,7 @@ def compare_invoice(report, doc):
 
 
 def trend(report, prior):
-    if not prior:
+    if not prior or not report["ref"]:
         return
     old = prior.summary
     if (old["end"] != str(date.fromisoformat(report["start"]) - timedelta(days=1)) or
@@ -46,11 +51,21 @@ def trend(report, prior):
     if (not result["added"] and not result["missing"] and old["comparable"] and report["comparable"]
             and old["meters"] == report["meters"]):
         result["change"] = signed(money(report["ai"], aggregate=True)-money(old["ai"], aggregate=True))
+        deltas = {k: money(b[k], aggregate=True) - money(a[k], aggregate=True) for k in b}
+        result["changes"] = [dict(account=k[0], service=k[1], delta=signed(deltas[k]))
+                             for k in sorted(deltas, key=lambda k: -abs(deltas[k])) if deltas[k]][:3]
     return result
 
 
 def page_rows(block):
     return json.loads(zlib.decompress(base64.b64decode(block)))
+
+
+def coordinate(report, number):
+    for part in report.get("sources", []):
+        if part["first"] <= number < part["first"] + part["count"]:
+            return f"{part['name']} · CSV row {number - part['first'] + 2}"
+    return f"CSV row {number}"
 
 
 def brief(row, movement):
@@ -62,7 +77,22 @@ def brief(row, movement):
              f"Separate postings {r['exceptions']} · signed sum {r['exception']}",
 
              "Direct labels only. No inference of full coverage, payment, AI share of infrastructure or savings.",
-             "File SHA-256 " + r["digest"] + " · " + r["version"]]
+             "Submission SHA-256 " + r["digest"] + " · " + r["version"]]
+    sources = ["", "Evidence", lines.pop()]
+    if not r["ref"]:
+        lines[1] = f"EA enrollment {r['payer']} · cost basis unverified · no invoice ID"
+        lines[3] = f"Infrastructure {r['other']} · unclassified {r['unknown']} · AI attribution unavailable"
+        lines.append("Actual and amortized files share this layout. Do not interpret as an invoice.")
+    if r.get("manifest"):
+        manifest = r["manifest"]
+        sources.append(f"All {len(r['sources'])} listed parts supplied · run {manifest['run']} · "
+                     f"manifest SHA-256 {manifest['digest']}")
+        sources.append("Names and controls do not authenticate a run or establish full billing coverage.")
+    else:
+        sources.append("No delivery manifest. Check whether the export was split or filtered.")
+    for source in r.get("sources", []):
+        sources.append(f"{source['name']} · {source['encoding']} {source['member']} · {source['count']} rows · "
+                     f"SHA-256 {source['digest']}")
     if r["unknown"] != "0":
         lines.append(f"Investigate USD {r['unknown']} of unclassified usage before estimating AI share.")
     if r["gaps"]:
@@ -72,8 +102,10 @@ def brief(row, movement):
     if row.invoice:
         d = row.invoice
         lines += [f"Invoice before tax {d['before']} + tax {d['tax']} = {d['total']}",
-                  "Pretax less report " + compare_invoice(r, d) + " USD",
-                  "Invoice SHA-256 " + d["digest"]]
+                  "Pretax less report " + compare_invoice(r, d) + " USD"]
+        sources.append("Invoice SHA-256 " + d["digest"])
+        if d.get("gzip_digest"):
+            sources.append("GZIP SHA-256 " + d["gzip_digest"])
         if compare_invoice(r, d) != "0":
             lines.append("Check invoice coverage, other services and contract rates before attributing the difference.")
     else:
@@ -81,8 +113,14 @@ def brief(row, movement):
     if movement and "change" in movement:
         lines.append(f"Direct AI change from review {movement['previous']} · {movement['change']} USD "
                      f"({movement['days'][0]} vs {movement['days'][1]} days)")
+        if movement["changes"]:
+            lines.append("Largest changes across all services")
+        for item in movement["changes"]:
+            lines.append(f"{item['account']} · {item['service']} · {item['delta']} USD")
+    labels = dict(ai="direct AI", other="infrastructure", unknown="unclassified", exception="separate posting")
+    lines.append("")
     lines.append("Source groups · first CSV row shown including header")
     for g in r["groups"]:
-        lines.append(f"Row {g['first']} · {g['account']} · {g['service']} · {g['kind']} · {g['category']} · "
+        lines.append(f"{coordinate(r, g['first'])} · {g['account']} · {g['service']} · {g['kind']} · {labels[g['category']]} · "
                      f"{g['count']} rows · USD {g['amount']}")
-    return "\n".join(lines) + "\n"
+    return "\n".join(lines + sources) + "\n"

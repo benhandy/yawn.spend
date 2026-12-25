@@ -1,13 +1,12 @@
-"""Read a single USD cost file as reported. No daily budget or coverage inference."""
+"""Read a USD cost delivery as reported. No daily budget or coverage inference."""
 import base64
-import csv
 from hashlib import sha256
 import io
 import json
 import zlib
 
-from evidence.ingest import check, display
-from . import azure_invoice as az, native_cost as cur, service_rules as rules
+from evidence.ingest import check, display as standard_display
+from . import ea_cost, azure_invoice as az, native_cost as cur, service_rules as rules
 
 MAX_FILE = 160_000_000
 MAX_ROWS = 100_000
@@ -24,9 +23,11 @@ def layout(headers):
               "Request finalized legacy CUR with bill/InvoiceId. Unmapped columns need review.")
         return "AWS", headers, rules.aws
     headers = [h.lower() for h in headers]
+    if set(headers) == ea_cost.HEADERS:
+        return ea_cost.PROVIDER, headers, ea_cost.decode
     check(az.REQUIRED <= set(headers) <= az.REQUIRED | az.EMPTY | az.OPTIONAL,
           "Choose an Azure MCA actual cost CSV or finalized AWS legacy CUR. "
-          "Keep all columns intact. Enterprise Agreement and FOCUS have different controls.")
+          "Keep all columns intact. Legacy EA requires the full Cost layout. Use single-service review for supported FOCUS data.")
     return "Azure", headers, rules.azure
 
 
@@ -34,23 +35,28 @@ def read(raw):
     return stream(io.BytesIO(raw))
 
 
-def stream(source):
-    digest = sha256()
-    size = 0
-    while chunk := source.read(131072):
-        size += len(chunk)
-        check(size <= MAX_FILE, "Choose one file up to 160 MB.")
-        digest.update(chunk)
-    source.seek(0)
-    try:
-        reader = csv.reader(io.TextIOWrapper(source, encoding="utf-8-sig", newline=""), strict=True)
-        return accumulate(reader, digest.hexdigest())
-    except (UnicodeError, csv.Error):
-        raise ValueError("Check CSV quoting and UTF-8 encoding.") from None
+def stream(source, name="report.csv", *, local=False):
+    from . import delivery
+    def collect(rows, digest):
+        return accumulate(rows, digest, local=local)
+    return delivery.read(source, name, collect, MAX_FILE)
 
 
-def accumulate(reader, digest):
+def ordered_digest(hashes):
+    # Preserve legacy correction digests without building a second copy of all hashes.
+    hashes.sort()
+    result = sha256()
+    for h in hashes:
+        result.update(h)
+    hashes.clear()
+    return result.hexdigest()
+
+
+def accumulate(reader, digest, *, local=False):
+    max_rows, max_index = (500_000, 14_000_000) if local else (MAX_ROWS, MAX_INDEX)
     provider, headers, decode = layout(next(reader, []))
+    ea = provider == ea_cost.PROVIDER
+    display = ea_cost.display if ea else standard_display
     seen, resources, groups, coverage = set(), {}, {}, {}
     buckets = dict.fromkeys(CATEGORIES, 0)
     gross = count = index_size = 0
@@ -62,13 +68,13 @@ def accumulate(reader, digest):
         nonlocal index_size
         page = base64.b64encode(zlib.compress(json.dumps(block, separators=(",", ":")).encode(), 3))
         index_size += len(page)
-        check(index_size <= MAX_INDEX, "The evidence index exceeds 8 MB. No partial result was saved.")
+        check(index_size <= max_index, f"The evidence index exceeds {max_index // 1_000_000} MB. No partial result was saved.")
         pages.append(page.decode())
         block.clear()
 
     for n, cells in enumerate(reader, 2):
-        check(n <= MAX_ROWS+1, "More than 100,000 records. No partial totals were accepted.")
-        check(n == reader.line_num and len(cells) == len(headers), f"Check columns or wrapped text at row {n}.")
+        check(n <= max_rows+1, f"More than {max_rows:,} records. No partial totals were accepted.")
+        check(len(cells) == len(headers), f"Check columns or wrapped text at row {n}.")
         try:
             identity, account, service, meter, day, kind, value, key, resource = decode(dict(zip(headers, cells)), n)
         except ValueError as exc:
@@ -76,16 +82,17 @@ def accumulate(reader, digest):
         if scope is None:
             scope = identity
         check(scope == identity, f"Row {n} changes the invoice, month, billing account, profile or issuer.")
-        if provider == "Azure":
+        if provider != "AWS":
             check(key not in resources or resource and resources[key],
                   f"Ambiguous repeated meter on row {n}. Check the resource IDs.")
             resources[key] = bool(resource)
-            key = (key, resource)
+            # Drop full resource paths immediately. Any digest collision holds both rows.
+            key = sha256(("\0".join(key) + "\0" + resource).encode()).digest()
         elif account != scope[0]:
             multi = True
         check(key not in seen, f"Possible duplicate at row {n}. Compare the source references.")
         seen.add(key)
-        category = rules.classification(provider, service, kind)
+        category = ea_cost.classify(service, kind) if ea else rules.classification(provider, service, kind)
         label = (account, service, kind, category)
         if label not in groups:
             check(len(groups) < 1000, "More than 1,000 billing groups. No partial results saved.")
@@ -94,7 +101,7 @@ def accumulate(reader, digest):
         group[1] += 1
         group[2] += value
         if kind == "Usage":
-            unit = (account, service, meter if provider == "Azure" else "")
+            unit = (account, service, meter if provider != "AWS" else "")
             coverage[unit] = coverage.get(unit, 0) | (1 << (day-1))
         count += 1
         gross += value
@@ -104,7 +111,7 @@ def accumulate(reader, digest):
         tag = sha256(resource.encode()).hexdigest() if resource else ""
         block.append([n, group[0], day, meter, tag, amount])
         # AWS line IDs are unique within a delivery, not stable across reissues.
-        position = [label, day, meter if provider == "Azure" else "", tag]
+        position = [label, day, meter if provider != "AWS" else "", tag]
         positions.append(sha256(json.dumps(position).encode()).digest())
         fingerprints.append(sha256(json.dumps(position + [amount]).encode()).digest())
         if len(block) == 250:
@@ -112,6 +119,9 @@ def accumulate(reader, digest):
     check(count, "No charge rows were found.")
     if block:
         flush()
+    del seen, resources
+    check(ea or abs(gross) < 10**32 and all(abs(v) < 10**32 for v in buckets.values()),
+          "The aggregate exceeds the financial review limit.")
     payer, profile, ref, start, end, seller = scope
     full = (1 << int(end[-2:])) - 1
     gaps = sum(mask != full for mask in coverage.values())
@@ -122,10 +132,10 @@ def accumulate(reader, digest):
     exceptions = sum(g["count"] for g in lines if g["category"] == "exception")
     def digest_scope(parts):
         return sha256(json.dumps(sorted(parts)).encode()).hexdigest()
-    scopes = sha256(b"".join(sorted(positions))).hexdigest()
+    scopes = ordered_digest(positions)
     return dict(meters=digest_scope(coverage), coverage=scopes + digest_scope(coverage.items()),
                 provider=provider, ref=ref, payer=payer, profile=profile, seller=seller, start=start, end=end,
                 count=count, total=display(gross), groups=lines, digest=digest, pages=pages,
-                fingerprint=sha256(b"".join(sorted(fingerprints))).hexdigest(), version=rules.VERSION,
-                gaps=gaps, multi=multi, exceptions=exceptions, comparable=not (gaps or exceptions or multi),
+                fingerprint=ordered_digest(fingerprints), version=ea_cost.VERSION if ea else rules.VERSION,
+                gaps=gaps, multi=multi, exceptions=exceptions, comparable=not (ea or gaps or exceptions or multi),
                 **{k: display(v) for k, v in buckets.items()})

@@ -32,7 +32,7 @@ def invoice(raw, extension):
     return _child(raw, extension)
 
 
-def _child(raw, extension):
+def _child(raw, extension, *, name=None):
     command = [sys.executable, "-IB", str(ROOT / "enterprise/parse_child.py"), extension]
     if sys.platform == "darwin":
         command = ["/usr/bin/sandbox-exec", "-D", f"PRIVATE={ROOT / 'private'}",
@@ -40,11 +40,11 @@ def _child(raw, extension):
                          '(deny file-read* (subpath (param "PRIVATE")))', *command]
     elif sys.platform != "linux":
         raise RuntimeError("No parser isolation available")
-    large = extension == "full"
-    deadline = monotonic() + (25 if large else SECONDS)
+    large = extension in ("full", "delivery")
+    deadline = monotonic() + (65 if extension == "delivery" else 25 if large else SECONDS)
     if large:
         raw.seek(0)
-    with subprocess.Popen(command, env={}, cwd=ROOT, stdin=raw if large else subprocess.PIPE,
+    with subprocess.Popen(command, env={"UPLOAD_LEAF": name} if name else {}, cwd=ROOT, stdin=raw if large else subprocess.PIPE,
                           stdout=subprocess.PIPE, stderr=subprocess.DEVNULL) as child:
         # One continuous pipe transfer. Restarting communicate after a timeout
         # can strand a partially written CSV larger than the OS pipe buffer.
@@ -61,7 +61,7 @@ def _child(raw, extension):
                 if not transfer.done() and child.poll() is None:
                     child.kill()
             output, _ = transfer.result()
-    if child.returncode != 0 or len(output) > (10_000_000 if large else 2_000_000):
+    if child.returncode != 0 or len(output) > (16_000_000 if extension == "delivery" else 10_000_000 if large else 2_000_000):
         raise RuntimeError("Parser unavailable")
     try:
         result = json.loads(output)
@@ -80,8 +80,17 @@ def provider(raw):
         raise finance.Hold("Choose one uncompressed provider export up to 1 MB.")
     return _child(raw, "provider")
 
-def full(upload):
+
+def full(upload, *, local=False):
     from .full_bill import MAX_FILE
     if not upload or upload.size > MAX_FILE:
-        raise finance.Hold("Use one original cost CSV up to 160 MB.")
-    return _child(upload, "full")
+        raise finance.Hold("Use one original delivery up to 160 MB.")
+    # The original leaf name matters for recognizing orphaned partitions.
+    name = Path(str(getattr(upload, "name", "report.csv"))).name
+    return _child(upload, "delivery" if local else "full", name=name)
+
+
+def full_invoice(raw, provider):
+    if provider not in ("Azure", "AWS") or not 0 < len(raw) <= 200_000:
+        raise finance.Hold("Use one supported invoice summary up to 200 KB.")
+    return _child(raw, provider.lower()+"-summary")

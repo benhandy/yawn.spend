@@ -1,6 +1,6 @@
 # Review a whole cloud cost file
 
-Start a disposable workspace with `python3 demo.py`. As Cedar Research owner open **Budget → Review cloud costs**. Use fictional files only. Leave the services together. Select the [Azure April export](../evaluation/full96/example/azure-full.csv), preview, check scope and save. Optionally attach the independent [April invoice](../evaluation/multi95/example/azure.json). Try [AWS](../evaluation/full96/example/aws-full.csv) with [its invoice](../evaluation/invoice94/example/invoice.json). No keys, hand-built statement, service splitting or column mapping in these examples.
+Start a disposable workspace with `python3 demo.py`. As Cedar Research owner open **Budget → Review Azure or AWS files**. Use fictional files only. Leave the services together. Select the [Azure April export](../evaluation/full96/example/azure-full.csv), preview, check scope and save. Optionally attach the independent [April invoice](../evaluation/multi95/example/azure.json). Try [AWS](../evaluation/full96/example/aws-full.csv) with [its invoice](../evaluation/invoice94/example/invoice.json). No keys, hand-built statement, service splitting or column mapping in these examples.
 
 ### Why this matters
 
@@ -8,7 +8,11 @@ The original Azure exercise showed $180,000 in direct usage against $189,000 bef
 
 The [May file](../evaluation/full96/example/may.csv) shows $6,500 more direct AI usage over 31 days versus 30. Submit [corrected April](../evaluation/full96/example/corrected.csv) and confirm the replacement. May now shows $6,400 more. Check the corrected file against an independent invoice again. Reopening the same bill in a different workflow never adds the two totals together.
 
-## Compatibility and limits
+## Compressed and split reports
+
+See [Review an original billing delivery](deliveries.md) for the current size limits, multipart checks, EA observations and operator guidance. The remainder of this page records the PR 96 baseline and financial rules.
+
+## PR 96 compatibility and limits
 
 | Product | PR 95 | Complete-file route | Invoice and forecast |
 |---|---|---|---|
