@@ -149,6 +149,12 @@ def run():
         pair = parser.provider((files95 / "azure.json").read_bytes()) | parser.provider((files95 / "azure.csv").read_bytes())
         azure = monthly.evaluate(pair, [], instant.date())
         register = BudgetWatch.objects.get(workspace=bay.workspace)
+        from . import full_bill
+        from .models import CostReview
+        whole = full_bill.read((settings.ROOT / "evaluation/full96/example/azure-full.csv").read_bytes())
+        pages = whole.pop("pages")
+        CostReview.objects.create(watch=register, provider="Azure", month=whole["start"], revision=1,
+                                  summary=whole, pages=pages)
         register.azure_reviews = [dict(azure, saved=instant.isoformat())]
         register.save()
     before = snapshot()
@@ -163,6 +169,9 @@ def run():
     def inspect(blocked):
         with transaction.atomic():
             watch_row = BudgetWatch.objects.get(workspace=store._workspace(bay))
+            restored_cloud = CostReview.objects.get(watch=watch_row)
+            require(restored_cloud.summary == whole and restored_cloud.pages == pages,
+                    "Multi-service source evidence changed during recovery")
             recovered = watch_row.invoices[-1]
             require(watch_row.azure_reviews == [dict(azure, saved=instant.isoformat())] and
                     "minus exported charges 9000" in monthly.brief(watch_row.azure_reviews[-1], None),

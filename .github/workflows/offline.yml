@@ -57,6 +57,7 @@ jobs:
           python3 -m evaluation.native93.verify
           python3 -m evaluation.invoice94.verify
           python3 -m evaluation.multi95.verify
+          python3 -m evaluation.full96.verify
       - name: Reconcile and exercise the standalone warning comparison
         run: |
           python3 -m unittest public.test_discovery public.test_forecast_walk
