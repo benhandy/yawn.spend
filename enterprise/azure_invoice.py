@@ -114,7 +114,7 @@ def read_cost(raw):
         check(len(set(headers)) == len(headers) and REQUIRED <= set(headers) <= REQUIRED | OPTIONAL | EMPTY,
               "Request Azure MCA actual costs with invoice, account, profile, subscription, meter, dates and USD charges. "
               "Unknown or repeated columns need separate review.")
-        seen, dates, lines, total = set(), set(), [], 0
+        seen, meters, lines, total = set(), set(), [], 0
         for n, values in enumerate(reader, 2):
             check(reader.line_num == n <= 501 and len(values) == len(headers),
                   f"Check row {n}. Use up to 500 complete, single-line records.")
@@ -145,7 +145,7 @@ def read_cost(raw):
             key = (when, meter.lower())
             check(key not in seen, f"Repeated day and meter on row {n}. Check for overlapping usage before comparing.")
             seen.add(key)
-            dates.add(when)
+            meters.add(meter.lower())
             total += cost
             lines.append(dict(number=n, day=str(when), meter=meter, amount=display(cost)))
     except (UnicodeError, csv.Error):
@@ -153,7 +153,8 @@ def read_cost(raw):
     check(lines, "No Azure usage rows found.")
     for i in range(end.day):
         expected = start + timedelta(days=i)
-        check(expected in dates, f"Missing {expected}. Request all days. A gap cannot establish zero usage.")
+        check(all((expected, meter) in seen for meter in meters),
+              f"Missing a meter on {expected}. Request every day for each meter. A gap cannot establish zero usage.")
     return dict(first, lines=lines, cost=display(total), digest=sha256(raw).hexdigest())
 
 
