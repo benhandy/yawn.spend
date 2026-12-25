@@ -14,7 +14,7 @@ from . import jobs, ops, periods, reviews
 
 def authorize_upload(get_response):
     def check(request):
-        if request.method == "POST" and (request.path_info == "/preview/" or (request.path_info == "/budget/" and request.content_type == "multipart/form-data")):
+        if request.method == "POST" and (request.path_info == "/preview/" or (request.path_info in ("/budget/", "/budget/native/") and request.content_type == "multipart/form-data")):
             _owner(request)
         return get_response(request)
     return check
