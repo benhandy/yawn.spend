@@ -109,6 +109,11 @@ def review(request):
                 raise ValueError("Confirm independent documents and check that imports are enabled.")
             pair = close_math.compare(request.POST.get("usage", ""), request.POST.get("statement", ""))
             close_math.bind(pair, state, revision.data)
+            if binding:
+                original = binding["pair"]["statement"]
+                if any(original[k] != pair["statement"][k] for k in original if k != "digest"):
+                    raise ValueError("This bill already has different source evidence. Check its original account, "
+                                     "scope, document and lines or accept a corrected statement in Spending.")
             if request.POST.get("bill") != str(revision.pk):
                 raise store.Conflict
             revision.close_check = dict(usage=usage.pk, statement=revision.pk, rule=close_math.RULE,

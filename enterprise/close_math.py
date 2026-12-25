@@ -49,6 +49,8 @@ def parse(text, source):
         if source == "usage":
             check(provider == "ALL" and when not in dates and re.fullmatch(r"[0-9]{1,12}(?:\.[0-9]{1,2})?", amount),
                   "Use one ALL usage total per day with at most two decimals.")
+        else:
+            check(provider.casefold() != "all", "Use independent statement detail. ALL is reserved for usage.")
         value = money(amount)
         key = (when, provider.casefold(), value)
         check(line not in ids and key not in charges, f"Resolve the repeated {source} line at row {n}.")

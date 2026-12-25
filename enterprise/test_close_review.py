@@ -1,0 +1,130 @@
+"""Use accepted Spending revisions, actual budget events and PostgreSQL role checks."""
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timezone
+from threading import Barrier
+from unittest.mock import patch
+
+from django.contrib.auth.models import User
+from django.db import connections
+
+from pilot import finance, store
+from . import close_math, watch
+from .models import Membership
+from .test_ops import Rehearsal
+
+URL = "/budget/close/"
+POLICY = dict(scope="Cedar / compute", kind="USD", start="2025-04-01", end="2025-04-04",
+              paused=False, synthetic=False, interval=60, freshness=0, limit="180000", threshold=90, rate="")
+ROWS = [[f"2025-04-0{i}", "45000"] for i in range(1, 5)]
+
+
+def bill(last="47400", total="182400"):
+    lines = "".join(f"{day},Pine,{last if i == 3 else value},USD\n" for i, (day, value) in enumerate(ROWS))
+    raw = f"date,provider,amount,currency\n{lines},Total,{total},USD\n"
+    return finance.parse(raw.encode(), "csv")
+
+
+def proof(kind, last=None):
+    source, provider = ("M", "ALL") if kind == "usage" else ("S", "Pine")
+    return close_math.HEADER + "\n" + "".join(
+        f"{kind},{source}123,Cedar,compute,2025-04-01,2025-04-04,USD,service,{day},{provider},"
+        f"{source}{i},{last if last and i == 3 else value}\n" for i, (day, value) in enumerate(ROWS))
+
+
+class Close(Rehearsal):
+    def setUp(self):
+        super().setUp()
+        self.a, self.b = self.owner("East"), self.owner("West")
+        self.client = self.signed_in(self.a)
+        self.reader = Membership.objects.create(workspace=self.a.workspace, role="reviewer", can_export=False,
+                                                user=User.objects.create_user("Reader"))
+        self.read = self.signed_in(self.reader)
+        self.now = datetime(2025, 4, 4, 12, tzinfo=timezone.utc)
+        self.change("save", POLICY)
+        self.change("import", dict(rows=ROWS[:3]))
+        self.now = self.now.replace(day=5)
+        self.change("import", dict(rows=ROWS))
+        self.revision = store.save(self.a, 0, bill())
+        self.payload = dict(bill=self.revision.pk, action="bind", confirm="yes",
+                            usage=proof("usage"), statement=proof("statement", "47400"))
+
+    def change(self, action, data):
+        return watch.change(self.a, watch.read(self.a)["version"], action, data, now=self.now)
+
+    def token(self, client=None):
+        return (client or self.client).get(URL).context["token"]
+
+    def bind(self, **kw):
+        return self.client.post(URL, dict(token=self.token()) | self.payload | kw)
+
+    def test_owner_to_reviewer_and_revision_bound_export(self):
+        self.assertContains(self.client.get("/budget/"), "Check against bill")
+        self.assertEqual(self.bind().status_code, 302)
+        self.assertContains(self.read.get(URL), "+2400")
+        self.assertNotContains(self.read.get(URL), "Download close brief")
+        self.assertEqual(self.read.post(URL, self.payload | dict(token=self.token(self.read))).status_code, 403)
+        self.assertEqual(self.read.post(URL, dict(token=self.token(self.read), action="export")).status_code, 403)
+        self.reader.can_export = True
+        self.reader.save()
+        report = self.read.post(URL, dict(token=self.token(self.read), action="export"))
+        for phrase in ("USD +2400", "First forecast", "M123", "S123", "Row 5", "Total row 6"):
+            self.assertContains(report, phrase)
+        other = self.signed_in(self.b)
+        self.assertNotContains(other.get(URL), "S123")
+        self.assertEqual(other.post(URL, dict(action="export", token=self.token())).status_code, 409)
+        self.reader.delete()
+        self.assertEqual(self.read.get(URL).status_code, 403)
+
+    def test_corrections_failed_replacement_and_delete(self):
+        self.assertEqual(self.bind().status_code, 302)
+        prior = self.token()
+        for args in (dict(confirm=""), dict(usage=proof("usage", "1")),
+                     dict(statement=proof("statement").replace("Pine", "ALL")),
+                     dict(statement=proof("statement", "47400").replace("S123", "Changed"))):
+            self.assertEqual(self.bind(**args).status_code, 422)
+        self.assertContains(self.client.get(URL), "+2400")
+        self.change("import", dict(rows=ROWS[:3]+[[ROWS[-1][0], "47400"]], corrected=True))
+        self.assertContains(self.client.get(URL), "no longer applies")
+        self.assertEqual(self.client.post(URL, dict(token=prior, action="export")).status_code, 409)
+        self.assertEqual(self.bind(usage=proof("usage", "47400")).status_code, 302)
+        self.assertContains(self.client.get(URL), "totals agree")
+        old = self.token()
+        store.save(self.a, 3, bill("47400.000000000001", "182400.000000000001"))
+        self.assertEqual(self.client.post(URL, dict(token=old, action="export")).status_code, 409)
+        self.assertNotContains(self.client.get(URL), "totals agree")
+        self.assertEqual(self.bind(bill=store.history(self.a)[0].pk, usage=proof("usage", "47400"),
+                                   statement=proof("statement", "47400.000000000001")).status_code, 302)
+        self.assertContains(self.client.get(URL), "+0.000000000001")
+        old = self.token()
+        store.erase(self.a, 5)
+        self.assertEqual(self.bind(token=old).status_code, 409)
+        self.assertNotContains(self.client.get(URL), "S123")
+        self.assertFalse(store.history(self.a))
+
+    def test_archive_cannot_change_statement_identity(self):
+        self.assertEqual(self.bind().status_code, 302)
+        self.change("archive", {})
+        self.change("save", POLICY | dict(scope="Other / compute"))
+        self.change("import", dict(rows=ROWS))
+        self.assertEqual(self.bind(**{k: self.payload[k].replace("Cedar", "Other")
+                                     for k in ("usage", "statement")}).status_code, 422)
+        self.assertNotContains(self.client.get(URL), "S123")
+
+    def test_serialized_writers_and_source_hold(self):
+        clients = [self.signed_in(self.a) for _ in range(2)]
+        tokens = list(map(self.token, clients))
+        gate = Barrier(2)
+
+        def submit(i):
+            try:
+                gate.wait(timeout=10)
+                return clients[i].post(URL, self.payload | dict(token=tokens[i])).status_code
+            finally:
+                connections.close_all()
+        with ThreadPoolExecutor(2) as pool:
+            self.assertEqual(sorted(pool.map(submit, (0, 1))), [302, 409])
+        old = self.token()
+        with patch("enterprise.close_review.ingest.read", return_value=dict(
+                connected=True, status="review", warning="Pending", version=1)):
+            self.assertNotContains(self.client.get(URL), "S123")
+            self.assertEqual(self.client.post(URL, dict(token=old, action="export")).status_code, 409)
