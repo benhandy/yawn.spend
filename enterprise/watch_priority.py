@@ -111,6 +111,9 @@ def transition(old, policy, result, corrected=False):
             message, reason = "Risk increased", "Recorded usage has exhausted the budget."
         elif result.get("reached") and not prior.get("reached"):
             message, reason = "Risk increased", "Recorded usage has reached the review threshold."
+        elif result.get("plan_shortfall") and not prior.get("plan_shortfall"):
+            message = "Review now"
+            reason = "Planned minimums alone exceed the remaining budget."
         elif urgent and not seen:
             message, reason = "Review now", "A projection crosses the limit within three days or sooner."
         elif reviewed and result.get("outlook_risk") and not old.get("outlook_seen", previous >= 10):

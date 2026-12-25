@@ -80,3 +80,30 @@ class Minimums(TestCase):
                 feasible = [x for x in range(balance + 1)
                             if sum(max(x, floors.get(i, 0)) for i in (1, 2, 3)) <= balance]
                 self.assertEqual(None if cap is None else int(cap), max(feasible, default=None))
+
+    def test_unfunded_minimum_interrupts_even_when_usage_already_projects_over(self):
+        from . import pace_review, forecast_evidence
+        self.policy["limit"] = "290"
+        policy = self.add(amount="300")
+        today = date(2028, 4, 5)
+        prior = watch_math.evaluate(self.policy, self.rows[:4], today)
+        result = watch_math.evaluate(policy, self.rows[:4], today)
+        self.assertEqual(result["plan_shortfall"], "$50")
+        old = dict(result=prior, policy=self.policy, active=True, acknowledged=True, peak=10,
+                   review_open=True)
+        alert = transition(old, policy, result)
+        self.assertTrue(alert["notice"])
+        self.assertFalse(alert["acknowledged"])
+        state = dict(policy=policy, result=result, rows=self.rows[:4])
+        coverage = dict(status="current", cutoff=result["through"])
+        self.assertIn("alone", alert["rationale"])
+        self.assertIn("minimums", pace_review.explain(state, coverage)["message"])
+        self.assertIn("do not fit", forecast_evidence.describe(state, coverage)["title"])
+
+    def test_actual_breach_stays_primary_with_plans(self):
+        self.policy["limit"] = "60"
+        policy = self.add()
+        result = watch_math.evaluate(policy, self.rows, self.today)
+        self.assertEqual((result["status"], result["crossing"]), ("over", "2028-04-07"))
+        self.assertEqual(result["outlook"], "$340")
+        self.assertFalse(result["sustainable"])

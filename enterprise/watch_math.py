@@ -172,14 +172,16 @@ def evaluate(policy, rows, today):
                       risk_band=recent.end_total * 10 // limit, excess=show(excess),
                       excess_exact=str(excess), headroom=show(max(0, limit - recent.end_total)),
                       cost=_usd(recent.over_cost) if rate is not None else "")
-        floors = commitments.floors(policy, through) if not lag and balance >= 0 else {}
+        floors = commitments.floors(policy, through) if not lag else {}
         result.update(outlook(values, left, through, limit, show, lag, floors))
         if floors:
             cases = result["scenarios"]
             base = cases[1] if cases[0]["name"].startswith("Scheduled · ") else cases[0]
             lift = Fraction(result["outlook_exact"]) - Fraction(base["exact"])
-            result.update(planned=True, plan_base=base["total"], plan_lift=show(lift),
-                          plan_minimum=show(sum(floors.values())),
+            total = sum(floors.values())
+            result.update(plan_shortfall=show(total - balance) if 0 <= balance < total else "",
+                          planned=True, plan_base=base["total"], plan_lift=show(lift),
+                          plan_minimum=show(total),
                           plan_risk=result["outlook_risk"] and not base["crossing"])
             result["reason"] += (f" Usage-only outlook {base['total']}. "
                                  f"Scheduled increase {show(lift)}.")
@@ -196,7 +198,8 @@ def evaluate(policy, rows, today):
         elif floors:
             target = commitments.daily_target(balance, left, floors)
             if target is None:
-                action = "Planned minimums exceed the remaining budget. Check dates and request approval or move work."
+                action = (f"Planned minimums exceed the remaining budget by {result['plan_shortfall']}. "
+                          "Check dates and request approval or move work.")
             else:
                 scale = 100 if money else 10**6
                 result["sustainable"] = show(Fraction((target * scale) // 1, scale))

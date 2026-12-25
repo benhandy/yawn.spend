@@ -38,7 +38,13 @@ def describe(state, coverage):
     paths = result["scenarios"]
     high = max(paths, key=lambda row: Fraction(row["exact"]))
     low = min(paths, key=lambda row: Fraction(row["exact"]))
-    if (primary > limit) != (recent > limit):
+    if result.get("plan_shortfall"):
+        title = "Scheduled minimums do not fit"
+        detail = "Even with no other spending, the planned amounts exceed the balance. Verify the schedule."
+    elif result.get("plan_risk") and recent <= limit:
+        title = "Scheduled spending changes the decision"
+        detail = "Usage alone fits. Check the charge dates before committing more work."
+    elif (primary > limit) != (recent > limit):
         title = "Estimates disagree"
         higher = "the selected outlook" if primary > limit else "recent pace"
         lower = "recent pace" if primary > limit else "the selected outlook"

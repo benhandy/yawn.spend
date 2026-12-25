@@ -53,6 +53,10 @@ def explain(state, coverage):
         decision = "Both finish below budget. Check again after the next complete day."
     if max(outlook, sheet) <= budget and result.get("projected_risk"):
         decision += " Recent pace still exceeds budget and keeps the warning open."
+    if result.get("plan_shortfall"):
+        decision = "The spreadsheet excludes scheduled minimums, which already exceed the remaining budget."
+    elif result.get("planned"):
+        decision += " The spreadsheet excludes all scheduled spending assumptions."
     return dict(title=title, message=decision, sheet=result["cycle_projection"],
                 math=f"{result['used']} ÷ {count} complete days × {length} cycle days",
                 method=f"{result['method']} · {result['reason']}",
