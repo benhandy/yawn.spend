@@ -46,6 +46,10 @@ const file = name => __dirname+'/../evaluation/'+(native?'native93':'close92')+'
   if(native){
    await press('a[href="/budget/native/"]');
    await inspect('start');
+   for(const name of ['cur','statement']){
+    const response=await p.request.get(new URL('/demo/cost/'+name+'.csv',base).href);
+    assert.deepEqual(await response.body(),fs.readFileSync(file(name)));
+   }
    await p.setInputFiles('[name=cost]',file('statement'));
    await press('main button.primary');
    await p.getByRole('alert').waitFor();

@@ -100,6 +100,9 @@ def review(request):
         seat.workspace = store._workspace(seat, write=True)
         state = watch.read(seat, history_limit=1)
         ctx = _context(seat, [])
+        if getattr(settings, "DEMO_MODE", False):
+            from . import demo
+            ctx["cedar"] = demo.cedar(seat)
         now = timezone.now()
         if report and not error:
             try:

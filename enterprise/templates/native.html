@@ -38,6 +38,10 @@
 {% else %}
 <div><h1>Start with the cost export.</h1>
 <p class="lead">Pick one service for one account. We’ll read the dates, add each day and show you the source rows before you save.</p>
+{% if cedar and not policy %}
+<div class="outcome"><h3>Try the April review</h3>
+<p>Use a $250,000 budget for Cedar’s fictional AWS account. Start with the cost export here, then save the independent statement in Spending.</p>
+<p><a href="/demo/cost/cur.csv">1 · Cost export ↓</a>　<a href="/demo/cost/statement.csv">2 · Statement ↓</a></p></div>{% endif %}
 <p>Already have a bill? <a href="/#upload">Review the separate statement in Spending ↗</a></p></div>
 <div><h2>AWS CUR or FOCUS</h2>
 <form method="post" enctype="multipart/form-data">{% include "budget_token.html" %}
@@ -46,6 +50,10 @@
 <button class="primary">Review costs →</button></form>
 <details><summary>Which export should I choose?</summary>
 <p>AWS legacy CUR uses unblended cost. FOCUS uses BilledCost. Choose an uncompressed UTF-8 comma-separated report with explicit account IDs and UTC periods. Keep credits, subscriptions, taxes and payments separate.</p>
+<p>Check these columns in the original export. We find them in any order.</p>
+<dl><dt>Account</dt><dd>lineItem/UsageAccountId or SubAccountId</dd>
+<dt>Service</dt><dd>lineItem/ProductCode or ServiceName</dd>
+<dt>Daily sum</dt><dd>lineItem/UnblendedCost or BilledCost</dd></dl>
 <p>If the report does not qualify, request a compatible source. Never rename columns, omit charges or round a day to pass.</p></details></div>
 {% endif %}
 </div></article>
