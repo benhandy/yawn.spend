@@ -4,6 +4,7 @@ import hashlib
 import json
 from pathlib import Path
 
+from evaluation.intermittent89.baseline import transition as released
 from .replay import measure, streams, summarize
 
 
@@ -11,13 +12,13 @@ def digest(value):
     return hashlib.sha256(json.dumps(value, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
 
 
-def run():
+def run(rule=released):
     panel = list(streams())
     assert len(panel) == 960
     scores = {"streams_sha256": digest(panel)}
     rows = []
     for lead in (3, 7):
-        group = [measure(r, lead) for r in panel]
+        group = [measure(r, lead, rule) for r in panel]
         scores[str(lead)] = summarize(group)
         rows.extend(group)
     scores["outcomes_sha256"] = digest(rows)

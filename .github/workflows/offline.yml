@@ -47,7 +47,9 @@ jobs:
           npm install --ignore-scripts --no-audit --no-fund --no-save --package-lock=false playwright@1.62.1 axe-core@4.14.1
           ./node_modules/.bin/playwright install --with-deps --only-shell chromium
       - name: Check synthetic warning timing against late corrections
-        run: python3 -m evaluation.reliability88.verify
+        run: |
+          python3 -m evaluation.reliability88.verify
+          python3 -m evaluation.intermittent89.verify
       - name: Reconcile and exercise the standalone warning comparison
         run: |
           python3 -m unittest public.test_discovery public.test_forecast_walk
