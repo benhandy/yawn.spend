@@ -193,6 +193,13 @@ def cost_example(request, name):
 @login_required
 @require_GET
 def invoice_example(request, name):
+    if name in ("march", "april", "may"):
+        if not cedar(_owner(request)):
+            raise PermissionDenied
+        from evaluation.review98.cedar import documents
+        from evaluation.files97.verify import pack
+        return HttpResponse(pack(documents(name)), content_type="application/octet-stream",
+                            headers={"Content-Disposition": 'attachment; filename="delivery.bin"'})
     azure = name in ("azure.csv", "azure.json", "openai.json", "claude.json")
     full = name in ("azure-full.csv", "aws-full.csv", "april.zip")
     if not cedar(_owner(request)) or not (full or azure or name in ("cost.csv", "invoice.json")):

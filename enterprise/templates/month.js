@@ -67,3 +67,27 @@ function setupReview() {
   });
 }
 setupReview();
+
+document.addEventListener('click', async event => {
+  const button = event.target.closest('[data-sample]');
+  if (!button) return;
+  const form = document.querySelector('#upload'), input = form.elements.source;
+  const samples = document.querySelectorAll('[data-sample]');
+  if (input.disabled) return;
+  samples.forEach(b => b.disabled = true);
+  input.disabled = true;
+  try {
+    const res = await fetch('/demo/invoice/'+button.dataset.sample);
+    if (!res.ok || res.redirected) throw Error();
+    const selection = new DataTransfer();
+    selection.items.add(new File([await res.blob()],'delivery.bin'));
+    input.files = selection.files;
+    input.disabled = false;
+    form.requestSubmit(form.querySelector('[value=preview]'));
+  } catch {
+    input.disabled = false;
+    document.querySelector('#progress').textContent = 'Sample unavailable. Refresh and retry.';
+  } finally {
+    samples.forEach(b => b.disabled = false);
+  }
+});

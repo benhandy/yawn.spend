@@ -101,6 +101,15 @@ def findings(r, invoice, prior):
                 bars=[(month(old), previous["amount"]), (month(r), g["amount"])])
             if diff == "0" and not select(r, "unknown"):
                 action = f"Check usage volume and rates for {g['service']} in {g['account']}."
+        # A fall in infrastructure is separate from the change in direct AI.
+        if select(r, "other"):
+            other = money(r["other"], aggregate=True) - money(old["other"], aggregate=True)
+            if other:
+                add("infrastructure", "Infrastructure change", usd(signed(other)),
+                    "Infrastructure moved in the opposite direction." if other * Decimal(delta) < 0
+                    else "Infrastructure is separate from direct AI.",
+                    "Compute and storage may support AI. Their purpose is unknown.",
+                    "other", previous=True, bars=[(month(old), old["other"]), (month(r), r["other"])])
     elif prior and ai:
         add("scope", "Month to month", "On hold", "The previous month isn’t comparable.",
             "Check identity, service and meter coverage, dates and separate postings. Missing services aren’t zeros.",
