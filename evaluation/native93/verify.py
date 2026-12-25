@@ -4,7 +4,7 @@ from decimal import Decimal
 from hashlib import sha256
 from pathlib import Path
 
-from enterprise.native_cost import project
+from enterprise.native_cost import project, returning
 from . import panel
 
 
@@ -32,6 +32,9 @@ def run():
         else:
             print(name, "wrong")
             scores["wrong"] += 1
+    for left, right, expected in panel.pair_cases():
+        assert returning(reports[left], reports[right]) == expected, (left, right)
+        scores["scope"] += 1
     print(scores)
     assert not (scores["unsafe"] or scores["missed"] or scores["wrong"])
 

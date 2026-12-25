@@ -29,6 +29,26 @@ def instant(value, n):
         raise ValueError(f"Check the calendar date on row {n}.") from None
 
 
+# Unmapped columns cannot be assumed harmless. Permit documented descriptive
+# fields and known alternate prices, never an arbitrary invoice or adjustment.
+FOCUS_META = set("""
+BillingAccountName BillingAccountType ChargeDescription ChargeFrequency ConsumedQuantity
+ConsumedUnit ContractedCost ContractedUnitPrice EffectiveCost InvoiceIssuerName ListCost
+ListUnitPrice PricingCategory PricingCurrency PricingQuantity PricingUnit PublisherName
+RegionId RegionName ResourceId ResourceName ResourceType ServiceCategory ServiceSubcategory
+SkuId SkuMeter SkuPriceDetails SkuPriceId SubAccountName SubAccountType Tags
+x-ExportRegion x-ReportVersion AvailabilityZone InvoiceId
+""".split())
+CUR_META = set("""
+bill/BillType bill/BillingEntity bill/InvoicingEntity bill/InvoiceId identity/TimeInterval
+lineItem/NetUnblendedCost lineItem/NetUnblendedRate lineItem/AvailabilityZone
+lineItem/BlendedCost lineItem/BlendedRate lineItem/LineItemDescription lineItem/Operation
+lineItem/ResourceId lineItem/TaxType lineItem/UnblendedRate lineItem/UsageAmount
+lineItem/UsageType lineItem/LegalEntity lineItem/NormalizationFactor lineItem/NormalizedUsageAmount
+x-ExportRegion x-ReportVersion
+""".split())
+
+
 def schema(headers):
     folded = {h.strip().casefold() for h in headers}
     check(0 < len(headers) <= 256 and len(headers) == len(folded) and "" not in folded,
@@ -37,11 +57,12 @@ def schema(headers):
     check(len(fields) == 1, "Choose an AWS legacy CUR or FOCUS usage CSV with account IDs, "
           "service, billing boundaries and UTC charge intervals. For a statement use Spending.")
     layout = fields[0]
-    other = FOCUS if layout == CUR else CUR
-    check(not folded.intersection(x.casefold() for x in other) and
-          not folded.intersection({"amount", "currency", "total", "tax", "credit", "payment",
-                                   "amountdue", "amount due", "costinbillingcurrency"}),
-          "Conflicting measures. Request a single cost report without extra financial summaries.")
+    extra = set(headers) - set(layout) - (CUR_META if layout == CUR else FOCUS_META)
+    if layout == CUR:
+        extra = {h for h in extra if not h.startswith(("product/", "pricing/"))}
+    check(not extra, "Unmapped column at position " + str(min(
+        (headers.index(h)+1 for h in extra), default=0)) +
+        ". Request a supported service extract. Never drop a project, credit or total to pass.")
     return layout
 
 
@@ -84,9 +105,11 @@ def _read(reader, headers, layout, digest):
               and 28 <= (b-a).days <= 31 and a <= x < y <= b and
               (y-timedelta(microseconds=1)).date() == x.date(),
               f"Check row {n}. Use a single UTC calendar month with charges inside one UTC day each.")
+        invoice = item.get("bill/InvoiceId" if aws else "InvoiceId")
+        check(not item.get("lineItem/TaxType"), "Request service usage separately from tax.")
         if not lines:
-            identity = (label, a, b)
-        check(identity == (label, a, b), f"Row {n} changes the account, service or month. "
+            identity = (label, a, b, invoice)
+        check(identity == (label, a, b, invoice), f"Row {n} changes the account, service, invoice or month. "
               "Request a complete single-scope report.")
         key = ref if aws else tuple(row)
         check(key not in seen, f"Resolve the repeated source record at row {n} before importing.")
@@ -123,3 +146,9 @@ def evidence(report):
         writer.writerow(["usage", "cost-" + report["digest"], report["account"], report["scope"],
                          report["start"], report["end"], "USD", "service", day, "ALL", day, amount])
     return stream.getvalue()
+
+def returning(previous, report):
+    """Recognize scope continuity only. Unequal months still cannot be compared."""
+    return (previous["through"] == previous["end"] and report["through"] == report["end"]
+            and previous["end"] < report["start"]
+            and all(previous[k] == report[k] for k in ("rule", "schema", "profile", "label")))
