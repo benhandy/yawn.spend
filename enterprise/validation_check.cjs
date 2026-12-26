@@ -74,6 +74,30 @@ const budget = new URL('/budget/',base).href;
    if(process.env.CEDAR_RESTART==='delete'){
      assert.match(await text(),/Planned action · Defer optional batches/);
      assert.match(await text(),/35,500 over/);
+     // A later correction belongs to the same day. No extra day's spend.
+     const csv=await (await p.request.get(new URL('current.csv',base).href)).text();
+     const replacement=csv.replace(/,8000\n$/,',9400\n');
+     assert.notEqual(replacement,csv);
+     await p.getByText('Import daily usage',{exact:true}).click();
+     const form=p.locator('form[enctype="multipart/form-data"]');
+     await form.locator('[name=daily]').setInputFiles({
+       name:'revised.csv',mimeType:'text/csv',buffer:Buffer.from(replacement)
+     });
+     await form.locator('[name=complete]').check();
+     await form.locator('[name=corrected]').check();
+     await act('import');
+     const change=p.locator('.checkpoint');
+     await change.getByText('Recorded spend rose $1,400.').waitFor();
+     assert.match(await change.innerText(),/1 revised day · 0 new/);
+     assert.match(await change.innerText(),/Estimated close.*215,500/);
+     assert.match(await change.innerText(),/forecast method changed/);
+     await inspect('return-correction');
+     await change.getByText('Check changes').press('Enter');
+     await p.locator('#comparison').waitFor();
+     assert.match(await p.innerText('#comparison'),/87,500 → .88,900/);
+     await p.locator('a[href="#corrected"]').press('Enter');
+     await p.locator('#corrected').waitFor();
+     assert.match(await p.innerText('#corrected'),/8000\s+9400/);
      await p.goto(new URL('/delete/',base).href);
      await p.check('[name=confirm]');
      await p.click('button.primary');
@@ -112,12 +136,23 @@ const budget = new URL('/budget/',base).href;
    assert.match(await p.locator('details:target').textContent(),/162,000/);
    await p.evaluate(()=>window.scrollTo(0,0));
    await inspect('fresh');
+   for(const [selector, target] of [['.facts a[href="#daily"]','#daily'],
+     ['.facts a[href="#balance"]','#balance'],['.facts a[href="#calculation"]','#calculation'],
+     ['a[href="#coverage"]','#coverage']]){
+     await p.goto(budget);
+     await p.locator(selector).press('Enter');
+     await p.locator(target).waitFor();
+     assert(await p.isVisible('[value=ack]'));
+   }
+   await p.goto(budget);
    await update('ack');
    for(const [stage,note] of [['investigate','Check batch pricing'],['plan','Defer optional batches']]){
      await p.locator('#decision-form > summary').press('Enter');
      await p.selectOption('#decision-stage',stage);
      await p.fill('#note',note);
-     await update('note',{decision:stage,note});
+     const followup=new Date().toISOString().slice(0,10);
+     await p.fill('[name=followup]',followup);
+     await update('note',{decision:stage,note,followup});
      // Wait for the persisted decision, never the previous document or editable value.
      await p.locator('#decision p').filter({hasText:note}).first().waitFor();
      assert((await text()).includes(note));
@@ -128,6 +163,7 @@ const budget = new URL('/budget/',base).href;
    await act('cedar-reviewer');
    await p.waitForURL(budget);
    assert.match(await text(),/Planned action · Defer optional batches/);
+   assert.match(await p.innerText('.checkpoint'),/Follow-up due/);
    assert.equal(await p.locator('[value=note],[value=import],[value=save]').count(),0);
    assert.equal((await p.request.get(new URL('current.csv',base).href)).status(),403);
    await logout();
