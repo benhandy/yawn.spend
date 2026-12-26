@@ -1,8 +1,9 @@
+{% load ledger %}
 {% if budget_scope or budget_notice %}
   <aside class="cycle" aria-label="Separate budget">
     <div>
       <strong>{% if budget_scope.synthetic %}Simulated feed{% else %}Budget{% endif %} · {{ budget_scope.scope }}</strong>
-      <div class="note">Separate from saved bills. {% if budget_scope %}Budget cycle ends <time>{{ budget_scope.end }}</time> UTC.{% endif %}</div>
+      <div class="note">{% if budget_scope %}<time>{{ budget_scope.start|billing_date|date:"j M Y" }}</time> – <time>{{ budget_scope.end|billing_date|date:"j M Y" }}</time> UTC<br>{% endif %}Separate from saved bills.</div>
     </div>
     <div>
       {% if budget_notice %}<strong>{{ budget_notice }}</strong>

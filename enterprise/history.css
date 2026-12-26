@@ -90,7 +90,10 @@ h1 { font-size:clamp(34px,3.5vw,48px); line-height:1.055; letter-spacing:-.06em 
 .review .contribution { color:var(--ink); font-size:clamp(20px,2vw,28px); line-height:1.23; font-weight:520; letter-spacing:-.042em }
 .review .contribution + .lead { margin-top:10px }
 .review .figure { display:block; line-height:1.12 }
-.cite { display:inline-flex; font-size:14px; letter-spacing:0; align-items:center; justify-content:center; min-height:32px; min-width:32px; vertical-align:middle; font-weight:520 }
+.bill-pair { max-width:27em; margin:12px 0; font-size:14px; font-variant-numeric:tabular-nums }
+.bill-pair div { display:flex; flex-wrap:wrap; justify-content:space-between; gap:0 10px; padding:5px 0 }
+.bill-pair div + div { border-top:1px solid var(--line) }
+.cite { display:inline-flex; font-size:14px; letter-spacing:0; align-items:center; justify-content:center; min-height:40px; min-width:40px; vertical-align:middle; font-weight:520 }
 .trace, .back-finding, .other-files a { display:inline-flex; min-height:44px; align-items:center; font-size:14px }
 .review .trace + .actions { margin-top:8px }
 #bill-totals, #provider-charges, #finding, #capacity-proof { scroll-margin-top:20px }

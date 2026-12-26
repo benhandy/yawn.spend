@@ -1,6 +1,6 @@
 {% load ledger %}
 {% if result.match %}
-  <section id="matched">
+  <section id="matched" tabindex="-1">
     <h2>{{ result.match.provider }} · Matched days</h2>
     <div class="ledger-scroll" role="region" aria-label="Matched charges" tabindex="0"><table>
       <caption>Change on these dates · {{ periods.0.currency }} {{ result.match.change|amount }}</caption>

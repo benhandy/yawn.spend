@@ -14,7 +14,11 @@
       {% if review_due %}<p class="notice"><a href="/governance/">Retention review due →</a></p>{% endif %}
       {% if result %}
         {% if earlier %}
-          <p class="demo-period">Saved bills · {{ later.data.start|billing_date|date:"j M" }} to {{ later.data.end|billing_date|date:"j M Y" }} · {{ later.data.currency }} {{ later.data.total|amount }}</p>
+          <div class="bill-pair" role="group" aria-label="Saved bills">
+            {% for p in periods %}
+              <div><span>{{ p.start|billing_date|date:"j M Y" }} – {{ p.end|billing_date|date:"j M Y" }}</span> <strong>{{ p.currency }} {{ p.total|amount }}</strong></div>
+            {% endfor %}
+          </div>
         {% endif %}
         {% include "finding.html" with cite=True %}
         <div class="actions">
@@ -42,7 +46,7 @@
           {% if demo_url %}</details>{% endif %}
         {% endif %}
       {% elif cloud_review %}
-        <p class="label">Latest cloud review · v{{ cloud_review.revision }}</p>
+        <p class="label">Saved monthly review · v{{ cloud_review.revision }}</p>
         <h1>{{ cloud_review.month|date:"F Y" }}<br>{{ cloud_review.provider }}</h1>
         <div class="actions"><a class="primary" href="/budget/full/">Resume monthly review →</a></div>
       {% elif owner %}

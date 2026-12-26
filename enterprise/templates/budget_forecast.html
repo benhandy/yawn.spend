@@ -10,7 +10,10 @@
 <polyline points="{{ chart.actual }}"/>
 {% if chart.future %}<polyline stroke-dasharray="9 7" points="{{ chart.future }}"/>{% endif %}
 </svg>
-<figcaption>{% if chart.future %}Dashed line · estimated close{% if chart.shade %}. Shading shows scenarios. Actual spend may fall outside them.{% endif %}{% else %}Recorded spending · {{ policy.kind }}{% endif %}</figcaption></figure>
+<figcaption>
+  <div>{{ result.used }} recorded through {{ result.through|billing_date|date:"j M Y" }} · Budget {{ policy.limit|amount }} {{ policy.kind }} through {{ policy.end|billing_date|date:"j M Y" }}</div>
+  {% if chart.future %}Dashed line · estimated close{% if chart.shade %}. Shading shows scenarios. Actual spend may fall outside them.{% endif %}{% endif %}
+</figcaption></figure>
 <details id="analysis"{% if result.status == "closed" %} open{% endif %}>
 <summary>{% if result.projected %}How the forecast works{% else %}Budget and daily trend{% endif %}</summary>
 <p id="balance" tabindex="-1">[2] Budget · {{ policy.limit|amount }} {{ policy.kind }}<br>Recorded · {{ result.used }}<br>Remaining · {{ result.remaining }}{% if result.actual_excess and result.crossing %}<br>Recorded excess · {{ result.actual_excess }}{% endif %}</p>
