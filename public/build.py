@@ -123,14 +123,16 @@ def enterprise_sample():
                        '<details class="all-days"><summary>Compare all 28 days</summary>'
                        + charges.replace('class="peak"', 'class="highlight"') + '</details>')
 
-        rows.append(f"""<details><summary><span>{name}</span>
+        anchor = ' id="provider-12"' if name == 'South' else ''
+        rows.append(f"""<details{anchor}><summary><span>{name}</span>
             <span><span class="sr">February </span>{money(driver["before"])}</span>
             <span><span class="sr">March </span>{money(driver["after"])}</span>
             <strong><span class="sr">Change </span>{money(driver["change"], True)}</strong></summary>
             {charges}</details>""")
     log = "".join(f"<tr><th scope='row'>{date.day} Apr</th><td>{tasks:,}</td><td>{credits:,}</td></tr>"
                   for date, tasks, credits in aster_rows())
-    return "".join(rows), log, pairs.comparison_brief(*periods, result)
+    return ("".join(rows), log, pairs.comparison_brief(*periods, result),
+            pairs.narrative("12", *periods, result))
 
 
 def projections():
@@ -191,7 +193,7 @@ def destinations():
 
 def render(app, site):
     original, brief = sample()
-    rows, log, current = enterprise_sample()
+    rows, log, current, story = enterprise_sample()
     base = (HOME / "index.html").read_text(encoding="utf-8")
     intro = base.split("<main>")[1].split('<section id="example"')[0]
     # Preserve the offline hero, including its interaction layers and two-link header.
@@ -221,7 +223,7 @@ def render(app, site):
             html = html[:html.index("<header>")] + hero + html[html.index("@content"):]
             html = html.replace('<body>', '<body class="home">')
         html = html.replace("@content", body).replace("@rows", original if name == "original" else rows)
-        html = html.replace("@log", log)
+        html = html.replace("@log", log).replace("@story", story)
         if name == "review":
             html = html.replace('id="experiment"', f'id="experiment" data-projections="{projections()}"')
             html = html.replace("@pairs", pairs.render()).replace("@hold", pairs.hold())

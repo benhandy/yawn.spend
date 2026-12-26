@@ -9,7 +9,7 @@
 .byline .label { max-width: none }
 #restart { background: none; font-size: 14px; padding: 12px 0 }
 #restart:hover, .review .tools a[aria-expanded=true] { text-decoration: underline; text-underline-offset: .25em }
-.review .compare { gap: 16px; justify-content: space-between; margin: clamp(22px,4vw,62px) 0 26px }
+.review .compare { gap: 16px; justify-content: space-between; margin: 12px 0 22px }
 .review h1 { font-size: clamp(31px, 3.3vw, 50px); margin: 0 0 12px }
 #position { font-size: clamp(14px, 1.25vw, 18px); margin: 0; max-width: none }
 .review .tools { gap: 0 clamp(15px, 3vw, 48px); margin-top: 26px }
@@ -19,15 +19,55 @@
 #choices { gap: 3px }
 /* Reserve the controls' footprint until deferred scripts bind the comparison. */
 @media (scripting: enabled) {
-  #choices[hidden] { display: flex !important; visibility: hidden }
+  #choices[hidden], .review .stops[hidden] { display:flex !important; visibility:hidden }
+  .review .turn .forward[hidden], .review .turn .back[hidden] { display:inline-flex !important; visibility:hidden }
 }
 #choices button { padding: 10px 14px; min-height: 44px; background: transparent; border-radius: 4px }
 #choices button:hover { background: #e7e6e1 }
 #choices [aria-pressed=true], #choices [aria-pressed=true]:hover { background: #161616; color: white }
-.review .pair { margin: 0 0 clamp(28px, 4vw, 60px); border-color: #161616 }
-.review .pair h2 { font-size: clamp(62px,7.35vw,108px); letter-spacing: -.075em; margin: 0 0 22px }
-.review .pair h2 + p { font-weight: 480; color: #161616; font-size: clamp(21px,1.82vw,27px); line-height: 1.28; letter-spacing: -.038em }
-.review .pair .actions { margin-top: 26px }
+.review .pair { display:block; margin:0 0 28px; border-color:#161616; padding:0 }
+.review .story { scroll-margin-top:12px }
+.review .stops, .review .turn, .review .proof-links { display:flex; flex-wrap:wrap; align-items:center; gap:0 20px; font-size:14px }
+.review .stops button, .review .turn button { background:none; padding:10px 0; min-height:44px }
+.review .stops button { color:#565650; border-top:3px solid transparent; margin-top:-1px }
+.review .stops [aria-pressed=true] { color:#161616; border-color:currentColor }
+.review .stops button:hover, .review .turn button:not(.primary,:disabled):hover { text-decoration:underline; text-underline-offset:4px }
+.review .scene { display:grid; grid-template-columns:54% 42%; gap:4%; align-items:center; padding-block:clamp(14px,2vw,32px) }
+.review .scene p { margin:0; max-width:none; color:#161616 }
+.review .scene .subject { font-size:clamp(19px,2vw,28px); font-weight:510; letter-spacing:-.04em }
+.review .scene .cite { display:inline-flex; min-width:32px; min-height:32px; align-items:center; justify-content:center; font-size:14px; letter-spacing:0; padding:0; text-decoration:underline; text-underline-offset:3px; vertical-align:middle }
+.review .scene .amount { color:#161616; font-size:clamp(56px,7.35vw,108px); line-height:1.06; font-weight:535; letter-spacing:-.075em; margin:4px 0 14px }
+.review .amount + p { font-size:clamp(18px,1.65vw,24px); letter-spacing:-.034em; line-height:1.32 }
+.review .scene .note { margin-top:6px; color:#53534f }
+.review .bars { display:grid; gap:20px; font-size:15px; font-variant-numeric:tabular-nums }
+.review .bar { display:flex; flex-wrap:wrap; justify-content:space-between; gap:8px; color:#53534f }
+.review .bar strong { color:#161616; font-weight:550 }
+.review .bar svg { display:block; fill:#898983 }
+.review .bar + .bar svg { fill:#161616 }
+.review .turn { padding-bottom:24px }
+.review .turn .primary { background:#161616; padding-inline:16px; min-width:144px; justify-content:center }
+.review .turn .primary:hover { background:#393936 }
+.review .back { width:44px; font-size:20px }
+.review .back:disabled { cursor:default; color:#8c8c86 }
+.review .turn a,.review .proof-links a { display:inline-flex; min-height:44px; align-items:center; text-decoration:underline; text-underline-offset:4px }
+.review .proof-links { border-top:1px solid #bbbcb5; margin-bottom:12px; padding-top:10px }
+.review .proof-links h3 { margin:0 auto 0 0; font-size:20px; font-weight:550; letter-spacing:-.04em }
+.review .pair .ledger { font-size:clamp(14px,1.2vw,17px) }
+.review .pair .ledger table { max-width:760px; margin-inline:auto }
+@media(max-width:800px) {
+  .review .scene { display:block; padding:8px 0 18px }
+  .review .scene .amount { font-size:clamp(48px,14.6vw,80px); margin-bottom:8px }
+  .review .bars { font-size:14px; gap:10px; margin-top:16px }
+  .review .bar { gap:4px }
+  .review .bar svg { height:8px }
+  .review .turn,.review .proof-links { gap:0 10px; font-size:13px }
+  .review .turn { padding-bottom:16px }
+  .review .turn .primary { min-width:108px; padding-inline:10px }
+  .review .back { width:30px }
+  .review .proof-links h3 { font-size:17px }
+  .review .pair .ledger { font-size:clamp(12px,3.45vw,16px) }
+  .review .stops { font-size:13px; justify-content:space-between; gap:0 8px }
+}
 .review .ledger .line:has(strong) { color: inherit; border-top: 1px solid; padding-block: 18px }
 .review .ledger .checks summary { display: list-item; font-size: 15px; text-align: left }
 .review .questions { display: grid; grid-template-columns: 42% 54%; column-gap: 4% }
@@ -41,11 +81,9 @@
   .review .tools .label { width: 100% }
   .review .ledger .line:has(strong) { padding-block: 14px }
   .review .ledger summary { padding-block: 14px }
-  .review .pair h2 { font-size: clamp(55px,15.5vw,90px); margin-bottom: 12px }
-  .review .pair .actions { margin-top: 16px }
 }
 .review .ledger .pair-days summary { display: block; text-align: left; text-decoration: underline; text-underline-offset: .22em }
-.review .pair p, #demand { margin-bottom: 16px }
+#demand { margin-bottom: 16px }
 .review .presets [aria-pressed=true] { font-weight: 700; text-decoration-thickness: 2px }
 .review section:focus { outline-offset: 6px }
 @media(max-width: 540px) {
@@ -54,7 +92,6 @@
   #choices button { flex: 1; padding-inline: 3px }
   .review .compare { margin-block: 14px 18px }
   .review .byline .label { font-size: 12px }
-  .review .pair p { margin-bottom: 10px }
 }
 #prepare:not([hidden]) + #fallback { display: none }
 #print { padding: 12px 0; background: none }
@@ -73,4 +110,10 @@
   #report h2 { font-size: 23pt; margin-bottom: 10pt }
   #copy { font-size: 9pt; line-height: 1.32; color: black }
   #copy b { font-size: 10pt; letter-spacing: -.02em; font-weight: 650 }
+}
+
+@media(max-width:370px) and (scripting:enabled) {
+  .review .turn .report-link { display:none }
+  .review .turn { justify-content:space-between }
+  .review .scene { padding-bottom:10px }
 }

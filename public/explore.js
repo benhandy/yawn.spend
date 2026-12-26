@@ -4,12 +4,52 @@
   const options = root.querySelectorAll('[data-show]');
   const pairs = [...root.querySelectorAll('.pair')];
   const chapters = [...root.querySelectorAll('.tools a')];
-  const select = id => {
+  function showStep(pair, requested) {
+    const scenes = pair.querySelectorAll('.scene');
+    const step = [1,2].includes(requested) ? requested : 0;
+    const stops = pair.querySelector('.stops');
+    stops.hidden = false;
+    pair.dataset.step = step;
+    scenes.forEach((scene, i) => {
+      scene.hidden = i !== step;
+      stops.children[i].setAttribute('aria-pressed', String(i === step));
+    });
+    const forward = pair.querySelector('.forward');
+    forward.hidden = false;
+    forward.textContent = ['See South →','See dates →','Open brief →'][step];
+    const back = pair.querySelector('.back');
+    back.hidden = false;
+    back.disabled = step === 0;
+    pair.querySelector('.report-link').hidden = step === 2;
+  }
+  for (const pair of pairs) {
+    const move = step => {
+      if (step === 3) {
+        pair.querySelector('.report-link').click();
+        return;
+      }
+      const id = pair.dataset.pair;
+      history.pushState({pair:id,step}, '', '#bills-'+id+'-'+(step+1));
+      showStep(pair,step);
+      const story = pair.querySelector('.story');
+      if (story.getBoundingClientRect().top < 0) story.scrollIntoView();
+    };
+    pair.querySelectorAll('.stops button').forEach((button,i) => {
+      button.onclick = () => { if (+pair.dataset.step !== i) move(i); };
+    });
+    pair.querySelector('.forward').onclick = () => move(+pair.dataset.step+1);
+    pair.querySelector('.back').onclick = () => {
+      move(+pair.dataset.step-1);
+      if (+pair.dataset.step === 0) pair.querySelector('.forward').focus({preventScroll:true});
+    };
+  }
+  const select = (id, step) => {
     const active = pairs.find(pair => pair.dataset.pair === id) || pairs[0];
     for (const pair of pairs) pair.hidden = pair !== active;
     for (const button of options) {
       button.setAttribute('aria-pressed', String(button.dataset.show === active.dataset.pair));
     }
+    showStep(active,step);
     document.getElementById('position').textContent = active.dataset.position;
     document.dispatchEvent(new Event('review-change'));
   };
@@ -32,11 +72,20 @@
   }
   function restore() {
     const hash = location.hash;
-    const deepLink = hash.match(/^#(bills|south)-(12|13|23)$/);
-    select(deepLink?.[2] || history.state?.pair);
+    const deepLink = hash.match(/^#(bills|south|checks|provider|story)-(12|13|23)(?:-([123]))?$/);
+    const step = deepLink?.[1] === 'bills' ? Number(deepLink[3] || 1)-1 : history.state?.step;
+    select(deepLink?.[2] || history.state?.pair, step);
     showChapter(hash);
     if (deepLink?.[1] === 'bills') return;
     const target = document.getElementById(hash.slice(1));
+    if (deepLink && deepLink[1] !== 'story') {
+      target.closest('.pair').querySelector('.return').hidden = false;
+    }
+    if (deepLink?.[1] === 'story') {
+      target.scrollIntoView();
+      target.querySelector('[aria-pressed=true]').focus({preventScroll:true});
+      return;
+    }
     if (target && root.contains(target) && (deepLink || target.getClientRects().length)) reveal(target);
   }
   for (const button of options) button.addEventListener('click', () => {
@@ -49,9 +98,9 @@
   root.querySelectorAll('a[href^="#"]').forEach(link => link.addEventListener('click', event => {
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
-    const pair = root.querySelector('.pair:not([hidden])').dataset.pair;
+    const {pair,step} = root.querySelector('.pair:not([hidden])').dataset;
     const hash = link.getAttribute('aria-expanded') === 'true' ? '#plans' : link.hash;
-    history.pushState({pair}, '', hash);
+    history.pushState({pair,step:+step}, '', hash);
     restore();
   }));
   window.addEventListener('popstate', restore);
@@ -59,6 +108,7 @@
   document.getElementById('restart').addEventListener('click', () => {
     history.replaceState(null, '', '#overview');
     for (const item of root.querySelectorAll('details')) item.open = false;
+    for (const link of root.querySelectorAll('.return')) link.hidden = true;
     document.dispatchEvent(new Event('review-reset'));
     restore();
     root.scrollIntoView();

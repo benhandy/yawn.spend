@@ -84,11 +84,71 @@ def _provider(before, after, driver, match, key):
                    '<details class="pair-days"><summary>Compare all 28 days</summary>'
                    + charges + '</details>')
 
-    return (f'<details><summary><span>{name}</span>'
+    anchor = f' id="provider-{key}"' if spotlight else ""
+    return (f'<details{anchor}><summary><span>{name}</span>'
             f'<span><span class="sr">Earlier </span>{_money(driver["before"])}</span>'
             f'<span><span class="sr">Later </span>{_money(driver["after"])}</span>'
             f'<strong><span class="sr">Change </span>{_money(driver["change"], signed=True)}</strong>'
             f'</summary>{charges}</details>')
+
+
+def narrative(key, before, after, result):
+    """All three views use the same checked pair as its evidence and download."""
+    lead = result["drivers"][0]
+    match = result["match"]
+    if lead["provider"] != "South" or match["provider"] != "South" or any(
+            r["number"] != 50 for r in match["rows"]):
+        raise ValueError("Check the leading provider and dated source rows")
+    dates = [_day(r["date"]) for r in match["rows"]]
+    periods = [f'{_day(b["start"])} – {_day(b["end"])}' for b in (before, after)]
+    offset = sum(Decimal(d["change"]) for d in result["drivers"][1:])
+    other = "added" if offset > 0 else "offset"
+    direction = "fell" if result["change"].startswith("-") else "rose"
+    chapters = [
+        (f"Spending {direction}", result["change"], periods, [before["total"], after["total"]],
+         "South changed the most.", "The bills don’t explain why."),
+        (f"South {direction}", lead["change"], periods, [lead["before"], lead["after"]],
+         f"North and Harbor {other} ${_money(str(abs(offset)))} in total.", "Check usage and rates before assigning a cause."),
+        ("South’s biggest daily change", match["change"], dates, [r["amount"] for r in match["rows"]],
+         f"Compare usage and rates on {dates[0]} and {dates[1]}.", "The bills alone can’t explain why."),
+    ]
+    scenes = []
+    for index, (label, change, labels, values, fact, caveat) in enumerate(chapters):
+        figure = _money(change, signed=True)
+        maximum = max(map(Decimal, values))
+        bars = []
+        for i, (name, value) in enumerate(zip(labels, values, strict=True)):
+            width = Decimal(value) * 100 / maximum if maximum else 0
+            bars.append(f'<div class="bar"><span>{name}</span><strong>${_money(value)}</strong>'
+                        f'<svg aria-hidden="true" width="100%" height="12">'
+                        f'<rect width="{width:.4f}%" height="12"/></svg></div>')
+        hidden = " hidden" if index else ""
+        tag = "p" if index else "h2"
+        citation = ""
+        if index < 2:
+            target, description = [("checks", "Check both file totals"), ("provider", "Inspect South’s charges")][index]
+            citation = f' <a class="cite" href="#{target}-{key}" aria-label="{description} [{index+1}]">[{index+1}]</a>'
+        scenes.append(f"""<div class="scene"{hidden}>
+<div><p class="subject">{label}{citation}</p>
+<{tag} class="amount"><span class="sr">Change </span>{figure[0]}${figure[1:]}</{tag}>
+<p>{fact}</p><p class="note">{caveat}</p></div>
+<div class="bars">{"".join(bars)}</div></div>""")
+    return f"""<div class="story" id="story-{key}">
+<div class="stops" role="group" aria-label="Review steps" hidden>
+<button type="button" aria-pressed="true">1 · Bill</button>
+<button type="button" aria-pressed="false">2 · Provider</button>
+<button type="button" aria-pressed="false">3 · Dates</button></div>
+<div aria-live="polite" aria-atomic="true">{"".join(scenes)}</div>
+<div class="turn">
+<button class="back" aria-label="Previous finding" hidden>←</button>
+<button class="forward primary" hidden>See provider →</button>
+<a class="source-link" href="#south-{key}">View row 50 [3]</a>
+<a class="report-link" href="#report">Finance brief ↓</a>
+</div></div>
+<div class="ledger" id="ledger-{key}">
+<div class="proof-links"><h3>By provider</h3>
+
+<a class="return" hidden href="#story-{key}">Back to review ↑</a></div>"""
 
 
 def _section(key, before, after):
@@ -99,31 +159,22 @@ def _section(key, before, after):
     if key == "23":
         expected = {"South": "-23000.00", "Harbor": "+1000.00", "North": "+1000.00"}
         first = "1–28 Mar"
-        detail = "South fell $23,000. Harbor and North each rose $1,000."
     else:
         expected = {"South": "+55000.00", "Harbor": "-4000.00", "North": "-8000.00"}
         first = "1–28 Feb"
-        detail = "South rose $55,000. North and Harbor offset $12,000 between them."
     if changes != expected or match["provider"] != "South" or match["rows"][0]["number"] != 50:
         raise ValueError("Recheck the Aster comparison before publishing.")
     order = " · ".join(f"{i} {d['provider']}" for i, d in enumerate(drivers, 1))
     total = _money(before["total"])
-    title = _money(result["change"], signed=True)
     ledger = "".join(_provider(before, after, d, match, key) for d in drivers)
     brief = escape(comparison_brief(before, after, result))
     return f"""<section class="pair" data-position="${total} → $291,000 · {first} vs 29 Mar – 25 Apr 2026" data-pair="{key}" hidden data-brief="{brief}">
-<div><h2><span class="sr">Change </span>{title[0]}${title[1:]}</h2>
-<p>{detail}</p>
-<p class="note">Check South’s usage and rates on {_day(match["earlier"])} and {_day(match["later"])}.
-Charges alone cannot establish a cause or savings.</p>
-<div class="actions"><a class="primary" href="#south-{key}">Trace row 50 <span aria-hidden="true">→</span></a>
-<a href="#report">Finance brief ↓</a></div></div>
-<div class="ledger">
+{narrative(key, before, after, result)}
 <div class="line"><span>USD</span><span>Earlier</span><span>Later</span><span>Change</span></div>
 {ledger}
 <div class="line"><strong>Total</strong><strong>{_money(before["total"])}</strong>
 <strong>{_money(after["total"])}</strong><strong>{_money(result["change"], signed=True)}</strong></div>
-<details class="checks"><summary>Source files &amp; checks</summary>
+<details class="checks" id="checks-{key}"><summary>Source files &amp; checks</summary>
 <p class="note">{_day(before["start"])}–{_day(before["end"])} {before["format"]} →
 {_day(after["start"])}–{_day(after["end"])} {after["format"]} · 2026.
 Both exports have 84 charges matching the printed total on row 86.</p>
