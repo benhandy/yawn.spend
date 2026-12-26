@@ -5,7 +5,7 @@
 {% block content %}
 <article class="monitor daily-monitor">
 <div class="monitor-head">
-<p class="label">{{ business }} · {% if owner %}Owner{% else %}Read-only{% endif %} · Fictional data only{% if policy.synthetic %}<br>Simulated feed · Rolling practice cycle, separate from saved bills and the April demo{% endif %}</p>
+<p class="label">{{ business }} · {% if owner %}Owner{% else %}Read-only{% endif %} · Fictional{% if policy.synthetic %}<br>Simulated feed · Rolling practice cycle, separate from saved bills and the April demo{% endif %}</p>
 <nav class="links" aria-label="Billing reviews"><a href="/budget/full/">Monthly review →</a><a href="/budget/providers/">Provider review →</a>{% if not policy or state.native %}<a href="/budget/invoice/">AWS invoice →</a>{% endif %}</nav>
 </div>
 {% if warning %}<p class="notice" role="alert">{% if coverage.label %}<strong>{{ coverage.label }}</strong> · {% endif %}{{ warning }}</p>{% endif %}
@@ -34,7 +34,7 @@
 <div class="split monitor-answer">
 <div>
 {% if warning %}<strong>Last accepted figures · historical only</strong>
-{% elif state.priority %}<p class="label">{{ state.priority }}{% if result.status == "projected" and coverage.current and not policy.paused %} · Could exceed budget on {{ response.crossing }} UTC{% endif %}</p>{% endif %}
+{% elif state.priority %}<p class="label">{{ state.priority }}{% if result.status == "projected" and coverage.current and not policy.paused %} · May go over on {{ response.crossing }} UTC{% endif %}</p>{% endif %}
 <h1>{% if result.status == "projected" and result.outlook_risk %}Projected {{ result.outlook_excess }} over budget.{% else %}{{ result.headline }}{% endif %}</h1>
 <div class="coverage" role="status">
   {% if not coverage.current and coverage.status != "stale" and not warning %}<strong>{{ coverage.label }}</strong> · {% endif %}{{ coverage.detail }}
@@ -55,14 +55,20 @@
   {% if state.followup %}<strong>Follow-up {% if followup_due %}due{% else %}planned{% endif %} · {{ state.followup }} UTC</strong>{% endif %}
   <p><strong>{{ stage }}</strong> · {{ state.note }}</p>
   {% if since %}
-    <p>Since <a href="#revision-{{ since.version }}">owner note · revision {{ since.version }}</a> · {{ since.date }} UTC<br>{{ since.summary }}</p>
-    {% if since.outlook %}<p>{{ since.outlook }}</p>{% endif %}
-    {% if since.changed or since.added or since.outlook %}<p class="note">Check <a href="#daily">daily evidence</a>. A change alone cannot establish the effect of a decision.</p>{% endif %}
+    <p>Since <a href="#revision-{{ since.version }}">owner note · revision {{ since.version }}</a>{% if since.date %} · {{ since.date }}{% endif %}</p>
+    {% if since.movement %}
+    <p><strong>{{ since.movement }}</strong> {{ since.changed }} revised day{{ since.changed|pluralize }} · {{ since.added }} new.</p>
+    {% else %}<p>{{ since.summary }}</p>{% endif %}
+    {% if since.outlook %}
+    <p><a href="#calculation">Estimated close</a> · {{ since.previous }} → {{ result.outlook }}{% if since.switched %}<br>The forecast method changed.{% endif %}</p>
+    {% endif %}
+    {% if since.movement or since.outlook %}<p class="note"><a href="#comparison">Check changes</a> · The figures alone can’t explain why.</p>{% endif %}
   {% elif warning %}<p>Refresh the evidence before comparing with this decision.</p>
   {% else %}<p class="note">No matching daily baseline in the latest 30 changes. Check the terms and coverage before comparing.</p>
   {% endif %}
 </div>
 {% endif %}
+{% if "Trend" in result.method %}<p class="note">A one-time step can look like a trend. Check whether the change will last.</p>{% endif %}
 {% if result.status == "closed" and not policy.synthetic and policy.kind == "USD" %}
 <p class="decision"><a href="/budget/close/">Check against bill →</a></p>
 {% endif %}
@@ -85,7 +91,7 @@
 </form>{% endif %}
 <div class="tools">
   {% if state.rows %}<a href="#daily">Daily evidence ↓</a>{% endif %}
-  {% if chart %}<a href="#balance">How it adds up ↓</a>{% endif %}
+  {% if chart %}<a href="#balance">Check totals ↓</a>{% endif %}
   {% if can_plan or policy.plans %}{% if not result.planned or warning %}<a href="#plans">Scheduled spending ↓</a>{% endif %}{% endif %}
 </div>
 {% if not state.note %}<p class="note">No decision recorded this cycle.</p>{% endif %}
@@ -96,10 +102,17 @@
 {% if previous_close.followup %}<br>Original follow-up · {{ previous_close.followup }} UTC{% endif %}</p>{% endif %}
 
 {% endif %}
+{% if since.movement or since.outlook %}
+<details><summary>Changes since the decision</summary>
+<p id="comparison" tabindex="-1">{{ since.summary }}</p>
+{% if since.outlook %}<p>{{ since.outlook }} These are estimates. This change does not establish savings.</p>{% endif %}
+<p><a href="#revision-{{ since.version }}">Decision evidence</a> · <a href="#daily">Current days</a>{% if correction and correction.after > since.version %} · <a href="#corrected">Latest correction</a>{% endif %}</p>
+</details>
+{% endif %}
 {% if correction %}<details><summary>Latest correction · {{ correction.changes|length }} revised day{{ correction.changes|length|pluralize }}</summary>
 {% if correction.summary %}<p><strong>At this replacement</strong><br>{{ correction.summary }}</p>{% endif %}
 {% if correction.projection %}<p>{{ correction.projection }}</p>{% endif %}
-<p>Only changes to existing days appear in the table. New days are separate.</p><table><caption>{{ policy.kind }} · accepted daily totals</caption>
+<p>Only changes to existing days appear in the table. New days are separate.</p><table id="corrected" tabindex="-1"><caption>{{ policy.kind }} · accepted daily totals</caption>
 <thead><tr><th>UTC day</th><th><a href="#revision-{{ correction.before }}">Rev {{ correction.before }}</a></th><th><a href="#revision-{{ correction.after }}">Rev {{ correction.after }}</a></th></tr></thead>
 <tbody>{% for day, before, after in correction.changes %}<tr><th scope="row">{{ day }}</th><td>{{ before }}</td><td>{{ after }}</td></tr>{% endfor %}</tbody></table></details>{% endif %}
 {% if variance %}<p class="decision">{{ variance }}</p>{% endif %}

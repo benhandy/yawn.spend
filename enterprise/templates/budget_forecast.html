@@ -1,6 +1,5 @@
 {% load ledger %}
 {% if result.projected %}
-{% if "Trend" in result.method %}<p class="note">A one-time step can look like a trend. Check whether the change will last.</p>{% endif %}
 {% if policy.kind == "credits" %}<p>Conditional cost at recent pace · {{ result.cost|default:"Unknown rate" }}</p>{% endif %}
 {% endif %}
 {% if chart %}

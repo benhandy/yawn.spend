@@ -2,6 +2,8 @@
 from datetime import date, timedelta
 from fractions import Fraction
 
+from .agent_math import number
+
 
 def adjacent_close(state):
     policy = state["policy"]
@@ -86,6 +88,18 @@ def correction_review(state):
     )}
 
 
+def _movement(before, after, kind):
+    """Explain the net of accepted rows only. Estimates never enter this sum."""
+    delta = sum(map(Fraction, after.values())) - sum(map(Fraction, before.values()))
+    if not delta:
+        return "Recorded total unchanged."
+    value = abs(delta)
+    amount = ("$" + number(value, money=True).removesuffix(".00") if kind == "USD"
+              else number(value, 6) + " credits")
+    return f"Recorded spend {'rose' if delta > 0 else 'fell'} {amount}." if kind == "USD" else (
+        f"Recorded usage {'rose' if delta > 0 else 'fell'} by {amount}.")
+
+
 def _saved_outlooks(event, state, coverage):
     """Display the two saved estimates only with complete coverage at both checks."""
     old, new = event["result"], state["result"]
@@ -124,6 +138,10 @@ def since_decision(state, coverage=None):
             old, new = event["result"], state["result"]
             if (changed or added) and old.get("used") and new.get("used"):
                 summary += f" Recorded · {old['used']} → {new['used']}."
+            outlook = _saved_outlooks(event, state, coverage)
             return dict(version=event["version"], summary=summary, changed=changed, added=added,
-                        date=event.get("at", "")[:10], outlook=_saved_outlooks(event, state, coverage))
+                        date=event.get("at", "")[:10], outlook=outlook,
+                        movement=_movement(before, after, state["policy"]["kind"]) if changed or added else "",
+                        previous=old["outlook"] if outlook else "",
+                        switched=bool(outlook and old["method"] != new["method"]))
     return None

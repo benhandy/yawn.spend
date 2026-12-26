@@ -91,3 +91,18 @@ class Context(TestCase):
             self.assertFalse(since_decision(dict(state, history=[now, older]), fresh)["outlook"])
         for change in ({"limit": "20"}, {"plans": {"2028-03-08": {}}}, {"paused": True}):
             self.assertIsNone(since_decision(dict(state, policy=self.p | change), fresh))
+
+    def test_recorded_movement_uses_only_exact_accepted_values(self):
+        from .review_context import since_decision
+        for unit, old, now, label in (
+            ("USD", "100", "1500", "Recorded spend rose $1,400."),
+            ("USD", "999999999999.99", "999999999999.98", "Recorded spend fell $0.01."),
+            ("credits", "0.000001", "0.000002", "Recorded usage rose by 0.000001 credits."),
+            ("USD", "10", "9", "Recorded total unchanged."),
+        ):
+            note = dict(action="note", version=1, policy=dict(self.p, kind=unit), note="Verify rate",
+                        rows=[["01", old]], result={})
+            rows = [["01", now]] + ([["02", "1"]] if now == "9" else [])
+            result = since_decision(dict(note, history=[note], rows=rows))
+            self.assertEqual(result["movement"], label)
+            self.assertFalse(result["outlook"])
