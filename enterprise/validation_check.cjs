@@ -107,6 +107,8 @@ const budget = new URL('/budget/',base).href;
      assert.match(await change.innerText(),/1 revised day · 0 new/);
      assert.match(await change.innerText(),/Estimated close.*215,500/);
      assert.match(await change.innerText(),/forecast method changed/);
+     assert.match(await change.innerText(),/Estimated close.*\(.+?\) → .+?\(.+?\)/);
+     assert(await change.locator('#decision-form > summary').isVisible());
      await inspect('return-correction');
      await change.getByText('Check changes').press('Enter');
      await p.locator('#comparison').waitFor();

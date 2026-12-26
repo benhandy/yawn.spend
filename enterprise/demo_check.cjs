@@ -53,6 +53,16 @@ const browserType = require('playwright')[engine];
     assert.equal(await page.locator('form[action="/login/"] .primary').count(),1);
     await go('/demo/');
     await check('choose');
+    for (const [pair, delta] of [['12','64,000'], ['13','43,000'], ['23','21,000']]) {
+      await go('/demo/?pair='+pair);
+      await page.locator('[value=aster-reviewer]').press('Enter');
+      await page.waitForURL('**/?earlier=*&later=*');
+      assert((await page.innerText('h1')).includes(delta));
+      assert.equal(await page.locator('#upload').count(),0);
+      await signOut();
+    }
+    await go('/demo/?pair=invalid');
+    assert.equal(await page.locator('input[name=pair]').count(),0);
     await login('aster-owner');
     assert.match(await text(),/Aster Studio[\s\S]*21,000[\s\S]*312,000[\s\S]*291,000/);
     await check('review');
@@ -130,6 +140,11 @@ const browserType = require('playwright')[engine];
     for(let i=0;i<30;i++) await page.keyboard.press('ArrowRight');
     assert.match(await page.innerText('.capacity-head'),/Next 12 days · through 30 Apr 2026[\s\S]*9,200 tasks fit[\s\S]*10,800 projected[\s\S]*96,000 credits over[\s\S]*2,400.00/);
     await check('capacity');
+    assert.match(await page.innerText('.timing'),/29 Apr 2026/);
+    const fit=page.locator('.capacity-work [data-growth]').first();
+    await fit.press('Enter');
+    assert.equal(await fit.getAttribute('aria-pressed'),'true');
+    assert.match(await page.innerText('.timing'),/Within allowance/);
     await page.locator('.capacity-head .cite').press('Enter');
     await page.waitForSelector('#capacity-proof');
     assert.match(await page.innerText('#capacity-proof'), /9,200/);
