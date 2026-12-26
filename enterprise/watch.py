@@ -5,7 +5,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from pilot import store
-from . import commitments, issued, ops, watch_math
+from . import commitments, freshness, issued, ops, watch_math
 from .models import BudgetWatch, BudgetEvent, Membership, UsageSource
 
 from .watch_priority import transition as _transition
@@ -120,7 +120,7 @@ def change(seat, version, action, payload, *, now=None, provenance=None):
         if "plans" in payload:
             raise ValueError("Change scheduled spending separately.")
         previous = policy.get("plans")
-        policy = dict(payload, paused=policy.get("paused", False))
+        policy = freshness.with_export_time(dict(payload, paused=policy.get("paused", False)), now, policy)
         if previous:
             policy["plans"] = previous
     elif action in ("plan", "unplan"):
