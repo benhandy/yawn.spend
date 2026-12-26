@@ -287,7 +287,6 @@ body:has(dialog[open]) { overflow:hidden }
   .daily-monitor .monitor-answer .tools a { min-height:36px }
 }
 
-.daily-monitor .trend-caution { display:block; color:var(--ink); margin-top:6px; font-weight:550 }
 .daily-monitor .day-changes { width:100%; table-layout:fixed; overflow-wrap:anywhere }
 .daily-monitor .reference-links { display:flex; flex-wrap:wrap; gap:0 24px }
 .daily-monitor .reference-links a { display:inline-flex; align-items:center; min-height:44px }
@@ -377,7 +376,6 @@ body:has(dialog[open]) { overflow:hidden }
 }
 
 .journal .review-context { font-size:14px; margin-block:8px; color:var(--muted) }
-.daily-monitor .risk-amount { display:inline; font-size:1.15em; font-variant-numeric:tabular-nums }
 .daily-monitor .checkpoint .next-step { font-size:clamp(17px,1.45vw,21px); line-height:1.4; letter-spacing:-.025em }
 .daily-monitor .checkpoint .baseline { padding-top:14px; border-top:1px solid var(--line); color:var(--muted); font-size:14px }
 .daily-monitor .checkpoint #decision-form { border:0 }
@@ -390,6 +388,25 @@ body:has(dialog[open]) { overflow:hidden }
 }
 .daily-monitor :is(#calculation,#balance,#daily,#comparison) { scroll-margin-top:20px }
 .daily-monitor :is(#calculation,#balance,#comparison):target { padding-inline-start:12px; border-inline-start:2px solid }
-.daily-monitor .forecast-basis { margin-bottom:8px; font-size:15px; font-weight:550 }
-.daily-monitor .forecast-basis span { display:block }
-.daily-monitor .forecast-basis a { display:inline-flex; align-items:center; min-height:38px; font-weight:480 }
+
+/* The two outcomes are peers. The whole comparison is one citation. */
+.daily-monitor .forecast-basis a {
+  display:block; text-decoration:none; margin-block:12px 4px; line-height:1.25;
+  font-size:clamp(.94rem,1.25vw,1.15rem); color:var(--ink); font-variant-numeric:tabular-nums
+}
+.daily-monitor .forecast-basis span {
+  display:flex; align-items:baseline; justify-content:space-between;
+  gap:0 8px; flex-wrap:wrap; padding-block:5px; border-top:1px solid var(--line)
+}
+.daily-monitor .forecast-basis strong { font-weight:580; letter-spacing:-.035em; font-size:1.25em }
+.daily-monitor .forecast-basis small { display:inline-block; padding-block:4px; font-size:.875rem; text-decoration:underline; text-underline-offset:3px }
+.daily-monitor .forecast-basis a:hover small { text-decoration-thickness:2px }
+.daily-monitor .forecast-basis p { color:var(--ink); font-size:1rem; line-height:1.35; margin-block:4px }
+.daily-monitor .monitor-answer:has(.forecast-basis) h1 { font-size:clamp(2rem,3.65vw,3.55rem); text-wrap:balance }
+@media(max-width:720px) {
+  .daily-monitor .monitor-answer .label { margin:0 }
+  .daily-monitor .monitor-answer .facts { margin:0; padding:10px 0; border-bottom:0 }
+  .daily-monitor .monitor-answer .allowance { margin:4px 0 }
+  .daily-monitor .monitor-answer .checkpoint { margin-top:0; padding-top:10px }
+  .daily-monitor .monitor-answer .coverage { margin-top:6px; font-size:.875rem }
+}

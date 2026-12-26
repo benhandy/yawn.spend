@@ -207,6 +207,7 @@ def budget(request):
         context["variance"] = watch_report.variance(state)
         if not warning:
             context["forecast_evidence"] = forecast_evidence.describe(state, coverage)
+            context["decision"] = context["forecast_evidence"].get("decision")
             context["pace_review"] = pace_review.explain(state, coverage)
         context["response"] = intervention.describe(policy, state["result"], now.date())
         context["chart"] = watch_report.plot(policy, state["rows"], state["result"])
