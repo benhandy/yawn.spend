@@ -28,6 +28,12 @@ async function startServer() {
     await page.addInitScript({path:require.resolve('axe-core/axe.min.js')});
     const click = selector => page.locator(selector).first().click();
     const fill = (name, value) => page.locator('[name='+name+']').fill(value);
+    // The headline and its provider contribution are separate, independently cited findings.
+    const verifyChange = async (direction, total, south) => {
+      const visible = async selector => (await page.innerText(selector)).replace(/\s+/g, ' ').trim();
+      assert.equal(await visible('#finding h1'), 'Spend '+direction+' by USD '+total+'.00 [1]');
+      assert.equal(await visible('#finding .contribution'), 'South '+direction+' by USD '+south+'.00. [2]');
+    };
     const goto = route => page.goto(base+route);
     const logout = () => click('form[action="/logout/"] button');
     const check = async name => {
@@ -147,7 +153,7 @@ async function startServer() {
     start=Date.now();
     await preview('aster.xlsx');
     await save();
-    assert.match(await page.innerText('h1'),/80.*South.*100/);
+    await verifyChange('rose',80,100);
     console.log('Second preview through confirmed comparison ms',Date.now()-start);
     await check('comparison');
     for(const summary of await page.locator('#evidence summary').all()) await summary.click();
@@ -166,7 +172,7 @@ async function startServer() {
     assert.match(await page.innerText('h1'),/570/);
     await save();
     assert.equal(await page.locator('#history a').count(),3);
-    assert.match(await page.innerText('h1'),/fell.*32.*South.*50/);
+    await verifyChange('fell',32,50);
     await check('history');
     const latest = await briefURL();
     assert.match(await downloadBrief(),/Net change.*USD -32\.00/);
@@ -175,7 +181,7 @@ async function startServer() {
     assert.equal(ids.length,3);
     const [third,second,first] = ids;
     await compare(first,third);
-    assert.match(await page.innerText('h1'),/rose.*48.*South.*50/);
+    await verifyChange('rose',48,50);
     for(const summary of await page.locator('#evidence summary').all()) await summary.click();
     const rows = await page.innerText('#evidence');
     assert.match(rows,/2026-01-27.*South.*100\.00/);
@@ -204,7 +210,7 @@ async function startServer() {
     await register('reader');
     await click('[value=join]');
     assert.equal(await page.locator('#upload').count(),0);
-    assert.match(await page.innerText('h1'),/fell.*32.*South/);
+    await verifyChange('fell',32,50);
     assert.equal(await briefURL(),latest);
     await compare(first,third);
     assert.equal(await briefURL(),selected);
@@ -221,7 +227,7 @@ async function startServer() {
     assert.equal((await goto(brief.slice(1))).status(),404);
     await goto('');
     for(const file of ['birch.csv','birch.xlsx']) {await preview(file);await save();}
-    assert.match(await page.innerText('h1'),/fell.*EUR 30/);
+    assert.match(await page.innerText('h1'),/fell by\s+EUR 30\.00/);
     assert.equal((await page.request.get(base+selected.slice(1))).status(),409);
     await logout();
     await open('owner');
@@ -243,7 +249,7 @@ async function startServer() {
     await check('correction');
     await save();
     assert.equal(await page.locator('#history a').count(),3);
-    assert.match(await page.innerText('h1'),/fell.*33.*South.*51/);
+    await verifyChange('fell',33,51);
     const corrected = await briefURL();
     const newBrief = await downloadBrief();
     assert.match(newBrief,/2026-02-02.*revision 2/);
@@ -264,7 +270,7 @@ async function startServer() {
     await goto('');
     await logout();
     await open('second');
-    assert.match(await page.innerText('h1'),/fell.*EUR 30/);
+    assert.match(await page.innerText('h1'),/fell by\s+EUR 30\.00/);
     await goto('delete/');
     await page.check('[name=confirm]');
     await click('button.primary');

@@ -141,9 +141,15 @@ async function run(browser, width, height) {
   await go('/');
   await accept('previous.csv');
   await accept('current.xlsx');
-  assert.match(await p.innerText('h1'),/64,000[\s\S]*78,000/);
+  assert.match(await p.innerText('#finding h1'),/Spend rose by\s+USD 64,000/);
+  assert.match(await p.innerText('#finding .contribution'),/South rose by USD 78,000/);
   assert.match(await p.innerText('#brief-key'),/Provider 1 is South[\s\S]*row 50/);
-  assert.match(await p.innerText('main'),/North USD -9,000 · Harbor USD -5,000/);
+  const ledger = p.locator('#provider-charges');
+  assert.match(await ledger.innerText(), /What changed · USD/);
+  for (const [name, delta] of [['South','+78,000'], ['North','-9,000'], ['Harbor','-5,000']]) {
+    const row = ledger.locator('tbody tr').filter({hasText:name});
+    assert.equal(await row.locator('td:last-child').innerText(), delta);
+  }
   await view('review');
   await click('a[href="#matched"]');
   assert.match(await p.innerText('#matched'),/5,200[\s\S]*23,200/);
