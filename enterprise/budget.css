@@ -420,3 +420,12 @@ body:has(dialog[open]) { overflow:hidden }
   .daily-monitor .monitor-head .links { margin-block:0 }
   .daily-monitor .monitor-answer .checkpoint .baseline { padding-top:5px; border:0; margin-bottom:0 }
 }
+
+.daily-monitor .forecast-next .review-window { margin:10px 0 4px; border-block:1px solid #bdbbb5; padding:0 }
+.daily-monitor .review-window summary { font-size:1rem; font-weight:620; padding:10px 0 }
+.daily-monitor .review-window summary span { display:inline-block; font-size:.88rem; font-weight:450; margin-inline-start:.5em }
+.daily-monitor .review-window ol { padding:0; margin:.5em 0; list-style:none }
+.daily-monitor .review-window li { display:grid; grid-template-columns:4.5em 1fr; margin-block:.4em; font-size:.94rem }
+.daily-monitor .review-window time { font-weight:580; font-variant-numeric:tabular-nums }
+.daily-monitor .forecast-next .review-window p { font-size:.92rem }
+.daily-monitor .review-window[open] { padding-bottom:12px }

@@ -52,7 +52,7 @@
     {% if decision.schedule %}<p><a href="#plans">{% if upcoming|length == 1 %}{{ upcoming.0|billing_date|date:"j M" }} plan{% else %}Planned work{% endif %}</a> adds {{ result.plan_lift }}.</p>{% endif %}
     {% if decision.state == "sensitive" or decision.state == "edge" or decision.state == "shortfall" %}<p>{{ forecast_evidence.detail }}</p>
     {% else %}<p>{{ decision.why }}</p>{% endif %}
-    {% if response.deadline %}<p class="respond">{% if response.due %}Start today{% else %}Start by {{ response.deadline|billing_date|date:"j M" }}{% endif %} · {{ response.lead_days }}-day response window</p>{% endif %}
+    {% if window %}{% include "budget_window.html" %}{% endif %}
   </div>
 {% elif warning and result.status == "watch" %}<h1>Check the latest data.</h1>
 {% else %}<h1>{{ result.headline }}</h1>{% endif %}

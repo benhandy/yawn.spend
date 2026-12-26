@@ -215,6 +215,8 @@ def budget(request):
                 context["remaining_days"] = (date.fromisoformat(policy["end"]) - date.fromisoformat(coverage["cutoff"])).days
             context["pace_review"] = pace_review.explain(state, coverage)
         context["response"] = intervention.describe(policy, state["result"], now.date())
+        if context.get("decision") and context["response"]["deadline"] and coverage["current"]:
+            context["window"] = intervention.window(state, now.date(), context["response"])
         context["chart"] = watch_report.plot(policy, state["rows"], state["result"])
         context["show_target"] = (policy["kind"] == "USD" and len(state["rows"]) >= 7
             and state["rows"][-1][0] == str(now.date()-timedelta(days=1))

@@ -44,3 +44,25 @@ def describe(policy, result, today):
                        detail=f"Earliest projected crossing on {crossing} {basis}. "
                               f"Allow {days} UTC calendar {unit}, including weekends "
                               f"and holidays. {advice} Exact crossing time is unknown.")
+
+
+def window(state, today, plan):
+    """Compare decisions against the last comparable issued projection, never a refit."""
+    before = None
+    policy = state["policy"]
+    for entry in state.get("history", [])[1:]:
+        prior = entry.get("policy") or {}
+        if any(prior.get(k) != policy.get(k) for k in ("start", "end", "scope", "kind", "limit")):
+            break
+        if entry.get("action") in ("ack", "note"):
+            continue
+        result = entry["result"]
+        if (result.get("delayed") or result["status"] != "projected"
+                or lead_days(prior) != plan["lead_days"]):
+            break
+        before = describe(prior, result, date.fromisoformat(entry["at"][:10]))["deadline"]
+        break
+    deadline = date.fromisoformat(plan["deadline"])
+    change = (deadline - date.fromisoformat(before)).days if before else None
+    return dict(before=before, change=change, shift=abs(change) if change else 0,
+                overdue=deadline < today, remaining=(deadline-today).days)

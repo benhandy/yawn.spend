@@ -1,0 +1,15 @@
+{% load ledger %}
+<details class="review-window">
+  <summary>{% if window.overdue %}Review now · start date passed{% elif response.due %}Start today{% else %}Start by {{ response.deadline|billing_date|date:"j M" }}{% endif %}
+    <span>{% if window.shift %}{{ window.shift }} day{{ window.shift|pluralize }} {% if window.change < 0 %}earlier{% else %}later{% endif %}{% elif response.lead_days %}{{ response.lead_days }}-day response window{% else %}No time reserved{% endif %}</span>
+  </summary>
+  <ol aria-label="Review dates in UTC">
+    <li><time datetime="{{ today }}">{{ today|billing_date|date:"j M" }}</time> Today · {{ result.remaining }} left</li>
+    <li><time datetime="{{ response.deadline }}">{{ response.deadline|billing_date|date:"j M" }}</time> Planned review start</li>
+    <li><time datetime="{{ response.crossing }}">{{ response.crossing|billing_date|date:"j M" }}</time> First possible crossing{% if result.crossing == result.outlook_crossing %} · both estimates{% elif result.crossing == response.crossing %} · recent pace{% else %} · {{ decision.label }}{% endif %}</li>
+  </ol>
+  {% if window.before %}<p>Previous start date · {{ window.before|billing_date|date:"j M" }}{% if not window.shift %} · unchanged{% endif %}.</p>{% endif %}
+  <p>Allow {{ response.lead_days }} UTC calendar day{{ response.lead_days|pluralize }}, including weekends. The exact crossing time is unknown.</p>
+  {% if state.priority == "Watch" %}<p>Watch only. {{ state.rationale }}</p>{% endif %}
+  <a href="#calculation">Check both estimates ↓</a>
+</details>
