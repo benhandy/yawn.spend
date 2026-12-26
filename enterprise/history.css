@@ -87,8 +87,16 @@ h1 { font-size:clamp(34px,3.5vw,48px); line-height:1.055; letter-spacing:-.06em 
 .preview .check { margin-top:16px }
 .preview .retention { margin-top:18px }
 .review h1 { margin-block:20px; font-size:clamp(36px,3.75vw,54px) }
-.review .figure { display:inline-block; max-width:100% }
-.review .contribution { display:inline-block; margin-top:18px; font-size:.58em; line-height:1.15; letter-spacing:-.044em }
+.review .contribution { color:var(--ink); font-size:clamp(20px,2vw,28px); line-height:1.23; font-weight:520; letter-spacing:-.042em }
+.review .contribution + .lead { margin-top:10px }
+.review .figure { display:block; line-height:1.12 }
+.cite { display:inline-flex; font-size:14px; letter-spacing:0; align-items:center; justify-content:center; min-height:32px; min-width:32px; vertical-align:middle; font-weight:520 }
+.trace, .back-finding, .other-files a { display:inline-flex; min-height:44px; align-items:center; font-size:14px }
+.review .trace + .actions { margin-top:8px }
+#bill-totals, #provider-charges, #finding, #capacity-proof { scroll-margin-top:20px }
+.other-files { margin-top:20px; border-top:1px solid var(--line); padding-top:12px }
+.other-files p + p { margin-top:0 }
+.other-files + .guidance { margin-top:12px }
 .review .lead { font-size:18px; max-width:45ch }
 .review .actions + .note { margin-top:14px }
 .totals { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,188px),1fr)); gap:16px; margin-bottom:30px }
@@ -126,7 +134,6 @@ main > .notice[role=status] { font-size:14px; text-wrap:pretty }
   h1 { font-size:clamp(30px,8.7vw,42px) }
   .review h1 { font-size:clamp(32px,9.6vw,50px) }
   .review .lead { font-size:17px }
-  .review .contribution { margin-top:14px; font-size:.62em }
   .totals { grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px }
   .totals > :only-child { grid-column:1 / -1 }
   .totals .dates { max-width:14ch }

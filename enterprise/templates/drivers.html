@@ -1,5 +1,5 @@
 {% load ledger %}
-<div class="ledger-scroll" role="region" aria-label="Provider charges" tabindex="0"><table class="drivers">
+<div id="provider-charges" class="ledger-scroll" role="region" aria-label="Provider charges" tabindex="0"><table class="drivers">
   <caption>{% if periods|length == 2 %}What changed{% else %}Recorded charges{% endif %} · {{ periods.0.currency }}</caption>
   <thead>
     <tr>
