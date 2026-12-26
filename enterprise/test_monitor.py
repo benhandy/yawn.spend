@@ -349,3 +349,17 @@ class BudgetJourney(Rehearsal):
                     else:
                         self.assertNotContains(response, private)
         self.assertNotContains(self.west.get("/budget/"), "Forecasts as issued")
+
+    def test_owner_schedules_optional_read_and_can_remove_it(self):
+        terms = dict(scope="Monthly", start="2028-01-01", end="2028-01-31",
+                     kind="USD", limit="120", threshold=95, freshness=0, interval=1440,
+                     agree="on", export_time="06:30")
+        for bad in (dict(export_time="6:30"), dict(interval=60), dict(catch_up="on")):
+            self.assertEqual(self.submit_budget("save", **(terms | bad)).status_code, 422)
+        self.assertFalse(self.current()["policy"])
+        self.assertEqual(self.submit_budget("save", **terms).status_code, 302)
+        self.assertEqual(self.current()["policy"]["export_time"], "06:30")
+        self.assertNotContains(self.reader.get("/budget/"), "id_export_time")
+        self.assertEqual(self.submit_budget("save", self.reader, **terms).status_code, 403)
+        self.assertEqual(self.submit_budget("save", **(terms | dict(export_time=""))).status_code, 302)
+        self.assertNotIn("regular_read", self.current()["policy"])

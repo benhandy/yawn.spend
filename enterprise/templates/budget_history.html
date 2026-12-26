@@ -3,6 +3,10 @@
 <summary>Warnings &amp; revisions · {{ state.history|length }}</summary>
 <section id="history-watch" tabindex="-1">
 <h2>Warning history</h2>
+{% with last=state.history.0 %}
+<p>Latest change · <a href="#revision-{{ last.version }}">{{ last.at|slice:":10" }} · {{ last.action|capfirst }} · revision {{ last.version }}</a><br>
+{% if last.archived %}Cycle archived.{% elif last.action == "note" %}Owner follow-up updated.{% elif last.action == "ack" %}Warning acknowledged. The risk remains open.{% else %}{{ last.result.headline }}{% endif %}</p>
+{% endwith %}
 <p>Latest 30 changes · UTC · Acknowledging a warning leaves the underlying risk open. A lower bill alone cannot prove savings.</p>
 {% if outbox %}
 <details id="local-outbox">
