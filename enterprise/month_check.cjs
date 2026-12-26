@@ -13,16 +13,32 @@ assert(/^http:\/\/127\.0\.0\.1:\d+\/demo\/$/.test(base));
     const act = x => p.locator('button[value="'+x+'"]').press('Enter');
     const main = () => p.innerText('main');
     const snap = async name => {
+      await p.waitForLoadState('load');
       for (const width of [320,390,768,1280,1440,1920]) {
         await p.setViewportSize({width,height:width<500?844:950});
-        await p.evaluate(()=>document.fonts.ready);
+        // Wait for the responsive header and scroll anchor to settle before
+        // measuring controls. Leave the open evidence dialog at its reading position.
+        const targets = await p.evaluate(async()=>{
+          const frame = ()=>new Promise(resolve=>requestAnimationFrame(resolve));
+          await document.fonts.ready;
+          await frame();
+          if (!document.querySelector('dialog[open]')) window.scrollTo({top:0,behavior:'instant'});
+          await frame();
+          await frame();
+          return [...document.querySelectorAll('header nav a')].map(a=>{
+            const {width,height}=a.getBoundingClientRect();
+            return [a.textContent.trim(),width,height];
+          });
+        });
+        assert(targets.length && targets.every(([,w,h])=>w>=44 && h>=44),
+          name+' '+width+' navigation targets '+JSON.stringify(targets));
         assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth), name+' '+width);
         if (![390,1440].includes(width)) continue;
         if(out)await p.screenshot({path:out+'/'+name+width+'.png',fullPage:!await p.isVisible('dialog')});
         const issues = await p.evaluate(async()=> (await axe.run(document,{
           runOnly:['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22aa']
-        })).violations.map(v=>[v.id,v.nodes[0].target]));
-        assert.deepEqual(issues,[],name+': '+JSON.stringify(issues));
+        })).violations.map(v=>[v.id,v.nodes.map(n=>[n.target,n.failureSummary])]));
+        assert.deepEqual(issues,[],name+' '+width+' '+JSON.stringify(issues));
       }
       console.log(name,'six widths and two axe scans passed');
     };
