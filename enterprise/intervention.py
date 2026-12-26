@@ -55,7 +55,7 @@ def window(state, today, plan):
         prior = entry.get("policy") or {}
         if any(prior.get(k) != policy.get(k) for k in ("start", "end", "scope", "kind", "limit")):
             break
-        if entry.get("action") in ("ack", "note"):
+        if entry.get("action") in ("ack", "note", "workload", "withdraw"):
             continue
         if current:
             current = False

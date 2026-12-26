@@ -67,7 +67,7 @@ def review(events, state, owner):
         return {}
     events = events.filter(pk__lte=state["version"])
     boundary = events.filter(action="archive").order_by("-pk").values_list("pk", flat=True).first()
-    cycle = events.filter(pk__gt=boundary or 0).exclude(action__in=("note", "ack")).order_by("pk")
+    cycle = events.filter(pk__gt=boundary or 0).exclude(action__in=("note", "ack", "workload", "withdraw")).order_by("pk")
     closes = cycle.filter(snapshot__result__status="closed")
     closed = closes.first()
     if closed:
