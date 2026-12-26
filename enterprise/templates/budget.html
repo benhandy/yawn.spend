@@ -3,14 +3,16 @@
 {% block title %}Budget monitor · {{ business }}{% endblock %}
 {% block extra_head %}<link rel="stylesheet" href="/budget.css">{% endblock %}
 {% block content %}
-<article class="monitor">
+<article class="monitor daily-monitor">
+<div class="monitor-head">
 <p class="label">{{ business }} · Budget monitor · Fictional data only{% if policy.synthetic %}<br>Simulated feed · Rolling practice cycle, separate from saved bills and the April demo{% endif %}</p>
-<nav class="links" aria-label="Billing reviews"><a href="/budget/full/">Monthly review · Azure or AWS →</a><a href="/budget/providers/">Provider review →</a>{% if not policy or state.native %}<a href="/budget/invoice/">Monthly AWS invoice →</a>{% endif %}</nav>
-{% if warning %}<p class="notice" role="alert">{% if feed %}<strong>{{ feed.label }}</strong> · {% endif %}{{ warning }}</p>{% endif %}
+<nav class="links" aria-label="Billing reviews"><a href="/budget/full/">Monthly review →</a><a href="/budget/providers/">Provider review →</a>{% if not policy or state.native %}<a href="/budget/invoice/">AWS invoice →</a>{% endif %}</nav>
+</div>
+{% if warning %}<p class="notice" role="alert">{% if coverage.label %}<strong>{{ coverage.label }}</strong> · {% endif %}{{ warning }}</p>{% endif %}
 {% if not policy %}
 <div class="split">
-<div><h1>Catch an overage before the bill arrives.</h1>
-<p class="lead">Use complete daily totals for one USD account or one credit pool. Check a completed USD period against a saved bill. This monitor flags risk but cannot stop spending.</p>
+<div><h1>Will you stay on budget?</h1>
+<p class="lead">Track daily totals for one USD account or credit pool. Warnings flag a possible overrun. They can’t stop spending.</p>
 {% if owner %}
 <p class="decision"><a href="/budget/native/">Track one service with CUR or FOCUS →</a></p>
 {% if practice %}
@@ -19,65 +21,39 @@
 <p>Use the prepared terms for Cedar’s {% if practice == "close" %}previous{% else %}current{% endif %} cycle. Check the box and save to unlock the practice files.</p>
 {% else %}<form method="post" class="start">{% include "budget_token.html" %}
 <h2>Practice in USD · $180,000</h2>
-<p>Northstar’s fictional feed starts with 14 complete days of USD charges. It adds one day each UTC midnight at the next minute check. This is separate from saved bills.</p>
+<p>Start with 14 days of fictional charges. Northstar adds a day after midnight UTC, separate from saved bills.</p>
 <button class="primary" name="action" value="example">Start simulated feed →</button></form>{% endif %}
 {% else %}<p>Ask the owner to start a cycle. You can inspect the evidence here once it’s ready.</p>{% endif %}
 </div>
 {% if owner %}<div><h2>{% if practice %}Check the $180,000 budget.{% else %}Set up a daily export.{% endif %}</h2><p>Set the budget first. Next, upload once or schedule a local file. Use separate workspaces for separate accounts.</p>{% include "budget_policy.html" %}</div>{% endif %}
 </div>
 {% else %}
-<p class="account-line"><strong>{{ policy.scope }}</strong> · <time>{{ policy.start }}</time> – <time>{{ policy.end }}</time> UTC</p>
+<p class="account-line"><strong>{{ policy.scope }}</strong> · <time>{{ policy.start }}</time> – <time datetime="{{ policy.end }}">{{ policy.end }}&nbsp;UTC</time></p>
 {% if state.native %}<p>Recorded from {{ cost_report.profile }} · <a href="#source">Inspect source ↓</a>{% if owner and not policy.paused %}　<a href="/budget/native/">Update export →</a>{% endif %}</p>
 {% elif owner and not state.rows and not policy.synthetic and policy.kind == "USD" %}<p><a href="/budget/native/">Review an AWS CUR or FOCUS export →</a></p>{% endif %}
-{% if chart %}
-{% if warning %}<strong>Last accepted figures · historical only</strong>{% endif %}
-<div class="facts">
-  <div>Recorded<strong>{{ result.used }}</strong>Through {{ result.through }}</div>
-  <div>Remaining<strong>{{ result.remaining }}</strong>Of {{ policy.limit|amount }} {{ policy.kind }}</div>
-  {% if result.outlook %}<div>Estimated close<strong>{{ result.outlook }}</strong>{{ result.method }}</div>{% endif %}
-  {% if result.sustainable and not warning and coverage.current %}<div>Daily pace that fits<strong>{{ result.sustainable }}</strong>{% if result.planned %}Higher planned days reserved{% else %}For the rest of this cycle{% endif %}</div>{% endif %}
-</div>
-{% endif %}
-<div class="tools">
-  {% if feed.exception %}<a href="#{{ feed.target }}"><strong>{{ feed.action }} ↓</strong></a>{% endif %}
-  {% if can_plan or policy.plans %}<a href="#plans">Scheduled spending ↓</a>{% endif %}
-  <a href="#decision">Next decision ↓</a>
-  {% if issued_review %}<a href="#issued">Forecast record ↓</a>{% endif %}
-  {% if state.rows %}<a href="#daily">Daily evidence ↓</a>{% endif %}
-  <a href="#monitoring">Monitoring ↓</a>
-</div>
-<div class="split">
+<div class="split monitor-answer">
 <div>
-{% if state.priority %}<p class="priority"><strong>{{ state.priority }}</strong>{% if state.rationale != result.headline %} · {{ state.rationale }}{% endif %}</p>{% endif %}
-<h1>{{ result.headline }}</h1>
+{% if warning %}<strong>Last accepted figures · historical only</strong>
+{% elif state.priority %}<p class="label">{{ state.priority }}{% if result.status == "projected" and coverage.current and not policy.paused %} · Could exceed budget on {{ response.crossing }} UTC{% endif %}</p>{% endif %}
+<h1>{% if result.status == "projected" and result.outlook_risk %}Projected {{ result.outlook_excess }} over budget.{% else %}{{ result.headline }}{% endif %}</h1>
+<div class="coverage" role="status">
+  {% if not coverage.current and coverage.status != "stale" and not warning %}<strong>{{ coverage.label }}</strong> · {% endif %}{{ coverage.detail }}
+  {% if coverage.status == "delayed" or warning and warning != coverage.action %} {{ coverage.action }}{% endif %}
+  {% if feed.exception %}<a href="#{{ feed.target }}"><strong>{{ feed.action }} ↓</strong></a>{% endif %}
+</div>
 {% if result.status == "closed" and not policy.synthetic and policy.kind == "USD" %}
 <p class="decision"><a href="/budget/close/">Check against bill →</a></p>
 {% endif %}
-<div class="coverage" role="status">
-{% if coverage.status != "stale" %}<strong>{{ coverage.label }}</strong> · {% endif %}{{ coverage.detail }}
-{% if coverage.status == "delayed" or warning %}<br>{{ coverage.action }}{% endif %}
-<br><a href="#monitoring">Last check · {{ state.checked|slice:":10" }} {{ state.checked|slice:"11:16" }} UTC ↓</a>{% if source.connected %} · <a href="#source">File {{ source.status }}</a>{% endif %}
-</div>
-
-{% if pace_review and not pace_review.sheet %}
-<p class="note"><strong>{{ pace_review.title }}</strong> · {{ pace_review.message }}</p>
-{% endif %}
+{% if pace_review and not pace_review.sheet %}<p class="note"><strong>{{ pace_review.title }}</strong> · {{ pace_review.message }}</p>{% endif %}
 {% if not warning or not result.sustainable and not result.planned %}<p class="decision">{{ result.action }}</p>{% endif %}
-{% if result.status == "projected" and not warning and coverage.current and not policy.paused %}
-<p><strong>Review start · {{ response.deadline }} UTC</strong><br>{{ response.detail }}</p>
-{% endif %}
 {% if forecast_evidence %}
-<p><strong>{{ forecast_evidence.title }}</strong><br>{{ forecast_evidence.basis }} {{ forecast_evidence.detail }}</p>
+{% if result.outlook_risk != result.projected_risk or result.plan_shortfall %}
+<p><strong>{{ forecast_evidence.title }}</strong> · {{ forecast_evidence.detail }}</p>
 {% endif %}
-{% if result.planned and not warning %}<p><a href="#plans">Scheduled spending · {{ result.plan_lift }} above usage alone ↓</a></p>{% endif %}
-<p class="note">{{ result.detail }}</p>
-{% if result.status == "projected" %}
-<details><summary>How soon should I act?</summary>
-<p>Start with the time you need to change workloads or obtain approval. If that takes several days, investigate while the risk is on watch. Waiting for a stronger signal can leave too little time.</p>
-<p>In a synthetic test, asking owners to review fewer projections cut false alarm cycles by 30%. Median advance notice fell from 15 days to 8. Check the daily charges and keep native provider alerts enabled.</p>
-</details>
 {% endif %}
-{% if practice %}<p><a href="#practice">{% if practice == "current" and state.rows|length >= 14 %}Practice complete{% else %}Go to the practice files{% endif %} ↓</a></p>{% endif %}
+{% if result.planned and not warning %}<p><a href="#plans">Scheduled spending adds {{ result.plan_lift }} to the forecast ↓</a></p>{% endif %}
+{% if not result.projected %}<p class="note">{{ result.detail }}</p>{% endif %}
+{% if practice and state.rows|length < 14 %}<p><a href="#practice">Go to the practice files ↓</a></p>{% endif %}
 {% if state.active %}
 <form method="post" class="actions">{% include "budget_token.html" %}
 {% if state.acknowledged %}<strong>Acknowledged · risk still open</strong>
@@ -85,9 +61,20 @@
 {% elif owner and not warning %}<button class="primary" name="action" value="ack">Acknowledge warning</button>
 {% else %}<strong>Awaiting owner review</strong>{% endif %}<a href="#history-watch">Warning history ↓</a>
 </form>{% endif %}
+<div class="tools">
+  <a href="#decision">Next decision ↓</a>
+  {% if state.rows %}<a href="#daily">Daily evidence ↓</a>{% endif %}
+  <a href="#monitoring">Monitoring ↓</a>
+  {% if can_plan or policy.plans %}{% if not result.planned or warning %}<a href="#plans">Scheduled spending ↓</a>{% endif %}{% endif %}
+</div>
 </div>
 <div class="position">
 {% if chart %}
+<div class="facts">
+  <div>Recorded<strong>{{ result.used }}</strong></div>
+  <div>Remaining<strong>{{ result.remaining }}</strong></div>
+  {% if result.outlook %}<div>Estimated close<strong>{{ result.outlook }}</strong></div>{% endif %}
+</div>
 <figure><svg viewBox="0 0 600 200" aria-hidden="true">
 {% if chart.shade %}<polygon points="{{ chart.shade }}" fill="currentColor" fill-opacity=".12" stroke="none"/>{% endif %}
 <path class="rule" d="M0 {{ chart.boundary }} H600"/>
@@ -95,24 +82,37 @@
 <polyline points="{{ chart.actual }}"/>
 {% if chart.future %}<polyline stroke-dasharray="9 7" points="{{ chart.future }}"/>{% endif %}
 </svg>
-<figcaption>Solid through {{ result.through }}{% if chart.future %} · Dashed projection to {{ policy.end }}{% endif %}{% if chart.shade %} · Shading spans scenarios{% endif %} · Horizontal line at {{ policy.limit|amount }} {{ policy.kind }}</figcaption></figure>
+<figcaption>Budget · {{ policy.limit|amount }} {{ policy.kind }}{% if chart.future %} · Dashed line shows the forecast{% endif %}{% if chart.shade %}. Shading spans scenarios. Actual spending can fall outside this range.{% endif %}</figcaption></figure>
+{% endif %}
+{% if result.projected %}
+{% if "Trend" in result.method %}<p class="note">A one-time step can look like a trend. Check whether the change will last.</p>{% endif %}
+<details>
+<summary>How this was calculated</summary>
+<p>{{ result.detail }}</p>
 <p>{{ result.utilized }} used · {{ result.elapsed }} of cycle observed</p>
-{% endif %}
-{% if result.projected %}<dl>
-{% if result.outlook %}
-<dt>Scenario range</dt><dd>{{ result.lower }} – {{ result.upper }}</dd>
-{% endif %}
+{% if state.priority and state.rationale != result.headline %}<p><strong>{{ state.priority }}</strong> · {{ state.rationale }}</p>{% endif %}
+{% if result.status == "projected" and not warning and coverage.current and not policy.paused %}<p><strong>Review start · {{ response.deadline }} UTC</strong><br>{{ response.detail }}</p>{% endif %}
+<dl>
+{% if result.outlook %}<dt>Scenario range</dt><dd>{{ result.lower }} – {{ result.upper }}</dd>{% endif %}
 {% if not result.outlook or result.outlook_exact != result.projected_exact %}<dt>Recent pace close</dt><dd>{{ result.projected }}</dd>{% endif %}
 <dt>Recent pace excess</dt><dd>{{ result.excess }}</dd>
-{% if policy.kind == "credits" %}<dt>Conditional cost</dt><dd>{{ result.cost|default:"Unknown rate" }}</dd>{% endif %}
 {% if not result.sustainable %}<dt>Daily pace that fits</dt><dd>Unavailable</dd>{% endif %}
 </dl>
+{% if result.outlook %}<p>{{ result.method }} · {{ result.reason }}{% if result.outlook_crossing %} First projected over on {{ result.outlook_crossing }} UTC.{% endif %}</p>{% endif %}
+<p>Recent pace extends the average of up to seven complete days. The full cycle averages {{ result.average }} per day and would project {{ result.cycle_projection }}. Both assume steady use. Neither anticipates new workloads.</p>
+{% if result.wait_cost and not warning and coverage.current %}<p>Waiting seven days at the recent pace before switching to {{ result.sustainable }} a day would mean {{ result.wait_cost }} in estimated excess cost.</p>{% endif %}
+{% if result.status == "projected" %}
+<p>Allow time to change workloads or get approval. Keep provider alerts enabled.</p>
+<p class="note">In a synthetic test, asking owners to review fewer projections cut false alarm cycles by 30%. Median advance notice fell from 15 days to 8.</p>
+{% endif %}
+</details>
+{% if policy.kind == "credits" %}<p>Conditional cost at recent pace · {{ result.cost|default:"Unknown rate" }}</p>{% endif %}
 {% if result.outlook %}
-<p class="note">Actual spend can fall outside these scenarios.</p>
-<p>{{ result.reason }}{% if result.outlook_crossing %} First projected over on {{ result.outlook_crossing }} UTC.{% endif %}</p>
 {% if forecast_evidence %}
 <details id="forecast-check">
-<summary>Check the forecast<br><span class="note">{{ forecast_evidence.error }}</span></summary>
+<summary>Check the forecast</summary>
+<p><strong>{{ forecast_evidence.title }}</strong><br>{{ forecast_evidence.basis }} {{ forecast_evidence.detail }}</p>
+<p>{{ forecast_evidence.error }}</p>
 
 {% if forecast_evidence.checks %}
 <p>For each day, we estimated the charge using only earlier days in this cycle. A miss counts equally in either direction. Figures are rounded for display.</p>
@@ -138,10 +138,7 @@
 Outlook · {{ pace_review.outlook }} · {{ pace_review.method }}</p>
 <p class="note">{{ pace_review.assumption }}</p></details>
 {% endif %}
-<details><summary>How this was calculated</summary>
-<p>Recent pace extends the average of up to seven complete days. The full cycle averages {{ result.average }} per day and would project {{ result.cycle_projection }}. Both assume steady use. Neither anticipates new workloads.</p>
-{% if result.wait_cost and not warning and coverage.current %}<p>Waiting seven days at the recent pace before switching to {{ result.sustainable }} a day would mean {{ result.wait_cost }} in estimated excess cost.</p>{% endif %}
-</details>{% endif %}
+{% endif %}
 </div></div>
 <div class="split ruled">
 <div id="decision"><h2>Next decision</h2>
@@ -157,8 +154,8 @@ Outlook · {{ pace_review.outlook }} · {{ pace_review.method }}</p>
 </div>
 {% endif %}
 {% if previous_close %}
-<p>Previous recorded close · {{ previous_close.policy.start }} – {{ previous_close.policy.end }} UTC<br>
-<strong>{{ previous_close.result.used }}</strong> · {{ previous_close.result.headline }} Check for later corrections before relying on it.</p>
+<p>Previous close · {{ previous_close.policy.start }} – {{ previous_close.policy.end }} UTC<br>
+<strong>{{ previous_close.result.used }}</strong> · {{ previous_close.result.headline }} Check for corrections.</p>
 {% if previous_close.note %}<p><strong>Last cycle · {{ previous_close.stage }}</strong><br>{{ previous_close.note }}
 {% if previous_close.followup %}<br>Original follow-up · {{ previous_close.followup }} UTC{% endif %}</p>{% endif %}
 <p><a href="#revision-{{ previous_close.version }}">Reopen previous close · revision {{ previous_close.version }} ↓</a></p>
@@ -203,10 +200,10 @@ Outlook · {{ pace_review.outlook }} · {{ pace_review.method }}</p>
 <option value="reviewed"{% if state.decision == "reviewed" %} selected{% endif %}>Outcome reviewed</option>
 </select>
 <label for="note">Record a decision or follow-up</label>
-<p class="note">Record what you checked and what changed. An owner report cannot establish savings or clear a financial warning. Visible to this workspace.</p>
+<p class="note">Shared with this workspace. A note can’t verify savings or clear a warning.</p>
 <input id="note" name="note" required maxlength="300">
 <label>Next review date · optional UTC<input type="date" name="followup" value="{{ state.followup }}"></label>
-<p class="note">Keep the date to retain the reminder. Clear the date to remove it.</p>
+<p class="note">Clear the date to remove the reminder.</p>
 <button name="action" value="note">Save note →</button></form>{% endif %}
 {% if can_export and not warning %}<form method="post">{% include "budget_token.html" %}<button name="action" value="export">Download review · TXT ↓</button></form>{% endif %}
 </div>
@@ -219,12 +216,12 @@ Outlook · {{ pace_review.outlook }} · {{ pace_review.method }}</p>
 <p>Budget evaluated · {{ coverage.evaluated|slice:":19" }} UTC</p>
 </details>
 <p>{% if policy.synthetic %}Simulated daily feed{% else %}{% if source.connected %}Scheduled local file{% else %}Owner-supplied totals{% endif %}{% endif %} · {{ policy.threshold }}% warning · {{ response.lead_days }} calendar days to respond · Workspace owner</p>
-<p class="note">This page is a snapshot. <a href="/budget/">Refresh the review</a> after the next check.</p>
+
 <p class="note">Last check {{ state.checked|slice:":10" }} at {{ state.checked|slice:"11:19" }} UTC{% if state.due %}<br>Next check {{ state.due|slice:":10" }} at {{ state.due|slice:"11:19" }} UTC{% else %}<br>Schedule stopped{% endif %}</p>
 {% if owner %}<form method="post" class="actions">{% include "budget_token.html" %}
 {% if policy.paused %}<button name="action" value="resume">Resume monitoring</button>
 {% elif state.due %}<button name="action" value="run">Check now</button><button name="action" value="pause">Pause</button>{% endif %}</form>{% endif %}
-<p class="note">Leave the local worker running. Closing the browser is fine. Refresh to see new checks. No external messages are sent.</p>
+<p class="note">Leave the local worker running. <a href="/budget/">Refresh to see new checks.</a> No messages leave this workspace.</p>
 {% if state.native %}<section id="source">{% include "native_lines.html" with report=cost_report %}</section>
 {% elif not policy.synthetic %}{% if practice %}{% include "budget_practice.html" %}{% else %}{% include "budget_source.html" %}{% endif %}{% endif %}
 {% include "budget_evidence.html" %}
