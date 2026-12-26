@@ -58,6 +58,9 @@ def read(source, name, accumulate, limit, *, pair=False):
         result = accumulate(records(plan, sources, columns), digest)
         manifests.verify(meta, result)
         result.update(sources=sources, manifest=meta)
+        if pair:
+            from .full_history import require_identity
+            require_identity(result)
         if invoice:
             from .full_history import compare_invoice
             doc = control(invoice[1], result["provider"])

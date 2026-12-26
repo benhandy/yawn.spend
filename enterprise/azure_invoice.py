@@ -39,6 +39,15 @@ def calendar(a, b):
           "Use one complete calendar month with an inclusive final date.")
 
 
+def ai_namespace(resource, consumed):
+    """Read ALL namespace segments. No provider segment means no such evidence."""
+    path = resource.casefold().split("/")
+    namespaces = [path[i+1] if i+1 < len(path) else "" for i, part in enumerate(path) if part == "providers"]
+    if consumed:
+        namespaces.append(consumed.casefold())
+    return all(value == "microsoft.cognitiveservices" for value in namespaces)
+
+
 def amount(properties, key):
     value = fields(properties[key], ("currency", "value"))
     check(value["currency"] == "USD", "Keep currencies separate. This check requires USD throughout.")
@@ -54,7 +63,7 @@ def invoice(data, raw):
               "Choose one monthly Azure invoice marked Due. Keep refunds and payments separate.")
         ref = identifier(data["name"])
         path = p["billingProfileId"]
-        match = isinstance(path, str) and re.fullmatch(BASE + f"({ID})/billingProfiles/({ID})", path)
+        match = isinstance(path, str) and re.fullmatch(re.escape(BASE) + f"({ID})/billingProfiles/({ID})", path)
         check(match, "Use the original Microsoft billing profile resource ID.")
         account, profile = map(identifier, match.groups())
         check(data["id"] == BASE + account + "/invoices/" + ref,
@@ -141,6 +150,9 @@ def read_cost(raw):
             calendar(start, end)
             check(start <= when <= end, f"Row {n} falls outside the billing month.")
             service = r["metercategory"]
+            if service == "Azure OpenAI":
+                check(ai_namespace(resource or "", r.get("consumedservice")),
+                      f"Row {n} conflicts with the Azure OpenAI resource provider. Check the meter.")
             check(re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9 &()._/-]{0,99}", service) and service == service.strip()
                   and service.lower() not in ("unknown", "null", "none", "n/a"), f"Check the meter category on row {n}.")
             scope = dict(payer=identifier(r["billingaccountid"]), profile=identifier(r["billingprofileid"]),

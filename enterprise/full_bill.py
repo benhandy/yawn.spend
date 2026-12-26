@@ -64,6 +64,7 @@ def accumulate(reader, digest, *, local=False):
     fingerprints, positions, pages, block = [], [], [], []
     scope = None
     multi = False
+    namespace_conflict = None
 
     def flush():
         nonlocal index_size
@@ -77,7 +78,11 @@ def accumulate(reader, digest, *, local=False):
         check(n <= max_rows+1, f"More than {max_rows:,} records. No partial totals were accepted.")
         check(len(cells) == len(headers), f"Check columns or wrapped text at row {n}.")
         try:
-            identity, account, service, meter, day, kind, value, key, resource = decode(dict(zip(headers, cells)), n)
+            fields = dict(zip(headers, cells))
+            identity, account, service, meter, day, kind, value, key, resource = decode(fields, n)
+            if (provider == "Azure" and service in rules.DIRECT["Azure"] and namespace_conflict is None
+                    and not az.ai_namespace(resource, fields.get("consumedservice"))):
+                namespace_conflict = n
         except ValueError as exc:
             raise ValueError(f"Row {n} · {exc}") from None
         if scope is None:
@@ -143,7 +148,7 @@ def accumulate(reader, digest, *, local=False):
     def digest_scope(parts):
         return sha256(json.dumps(sorted(parts)).encode()).hexdigest()
     scopes = ordered_digest(positions)
-    return dict(meters=digest_scope(coverage), coverage=scopes + digest_scope(coverage.items()),
+    return dict(namespace_conflict=namespace_conflict, meters=digest_scope(coverage), coverage=scopes + digest_scope(coverage.items()),
                 provider=provider, ref=ref, payer=payer, profile=profile, seller=seller, start=start, end=end,
                 count=count, total=display(gross), groups=lines, digest=digest, pages=pages,
                 fingerprint=ordered_digest(fingerprints), version=ea_cost.VERSION if ea else rules.VERSION,

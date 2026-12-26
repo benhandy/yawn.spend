@@ -44,8 +44,10 @@ def main():
     try:
         if large:
             from enterprise.full_bill import stream
+            from enterprise.full_history import require_identity
             try:
                 data = stream(sys.stdin.buffer, os.environ.pop("UPLOAD_LEAF", "report.csv"), local=local)
+                require_identity(data)
             except ValueError as exc:
                 raise finance.Hold(str(exc)) from None
         elif sys.argv[1] in ("aws-summary", "azure-summary"):

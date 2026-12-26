@@ -22,6 +22,9 @@ def select(report, key):
 
 
 def findings(r, invoice, prior):
+    full_history.require_identity(r)
+    if prior:
+        full_history.require_identity(prior.summary)
     items = []
     ai = select(r, "ai")
     movement = full_history.trend(r, prior)

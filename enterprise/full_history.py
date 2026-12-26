@@ -26,7 +26,15 @@ def replacement(old, new):
     check(old["fingerprint"] != new["fingerprint"], "These charges are already saved, even if the order changed.")
 
 
+def require_identity(report):
+    # The raw ledger can still be inspected for its reported label sums. A
+    # contradictory provider must never become a workspace finding or pairing.
+    row = report.get("namespace_conflict")
+    check(not row, f"Row {row} conflicts with the Azure OpenAI resource provider. Check the meter and resource ID.")
+
+
 def compare_invoice(report, doc):
+    require_identity(report)
     check(report["comparable"], "Keep this observation separate from the invoice.")
     if report["provider"] == "Azure":
         check(doc["rule"] == azure_invoice.RULE, "Choose a Microsoft invoice.")
