@@ -1,18 +1,3 @@
-{% if state.note %}
-<div class="checkpoint">
-  {% if state.followup %}<strong>Follow-up {% if followup_due %}due{% else %}planned{% endif %} · {{ state.followup }} UTC</strong>{% endif %}
-  <p><strong>{{ stage }}</strong> · {{ state.note }}</p>
-  {% if since %}
-    <p>Since <a href="#revision-{{ since.version }}">owner note · revision {{ since.version }}</a> · {{ since.date }} UTC<br>{{ since.summary }}</p>
-    {% if since.outlook %}<p>{{ since.outlook }}</p>{% endif %}
-    {% if since.changed or since.added or since.outlook %}<p class="note">Check <a href="#daily">daily evidence</a>. A change alone cannot establish the effect of a decision.</p>{% endif %}
-  {% elif warning %}<p>Refresh the evidence before comparing with this decision.</p>
-  {% else %}<p class="note">No matching daily baseline in the latest 30 changes. Check the terms and coverage before comparing.</p>
-  {% endif %}
-</div>
-{% else %}
-<p class="note">No decision recorded this cycle.</p>
-{% endif %}
 {% if owner %}
 <details id="decision-form"{% if error and request.POST.action == 'note' %} open{% endif %}>
 <summary>{% if state.note %}Update decision{% else %}Record decision{% endif %} or follow-up</summary>

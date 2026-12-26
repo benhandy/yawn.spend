@@ -4,9 +4,6 @@
 {% if policy.kind == "credits" %}<p>Conditional cost at recent pace · {{ result.cost|default:"Unknown rate" }}</p>{% endif %}
 {% endif %}
 {% if chart %}
-<details id="analysis"{% if result.status == "closed" %} open{% endif %}>
-<summary>{% if result.projected %}Forecast, scenarios &amp; history{% else %}Budget and daily trend{% endif %}</summary>
-<p id="balance" tabindex="-1">Budget · {{ policy.limit|amount }} {{ policy.kind }}<br>Recorded · {{ result.used }}<br>Remaining · {{ result.remaining }}{% if result.actual_excess and result.crossing %}<br>Recorded excess · {{ result.actual_excess }}{% endif %}</p>
 <figure><svg viewBox="0 0 600 200" aria-hidden="true">
 {% if chart.shade %}<polygon points="{{ chart.shade }}" fill="currentColor" fill-opacity=".12" stroke="none"/>{% endif %}
 <path class="rule" d="M0 {{ chart.boundary }} H600"/>
@@ -14,7 +11,11 @@
 <polyline points="{{ chart.actual }}"/>
 {% if chart.future %}<polyline stroke-dasharray="9 7" points="{{ chart.future }}"/>{% endif %}
 </svg>
-<figcaption>Budget · {{ policy.limit|amount }} {{ policy.kind }}{% if chart.future %} · Dashed line shows the forecast{% endif %}{% if chart.shade %}. Shading spans scenarios. Actual spending can fall outside this range.{% endif %}</figcaption></figure>
+<figcaption>{% if chart.future %}Dashed line · estimated close{% if chart.shade %}. Shading shows scenarios. Actual spend may fall outside them.{% endif %}{% else %}Recorded spending · {{ policy.kind }}{% endif %}</figcaption></figure>
+<details id="analysis"{% if result.status == "closed" %} open{% endif %}>
+<summary>{% if result.projected %}Forecast math, scenarios &amp; history{% else %}Budget and daily trend{% endif %}</summary>
+<p id="balance" tabindex="-1">Budget · {{ policy.limit|amount }} {{ policy.kind }}<br>Recorded · {{ result.used }}<br>Remaining · {{ result.remaining }}{% if result.actual_excess and result.crossing %}<br>Recorded excess · {{ result.actual_excess }}{% endif %}</p>
+
 {% if result.projected %}
 <p id="calculation" tabindex="-1">{{ result.detail }}</p>
 <p>{{ result.utilized }} used · {{ result.elapsed }} of cycle observed</p>
