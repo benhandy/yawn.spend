@@ -214,3 +214,30 @@ body:has(dialog[open]) { overflow:hidden }
 .cloud #selection bdi { min-width:0; overflow-wrap:anywhere }
 .cloud #selection button { min-height:44px; font-size:15px; margin:0 10px 0 0 }
 .cloud #selection li button { flex:none; margin:0 }
+
+/* Daily budget. Keep exceptions and accepted coverage beside the decision. */
+.daily-monitor .monitor-head {
+  display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:0 22px
+}
+.daily-monitor .monitor-head a, .daily-monitor .monitor-answer a { font-size:14px }
+.daily-monitor .account-line { margin:8px 0 20px; font-size:16px; max-width:none }
+.daily-monitor .account-line strong { color:var(--ink); font-weight:560 }
+.daily-monitor .monitor-answer { border-top:1px solid currentColor; padding-top:26px; margin-top:22px }
+.daily-monitor .monitor-answer h1 { margin:10px 0 18px; line-height:1.07; font-size:clamp(2rem,4.05vw,3.8rem) }
+.daily-monitor .coverage { padding:0; border:none; margin:0 0 16px; font-size:14px; color:var(--muted) }
+.daily-monitor .monitor-answer .decision { font-size:clamp(17px,1.36vw,20px); margin:0; font-weight:500 }
+.daily-monitor .monitor-answer .tools { margin-top:12px }
+.daily-monitor .facts { padding:0; border:none; display:flex; flex-wrap:wrap; justify-content:space-between; gap:12px 16px }
+.daily-monitor .facts strong { font-size:clamp(1.25rem,2.05vw,1.9rem); font-weight:540 }
+.daily-monitor .position details { margin:0 }
+.daily-monitor .position details[open] { padding-bottom:16px }
+.daily-monitor .position figure { margin-block:22px 18px }
+.daily-monitor .position .facts > div { min-width:0 }
+.daily-monitor .monitor-answer + .ruled { margin-top:32px }
+.daily-monitor .monitor-head .links { gap:0 16px }
+@media(max-width:820px) {
+  .daily-monitor .monitor-answer { gap:20px; padding-top:18px; margin-top:16px }
+  .daily-monitor .facts strong { font-size:clamp(1.125rem,5.4vw,1.625rem) }
+  .daily-monitor .monitor-answer .position { border-top:1px solid var(--line); padding-top:16px }
+  .daily-monitor .account-line { margin-block:6px; font-size:15px }
+}
