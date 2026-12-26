@@ -343,7 +343,7 @@ class BudgetJourney(Rehearsal):
                                "First outlook error · $69 → $53", f"Revision {first['version']}",
                                f"Revision {latest['version']}"):
                     self.assertContains(response, phrase)
-                for private in ("First local projection notice", "22 UTC calendar days earlier"):
+                for private in ("First local projection notice", "First projected risk", "22 UTC calendar days earlier"):
                     if client is self.east:
                         self.assertContains(response, private)
                     else:

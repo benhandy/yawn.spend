@@ -85,10 +85,10 @@ def review(events, state, owner):
         issues.append(_issue(latest, "Last forecast before close" if closed else "Latest forecast"))
     # The first visible risk and the first owner interruption can be different
     # revisions. Compare each against its original budget, even after edits.
-    risk = forecasts.filter(snapshot__result__status="projected").first()
-    signal = _issue(risk, "First projected risk") if risk else None
-    notice = None
+    signal = notice = None
     if owner:
+        risk = forecasts.filter(snapshot__result__status="projected").first()
+        signal = _issue(risk, "First projected risk") if risk else None
         event = forecasts.filter(snapshot__result__status="projected").exclude(snapshot__notice="").first()
         if event and event.snapshot.get("notice"):
             notice = _issue(event, "First local projection notice")
