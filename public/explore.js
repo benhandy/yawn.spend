@@ -72,6 +72,14 @@
   }
   function restore() {
     const hash = location.hash;
+    // Only fictional comparison IDs and steps belong in shared links.
+    const brief = hash.match(/^#report-(12|13|23)-([123])$/);
+    if (brief) {
+      select(brief[1], Number(brief[2]) - 1);
+      showChapter('');
+      reveal(document.getElementById('report'));
+      return;
+    }
     const deepLink = hash.match(/^#(bills|south|checks|provider|story)-(12|13|23)(?:-([123]))?$/);
     const step = deepLink?.[1] === 'bills' ? Number(deepLink[3] || 1)-1 : history.state?.step;
     select(deepLink?.[2] || history.state?.pair, step);
@@ -99,7 +107,9 @@
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
     const {pair,step} = root.querySelector('.pair:not([hidden])').dataset;
-    const hash = link.getAttribute('aria-expanded') === 'true' ? '#plans' : link.hash;
+    let hash = link.getAttribute('aria-expanded') === 'true' ? '#plans' : link.hash;
+    if (hash === '#report') hash = '#report-' + pair + '-' + (+step + 1);
+    if (hash === '#bills') hash = '#story-' + pair;
     history.pushState({pair,step:+step}, '', hash);
     restore();
   }));

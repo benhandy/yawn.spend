@@ -167,7 +167,18 @@ const out = process.env.REVIEW_SHOTS;
       assert((await amount.textContent()).includes(driver));
       await active.locator('.forward').tap();
       await active.locator('.forward').tap();
-      assert.equal(new URL(touch.url()).hash,'#report');
+      assert.equal(new URL(touch.url()).hash,'#report-'+key+'-3');
+      assert(await touch.locator('#report').isVisible());
+      const expected = key === '23' ? '1 South (A01) · 2 Harbor (A03) · 3 North (A02)'
+                                    : '1 South (A01) · 2 North (A02) · 3 Harbor (A03)';
+      assert.equal(await touch.innerText('#brief-map'),expected);
+      const shared = await browser.newPage();
+      await shared.goto(touch.url());
+      assert.equal(await shared.innerText('#brief-map'),expected);
+      assert.equal(await shared.innerText('#copy'),await touch.innerText('#copy'));
+      await shared.locator('#report a[href="#bills"]').click();
+      assert((await shared.innerText('.scene:visible .amount')).includes(day));
+      await shared.close();
     }
     const basic = await browser.newPage({javaScriptEnabled:false});
     await basic.goto(source);

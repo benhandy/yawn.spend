@@ -8,6 +8,7 @@
     const tasks = document.getElementById('experiment').dataset.brief;
     if (!plan || !tasks || !pair) return;
     const include = extra.getAttribute('aria-pressed') === 'true';
+    document.getElementById('brief-map').textContent = pair.querySelector('.story').dataset.key;
     const sections = [pair.dataset.brief.trim()];
     if (include) sections.push('Separate scenarios · Excluded from the bill. Do not add these estimates together.', plan, tasks);
     const lines = sections.join('\n\n').split('\n');

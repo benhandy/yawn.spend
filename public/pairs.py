@@ -30,11 +30,13 @@ def _load(filename, start, total):
     return bill
 
 
+CODES = {"South": "A01", "North": "A02", "Harbor": "A03"}
+
+
 def stable_key(drivers):
     # Public fictional fixtures only. Never link redacted private exports across reports.
-    codes = {"South": "A01", "North": "A02", "Harbor": "A03"}
     return "Aster references · " + " · ".join(
-        f"Provider {i} = {codes[d['provider']]}" for i, d in enumerate(drivers, 1))
+        f"Provider {i} = {CODES[d['provider']]}" for i, d in enumerate(drivers, 1))
 
 
 def comparison_brief(before, after, result):
@@ -134,7 +136,9 @@ def narrative(key, before, after, result):
 <{tag} class="amount"><span class="sr">Change </span>{figure[0]}${figure[1:]}</{tag}>
 <p>{fact}</p><p class="note">{caveat}</p></div>
 <div class="bars">{"".join(bars)}</div></div>""")
-    return f"""<div class="story" id="story-{key}">
+    mapping = " · ".join(f"{i} {d['provider']} ({CODES[d['provider']]})"
+                         for i, d in enumerate(result["drivers"], 1))
+    return f"""<div class="story" id="story-{key}" data-key="{escape(mapping)}">
 <div class="stops" role="group" aria-label="Review steps" hidden>
 <button type="button" aria-pressed="true">1 · Bill</button>
 <button type="button" aria-pressed="false">2 · Provider</button>
