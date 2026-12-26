@@ -90,3 +90,8 @@
 .capacity .capacity-work .actions { margin-top: 16px }
 .capacity .capacity-work table { table-layout: fixed; margin-top: 0 }
 .capacity .capacity-work th:first-child { width: 31% }
+.phone-balance { display:none }
+@media (max-width:850px) {
+  .capacity .phone-balance { display:block; font-size:1.08rem; line-height:1.35; padding:10px 0; font-weight:570; letter-spacing:-.025em }
+  .capacity-head h1 { margin-bottom:0 }
+}

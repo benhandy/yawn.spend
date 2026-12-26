@@ -1,7 +1,7 @@
 {% load ledger %}
 <section class="journal" aria-labelledby="edition">
 <div class="mast">
-  <div><p class="label">{{ business }} · Fictional data only</p>
+  <div><p class="label">{{ business }} · {% if owner %}Owner{% else %}Read-only{% endif %} · Fictional data only</p>
   <h1 id="edition">{{ story.month }} <span>{{ report.provider }} · v{{ selected.revision }}</span></h1></div>
   <div class="links"><a href="#overview" data-open>Overview ↓</a>
     <a href="#history" data-open>History</a>
@@ -39,10 +39,10 @@
   </div>
 </div>
 <div class="digest">
-  <div class="jump">
+  <div class="jump" role="group" aria-label="Open supporting evidence">
     {% for item in story.items_list %}
     {% if item.key == "invoice" or item.key == "ai" or item.key == "driver" or item.key == "change" or item.key == "scope" or item.urgent or item.key == "unchecked" %}
-    <a data-proof href="{{ review_url }}&amp;ref={{ item.key }}"><span>{% if item.key == "driver" %}Daily shift{% elif item.key == "change" %}AI vs {{ prior.month|date:"M" }}{% elif item.key == "ai" %}Direct AI{% else %}{{ item.title }}{% endif %} [{{ item.number }}]</span><strong>{{ item.value }}{% if item.key == "invoice" %} difference{% endif %}</strong></a>
+    <a data-proof href="{{ review_url }}&amp;ref={{ item.key }}" title="Open evidence"><span>{% if item.key == "driver" %}Daily shift{% elif item.key == "change" %}AI vs {{ prior.month|date:"M" }}{% elif item.key == "ai" %}Direct AI{% else %}{{ item.title }}{% endif %} [{{ item.number }}] ↗</span><strong>{{ item.value }}{% if item.key == "invoice" %} difference{% endif %}</strong></a>
     {% endif %}{% endfor %}
   </div>
   {% if can_export and not historical %}<form method="post">{% include "budget_token.html" %}<button name="action" value="export">Download brief ↓</button></form>{% endif %}
@@ -73,7 +73,7 @@
     <div><h2><a href="/budget/">Budget outlook ↗</a></h2>
     {% if policy %}<p>{{ policy.scope }} · {{ policy.limit|amount }} {{ policy.kind }} through {{ policy.end }}</p>
     {% if forecast %}<p><strong>{{ forecast.headline }}</strong> {% if forecast.outlook %}Data through {{ forecast.through }}. {{ forecast.method }}.{% endif %}</p>
-    {% if forecast.planned %}<a href="/budget/#plans">Scheduled spending · {{ forecast.plan_lift }} above usage alone ↗</a>{% endif %}
+    {% if forecast.planned %}<a href="/budget/#plans">Minimums {{ forecast.plan_minimum }} · {{ forecast.plan_lift }} above usage alone ↗</a>{% endif %}
     {% else %}<p>Current forecast unavailable. {{ coverage.action }}</p>{% endif %}
     {% else %}<p>Set a budget with complete daily totals.</p>{% endif %}
     <p class="note">Estimate only. Monthly files never change this daily forecast.</p></div>

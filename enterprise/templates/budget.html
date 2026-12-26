@@ -51,7 +51,7 @@
 <p><strong>{{ forecast_evidence.title }}</strong> · {{ forecast_evidence.detail }}</p>
 {% endif %}
 {% endif %}
-{% if result.planned and not warning %}<p><a href="#plans">Scheduled spending adds {{ result.plan_lift }} to the forecast ↓</a></p>{% endif %}
+{% if result.planned and not warning %}<p><a href="#plans">Scheduled minimums total {{ result.plan_minimum }}. Only {{ result.plan_lift }} is above forecast usage. ↓</a></p>{% endif %}
 {% if not result.projected %}<p class="note">{{ result.detail }}</p>{% endif %}
 {% if practice and state.rows|length < 14 %}<p><a href="#practice">Go to the practice files ↓</a></p>{% endif %}
 {% if state.active %}

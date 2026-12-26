@@ -110,16 +110,16 @@
 <h1>Check your selection</h1>
 {% else %}
 <h1>How much went to AI?</h1>
-<p class="lead">Choose one closed month. Preview the charges before saving.</p>
+<p class="lead">Choose one closed month in USD. Preview before saving.</p>
 {% if not owner %}<p>Ask the owner to save a cloud review here.</p>{% endif %}
 {% endif %}
 {% if owner and not preview and not matching %}
 {% if report %}<details {% if error %}open{% endif %}><summary id="another">Review another file or correct a month</summary>{% endif %}
 <div class="split"><div>
 <form action="/budget/full/" method="post" id="upload" enctype="multipart/form-data">{% include "budget_token.html" %}
-<label class="delivery">Choose or drop Azure or AWS files
+<label class="delivery">Azure or AWS · one closed USD month
 <input type="file" name="source" multiple required accept=".csv,.gz,.zip,.json" aria-describedby="formats"></label>
-<p id="formats">CSV, GZIP or one CSV in a ZIP. Split export? Include the manifest JSON and every part.{% if local_pair %} Optional · matching invoice JSON or JSON.gz.{% endif %}</p>
+<p id="formats">Select or drop a CSV, GZIP or ZIP with one CSV. Split export? Include the manifest JSON and every part.{% if local_pair %} Optional · matching invoice JSON or JSON.gz.{% endif %}</p>
 <div id="selection"></div>
 <noscript>Choose a single file. Selecting multiple files requires JavaScript.</noscript>
 <button class="primary" name="action" value="preview">Review costs →</button>
