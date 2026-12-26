@@ -1,0 +1,43 @@
+from datetime import date, timedelta
+from fractions import Fraction
+from unittest import TestCase
+
+from . import watch_math, workload
+
+
+class Batch(TestCase):
+    def setUp(self):
+        self.today = date(2026, 1, 8)
+        self.rows = [[f"2026-01-{i:02d}", str(v)]
+                     for i, v in enumerate([10, 10, 10, 10, 10, 10, 70], 1)]
+        self.item = dict(day="2026-01-07", amount="60", recorded="70", status="finished",
+                         reference="Build", as_of="2026-01-08", next="", basis="owner")
+        self.policy = dict(limit="210", threshold=95, rate="", kind="USD", start="2026-01-01",
+                           end="2026-01-14", scope="Compute", paused=False, freshness=0)
+
+    def run_case(self, **changes):
+        result = watch_math.evaluate(self.policy, self.rows, self.today)
+        return workload.scenario(self.policy | dict(workload=self.item | changes), self.rows, result, self.today)
+
+    def test_retains_observed_spike_and_reserves_one_rerun(self):
+        self.assertEqual(self.run_case()["exact"], "200")
+        self.assertEqual(self.run_case(amount="50")["impact"], "exactly on budget")
+        repeat = self.run_case(status="recurring", next="2026-01-10")
+        self.assertEqual((repeat["exact"], repeat["crossing"]), ("260", "2026-01-10"))
+        self.policy["plans"] = {"2026-01-10": dict(label="Batch", type="Workload", amount="75")}
+        self.assertEqual(self.run_case(status="recurring", next="2026-01-10")["exact"], "265")
+        self.assertEqual(self.run_case()["exact"], "265")
+
+    def test_no_implicit_attribution(self):
+        for change in [dict(status="unknown"), dict(amount="71"), dict(amount="0"),
+                       dict(amount="60.001"), dict(day="2026-01-08"), dict(recorded="69"),
+                       dict(as_of="2026-01-09"), dict(status="recurring"), dict(next="2026-01-09")]:
+            self.assertFalse(self.run_case(**change))
+        self.today += timedelta(days=1)
+        self.assertFalse(self.run_case())
+        self.rows.append(["2026-01-08", "70"])
+        self.assertFalse(self.run_case())
+
+    def test_credits_keep_full_precision(self):
+        self.policy.update(kind="credits")
+        self.assertEqual(Fraction(self.run_case(amount="59.999999")["exact"]), Fraction(200000001, 10**6))
