@@ -10,5 +10,5 @@
   {% endwith %}
   {% endif %}
   <p>Check the complete {{ guidance.next_day|billing_date|date:"j M" }} UTC total when available.{% if state.priority == "Watch" %} A closer crossing or reaching {{ policy.threshold }}% of budget can trigger a review.{% else %} Check the charges now, even if the estimate changes later.{% endif %}</p>
-  <a href="#daily">Check daily totals ↓</a> · <a href="#history-watch">Trace changes ↓</a>
+  <a href="#daily">Check daily totals ↓</a>{% if milestones %} · <a href="#milestones">Trace changes ↓</a>{% endif %}
 </details>
