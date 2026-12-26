@@ -54,7 +54,27 @@ def amount(properties, key):
     return numeric(value["value"])
 
 
+def check_invoice_shape(data):
+    """Give a specific repair without echoing untrusted JSON keys or values."""
+    if not isinstance(data, dict):
+        raise ValueError("Choose one Azure invoice object.")
+    if "responses" in data:
+        raise ValueError("This is an API example wrapper. Supply the original invoice response for the export month.")
+    p = data.get("properties")
+    if not isinstance(p, dict):
+        raise ValueError("Missing invoice properties. Use the Microsoft Invoices Get JSON.")
+    check("rebillDetails" not in p, "Rebilling details need separate review with the original and replacement invoices.")
+    check(not any("discount" in k.lower() or "adjustment" in k.lower() for k in p),
+          "Discounts or adjustments need a separate review. Keep all original charges intact.")
+    needed = ("documentType", "isMonthlyInvoice", "status", "billingProfileId", "invoicePeriodStartDate",
+              "invoicePeriodEndDate", "azurePrepaymentApplied", "creditAmount", "freeAzureCreditApplied",
+              "subTotal", "taxAmount", "totalAmount", "billedAmount", "amountDue")
+    missing = [key for key in needed if key not in p]
+    check(not missing, "Missing " + ", ".join(missing) + ". Request the full Microsoft Invoices Get response.")
+
+
 def invoice(data, raw):
+    check_invoice_shape(data)
     try:
         fields(data, ("name", "id", "type", "properties"))
         p = fields(data["properties"], PROPERTIES)
@@ -77,8 +97,9 @@ def invoice(data, raw):
         for key in ("azurePrepaymentApplied", "creditAmount", "freeAzureCreditApplied"):
             check(amount(p, key) == 0, "Prepayments, credits and returns need a separate review.")
         before, tax, total = (amount(p, k) for k in ("subTotal", "taxAmount", "totalAmount"))
-        check(before == amount(p, "billedAmount") and before + tax == total == amount(p, "amountDue"),
-              "Charges, tax, total or balance differ. Check the original invoice and any adjustments.")
+        check(before == amount(p, "billedAmount"), "Billed amount differs from subtotal. Check invoice adjustments.")
+        check(before + tax == total, "Subtotal plus tax differs from invoice total. Check all adjustments.")
+        check(total == amount(p, "amountDue"), "Amount due differs from invoice total. Check payments and credits separately.")
     except KeyError as exc:
         raise ValueError(f"Missing {exc.args[0]}. Request the full Microsoft Invoices Get response.") from None
     return dict(rule=RULE, digest=sha256(raw).hexdigest(), issuer="Microsoft Azure",
@@ -179,8 +200,11 @@ def read_cost(raw):
 
 
 def match(doc, report):
-    for key in ("payer", "profile", "ref", "start", "end"):
-        check(doc[key] == report[key], f"Different {key}. Check the Azure invoice, billing profile and export period.")
+    names = dict(payer="billing account", profile="billing profile", ref="invoice ID",
+                 start="period start", end="period end")
+    conflicts = [label for k, label in names.items() if doc[k] != report[k]]
+    check(not conflicts, "Different " + ", ".join(conflicts) +
+          ". Choose the invoice for this export’s billing profile and UTC month. Equal amounts cannot identify a bill.")
     return display(money(doc["before"]) - money(report["cost"], aggregate=True))
 
 

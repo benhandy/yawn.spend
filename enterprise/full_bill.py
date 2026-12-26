@@ -25,6 +25,12 @@ def layout(headers):
     headers = [h.lower() for h in headers]
     if set(headers) == ea_cost.HEADERS:
         return ea_cost.PROVIDER, headers, ea_cost.decode
+    if len(az.REQUIRED.intersection(headers)) >= 5:
+        missing = sorted(az.REQUIRED.difference(headers))
+        check(not missing, "Azure actual cost fields missing · " + ", ".join(missing) +
+              ". Download the full MCA ActualCost export without editing its headers.")
+        check(set(headers) <= az.REQUIRED | az.EMPTY | az.OPTIONAL,
+              "This Azure layout includes unsupported columns. Keep them intact and check the export version.")
     check(az.REQUIRED <= set(headers) <= az.REQUIRED | az.EMPTY | az.OPTIONAL,
           "Choose an Azure MCA actual cost CSV or finalized AWS legacy CUR. "
           "Keep all columns intact. Legacy EA requires the full Cost layout. Use single-service review for supported FOCUS data.")
@@ -87,7 +93,11 @@ def accumulate(reader, digest, *, local=False):
             raise ValueError(f"Row {n} · {exc}") from None
         if scope is None:
             scope = identity
-        check(scope == identity, f"Row {n} changes the invoice, month, billing account, profile or issuer.")
+        if scope != identity:
+            fields_changed = [label for label, left, right in zip(
+                ("billing account", "billing profile", "invoice ID", "period start", "period end", "issuer"),
+                scope, identity) if left != right]
+            raise ValueError(f"Row {n} changes the {', '.join(fields_changed)}. Select a single billing scope.")
         if provider != "AWS":
             check(key not in resources or resource and resources[key],
                   f"Ambiguous repeated meter on row {n}. Check the resource IDs.")
@@ -135,6 +145,8 @@ def accumulate(reader, digest, *, local=False):
     payer, profile, ref, start, end, seller = scope
     full = (1 << int(end[-2:])) - 1
     gaps = sum(mask != full for mask in coverage.values())
+    missing_days = sorted({i+1 for mask in coverage.values() if mask != full
+                           for i in range(full.bit_length()) if not (mask & (1 << i))})
     lines = [dict(account=k[0], service=k[1], kind=k[2], category=k[3], index=v[0], first=v[3], count=v[1],
                   blocks=hex(v[4]), amount=display(v[2])) for k, v in groups.items()]
     if not gaps and not multi and not ea:
@@ -152,7 +164,7 @@ def accumulate(reader, digest, *, local=False):
                 provider=provider, ref=ref, payer=payer, profile=profile, seller=seller, start=start, end=end,
                 count=count, total=display(gross), groups=lines, digest=digest, pages=pages,
                 fingerprint=ordered_digest(fingerprints), version=ea_cost.VERSION if ea else rules.VERSION,
-                gaps=gaps, multi=multi, exceptions=exceptions, comparable=not (ea or gaps or exceptions or multi),
+                gaps=gaps, missing_days=missing_days, multi=multi, exceptions=exceptions, comparable=not (ea or gaps or exceptions or multi),
                 **{k: display(v) for k, v in buckets.items()})
 
 

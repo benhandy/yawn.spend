@@ -33,9 +33,26 @@ def require_identity(report):
     check(not row, f"Row {row} conflicts with the Azure OpenAI resource provider. Check the meter and resource ID.")
 
 
+def pairing_limit(report):
+    if report["provider"] == "Azure EA":
+        return "The EA layout cannot establish actual cost or an invoice ID. Use an MCA ActualCost export."
+    reasons = []
+    if report["gaps"]:
+        days = ", ".join(str(n) for n in report.get("missing_days", []))
+        reasons.append(f"Missing usage in {report['gaps']} series" + (f" on billing days {days}" if days else "") +
+                       ". Check the dates and filters. No zeros assumed.")
+    if report["exceptions"]:
+        kinds = sorted({g["kind"] for g in report["groups"] if g["category"] == "exception"})
+        reasons.append("Separate postings need review · " + ", ".join(kinds) + ".")
+    if report["multi"]:
+        reasons.append("Linked accounts require consolidated billing evidence.")
+    return " ".join(reasons)
+
+
 def compare_invoice(report, doc):
     require_identity(report)
-    check(report["comparable"], "Keep this observation separate from the invoice.")
+    if not report["comparable"]:
+        raise ValueError(pairing_limit(report) or "Keep this observation separate from the invoice.")
     if report["provider"] == "Azure":
         check(doc["rule"] == azure_invoice.RULE, "Choose a Microsoft invoice.")
         return azure_invoice.match(doc, dict(report, cost=report["total"]))
