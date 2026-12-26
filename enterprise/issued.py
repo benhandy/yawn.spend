@@ -47,17 +47,17 @@ def _outcome(issue, rows):
                                 else ("miss" if crossing else "clear")))
 
 
-def _timing(notice, rows):
+def _timing(notice, rows, label="notice"):
     crossing = _crossing(rows, notice["limit"])
     if not crossing:
-        return "No overrun at the notice limit."
+        return f"No overrun at the {label} limit."
     days = (crossing - notice["at"].date()).days
     if days < 0:
-        timing = f"notice came {-days} UTC day{'s' if days != -1 else ''} later"
+        timing = f"{label} came {-days} UTC day{'s' if days != -1 else ''} later"
     elif days == 0:
-        timing = "notice on the crossing date, order unknown"
+        timing = f"{label} on the crossing date, order unknown"
     else:
-        timing = f"notice {days} UTC calendar day{'s' if days != 1 else ''} earlier"
+        timing = f"{label} {days} UTC calendar day{'s' if days != 1 else ''} earlier"
     return f"First over on {crossing} · {timing}."
 
 
@@ -83,6 +83,10 @@ def review(events, state, owner):
     issues = [_issue(first, "First forecast")]
     if latest.pk != first.pk:
         issues.append(_issue(latest, "Last forecast before close" if closed else "Latest forecast"))
+    # The first visible risk and the first owner interruption can be different
+    # revisions. Compare each against its original budget, even after edits.
+    risk = forecasts.filter(snapshot__result__status="projected").first()
+    signal = _issue(risk, "First projected risk") if risk else None
     notice = None
     if owner:
         event = forecasts.filter(snapshot__result__status="projected").exclude(snapshot__notice="").first()
@@ -100,8 +104,9 @@ def review(events, state, owner):
         for label, version, rows in statements:
             comparisons.append(dict(label=label, version=version, changes=changes,
                                     scores=[_outcome(issue, rows) for issue in issues],
-                                    timing=_timing(notice, rows) if notice else ""))
-    return dict(issues=issues, comparisons=comparisons, owner=owner, notice=notice,
+                                    timing=_timing(notice, rows) if notice else "",
+                                    signal_timing=_timing(signal, rows, "projection") if signal else ""))
+    return dict(issues=issues, comparisons=comparisons, owner=owner, notice=notice, signal=signal,
                 kind=state["policy"]["kind"])
 
 
@@ -147,6 +152,9 @@ def describe(review):
         summary = (f"First outlook error · {before} → {after} · {changes} revised day{'s' if changes != 1 else ''}."
                    if changes else "The latest daily amounts match the first close again.")
 
+    if signal := review.get("signal"):
+        blocks.append((signal["label"], [stamp(signal),
+                       f"Limit {show(signal['limit'])} · projected crossing {signal['crossing']} · {signal['path']}."]))
     if review["owner"]:
         notice = review["notice"]
         if notice:
@@ -166,6 +174,8 @@ def describe(review):
             if score["revised_days"]:
                 lines.append(f"Close minus outlook · {signed(score['correction'])} from corrections through "
                              f"{issue['through']}, {signed(score['remaining'])} from later days versus forecast.")
+        if comparison.get("signal_timing"):
+            lines.append("First projected risk · " + comparison["signal_timing"])
         if comparison["timing"]:
             lines.append("Local notice · " + comparison["timing"])
         elif review["owner"] and scores[0]["crossing"]:
