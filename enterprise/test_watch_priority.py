@@ -58,44 +58,25 @@ class Priority(TestCase):
         self.assertTrue(self.step(**stale, crossing="2026-01-10")["notice"])
 
 
-class OpenReview(TestCase):
-    def setUp(self):
-        self.policy = dict(limit="100", start="2026-01-01", threshold=95,
-                           rate="", quiet_repeats=True)
-        empty = dict(policy={}, result={}, acknowledged=False, active=False, peak=0)
-        first = dict(status="projected", headline="Check", through="2026-01-24",
-                     method="Recent average · v1", projected_exact="108", outlook_exact="99",
-                     risk_band=10, outlook_band=9, projected_risk=True, outlook_risk=False,
-                     urgent=True, reached=False, crossing="2026-01-27")
-        sent = transition(empty, self.policy, first)
-        self.assertTrue(sent["notice"])
-        self.old = dict(sent, policy=self.policy.copy(), result=first)
-        self.next = first | dict(through="2026-01-25", crossing="2026-01-28",
-                                 outlook_crossing="2026-01-29", outlook_risk=True,
-                                 outlook_exact="101", outlook_band=10, projected_exact="103")
-
-    def test_only_repeated_interruption_is_removed(self):
-        state = transition(self.old, self.policy, self.next)
-        self.assertTrue(state["joined_review"])
-        self.assertEqual(state["priority"], "Review now")
-        self.assertFalse(state["acknowledged"] or state["notice"] or state["delivery"])
-        self.assertEqual(state["outlook_mark"], 9)
-        old = dict(state, policy=self.policy, result=self.next)
-        self.assertIn("Risk increased", transition(old, self.policy, self.next | dict(
-            outlook_exact="121", outlook_band=12))["notice"])
-
-    def test_existing_safeguards_take_priority(self):
-        for change in (dict(reached=True), dict(exhausted=True), dict(delayed=True),
-                       dict(plan_shortfall="1"), dict(planned=True), dict(outlook_band=12),
-                       dict(crossing="2026-01-27"), dict(outlook_crossing="2026-01-27"),
-                       dict(projected_exact="108000001/1000000"), dict(outlook_exact="109"),
-                       dict(response_due=True), dict(through="2026-01-26")):
-            with self.subTest(change=change):
-                self.assertTrue(transition(self.old, self.policy, self.next | change)["notice"])
-        for change in (dict(acknowledged=True), dict(notice=""), dict(urgent_seen=False)):
-            self.assertTrue(transition(self.old | change, self.policy, self.next)["notice"])
-        self.assertIn("Corrected evidence", transition(self.old, self.policy, self.next, True)["notice"])
-        for value in (None, False, "true", 1):
-            self.policy["quiet_repeats"] = value
-            self.old["policy"] = self.policy.copy()
-            self.assertIn("Risk increased", transition(self.old, self.policy, self.next)["notice"])
+class EscalationReplay(TestCase):
+    def test_convergence_then_acknowledgement_cannot_hide_material_increase(self):
+        from datetime import date, timedelta
+        from .watch_math import evaluate
+        policy = dict(scope="Lab", start="2026-01-01", end="2026-01-16", limit="251",
+                      threshold=95, rate="", kind="USD", freshness=0, paused=False)
+        old = dict(policy={}, result={}, acknowledged=False, active=False, peak=0)
+        start = date.fromisoformat(policy["start"])
+        rows = [[str(start+timedelta(days=i)), str(n)]
+                for i, n in enumerate([50, 60, 10, 10, 10, 10, 10, 12, 34, 31])]
+        sent = []
+        for n in range(7, 11):
+            result = evaluate(policy, rows[:n], start + timedelta(days=n))
+            state = transition(old, policy, result)
+            if state["notice"]:
+                sent.append(n)
+            old = dict(state, policy=policy, result=result)
+            if n == 9:
+                old.update(acknowledged=True, notice="", delivery="")
+        self.assertEqual(sent, [7, 8, 10])
+        self.assertFalse(state["acknowledged"])
+        self.assertIn("three 10%", state["rationale"])
