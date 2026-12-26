@@ -191,6 +191,11 @@ const out = process.env.REVIEW_SHOTS;
       assert((await shared.innerText('.scene:visible .amount')).includes(day));
       await shared.close();
     }
+    await p.goto(source + '#warning-split');
+    await p.reload();
+    assert.equal(await p.locator('[data-stage="split"]').getAttribute('aria-pressed'), 'true');
+    assert(await p.isVisible('[data-snapshot="split"]'));
+    assert.match(await p.innerText('#report'), /Aster Studio.*Finance brief/is);
     const basic = await browser.newPage({javaScriptEnabled:false});
     await basic.goto(source);
     assert(await basic.isVisible('#fallback a'));

@@ -82,7 +82,7 @@
     target.scrollIntoView({block:'start'});
   }
   function restore() {
-    const hash = location.hash;
+    const hash = location.hash === "#warning-split" ? "#warning" : location.hash;
     // Only fictional comparison IDs and steps belong in shared links.
     const brief = hash.match(/^#report-(12|13|23)-([123])$/);
     if (brief) {
