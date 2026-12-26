@@ -5,7 +5,8 @@ const [base,out] = process.argv.slice(2);
 assert(/^http:\/\/127\.0\.0\.1:\d+\/demo\/$/.test(base));
 (async()=>{
   const browser = await require('playwright').chromium.launch();
-  const p = await browser.newPage({reducedMotion:'reduce',hasTouch:true});
+  const context = await browser.newContext({reducedMotion:'reduce',hasTouch:true});
+  const p = await context.newPage();
   try {
     p.setDefaultTimeout(10000);
     await p.addInitScript({path:require.resolve('axe-core/axe.min.js')});
