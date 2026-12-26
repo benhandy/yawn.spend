@@ -137,7 +137,8 @@ def findings(r, invoice, prior):
     if not risk:
         add("total", "All reported services", usd(r["total"]), "Costs across the entire submitted export.",
             "Includes every submitted service. Check for excluded files and filters.",
-            bars=[("Direct AI", r["ai"]), ("Infrastructure", r["other"]), ("Unclassified", r["unknown"])])
+            bars=[(label, r[key]) for label, key in (("Direct AI", "ai"), ("Infrastructure", "other"),
+                                                        ("Unclassified", "unknown")) if select(r, key)])
     if select(r, "unknown"):
         add("unknown", "Unclassified usage", usd(r["unknown"]), "These services need a closer look.",
             "No AI allocation assumed for unfamiliar services.", "unknown")
