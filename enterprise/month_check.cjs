@@ -68,7 +68,7 @@ assert(/^http:\/\/127\.0\.0\.1:\d+\/demo\/$/.test(base));
     await append(invoicePath);
     await act('preview');
     await p.waitForSelector('[value=save]');
-    assert.match(await main(),/Billing details agree/);
+    assert.match(await main(),/Billing identity matches/);
     assert.match(await main(),/0 USD difference/);
     await snap('paired');
     await p.getByText('Discard preview').press('Enter');

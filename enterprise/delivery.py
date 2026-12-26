@@ -67,7 +67,7 @@ def read(source, name, accumulate, limit, *, pair=False):
                 doc = control(invoice[1], result["provider"])
                 compare_invoice(result, doc)
             except ValueError as exc:
-                raise ValueError(f"Invoice check held. {exc} Replace the invoice or remove it to review costs alone.") from None
+                raise ValueError(f"{exc} Replace the invoice or remove it to review costs alone.") from None
             result["control"] = dict(doc, filename=invoice[0])
         return result
     except (UnicodeError, csv.Error):

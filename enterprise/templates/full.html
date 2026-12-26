@@ -42,11 +42,11 @@
 <p class="note">{{ report.sources.0.encoding|default:"CSV" }} · No manifest checked. If this export was split, choose all parts with the original manifest.</p>
 {% endif %}
 {% if local_pair and report.provider == "Azure" %}
-<h2>{% if invoice %}Billing details agree{% elif pairing_limit %}Costs only{% else %}No invoice checked{% endif %}</h2>
+<h2>{% if invoice %}Billing identity matches{% elif pairing_limit %}Costs only{% else %}No invoice checked{% endif %}</h2>
 <p>Account {{ report.payer }} · Profile {{ report.profile }}<br>Invoice {{ report.ref }} · USD · {{ report.start }} – {{ report.end }} UTC</p>
 {% if pairing_limit %}<p>{{ pairing_limit }}</p>
 {% elif not invoice %}<p>Save the costs now. To compare the subtotal later, add the original Microsoft Invoices Get JSON for {{ report.ref }}.</p>
-{% else %}<p>Billing identity and dates match. Check the amounts separately. Files are unauthenticated.</p>{% endif %}
+{% else %}<p>Dates match. Check the amounts separately. Files are unauthenticated.</p>{% endif %}
 {% endif %}
 {% if report.gaps and not pairing_limit %}<p class="outcome">{{ report.gaps }} usage series with missing days. Review the export dates and filters. We haven’t counted gaps as zero.</p>{% endif %}
 {% if report.exceptions %}<p class="outcome">{{ report.exceptions }} row{{ report.exceptions|pluralize }} need{{ report.exceptions|pluralize:"s," }} separate review. Check purchases, credits, taxes or pricing terms below.</p>{% endif %}
@@ -98,7 +98,7 @@
 {% if not preview and not matching %}
 <details id="rows" {% if lines %}open{% endif %}><summary>Trace original rows</summary>
 <form method="get" action="#rows"><input type="hidden" name="review" value="{{ selected.pk }}"><label>{% if report.manifest %}Combined row (first is 2, in manifest order){% else %}CSV row including header{% endif %}<input name="rows" type="number" required min="2" max="{{ report.count|add:1 }}" value="2"></label><button>Show source page</button></form>
-{% for line in lines %}<p id="row-{{ line.0 }}"{% if line.0 == requested %} class="outcome"{% endif %}>Row {{ line.0 }} · {{ line.6 }} · {{ line.1.account }} · {{ line.1.service }} · {{ line.1.kind }} · USD {{ line.5 }}<br>Day {{ line.2 }} · {{ line.3 }}{% if line.4 %} · Resource SHA-256 {{ line.4 }}{% endif %}</p>{% endfor %}
+{% for line in lines %}<p id="row-{{ line.0 }}"{% if line.0 == requested %} class="outcome"{% endif %}>Row {{ line.0 }} · {{ line.6 }} · {{ line.1.account }} · {{ line.1.service }} · {{ line.1.kind }} · USD {{ line.5 }}<br>Day {{ line.2 }} · {{ line.3 }}{% include "measurement.html" with measurement=line.7 %}{% if line.4 %} · Resource SHA-256 {{ line.4 }}{% endif %}</p>{% endfor %}
 {% if back %}<a href="?review={{ selected.pk }}&amp;rows={{ back }}#rows">← Previous</a>{% endif %}
 {% if more %}<a href="?review={{ selected.pk }}&amp;rows={{ more }}#rows">Next →</a>{% endif %}</details>{% endif %}
 {% elif recovering %}
