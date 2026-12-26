@@ -44,7 +44,7 @@ def changes(history, owner):
         action = item["action"]
         labels = []
         if action == "ack":
-            labels.append("Acknowledged · risk still open")
+            labels.append("Owner acknowledged the warning")
         elif action == "note":
             labels.append("Decision updated")
         elif action in {"pause", "resume"}:
