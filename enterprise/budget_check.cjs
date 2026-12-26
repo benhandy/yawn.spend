@@ -53,6 +53,7 @@ assert(/^http:\/\/127\.0\.0\.1:\d+\/demo\/$/.test(url));
     await p.locator('[value=example]').press('Enter');
   }
   await inspect('warning-owner');
+  await p.locator('#analysis > summary').press('Enter');
   const record = p.locator('#issued summary');
   await record.press('Enter');
   assert.match(await p.innerText('#issued'),/First forecast · outlook \$215,500/);
@@ -83,6 +84,8 @@ assert(/^http:\/\/127\.0\.0\.1:\d+\/demo\/$/.test(url));
   assert.match(text,/Average absolute miss .*7 next-day checks/);
   assert.equal((text.match(/ · absolute miss /g)||[]).length,7);
   if(out) fs.writeFileSync(out+'/budget.txt',text);
+  await p.locator('a[href="#history-watch"]').press('Enter');
+  await p.locator('#history-watch').waitFor();
   await p.locator('#history-watch details').filter({hasText:'Local outbox'}).last().locator('summary').first().click();
   await inspect('outbox');
   await signOut();

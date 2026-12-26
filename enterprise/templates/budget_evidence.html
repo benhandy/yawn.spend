@@ -18,6 +18,8 @@
 <p class="note">Daily amounts and revisions are retained. The original file is discarded.</p>
 <button class="primary" name="action" value="import">Check and save usage</button></form></details>
 {% endif %}
+<details id="terms-panel"{% if editing or result.status == "closed" %} open{% endif %}>
+<summary>Budget settings &amp; cycle</summary>
 <details {% if editing %}open{% endif %}><summary>Review or edit budget</summary>
 <p>Changes apply to this entire cycle and create a new review. Archive first to change dates, account or unit.</p>
 {% include "budget_policy.html" %}</details>
@@ -26,4 +28,5 @@
 <label class="check"><input type="checkbox" name="confirm" value="yes" required> Stop checks and retain history. I can start a new budget after archiving.</label>
 <button name="action" value="archive">Archive cycle</button></form>
 <a href="/delete/">Review workspace data deletion</a></details>
+</details>
 {% endif %}

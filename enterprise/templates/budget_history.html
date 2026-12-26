@@ -1,5 +1,7 @@
 {% if state.history %}
-<section class="ruled" id="history-watch">
+<details class="archive"{% if not policy %} open{% endif %}>
+<summary>Warnings &amp; revisions · {{ state.history|length }}</summary>
+<section id="history-watch" tabindex="-1">
 <h2>Warning history</h2>
 <p>Latest 30 changes · UTC · Acknowledging a warning leaves the underlying risk open. A lower bill alone cannot prove savings.</p>
 {% if outbox %}
@@ -45,5 +47,5 @@
 </details>
 {% endfor %}
 </details>
-</section>
+</section></details>
 {% endif %}

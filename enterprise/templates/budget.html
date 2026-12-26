@@ -71,15 +71,14 @@
 {% else %}<strong>Awaiting owner review</strong>{% endif %}<a href="#history-watch">Warning history ↓</a>
 </form>{% endif %}
 <div class="tools">
-  {% if not state.followup %}<a href="#decision">{% if state.note %}Last decision{% else %}Next decision{% endif %} ↓</a>{% endif %}
   {% if state.rows %}<a href="#daily">Daily evidence ↓</a>{% endif %}
-  <a href="#monitoring">Monitoring ↓</a>
+  {% if chart %}<a href="#balance">Check figures ↓</a>{% endif %}
   {% if can_plan or policy.plans %}{% if not result.planned or warning %}<a href="#plans">Scheduled spending ↓</a>{% endif %}{% endif %}
 </div>
 <div id="decision" tabindex="-1">
 {% include "budget_decision.html" %}
 {% if previous_close %}
-<p class="note prior"><a href="#revision-{{ previous_close.version }}">Reopen previous close · revision {{ previous_close.version }} ↓</a><br>{{ previous_close.result.headline }} Check for corrections.</p>
+<p class="note prior">Last cycle · {{ previous_close.result.used }} · {{ previous_close.result.headline }} <a href="#revision-{{ previous_close.version }}">Reopen previous close · revision {{ previous_close.version }} ↓</a></p>
 {% if previous_close.note %}<p><strong>Last cycle · {{ previous_close.stage }}</strong><br>{{ previous_close.note }}
 {% if previous_close.followup %}<br>Original follow-up · {{ previous_close.followup }} UTC{% endif %}</p>{% endif %}
 
@@ -95,9 +94,10 @@
 </div>
 <div class="position">
 {% include "budget_forecast.html" %}
-<h2 id="monitoring">Monitoring</h2>
+
 <details{% if warning or policy.paused or feed.exception %} open{% endif %}>
-<summary>Schedule &amp; evidence timing</summary>
+<summary>Monitoring &amp; data freshness</summary>
+<div id="monitoring" tabindex="-1">
 <div id="coverage" tabindex="-1">
 <p>{{ coverage.detail }} Provider publication time is unknown. A new check does not extend coverage.</p>
 {% if coverage.checked %}<p>File checked · {{ coverage.checked|slice:":19" }} UTC</p>{% endif %}
@@ -111,7 +111,7 @@
 {% if policy.paused %}<button name="action" value="resume">Resume monitoring</button>
 {% elif state.due %}<button name="action" value="run">Check now</button><button name="action" value="pause">Pause</button>{% endif %}</form>{% endif %}
 <p class="note">Leave the local worker running. <a href="/budget/">Refresh to see new checks.</a> No messages leave this workspace.</p>
-</details>
+</div></details>
 {% if state.native %}<section id="source">{% include "native_lines.html" with report=cost_report %}</section>
 {% elif not policy.synthetic %}{% if practice %}{% include "budget_practice.html" %}{% else %}{% include "budget_source.html" %}{% endif %}{% endif %}
 {% include "budget_evidence.html" %}

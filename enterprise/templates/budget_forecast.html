@@ -1,7 +1,11 @@
 {% load ledger %}
+{% if result.projected %}
+{% if "Trend" in result.method %}<p class="note">A one-time step can look like a trend. Check whether the change will last.</p>{% endif %}
+{% if policy.kind == "credits" %}<p>Conditional cost at recent pace · {{ result.cost|default:"Unknown rate" }}</p>{% endif %}
+{% endif %}
 {% if chart %}
-<details class="balance">
-<summary>Budget and daily trend</summary>
+<details id="analysis"{% if result.status == "closed" %} open{% endif %}>
+<summary>{% if result.projected %}Forecast, scenarios &amp; history{% else %}Budget and daily trend{% endif %}</summary>
 <p id="balance" tabindex="-1">Budget · {{ policy.limit|amount }} {{ policy.kind }}<br>Recorded · {{ result.used }}<br>Remaining · {{ result.remaining }}{% if result.actual_excess and result.crossing %}<br>Recorded excess · {{ result.actual_excess }}{% endif %}</p>
 <figure><svg viewBox="0 0 600 200" aria-hidden="true">
 {% if chart.shade %}<polygon points="{{ chart.shade }}" fill="currentColor" fill-opacity=".12" stroke="none"/>{% endif %}
@@ -10,12 +14,8 @@
 <polyline points="{{ chart.actual }}"/>
 {% if chart.future %}<polyline stroke-dasharray="9 7" points="{{ chart.future }}"/>{% endif %}
 </svg>
-<figcaption>Budget · {{ policy.limit|amount }} {{ policy.kind }}{% if chart.future %} · Dashed line shows the forecast{% endif %}{% if chart.shade %}. Shading spans scenarios. Actual spending can fall outside this range.{% endif %}</figcaption></figure></details>
-{% endif %}
+<figcaption>Budget · {{ policy.limit|amount }} {{ policy.kind }}{% if chart.future %} · Dashed line shows the forecast{% endif %}{% if chart.shade %}. Shading spans scenarios. Actual spending can fall outside this range.{% endif %}</figcaption></figure>
 {% if result.projected %}
-{% if "Trend" in result.method %}<p class="note">A one-time step can look like a trend. Check whether the change will last.</p>{% endif %}
-<details>
-<summary>How this was calculated</summary>
 <p id="calculation" tabindex="-1">{{ result.detail }}</p>
 <p>{{ result.utilized }} used · {{ result.elapsed }} of cycle observed</p>
 {% if state.priority and state.rationale != result.headline %}<p><strong>{{ state.priority }}</strong> · {{ state.rationale }}</p>{% endif %}
@@ -33,8 +33,6 @@
 <p>Allow time to change workloads or get approval. Keep provider alerts enabled.</p>
 <p class="note">In a synthetic test, asking owners to review fewer projections cut false alarm cycles by 30%. Median advance notice fell from 15 days to 8.</p>
 {% endif %}
-</details>
-{% if policy.kind == "credits" %}<p>Conditional cost at recent pace · {{ result.cost|default:"Unknown rate" }}</p>{% endif %}
 {% if result.outlook %}
 {% if forecast_evidence %}
 <details id="forecast-check">
@@ -77,6 +75,8 @@ Outlook · {{ pace_review.outlook }} · {{ pace_review.method }}</p>
 </div>
 {% endfor %}
 <p class="note">{{ issued_review.note }}</p>
+</details>
+{% endif %}
 </details>
 {% endif %}
 {% if state.original and not issued_review %}<p>First projection · recent pace  {{ state.original.value }} on {{ state.original.at }} against {{ state.original.limit|amount }} {{ policy.kind }}. {% if result.status == "closed" %}Recorded close · {{ result.used }}. The difference alone does not establish savings.{% endif %}</p>{% endif %}
