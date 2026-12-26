@@ -27,6 +27,10 @@ class Policy(forms.Form):
         choices=[(1, "Minute"), (15, "15 minutes"), (60, "Hour"), (1440, "24 hours")])
     catch_up = forms.BooleanField(required=False, label="Catch up on late local files",
         help_text="Check at midnight UTC and at least every 15 minutes while days are missing, up to 7 days after close. File errors slow retries. No live provider access.")
+    export_time = forms.RegexField(
+        required=False, regex=r"\A(?:[01][0-9]|2[0-3]):[0-5][0-9]\Z",
+        label="Extra file check · UTC", widget=forms.TimeInput(format="%H:%M", attrs={"type": "time"}),
+        help_text="For a 24-hour schedule without catch-up. Pick a time just after your daily file usually arrives. Late files wait for the next check.")
     freshness = forms.IntegerField(label="Allowed reporting delay (days)", min_value=0, max_value=7, initial=0,
         help_text="Use 0 to require data through yesterday. Allow up to 7 extra days.")
     agree = forms.BooleanField(label="I checked these terms for one fictional account. The workspace owner is responsible.")
@@ -37,6 +41,8 @@ class Policy(forms.Form):
 
     def clean(self):
         data = super().clean()
+        if data.get("export_time") and (data.get("interval") != 1440 or data.get("catch_up")):
+            self.add_error("export_time", "Clear this time or choose 24 hours and turn off catch-up.")
         if data.get("kind") == "USD":
             if data.get("rate"):
                 self.add_error("rate", "Leave this empty for a monetary budget.")
@@ -50,7 +56,7 @@ class Policy(forms.Form):
 
     def values(self):
         return {k: v.isoformat() if isinstance(v, date) else v
-                for k, v in self.cleaned_data.items() if k != "agree"}
+                for k, v in self.cleaned_data.items() if k != "agree" and (k != "export_time" or v)}
 
 
 def sample_policy(today):
