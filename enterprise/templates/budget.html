@@ -37,7 +37,7 @@
 <div class="split monitor-answer" id="budget-summary" tabindex="-1">
 <div>
 {% if warning %}<strong>Last accepted figures · historical only</strong>
-{% elif state.priority %}<p class="label">{{ state.priority }}{% if response.deadline and coverage.current %} · May go over {{ response.crossing|billing_date|date:"j M" }} UTC{% endif %}</p>{% endif %}
+{% elif state.priority %}<p class="label">{% if window and state.priority == "Review now" and not response.due %}Review now · check assumptions{% else %}{{ state.priority }}{% endif %}{% if response.deadline and coverage.current %} · May go over {{ response.crossing|billing_date|date:"j M" }} UTC{% endif %}</p>{% endif %}
 {% if decision %}
   {% if result.exhausted %}<strong>Budget exhausted.</strong>{% elif result.reached %}<strong>{{ policy.threshold }}% threshold reached.</strong>{% endif %}
   <h1>{{ decision.title }}</h1>
@@ -52,7 +52,7 @@
     {% if decision.schedule %}<p><a href="#plans">{% if upcoming|length == 1 %}{{ upcoming.0|billing_date|date:"j M" }} plan{% else %}Planned work{% endif %}</a> adds {{ result.plan_lift }}.</p>{% endif %}
     {% if decision.state == "sensitive" or decision.state == "edge" or decision.state == "shortfall" %}<p>{{ forecast_evidence.detail }}</p>
     {% else %}<p>{{ decision.why }}</p>{% endif %}
-    {% if response.deadline %}<p class="respond">{% if response.due %}Start today{% else %}Start by {{ response.deadline|billing_date|date:"j M" }}{% endif %} · {{ response.lead_days }}-day response window</p>{% endif %}
+    {% if window %}{% include "budget_window.html" %}{% endif %}
   </div>
 {% elif warning and result.status == "watch" %}<h1>Check the latest data.</h1>
 {% else %}<h1>{{ result.headline }}</h1>{% endif %}
@@ -66,7 +66,7 @@
 <div class="facts">
   <a href="#daily">Recorded<strong>{{ result.used }}</strong><span class="ref">[1]</span></a>
   <a href="#balance">Remaining<strong>{{ result.remaining }}</strong><span class="ref">[2]</span></a>
-  {% if result.outlook %}<a href="#calculation">Estimated close<strong>{{ result.outlook }}</strong><span class="ref">[3]</span></a>{% endif %}
+  {% if result.outlook %}<a href="#calculation">Estimated close<strong>{{ result.outlook }}</strong><span class="ref">[3]</span>{% if decision.distinct %}<span class="selected-method">{{ decision.label }}</span>{% endif %}</a>{% endif %}
 </div>
 {% endif %}
 <div id="decision" tabindex="-1">

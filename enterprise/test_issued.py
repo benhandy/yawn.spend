@@ -129,9 +129,13 @@ class Issued(Rehearsal):
         self.assertEqual(issue["path"], "recent pace")
         self.assertEqual(issue["crossing"], "2026-04-28")
         self.assertFalse(review["notice"])
+        self.assertEqual(review["signal"]["version"], issue["version"])
         self.now = datetime(2026, 5, 1, 9, tzinfo=timezone.utc)
         self.change("import", rows=rows([10]*7 + [5]*3 + [8]*20))
-        self.assertEqual(self.review()["comparisons"][0]["scores"][0]["classification"], "miss")
+        comparison = self.review()["comparisons"][0]
+        self.assertEqual(comparison["scores"][0]["classification"], "miss")
+        self.assertIn("projection 16 UTC calendar days earlier", comparison["signal_timing"])
+        self.assertEqual(comparison["timing"], "")
 
     def test_zero_is_a_forecast_and_a_closed_only_import_is_not(self):
         from .watch_report import variance
@@ -145,3 +149,15 @@ class Issued(Rehearsal):
         self.change("save", **self.policy)
         self.change("import", rows=rows([1]*30))
         self.assertFalse(variance(watch.read(self.seat, include_issued=True)))
+
+    def test_delayed_projection_keeps_its_freshness_qualification(self):
+        from .issued import describe
+
+        self.change("save", **(self.policy | dict(freshness=2)))
+        self.now = self.now.replace(day=9)
+        self.change("import", rows=rows([12]*7))
+        review = self.review()
+        self.assertTrue(review["signal"]["delayed"])
+        self.assertTrue(review["notice"]["delayed"])
+        for _, lines in describe(review)["blocks"]:
+            self.assertIn("reporting behind at issue", lines[0])

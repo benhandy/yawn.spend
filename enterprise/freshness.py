@@ -1,5 +1,6 @@
 """Describe accepted UTC coverage separately from local polling and evaluation."""
 from datetime import date, datetime, timedelta, timezone
+import re
 
 
 def utc(value):
@@ -83,10 +84,31 @@ def file_exceptions(history):
     return episodes[::-1]
 
 
+def _next_slot(now, slot):
+    hour, minute = map(int, slot.split(":"))
+    at = now.replace(hour=hour, minute=minute, second=0, microsecond=0)
+    return at if at > now else at + timedelta(days=1)
+
+
+def next_check(policy, now):
+    """An early import must not bring tomorrow's missing-data check forward."""
+    if policy.get("export_time"):
+        return _next_slot(utc(now), policy["regular_read"])
+    return now + timedelta(minutes=policy["interval"])
+
+
 def next_read(policy, now, through):
     """Bound local read latency after UTC rollover. Never assume a file exists."""
     now = utc(now)
-    usual = now + timedelta(minutes=policy["interval"])
+    usual = next_check(policy, now)
+    if policy.get("export_time"):
+        extra = _next_slot(now, policy["export_time"])
+        end = date.fromisoformat(policy["end"])
+        missing = not through or (extra.date() - date.fromisoformat(through)).days > 1
+        if (missing and through != policy["end"] and policy["start"] < str(extra.date())
+                and (extra.date() - end).days <= 7):
+            return min(usual, extra)
+        return usual
     if policy.get("catch_up") is not True or policy["interval"] <= 15:
         return usual
     start, end = (date.fromisoformat(policy[key]) for key in ("start", "end"))
@@ -100,3 +122,20 @@ def next_read(policy, now, through):
     # Start looking for the next complete day at midnight, even on a daily timer.
     midnight = now.replace(hour=0, minute=0, second=0, microsecond=0) + timedelta(days=1)
     return min(usual, midnight) if now.date() >= start else usual
+
+
+def with_export_time(policy, now, previous, due=None):
+    """Anchor an extra daily file read without shifting the ordinary check."""
+    policy = dict(policy)
+    policy.pop("regular_read", None)
+    slot = policy.get("export_time")
+    if not slot:
+        policy.pop("export_time", None)
+        return policy
+    if (not isinstance(slot, str) or not re.fullmatch(r"(?:[01][0-9]|2[0-3]):[0-5][0-9]", slot)
+            or policy["interval"] != 1440 or policy.get("catch_up") or policy.get("synthetic")):
+        raise ValueError("Set a UTC file time only for a daily local export without catch-up.")
+    if due and previous.get("interval") == 1440 and not previous.get("catch_up"):
+        now = due
+    policy["regular_read"] = previous.get("regular_read") or utc(now).strftime("%H:%M")
+    return policy

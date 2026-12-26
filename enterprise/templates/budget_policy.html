@@ -1,11 +1,22 @@
 <form method="post" class="terms">
 {% include "budget_token.html" %}
 {% for field in form %}
+{% if field.name == "export_time" %}
+{% if not state.native and not policy.synthetic %}
+<details class="wide"{% if field.value or field.errors %} open{% endif %}>
+<summary>Time a check to your local export · optional</summary>
+{{ field.label_tag }}{{ field }}
+<p class="note" id="{{ field.auto_id }}_helptext">{{ field.help_text }}</p>
+{{ field.errors }}
+</details>
+{% endif %}
+{% else %}
 <div{% if field.name == "scope" or field.name == "agree" or field.name == "catch_up" %} class="wide"{% endif %}>
 {% if field.name == "agree" or field.name == "catch_up" %}<label class="check">{{ field }} {{ field.label }}</label>
 {% else %}{{ field.label_tag }}{{ field }}{% endif %}
 {% if field.help_text %}<p class="note" id="{{ field.auto_id }}_helptext">{{ field.help_text }}</p>{% endif %}
 {{ field.errors }}</div>
+{% endif %}
 {% endfor %}
 <div class="wide"><p class="note">Save to share this budget and its evidence with current workspace members. Daily checks run locally. No invoice data is used.</p>
 <button class="primary" name="action" value="save">Save budget</button></div></form>
