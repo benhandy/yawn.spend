@@ -52,6 +52,31 @@ def _near_term(policy, result):
     return len(dates) == 2 and max(dates) <= today + timedelta(days=7)
 
 
+def _covered(old, policy, result):
+    """Can a second signal stay in the immediately preceding open review?"""
+    prior = old["result"]
+    if (policy.get("quiet_repeats") is not True or policy != old["policy"]
+            or policy.get("plans") or old["acknowledged"] or not old.get("notice")
+            or prior.get("outlook_risk") is not False):
+        return False
+    for snapshot in (prior, result):
+        if (snapshot.get("status") != "projected" or snapshot.get("delayed")
+                or not snapshot.get("projected_risk") or not snapshot.get("crossing")
+                or not snapshot.get("through") or not snapshot.get("projected_exact")
+                or snapshot.get("planned") or snapshot.get("plan_shortfall")):
+            return False
+    if not (result.get("outlook_crossing") and result.get("outlook_exact")):
+        return False
+    # Protect time left as well as the absolute UTC date. A check arriving
+    # a day later with the same deadline has already lost a day to act.
+    elapsed = date.fromisoformat(result["through"]) - date.fromisoformat(prior["through"])
+    earliest = min(result["crossing"], result["outlook_crossing"])
+    return (elapsed == timedelta(days=1)
+            and date.fromisoformat(earliest) >= date.fromisoformat(prior["crossing"]) + elapsed
+            and max(Fraction(result["projected_exact"]), Fraction(result["outlook_exact"]))
+            <= Fraction(prior["projected_exact"]))
+
+
 def transition(old, policy, result, corrected=False):
     """Keep independent escalation memory through temporary dips in projected risk."""
     prior = old["result"]
@@ -102,6 +127,7 @@ def transition(old, policy, result, corrected=False):
     pace_mark = old.get("pace_mark", old["peak"])
     outlook_mark = old.get("outlook_mark", previous)
     actionable = active
+    joined = False
     message = ""
     reason = result["headline"]
     if corrected:
@@ -131,7 +157,15 @@ def transition(old, policy, result, corrected=False):
         elif urgent and not seen:
             message, reason = "Review now", "A projection crosses the limit within three days or sooner."
         elif reviewed and result.get("outlook_risk") and not old.get("outlook_seen", previous >= 10):
-            message, reason = "Risk increased", "The primary outlook now also projects an overrun."
+            # A new deadline or a material band change always interrupts,
+            # even if agreement would otherwise be the displayed reason.
+            if (not (due and not response_seen) and band < pace_mark + 3
+                    and outlook < outlook_mark + 3 and _covered(old, policy, result)):
+                joined = True
+                reason = ("Both estimates now exceed budget. The higher estimate has not risen "
+                          "and you have as much time to act. Review the open warning.")
+            else:
+                message, reason = "Risk increased", "The primary outlook now also projects an overrun."
         elif reviewed and status == "projected" and (
                 band >= pace_mark + 3 and result.get("projected_risk")
                 or outlook >= outlook_mark + 3 and result.get("outlook_risk")):
@@ -173,7 +207,7 @@ def transition(old, policy, result, corrected=False):
         pace, primary = max(pace_mark, band), max(outlook_mark, outlook)
     else:
         pace, primary = band, outlook
-    return dict(active=active, actionable=actionable, interrupted=carry, had_gap=gaps,
+    return dict(**({"joined_review": True} if joined else {}), active=active, actionable=actionable, interrupted=carry, had_gap=gaps,
                 pace_mark=pace, outlook_mark=primary,
                 outlook_seen=bool(opened and (result.get("outlook_risk") or
                                   reviewed and old.get("outlook_seen", previous >= 10))),
