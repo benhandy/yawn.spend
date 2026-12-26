@@ -64,13 +64,26 @@ def stage(event):
 def brief(state, coverage=None):
     policy, result = state["policy"], state["result"]
     provenance = state.get("provenance")
+    evidence = forecast_evidence.describe(state, coverage)
+    decision = evidence.get("decision")
+    overview = [result["headline"]]
+    action = result["action"]
+    if decision:
+        overview = [decision["summary"], decision["why"]]
+        if decision["schedule"]:
+            overview.append(decision["schedule"])
+        if result["reached"]:
+            overview.insert(0, f"Recorded usage has reached the {policy['threshold']}% threshold.")
+    elif coverage and coverage["status"] != "current" and result["status"] in {"watch", "projected", "threshold"}:
+        overview = [coverage["label"] + " · Last accepted estimate only.", result["headline"]]
+        action = coverage["action"]
     lines = ["yawn.spend   /   Budget review · Fictional data", "",
              f"Revision {state['version']} · checked {state['checked']}",
              f"{policy['scope']} · {policy['start']} to {policy['end']} UTC",
              f"Approved {policy['limit']} {policy['kind']} · warning at {policy['threshold']}%",
              "Source · " + ("simulated daily feed" if policy.get("synthetic") else
                            "scheduled " + provenance["kind"] if provenance else "owner-confirmed daily CSV"),
-             "Responsible · workspace owner", "", result["headline"], result["detail"], result["action"]]
+             "Responsible · workspace owner", "", *overview, result["detail"], action]
     if policy.get("plans"):
         lines += ["", "Scheduled spending · owner assumptions, one minimum per UTC day",
                   "A covered day uses recorded usage only. No invoice match or payment is inferred."]
@@ -102,7 +115,6 @@ def brief(state, coverage=None):
         for case in result["scenarios"]:
             lines.append(f"{case['name']} · {case['total']} · {case['assumption']}" +
                          (" First projected over " + case["crossing"] if case["crossing"] else ""))
-    evidence = forecast_evidence.describe(state, coverage)
     if evidence:
         lines += ["", evidence["title"], evidence["detail"], evidence["basis"],
                   evidence["error"], evidence["caution"]]

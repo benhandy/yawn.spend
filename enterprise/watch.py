@@ -5,7 +5,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from pilot import store
-from . import commitments, issued, ops, watch_math
+from . import commitments, forecast_evidence, issued, ops, watch_math
 from .models import BudgetWatch, BudgetEvent, Membership, UsageSource
 
 from .watch_priority import transition as _transition
@@ -68,6 +68,13 @@ def _check(seat, schedule, old, policy, rows, action, now, corrected=False, prov
     changed = (policy, rows, result) != (old["policy"], old["rows"], old["result"])
     if changed or native:
         state = _transition(old, policy, result, corrected)
+        # Only enrich an already-triggered local notice, never its escalation logic or history.
+        if state["notice"] and result["status"] == "projected" and result.get("scenarios"):
+            if result["through"] == str(now.date() - timedelta(days=1)):
+                choice = forecast_evidence.decision(policy, result)
+                state["notice"] = state["notice"].removesuffix(result["headline"]) + choice["summary"]
+            else:
+                state["notice"] += " Reporting behind. Refresh missing days before acting."
         state.update(policy=policy, rows=rows, result=result, note=old["note"], archived=False,
                      decision=old.get("decision", ""), followup=old.get("followup", ""),
                      original=old.get("original") or (

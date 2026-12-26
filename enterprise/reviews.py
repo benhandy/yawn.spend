@@ -46,15 +46,21 @@ def show(request, member, pk=None, *, error="", status=200):
     selected = periods.select(history, request.GET, pk) if not error else history[:2][::-1]
     data = [row.data for row in selected]
     context = _context(member, history)
-    from . import ingest, watch, monitor, watch_report
+    from . import forecast_evidence, ingest, watch, monitor, watch_report
     budget = watch.read(member, history_limit=1)
     now = timezone.now()
     source = ingest.read(member, now=now)
-    _, warning, context["feed"] = monitor.signals(budget, source, now, context["owner"])
+    coverage, warning, context["feed"] = monitor.signals(budget, source, now, context["owner"])
     if budget.get("policy"):
         context.update(budget_scope=budget["policy"], recorded=budget["result"].get("used"))
     if budget["active"] or budget["error"] or warning:
         headline = budget["result"]["headline"]
+        if not warning and coverage["current"]:
+            decision = forecast_evidence.decision(budget["policy"], budget["result"])
+            if decision and budget["result"]["status"] == "projected":
+                headline = decision["summary"]
+        elif coverage["status"] == "delayed":
+            headline = coverage["detail"] + " " + coverage["action"] + " Last estimate · " + headline
         if budget.get("priority"):
             headline = budget["priority"] + " · " + headline
         context["observing"] = budget.get("priority") == "Watch" and not warning
