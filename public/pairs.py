@@ -143,8 +143,8 @@ def narrative(key, before, after, result):
 <div class="turn">
 <button class="back" aria-label="Previous finding" hidden>←</button>
 <button class="forward primary" hidden>See provider →</button>
-<a class="source-link" href="#south-{key}">View row 50 [3]</a>
-<a class="report-link" href="#report">Finance brief ↓</a>
+<a class="source-link" href="#south-{key}" aria-label="Row 50 [3] in both exports">Row 50 [3]</a>
+<a class="report-link" href="#report" aria-label="Finance brief">Brief ↓</a>
 </div></div>
 <div class="ledger" id="ledger-{key}">
 <div class="proof-links"><h3>By provider</h3>
