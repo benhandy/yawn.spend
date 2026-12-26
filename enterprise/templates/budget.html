@@ -31,14 +31,14 @@
 {% if owner %}<div><h2 id="terms" tabindex="-1">{% if practice %}Check the $180,000 budget{% else %}Set a budget{% endif %}</h2><p>After saving, upload a daily export or schedule a local file. Use a separate workspace for each account.</p>{% include "budget_policy.html" %}</div>{% endif %}
 </div>
 {% else %}
-<p class="account-line"><strong>{{ policy.scope }}</strong> · <time>{{ policy.start }}</time> – <time datetime="{{ policy.end }}">{{ policy.end }}&nbsp;UTC</time></p>
+<p class="account-line"><strong>{{ policy.scope }}</strong> · <time datetime="{{ policy.start }}">{{ policy.start|billing_date|date:"j M Y" }}</time> – <time datetime="{{ policy.end }}">{{ policy.end|billing_date|date:"j M Y" }}&nbsp;UTC</time></p>
 {% if state.native %}<p>Recorded from {{ cost_report.profile }} · <a href="#source">Inspect source ↓</a>{% if owner and not policy.paused %}　<a href="/budget/native/">Update export →</a>{% endif %}</p>
 {% elif owner and not state.rows and not policy.synthetic and policy.kind == "USD" %}<p><a href="/budget/native/">Review an AWS CUR or FOCUS export →</a></p>{% endif %}
 <div class="split monitor-answer" id="budget-summary" tabindex="-1">
 <div>
 {% if warning %}<strong>Last accepted figures · historical only</strong>
 {% elif state.priority %}<p class="label">{{ state.priority }}{% if result.status == "projected" and coverage.current and not policy.paused %} · May go over on {{ response.crossing }} UTC{% endif %}</p>{% endif %}
-<h1>{% if result.status == "projected" and result.outlook_risk %}Projected {{ result.outlook_excess }} over budget.{% else %}{{ result.headline }}{% endif %}</h1>
+<h1>{% if result.status == "projected" and result.outlook_risk %}Projected <span class="risk-amount">{{ result.outlook_excess }}</span> over budget.{% else %}{{ result.headline }}{% endif %}</h1>
 <div class="coverage" role="status">
   {% if not coverage.current and coverage.status != "stale" and not warning %}<strong>{{ coverage.label }}</strong> · {% endif %}{{ coverage.detail }}
   {% if coverage.status == "delayed" or warning and warning != coverage.action %} {{ coverage.action }}{% endif %}
@@ -57,14 +57,16 @@
 {% if state.note %}
 <div class="checkpoint">
   {% if state.followup %}<strong>Follow-up {% if followup_due %}due{% else %}planned{% endif %} · {{ state.followup }} UTC</strong>{% endif %}
-  <p><strong>{{ stage }}</strong> · {{ state.note }}</p>
+  <p class="next-step"><strong>{{ stage }}</strong> · {{ state.note }}</p>
+  {% if owner %}{% include "budget_decision.html" %}{% endif %}
   {% if since %}
-    <p>Since <a href="#revision-{{ since.version }}">owner note · revision {{ since.version }}</a>{% if since.date %} · {{ since.date }}{% endif %}</p>
+    <p class="baseline">Since <a href="#revision-{{ since.version }}">owner note · revision {{ since.version }}</a>{% if since.date %} · {{ since.date }}{% endif %}</p>
     {% if since.movement %}
     <p><strong>{{ since.movement }}</strong> {{ since.changed }} revised day{{ since.changed|pluralize }} · {{ since.added }} new.</p>
     {% else %}<p>{{ since.summary }}</p>{% endif %}
     {% if since.outlook %}
-    <p><a href="#calculation">Estimated close</a> · {{ since.previous }} → {{ result.outlook }}{% if since.switched %}<br>The forecast method changed.{% endif %}</p>
+    <p>{{ since.outlook }}</p>
+    {% if since.switched %}<p class="note">The forecast method changed.{% if result.projected and result.outlook_exact != result.projected_exact %} At recent pace alone, the estimate is {{ result.projected }}.{% endif %}</p>{% endif %}
     {% endif %}
     {% if since.movement or since.outlook %}<p class="note"><a href="#comparison">Check changes</a> · The cause is unknown.</p>{% endif %}
   {% elif warning %}<p>Refresh the evidence before comparing with this decision.</p>
@@ -89,15 +91,15 @@
 <form method="post" class="actions">{% include "budget_token.html" %}
 {% if state.acknowledged %}<strong>Acknowledged · risk still open</strong>
 {% elif state.priority == "Watch" %}<strong>Watch · check again tomorrow</strong>
-{% elif owner and not warning %}<button class="primary" name="action" value="ack">Acknowledge warning</button>
+{% elif owner and not warning %}<button class="{% if state.note %}secondary{% else %}primary{% endif %}" name="action" value="ack">Acknowledge warning</button>
 {% else %}<strong>Awaiting owner review</strong>{% endif %}<a href="#history-watch">Warning history ↓</a>
 </form>{% endif %}
 <div class="tools">
   {% if state.rows and not chart %}<a href="#daily">Daily evidence ↓</a>{% endif %}
   {% if can_plan or policy.plans %}{% if not result.planned or warning %}<a href="#plans">Scheduled spending ↓</a>{% endif %}{% endif %}
 </div>
-{% if not state.note %}<p class="note">No decision recorded this cycle.</p>{% endif %}
-{% include "budget_decision.html" %}
+{% if not state.note %}<p class="note">No decision recorded this cycle.</p>
+{% include "budget_decision.html" %}{% endif %}
 {% if previous_close %}
 <p class="note prior">Last cycle · {{ previous_close.result.used }} · {{ previous_close.result.headline }} <a href="#revision-{{ previous_close.version }}">Reopen previous close · revision {{ previous_close.version }} ↓</a></p>
 {% if previous_close.note %}<p><strong>Last cycle · {{ previous_close.stage }}</strong><br>{{ previous_close.note }}

@@ -1,6 +1,6 @@
 {% if owner %}
 <details id="decision-form"{% if error and request.POST.action == 'note' %} open{% endif %}>
-<summary>{% if state.note %}Update decision{% else %}Record decision{% endif %} or follow-up</summary>
+<summary>{% if state.note %}Update follow-up{% else %}Record decision or follow-up{% endif %}</summary>
 <p class="note">Your team will see what changed since this revision.</p>
 <form method="post">{% include "budget_token.html" %}
 <label for="decision-stage">Investigation stage</label>

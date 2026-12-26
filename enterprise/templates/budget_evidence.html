@@ -1,6 +1,6 @@
 {% if state.rows %}
 <details><summary>Inspect {{ state.rows|length }} complete days</summary>
-<table id="daily" tabindex="-1"><caption>{% if chart %}[1] {% endif %}{{ policy.scope }} · daily totals</caption>
+<table id="daily" tabindex="-1"><caption>{% if chart %}[1] {% endif %}{{ policy.scope }} · daily totals <a class="return-summary" href="#budget-summary">Back to budget ↑</a></caption>
 <thead><tr><th>UTC date</th><th>{{ policy.kind }}</th></tr></thead><tbody>
 {% for day, value in state.rows %}<tr><th scope="row">{{ day }}</th><td>{{ value }}</td></tr>{% endfor %}
 </tbody></table></details>
