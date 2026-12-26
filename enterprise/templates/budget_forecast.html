@@ -6,14 +6,15 @@
 <figure><svg viewBox="0 0 600 200" aria-hidden="true">
 {% if chart.shade %}<polygon points="{{ chart.shade }}" fill="currentColor" fill-opacity=".12" stroke="none"/>{% endif %}
 <path class="rule" d="M0 {{ chart.boundary }} H600"/>
-<text x="2" y="{{ chart.boundary|add:'-4' }}" fill="currentColor" stroke="none" font-size="22">Budget</text>
+<text x="2" y="{{ chart.boundary|add:'-4' }}" fill="currentColor" stroke="none" font-size="22">Budget · {{ policy.limit|amount }} {{ policy.kind }}</text>
+{% if chart.future %}<path class="rule" d="M{{ chart.cutoff }} 10 V190" stroke-dasharray="3 6"/>{% endif %}
 <polyline points="{{ chart.actual }}"/>
 {% if decision.distinct %}<polyline stroke-dasharray="1 7" stroke-linecap="round" points="{{ chart.recent }}"/>{% endif %}
 {% if chart.future %}<polyline stroke-dasharray="9 7" points="{{ chart.future }}"/>{% endif %}
 </svg>
 <figcaption>
   <div>{{ result.used }} recorded through {{ result.through|billing_date|date:"j M Y" }} · Budget {{ policy.limit|amount }} {{ policy.kind }} through {{ policy.end|billing_date|date:"j M Y" }}</div>
-  {% if chart.future %}{% if decision.distinct %}Dashes · {{ decision.label }} {{ result.outlook }}. Dots · recent average {{ result.projected }}{% else %}Dashed line · estimated close{% endif %}{% if chart.shade %}. Shading shows scenarios. Actual spend may fall outside them.{% endif %}{% endif %}
+  {% if chart.future %}Forecast begins at the vertical line. {% if decision.distinct %}Dashes · {{ decision.label }} {{ result.outlook }}. Dots · recent average {{ result.projected }}{% else %}Dashed line · estimated close{% endif %}{% if chart.shade %}. Shading shows scenarios. Actual spend may fall outside them.{% endif %}{% endif %}
 </figcaption></figure>
 <details id="analysis"{% if result.status == "closed" %} open{% endif %}>
 <summary>{% if result.projected %}How the forecast works{% else %}Budget and daily trend{% endif %}</summary>

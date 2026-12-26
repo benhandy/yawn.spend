@@ -1,0 +1,14 @@
+{% load ledger %}
+<details class="review-window signal">
+  <summary>{% if state.priority == "Watch" %}Why watch?{% else %}Why review now?{% endif %}{% if owner %}<span>{% if state.notice %}Local notice recorded{% else %}No new notice{% endif %}</span>{% endif %}</summary>
+  <p>{{ state.rationale }}</p>
+  {% if state.acknowledged %}<p>The owner acknowledged the warning. The risk remains open.</p>{% endif %}
+  {% if guidance.spike %}
+  {% with peak=guidance.spike %}
+  <p><strong>Will {{ peak.day|billing_date|date:"j M" }} repeat?</strong> That day used {{ peak.peak }}. If the next {{ peak.days }} day{{ peak.days|pluralize }} average about {{ peak.pace }} like the other six, you’d finish with {{ peak.outcome }}.</p>
+  <p>All recorded usage stays in this example. The warning still applies.</p>
+  {% endwith %}
+  {% endif %}
+  <p>Check the complete {{ guidance.next_day|billing_date|date:"j M" }} UTC total when available.{% if state.priority == "Watch" %} A closer crossing or reaching {{ policy.threshold }}% of budget can trigger a review.{% else %} Check the charges now, even if the estimate changes later.{% endif %}</p>
+  <a href="#daily">Check daily totals ↓</a> · <a href="#history-watch">Trace changes ↓</a>
+</details>

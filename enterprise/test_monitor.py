@@ -173,6 +173,10 @@ class BudgetJourney(Rehearsal):
         # A new level without an imminent crossing stays visible on Watch.
         self.assertEqual(state["priority"], "Watch")
         self.assertFalse(state["notice"])
+        self.assertContains(self.east.get("/budget/"), "Why watch?")
+        self.assertContains(self.east.get("/budget/"), "No new notice")
+        self.assertNotContains(self.reader.get("/budget/"), "No new notice")
+        self.assertNotContains(self.west.get("/budget/"), "Why watch?")
         for text in ("Forecasts disagree.", "$35,500 over", "$4,500 left"):
             self.assertContains(self.east.get("/"), text)
             self.assertContains(self.reader.get("/budget/"), text)
@@ -181,6 +185,7 @@ class BudgetJourney(Rehearsal):
         self.assertNotContains(self.reader.get("/budget/"), "Local outbox")
         with patch("enterprise.monitor.health", return_value="Check missed"):
             self.assertNotContains(self.reader.get("/budget/"), "Forecasts disagree.")
+            self.assertNotContains(self.east.get("/budget/"), "Why watch?")
             self.assertEqual(self.submit_budget("export").status_code, 422)
 
     def test_daily_replacement_and_preservation(self):
