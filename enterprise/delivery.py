@@ -58,10 +58,18 @@ def read(source, name, accumulate, limit, *, pair=False):
         result = accumulate(records(plan, sources, columns), digest)
         manifests.verify(meta, result)
         result.update(sources=sources, manifest=meta)
+        if pair:
+            from .full_history import require_identity
+            require_identity(result)
         if invoice:
-            from .full_history import compare_invoice
-            doc = control(invoice[1], result["provider"])
-            compare_invoice(result, doc)
+            from .full_history import compare_invoice, pairing_limit
+            if not result["comparable"]:
+                raise ValueError(pairing_limit(result) + " Remove the invoice to review costs alone.")
+            try:
+                doc = control(invoice[1], result["provider"])
+                compare_invoice(result, doc)
+            except ValueError as exc:
+                raise ValueError(f"{exc} Replace the invoice or remove it to review costs alone.") from None
             result["control"] = dict(doc, filename=invoice[0])
         return result
     except (UnicodeError, csv.Error):
@@ -109,15 +117,17 @@ def control(raw, provider):
 def separate(parts):
     """Identify a single invoice by its document keys. All other files must pass the manifest reader."""
     from .provider_json import decode
-    files, invoice = [], None
+    files, invoice, names = [], None, set()
     for part in parts:
-        if len(parts) > 1 and part.name.lower().endswith((".json", ".json.gz")) and part.size <= 200_000:
+        check(part.name.casefold() not in names, "Two files have the same name. Choose one original delivery.")
+        names.add(part.name.casefold())
+        if part.name.lower().endswith((".json", ".json.gz")) and part.size <= 200_000:
             raw = b"".join(part.blocks())
             obj = decode(invoice_bytes(raw))
-            if obj.keys() & {"InvoiceSummaries", "properties", "value"}:
+            if obj.keys() & {"InvoiceSummaries", "properties", "value", "responses"}:
                 check(invoice is None, "Choose one invoice and one delivery at a time.")
                 invoice = (part.name, raw)
                 continue
         files.append(part)
-    check(files, "Include the corresponding cost export.")
+    check(files, "Invoice received without costs. Add its original cost CSV or the manifest and every listed part.")
     return files, invoice

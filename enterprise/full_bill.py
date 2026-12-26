@@ -25,6 +25,12 @@ def layout(headers):
     headers = [h.lower() for h in headers]
     if set(headers) == ea_cost.HEADERS:
         return ea_cost.PROVIDER, headers, ea_cost.decode
+    if len(az.REQUIRED.intersection(headers)) >= 5:
+        missing = sorted(az.REQUIRED.difference(headers))
+        check(not missing, "Azure actual cost fields missing · " + ", ".join(missing) +
+              ". Download the full MCA ActualCost export without editing its headers.")
+        check(set(headers) <= az.REQUIRED | az.EMPTY | az.OPTIONAL,
+              "This Azure layout includes unsupported columns. Keep them intact and check the export version.")
     check(az.REQUIRED <= set(headers) <= az.REQUIRED | az.EMPTY | az.OPTIONAL,
           "Choose an Azure MCA actual cost CSV or finalized AWS legacy CUR. "
           "Keep all columns intact. Legacy EA requires the full Cost layout. Use single-service review for supported FOCUS data.")
@@ -64,6 +70,8 @@ def accumulate(reader, digest, *, local=False):
     fingerprints, positions, pages, block = [], [], [], []
     scope = None
     multi = False
+    measured_rows = 0
+    namespace_conflict = None
 
     def flush():
         nonlocal index_size
@@ -77,12 +85,23 @@ def accumulate(reader, digest, *, local=False):
         check(n <= max_rows+1, f"More than {max_rows:,} records. No partial totals were accepted.")
         check(len(cells) == len(headers), f"Check columns or wrapped text at row {n}.")
         try:
-            identity, account, service, meter, day, kind, value, key, resource = decode(dict(zip(headers, cells)), n)
+            fields = dict(zip(headers, cells))
+            identity, account, service, meter, day, kind, value, key, resource = decode(fields, n)
+            measurement = None
+            if provider == "Azure" and service in rules.DIRECT["Azure"]:
+                if namespace_conflict is None and not az.ai_namespace(resource, fields.get("consumedservice")):
+                    namespace_conflict = n
+                if kind == "Usage":
+                    measurement = az.measured(fields, value)
         except ValueError as exc:
             raise ValueError(f"Row {n} · {exc}") from None
         if scope is None:
             scope = identity
-        check(scope == identity, f"Row {n} changes the invoice, month, billing account, profile or issuer.")
+        if scope != identity:
+            fields_changed = [label for label, left, right in zip(
+                ("billing account", "billing profile", "invoice ID", "period start", "period end", "issuer"),
+                scope, identity) if left != right]
+            raise ValueError(f"Row {n} changes the {', '.join(fields_changed)}. Select a single billing scope.")
         if provider != "AWS":
             check(key not in resources or resource and resources[key],
                   f"Ambiguous repeated meter on row {n}. Check the resource IDs.")
@@ -115,6 +134,11 @@ def accumulate(reader, digest, *, local=False):
         # Resource paths can contain customer names. Retain a fingerprint instead.
         tag = sha256(resource.encode()).hexdigest() if resource else ""
         block.append([n, group[0], day, meter, tag, amount])
+        # Append optional evidence only. Charge identities and duplicate checks
+        # must remain stable when an export adds pricing columns.
+        if measurement:
+            block[-1].append(measurement)
+            measured_rows += 1
         # AWS line IDs are unique within a delivery, not stable across reissues.
         position = [label, day, meter if provider != "AWS" else "", tag]
         positions.append(sha256(json.dumps(position).encode()).digest())
@@ -130,6 +154,8 @@ def accumulate(reader, digest, *, local=False):
     payer, profile, ref, start, end, seller = scope
     full = (1 << int(end[-2:])) - 1
     gaps = sum(mask != full for mask in coverage.values())
+    missing_days = sorted({i+1 for mask in coverage.values() if mask != full
+                           for i in range(full.bit_length()) if not (mask & (1 << i))})
     lines = [dict(account=k[0], service=k[1], kind=k[2], category=k[3], index=v[0], first=v[3], count=v[1],
                   blocks=hex(v[4]), amount=display(v[2])) for k, v in groups.items()]
     if not gaps and not multi and not ea:
@@ -143,11 +169,11 @@ def accumulate(reader, digest, *, local=False):
     def digest_scope(parts):
         return sha256(json.dumps(sorted(parts)).encode()).hexdigest()
     scopes = ordered_digest(positions)
-    return dict(meters=digest_scope(coverage), coverage=scopes + digest_scope(coverage.items()),
+    return dict(measured_rows=measured_rows, namespace_conflict=namespace_conflict, meters=digest_scope(coverage), coverage=scopes + digest_scope(coverage.items()),
                 provider=provider, ref=ref, payer=payer, profile=profile, seller=seller, start=start, end=end,
                 count=count, total=display(gross), groups=lines, digest=digest, pages=pages,
                 fingerprint=ordered_digest(fingerprints), version=ea_cost.VERSION if ea else rules.VERSION,
-                gaps=gaps, multi=multi, exceptions=exceptions, comparable=not (ea or gaps or exceptions or multi),
+                gaps=gaps, missing_days=missing_days, multi=multi, exceptions=exceptions, comparable=not (ea or gaps or exceptions or multi),
                 **{k: display(v) for k, v in buckets.items()})
 
 

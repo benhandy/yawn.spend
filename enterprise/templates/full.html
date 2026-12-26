@@ -41,7 +41,14 @@
 {% else %}
 <p class="note">{{ report.sources.0.encoding|default:"CSV" }} · No manifest checked. If this export was split, choose all parts with the original manifest.</p>
 {% endif %}
-{% if report.gaps %}<p class="outcome">{{ report.gaps }} usage series with missing days. Review the export dates and filters. We haven’t counted gaps as zero.</p>{% endif %}
+{% if local_pair and report.provider == "Azure" %}
+<h2>{% if invoice %}Billing identity matches{% elif pairing_limit %}Costs only{% else %}No invoice checked{% endif %}</h2>
+<p>Account {{ report.payer }} · Profile {{ report.profile }}<br>Invoice {{ report.ref }} · USD · {{ report.start }} – {{ report.end }} UTC</p>
+{% if pairing_limit %}<p>{{ pairing_limit }}</p>
+{% elif not invoice %}<p>Save the costs now. To compare the subtotal later, add the original Microsoft Invoices Get JSON for {{ report.ref }}.</p>
+{% else %}<p>Dates match. Check the amounts separately. Files are unauthenticated.</p>{% endif %}
+{% endif %}
+{% if report.gaps and not pairing_limit %}<p class="outcome">{{ report.gaps }} usage series with missing days. Review the export dates and filters. We haven’t counted gaps as zero.</p>{% endif %}
 {% if report.exceptions %}<p class="outcome">{{ report.exceptions }} row{{ report.exceptions|pluralize }} need{{ report.exceptions|pluralize:"s," }} separate review. Check purchases, credits, taxes or pricing terms below.</p>{% endif %}
 {% if report.multi %}<p>Linked AWS accounts are shown separately within this file. A consolidated bill needs additional evidence.</p>{% endif %}
 {% if movement %}
@@ -91,9 +98,11 @@
 {% if not preview and not matching %}
 <details id="rows" {% if lines %}open{% endif %}><summary>Trace original rows</summary>
 <form method="get" action="#rows"><input type="hidden" name="review" value="{{ selected.pk }}"><label>{% if report.manifest %}Combined row (first is 2, in manifest order){% else %}CSV row including header{% endif %}<input name="rows" type="number" required min="2" max="{{ report.count|add:1 }}" value="2"></label><button>Show source page</button></form>
-{% for line in lines %}<p id="row-{{ line.0 }}"{% if line.0 == requested %} class="outcome"{% endif %}>Row {{ line.0 }} · {{ line.6 }} · {{ line.1.account }} · {{ line.1.service }} · {{ line.1.kind }} · USD {{ line.5 }}<br>Day {{ line.2 }} · {{ line.3 }}{% if line.4 %} · Resource SHA-256 {{ line.4 }}{% endif %}</p>{% endfor %}
+{% for line in lines %}<p id="row-{{ line.0 }}"{% if line.0 == requested %} class="outcome"{% endif %}>Row {{ line.0 }} · {{ line.6 }} · {{ line.1.account }} · {{ line.1.service }} · {{ line.1.kind }} · USD {{ line.5 }}<br>Day {{ line.2 }} · {{ line.3 }}{% include "measurement.html" with measurement=line.7 %}{% if line.4 %} · Resource SHA-256 {{ line.4 }}{% endif %}</p>{% endfor %}
 {% if back %}<a href="?review={{ selected.pk }}&amp;rows={{ back }}#rows">← Previous</a>{% endif %}
 {% if more %}<a href="?review={{ selected.pk }}&amp;rows={{ more }}#rows">Next →</a>{% endif %}</details>{% endif %}
+{% elif recovering %}
+<h1>Check your selection</h1>
 {% else %}
 <h1>How much went to AI?</h1>
 <p class="lead">Bring a cloud cost export, even if it came in parts. See direct AI charges, infrastructure and the services that need a closer look.</p>
@@ -105,7 +114,8 @@
 <form action="/budget/full/" method="post" id="upload" enctype="multipart/form-data">{% include "budget_token.html" %}
 <label class="delivery">Choose or drop Azure or AWS files
 <input type="file" name="source" multiple required accept=".csv,.gz,.zip,.json" aria-describedby="formats"></label>
-<p id="formats">CSV, GZIP or a ZIP containing one CSV. For a split report, select the manifest JSON and all parts together.{% if local_pair %} You can include one matching invoice API response (JSON or JSON.gz) in the same selection.{% endif %}</p>
+<p id="formats">CSV, GZIP or a ZIP containing one CSV. For a split report, select the manifest JSON and all parts together.{% if local_pair %} Optional · Include one invoice API response (JSON or JSON.gz) for the same account and month.{% endif %}</p>
+<div id="selection"></div>
 <noscript>Choose a single file. Selecting multiple files requires JavaScript.</noscript>
 <button class="primary" name="action" value="preview">Review costs →</button>
 <button type="button" hidden id="stop">Cancel preview</button>
@@ -138,11 +148,7 @@
 </article>
 <script nonce="{{ nonce }}">
 {% include "month.js" %}
-document.addEventListener('change', event => {
-  if (!event.target.matches('#upload input[type=file]')) return;
-  const files = [...event.target.files];
-  document.querySelector('#progress').textContent = files.map(f => f.name).join(' · ');
-});
+{% include "selection.js" %}
 for (const type of ['dragover','drop']) document.addEventListener(type, event => {
   const target = event.target.closest('.delivery');
   if (!target) return;
@@ -162,7 +168,7 @@ if (window.fetch) document.addEventListener('submit', async event => {
   }
   if (form.id !== 'upload') return;
   event.preventDefault();
-  const button = form.querySelector('button'), status = document.querySelector('#progress');
+  const button = form.querySelector('[value=preview]'), status = document.querySelector('#progress');
   if (button.disabled) return;
   const input = form.elements.source, files = [...input.files], body = new FormData(form);
   if (files.length > 33 || files.reduce((n,f) => n+f.size,0) > 160000000) {
@@ -200,6 +206,10 @@ if (window.fetch) document.addEventListener('submit', async event => {
     }
     if (controller.signal.aborted) return;
     document.querySelector('main').replaceWith(next);
+    const retry = next.querySelector('#upload input[type=file]');
+    if (res.status === 422 && retry && window.DataTransfer && !files.some(f=>f.name==='delivery.bin')) {
+      replaceFiles(retry, files);
+    }
     setupReview();
     const target = next.querySelector('[role=alert], h1') || next;
     target.tabIndex = -1;

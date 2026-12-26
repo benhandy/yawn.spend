@@ -122,3 +122,22 @@ class Story(Rehearsal):
                                          source=SimpleUploadedFile("empty.pdf", b"%PDF-1.7\n")))
         self.assertEqual(response.status_code, 422)
         self.assertIsNone(self.c.get(URL).context["invoice"])
+
+    def test_rate_evidence_survives_save_but_cannot_rebind(self):
+        from evaluation.pair99.measured import example
+        c = self.c
+        files = example()
+        raw = pack(files)
+        candidate = preview(c, raw)
+        self.assertContains(candidate, "Billing identity matches")
+        files["measured.csv"] = files["measured.csv"].replace(b"400000,1K Tokens,0.01", b"200000,1K Tokens,0.02")
+        self.assertEqual(post(c, candidate, "save", pack(files), confirm="yes").status_code, 409)
+        self.assertEqual(save(c, raw).status_code, 302)
+        page = c.get(URL)
+        link = URL + page.context["review_url"]
+        for suffix in ("&ref=ai", "&rows=2"):
+            self.assertContains(c.get(link + suffix), "Quantity 400,000 × USD 0.01 per billing unit (1K Tokens)")
+        brief = post(c, page, "export")
+        self.assertContains(brief, "agrees on 31 direct AI rows")
+        self.assertContains(brief, "Invoice file march.json")
+        self.assertContains(brief, sha256(files["march.json"]).hexdigest())

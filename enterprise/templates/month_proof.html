@@ -24,8 +24,9 @@
 Page {{ evidence.page }} of {{ evidence.pages }}
 {% if evidence.more != None %}<a data-proof href="{{ review_url }}&amp;ref={{ finding.key }}&amp;side={{ side }}&amp;block={{ evidence.more }}">Next →</a>{% endif %}
 </nav>
-{% for coordinate,g,day,meter,tag,amount in evidence.records %}
+{% for coordinate,g,day,meter,tag,measurement,amount in evidence.records %}
 <div class="charge"><strong>{{ amount|amount }} USD · {{ g.service }}</strong><br>{{ coordinate }}<br>{{ g.account }} · Day {{ day }} · {{ g.kind }} · {{ meter }}
+{% include "measurement.html" %}
 {% if tag %}<details><summary>Resource fingerprint</summary><code>{{ tag }}</code></details>{% endif %}</div>
 {% empty %}<p>No matching rows on this legacy page. Continue to the next page.</p>{% endfor %}
 </section></article>

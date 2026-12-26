@@ -26,8 +26,34 @@ def replacement(old, new):
     check(old["fingerprint"] != new["fingerprint"], "These charges are already saved, even if the order changed.")
 
 
+def require_identity(report):
+    # The raw ledger can still be inspected for its reported label sums. A
+    # contradictory provider must never become a workspace finding or pairing.
+    row = report.get("namespace_conflict")
+    check(not row, f"Row {row} conflicts with the Azure OpenAI resource provider. Check the meter and resource ID.")
+
+
+def pairing_limit(report):
+    if report["provider"] == "Azure EA":
+        return "The EA layout cannot establish actual cost or an invoice ID. Use an MCA ActualCost export."
+    reasons = []
+    if report["gaps"]:
+        days = report.get("missing_days", [])
+        dates = ", ".join(f"{report['start'][:8]}{day:02}" for day in days)
+        reasons.append(f"Missing rows in {report['gaps']} usage series" + (f" · {dates}" if dates else "") +
+                       ". Check export dates and filters. No zeros assumed.")
+    if report["exceptions"]:
+        kinds = sorted({g["kind"] for g in report["groups"] if g["category"] == "exception"})
+        reasons.append("Separate postings need review · " + ", ".join(kinds) + ".")
+    if report["multi"]:
+        reasons.append("Linked accounts require consolidated billing evidence.")
+    return " ".join(reasons)
+
+
 def compare_invoice(report, doc):
-    check(report["comparable"], "Keep this observation separate from the invoice.")
+    require_identity(report)
+    if not report["comparable"]:
+        raise ValueError(pairing_limit(report) or "Keep this observation separate from the invoice.")
     if report["provider"] == "Azure":
         check(doc["rule"] == azure_invoice.RULE, "Choose a Microsoft invoice.")
         return azure_invoice.match(doc, dict(report, cost=report["total"]))
@@ -41,7 +67,9 @@ def compare_invoice(report, doc):
 def trend(report, prior):
     if not prior or not report["ref"]:
         return
+    require_identity(report)
     old = prior.summary
+    require_identity(old)
     if (old["end"] != str(date.fromisoformat(report["start"]) - timedelta(days=1)) or
             any(report[k] != old[k] for k in ("payer", "profile", "seller", "version", "provider"))):
         return
@@ -70,6 +98,7 @@ def coordinate(report, number):
 
 def brief(row, movement, story=None, prior=None, business="", note=""):
     r = row.summary
+    require_identity(r)
     lines = [f"yawn.spend · {r['provider']} · {r['start']} through {r['end']} · USD · review {row.pk} v{row.revision}",
              f"Invoice {r['ref']} · billing account {r['payer']} · profile {r['profile'] or '—'}",
              f"Reported rows {r['count']} · signed sum {r['total']}",
@@ -85,7 +114,7 @@ def brief(row, movement, story=None, prior=None, business="", note=""):
         lines.append("Actual and amortized files share this layout. Do not interpret as an invoice.")
     if r.get("manifest"):
         manifest = r["manifest"]
-        sources.append(f"All {len(r['sources'])} listed parts supplied · run {manifest['run']} · "
+        sources.append(f"All {len(r['sources'])} listed parts supplied · {manifest.get('name', 'manifest')} · run {manifest['run']} · "
                      f"manifest SHA-256 {manifest['digest']}")
         sources.append("Names and controls do not authenticate a run or establish full billing coverage.")
     else:
@@ -93,16 +122,21 @@ def brief(row, movement, story=None, prior=None, business="", note=""):
     for source in r.get("sources", []):
         sources.append(f"{source['name']} · {source['encoding']} {source['member']} · {source['count']} rows · "
                      f"SHA-256 {source['digest']}")
+    if r.get("measured_rows"):
+        lines.append(f"Quantity × effective USD price agrees on {r['measured_rows']} direct AI rows. "
+                     "Inspect the units on each source row before comparing usage.")
     if r["unknown"] != "0":
         lines.append(f"Investigate USD {r['unknown']} of unclassified usage before estimating AI share.")
     if r["gaps"]:
-        lines.append(f"Check {r['gaps']} usage series for missing days. No zeros inferred.")
+        lines.append(pairing_limit(r))
     if r["exceptions"]:
         lines.append("Inspect the individual postings below. Their signed sum can conceal offsets.")
     if row.invoice:
         d = row.invoice
         lines += [f"Invoice before tax {d['before']} + tax {d['tax']} = {d['total']}",
                   "Pretax less report " + compare_invoice(r, d) + " USD"]
+        if d.get("filename"):
+            sources.append("Invoice file " + d["filename"])
         sources.append("Invoice SHA-256 " + d["digest"])
         if d.get("gzip_digest"):
             sources.append("GZIP SHA-256 " + d["gzip_digest"])
