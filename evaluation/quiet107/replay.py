@@ -1,7 +1,6 @@
 """Replay original timed histories without giving the decision code outcome data."""
 from collections import Counter
 from datetime import datetime, timedelta, timezone
-from fractions import Fraction
 from itertools import accumulate
 import json
 from pathlib import Path
