@@ -17,7 +17,7 @@
         <div class="actions"><a class="primary" href="/">Return to workspace <span aria-hidden="true">→</span></a></div>
       {% else %}
         {% if replacing %}
-          <p>Saving replaces revision {{ replacing.version }} ({{ replacing.data.currency }} {{ replacing.data.total|amount }}) for these dates and removes its evidence. Any follow-up saved on that bill is removed. Other checks referencing it need review. You cannot undo this change.</p>
+          <p class="notice">Saving replaces revision {{ replacing.version }} ({{ replacing.data.currency }} {{ replacing.data.total|amount }}) for these dates and removes its evidence. Any follow-up saved on that bill is removed. Other checks referencing it need review. You cannot undo this change.</p>
         {% endif %}
         <h2>Confirm the accounts</h2>
         <p class="note">Check the payer and each linked account. Count every charge once across parent and child bills.{% if others %} Matching totals do not prove equal coverage. If it changed, cancel and export again with the original filters.{% endif %}</p>
