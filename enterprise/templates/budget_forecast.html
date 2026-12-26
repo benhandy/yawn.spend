@@ -26,8 +26,8 @@
     <p><strong>[3] Estimated close · {{ result.outlook }}</strong><br>{{ result.method }} · {{ result.reason }}</p>
     <p><strong>Recent pace · {{ result.projected }}</strong><br>{{ result.pace }} per day for the remaining {{ remaining_days }} day{{ remaining_days|pluralize }}, based on the last {{ pace_days }} complete days. No planned minimums added.</p>
     <p>{{ forecast_evidence.basis }} These are scenarios, not guaranteed bounds.</p>
-    {% if result.outlook_crossing %}<p>{{ decision.label }} first exceeds budget on {{ result.outlook_crossing }} UTC.</p>{% endif %}
-    {% if result.crossing %}<p>Recent pace first exceeds budget on {{ result.crossing }} UTC.</p>{% endif %}
+    {% if result.outlook_crossing %}<p>Under the selected forecast, spending first exceeds budget on {{ result.outlook_crossing }} UTC.</p>{% endif %}
+    {% if result.crossing %}<p>At recent pace, spending first exceeds budget on {{ result.crossing }} UTC.</p>{% endif %}
     <a href="#past-errors">Check past forecast errors ↓</a>
   {% elif result.outlook %}
     <p><strong>[3] Estimated close · {{ result.outlook }}</strong><br>{{ result.method }} · {{ result.reason }}{% if result.outlook_crossing %} First projected over on {{ result.outlook_crossing }} UTC.{% endif %}</p>

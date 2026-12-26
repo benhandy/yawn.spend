@@ -33,7 +33,7 @@
         </section>
         <section class="capacity-work">
           <h2>{% if owner %}Plan the workload{% else %}Try a workload{% endif %}</h2>
-          <p class="note" id="scenario-role">{% if owner %}Simulation only. Saving shares the plan without changing provider limits.{% else %}Read-only · Changes here are temporary.{% endif %}</p>
+          <p class="note" id="scenario-role">{% if owner %}Simulation · Provider limits stay unchanged.{% else %}Read-only · Changes here are temporary.{% endif %}</p>
           <form action="/capacity/" method="post">
             {% if owner %}{% csrf_token %}<input type="hidden" name="token" value="{{ token }}">{% endif %}
             <label for="id_growth"><span><span data-value="tasks_day">{{ s.tasks_day }}</span> tasks/day</span> <span data-value="growth" aria-hidden="true">{{ s.growth }}</span></label>
