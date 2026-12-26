@@ -56,6 +56,13 @@ const browserType = require('playwright')[engine];
     await login('aster-owner');
     assert.match(await text(),/Aster Studio[\s\S]*21,000[\s\S]*312,000[\s\S]*291,000/);
     await check('review');
+    assert.match(await page.innerText('.bill-pair'),/1 Mar 2026 – 28 Mar 2026[\s\S]*312,000[\s\S]*29 Mar 2026 – 25 Apr 2026[\s\S]*291,000/);
+    for (const id of ['bill-totals','provider-charges','matched']) {
+      await page.locator('#finding a[href="#'+id+'"]').press('Enter');
+      await page.waitForSelector('#'+id+':focus');
+      await page.locator('.back-finding').press('Enter');
+      await page.waitForSelector('#finding:focus');
+    }
     await go('/budget/');
     for (const width of [390,768,1024,1280]) {
       await page.setViewportSize({width,height:844});
@@ -112,6 +119,9 @@ const browserType = require('playwright')[engine];
     for(let i=0;i<30;i++) await page.keyboard.press('ArrowRight');
     assert.match(await page.innerText('.capacity-head'),/Next 12 days · through 30 Apr 2026[\s\S]*9,200 tasks fit[\s\S]*10,800 projected[\s\S]*96,000 credits over[\s\S]*2,400.00/);
     await check('capacity');
+    await page.locator('.capacity-head .cite').press('Enter');
+    await page.waitForSelector('#capacity-proof');
+    assert.match(await page.innerText('#capacity-proof'), /9,200/);
     await signOut();
     await login('birch-owner');
     assert.match(await text(),/Birch Works[\s\S]*EUR[\s\S]*210/);
