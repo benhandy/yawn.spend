@@ -3,7 +3,7 @@
 {% block content %}
 <p class="label">{{ business }} · Workspace {{ workspace.pk }}</p>
 <h1>Team and access</h1>
-<div class="actions"><a href="/governance/">Exports and retention</a><a href="/access/">Review access and download activity →</a></div>
+<div class="actions"><a href="/governance/">Exports and retention</a><a href="/access/">Review access and activity →</a></div>
 <div class="spread team">
   <div>
     <h2>{{ user.username }}</h2>
@@ -37,8 +37,8 @@
   </div>
   <div class="sheet">
     <h2>Invite a reviewer</h2>
-    <p>Reviewers can see saved evidence and capacity plans. You control brief downloads. Reviewers can’t save changes or manage access.</p>
-    <p>For seven days, the invitation appears in Workspaces for the verified address. No email is sent.</p>
+    <p>Reviewers can read evidence and capacity plans. They can’t edit or manage access. You control brief downloads.</p>
+    <p>The invitation appears in Workspaces for seven days at the verified address. No email is sent.</p>
     <form method="post">
       {% csrf_token %}
       <input type="hidden" name="workspace" value="{{ workspace.pk }}">

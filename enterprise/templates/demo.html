@@ -3,9 +3,9 @@
 {% block content %}
 <div class="spread welcome demo">
   <div>
-    <p class="label">Fictional businesses · On this computer</p>
-    <h1>What changed on the bill?</h1>
-    <p class="lead">{% if study %}Study workspace · Use only the files released for this method.{% else %}Choose a fictional business. Start with Cedar’s invoice or compare provider bills at Aster.{% endif %}</p>
+    <p class="label">Local demo · Fictional businesses</p>
+    <h1>Choose a workspace</h1>
+    <p class="lead">{% if study %}Study workspace · Use only the files released for this method.{% else %}Owners can save changes. Reviewers can only read. Sign out to switch roles.{% endif %}</p>
   </div>
   {% if user.is_authenticated %}
     <form method="post" action="/logout/" class="sheet">
@@ -24,7 +24,7 @@
       <section class="sheet" aria-labelledby="cedar">
         <h2 id="cedar">Cedar Research</h2>
         {% if not study %}
-        <p>Check the cloud bill against the invoice.</p>
+        <p>Cloud costs and invoice · USD</p>
         <div class="actions">
           <button class="primary" name="seat" value="cedar-monthly">Open monthly review →</button>
           <button name="seat" value="cedar-read-monthly">Read-only review</button>
@@ -52,8 +52,8 @@
           <button name="seat" value="birch-reviewer" aria-label="Read-only reviewer at Birch Works">Read-only reviewer</button>
         </div>
       </section>
-      {% endif %}      <p class="note">Owners can save changes. Sign out to switch roles.</p>
-      <p class="note">Anyone here can use either role. Changes persist. Fictional files only.</p>
+      {% endif %}
+      <p class="note">Anyone on this computer can use either role. Changes persist. Fictional files only.</p>
     </form>
   {% endif %}
 </div>

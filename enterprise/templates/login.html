@@ -1,33 +1,30 @@
 {% extends "base.html" %}
 {% block title %}Sign in{% endblock %}
 {% block content %}
-  <div class="spread welcome">
+  <div class="spread welcome sign-in">
     <div>
       <p class="label">Local preview · Fictional files only</p>
-      <h1>What’s driving your AI bill?</h1>
-      <p class="lead">Compare two bills and trace the change to individual charges.</p>
+      <h1>Sign in to your workspace</h1>
       {% if policy == "closed" %}
       <p class="note">New registration is paused. Your existing account still works.</p>
       {% elif policy == "invited" %}
-      <div class="actions"><a class="primary" href="/signup/">Use an invitation →</a></div>
+      <div class="actions"><a href="/signup/">Use an invitation →</a></div>
       <p class="note">New accounts need a current workspace invitation.</p>
       {% else %}
-      <div class="actions"><a class="primary" href="/signup/">Create a free account <span aria-hidden="true">→</span></a></div>
-      <p class="note">Start empty with a fictional address. No card needed.</p>
+      <div class="actions"><a href="/signup/">Create a free account <span aria-hidden="true">→</span></a></div>
+      <p class="note">Use a fictional address. New workspaces start empty.</p>
       {% endif %}
     </div>
     <form action="/login/" method="post" class="sheet">
       {% csrf_token %}
-      <h2>Sign in to your workspace</h2>
       {% if form.errors %}
         <p role="alert" class="notice">Sign-in failed. Check your email address and password and try again.</p>
       {% endif %}
       <label for="username">Fictional email address</label>
-      <input id="username" name="username" autocomplete="username" autocapitalize="none" required>
+      <input id="username" name="username" autocomplete="username" autocapitalize="none" inputmode="email" required>
       <label for="password">Password</label>
       <input type="password" id="password" name="password" autocomplete="current-password" required>
-      <div class="actions"><button class="primary">Sign in <span aria-hidden="true">→</span></button></div>
-      <div class="actions"><a href="/reset/">Forgot your password?</a></div>
+      <div class="actions"><button class="primary">Sign in <span aria-hidden="true">→</span></button><a href="/reset/">Forgot your password?</a></div>
       {% if demo_url %}
         <p class="note"><a href="{{ demo_url }}">Choose a fictional identity instead</a></p>
       {% else %}
