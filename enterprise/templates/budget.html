@@ -39,6 +39,7 @@
 <div class="coverage" role="status">
   {% if not coverage.current and coverage.status != "stale" and not warning %}<strong>{{ coverage.label }}</strong> · {% endif %}{{ coverage.detail }}
   {% if coverage.status == "delayed" or warning and warning != coverage.action %} {{ coverage.action }}{% endif %}
+  {% if "Trend" in result.method %}<strong class="trend-caution">A one-time jump can look like a trend. Check whether it will last.</strong>{% endif %}
   {% if feed.exception %}<a href="#{{ feed.target }}"><strong>{{ feed.action }} ↓</strong></a>{% endif %}
 </div>
 {% if chart %}
@@ -68,7 +69,6 @@
   {% endif %}
 </div>
 {% endif %}
-{% if "Trend" in result.method %}<p class="note">A one-time step can look like a trend. Check whether the change will last.</p>{% endif %}
 {% if result.status == "closed" and not policy.synthetic and policy.kind == "USD" %}
 <p class="decision"><a href="/budget/close/">Check against bill →</a></p>
 {% endif %}
@@ -113,13 +113,18 @@
 <tr><th scope="row">{{ day }}</th><td>{{ then|default_if_none:"New day" }}</td><td>{{ now }}</td></tr>
 {% endfor %}</tbody></table>
 {% endif %}
-<p><a href="#revision-{{ since.version }}">Decision evidence</a> · <a href="#daily">Current days</a>{% if correction and correction.after > since.version %} · <a href="#corrected">Latest correction</a>{% endif %}</p>
+<div class="reference-links">
+  <a href="#revision-{{ since.version }}">Decision evidence</a>
+  <a href="#daily">Current days</a>
+  {% if correction and correction.after > since.version %}<a href="#corrected">Latest correction</a>{% endif %}
+</div>
 </details>
 {% endif %}
 {% if correction %}<details><summary>Latest correction · {{ correction.changes|length }} revised day{{ correction.changes|length|pluralize }}</summary>
 {% if correction.summary %}<p><strong>At this replacement</strong><br>{{ correction.summary }}</p>{% endif %}
 {% if correction.projection %}<p>{{ correction.projection }}</p>{% endif %}
-<p>Only changes to existing days appear in the table. New days are separate.</p><table id="corrected" tabindex="-1"><caption>{{ policy.kind }} · accepted daily totals</caption>
+<p>Only changes to existing days appear in the table. New days are separate.</p>
+<table id="corrected" tabindex="-1" class="day-changes"><caption>{{ policy.kind }} · accepted daily totals</caption>
 <thead><tr><th>UTC day</th><th><a href="#revision-{{ correction.before }}">Rev {{ correction.before }}</a></th><th><a href="#revision-{{ correction.after }}">Rev {{ correction.after }}</a></th></tr></thead>
 <tbody>{% for day, before, after in correction.changes %}<tr><th scope="row">{{ day }}</th><td>{{ before }}</td><td>{{ after }}</td></tr>{% endfor %}</tbody></table></details>{% endif %}
 {% if variance %}<p class="decision">{{ variance }}</p>{% endif %}

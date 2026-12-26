@@ -250,15 +250,31 @@ body:has(dialog[open]) { overflow:hidden }
 .daily-monitor .position figure { margin:0 0 16px }
 .daily-monitor .prior, .daily-monitor #practice, .daily-monitor #decision > .note { font-size:.9rem; margin:10px 0 }
 .daily-monitor #decision button[value="export"] { padding:0; text-decoration:underline; text-underline-offset:4px }
-.daily-monitor .archive { margin-top:0 }
 .daily-monitor #history-watch > p { font-size:.9rem; margin:0 0 12px }
 @media(max-width:820px) {
   .daily-monitor .monitor-answer { gap:4px; padding-top:14px; margin-top:12px }
   .daily-monitor .account-line { margin-block:5px; font-size:15px }
-  .daily-monitor .monitor-answer .tools { gap:0 12px }
+  .daily-monitor .monitor-answer .tools { gap:0 12px; margin:0 }
   .daily-monitor .monitor-answer .facts strong { font-size:clamp(1.1rem,5vw,1.55rem) }
-  .daily-monitor .monitor-answer #source { margin-block:0 }
 }
+.daily-monitor .monitor-answer p { margin-block:8px }
+.daily-monitor #decision { margin-top:8px }
+.daily-monitor .archive { margin:0 }
+.daily-monitor .monitor-answer details[open] > summary, .daily-monitor .archive[open] > summary { font-weight:640 }
+.daily-monitor .monitor-answer .prior { margin:6px 0 12px }
+.daily-monitor .position > #practice { margin:4px 0 }
+.daily-monitor .position #source { margin:0 }
+@media(max-width:820px) {
+  .daily-monitor .position figure { margin:8px 0 12px }
+  .daily-monitor .position svg { display:block; max-height:124px }
+  .daily-monitor .monitor-answer .tools a { min-height:36px }
+}
+
+.daily-monitor .trend-caution { display:block; color:var(--ink); margin-top:6px; font-weight:550 }
+.daily-monitor .day-changes { width:100%; table-layout:fixed; overflow-wrap:anywhere }
+.daily-monitor .reference-links { display:flex; flex-wrap:wrap; gap:0 24px }
+.daily-monitor .reference-links a { display:inline-flex; align-items:center; min-height:44px }
+.daily-monitor :is(#comparison, #daily, #coverage, #balance, #history-watch):target { scroll-margin-top:4.5rem }
 
 /* A single ink spread. The rest of the ledger stays on paper. */
 .journal .mast { margin-bottom:18px }
@@ -341,17 +357,4 @@ body:has(dialog[open]) { overflow:hidden }
 @media (max-width:760px) {
   .journal .jump { column-gap:6px }
   .journal .jump a { align-content:start }
-}
-.daily-monitor .monitor-answer p { margin-block:8px }
-.daily-monitor #decision { margin-top:8px }
-.daily-monitor .position > details, .daily-monitor .archive { margin-block:0 }
-.daily-monitor .monitor-answer details[open] > summary, .daily-monitor .archive[open] > summary { font-weight:640 }
-.daily-monitor .monitor-answer .prior { margin:6px 0 12px }
-.daily-monitor .position > #practice { margin:4px 0 }
-.daily-monitor .position #source { margin:0 }
-@media(max-width:820px) {
-  .daily-monitor .position figure { margin:8px 0 12px }
-  .daily-monitor .position svg { display:block; max-height:124px }
-  .daily-monitor .monitor-answer .tools { margin:0 }
-  .daily-monitor .monitor-answer .tools a { min-height:36px }
 }
