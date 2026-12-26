@@ -33,14 +33,30 @@ const budget = new URL('/budget/',base).href;
    console.log(engine,name,Math.round(performance.now()-start),'ms elapsed including prior inspections');
    for (const width of [320,390,768,1280,1920,1440]) {
      await p.setViewportSize({width,height:width<500?844:960});
-     await p.evaluate(()=>document.fonts.ready);
+     // Align the review after reflow, not before changing from desktop to phone.
+     // Otherwise scroll anchoring can move the document while axe samples targets.
+     const small = await p.evaluate(async stage=>{
+       const frame = ()=>new Promise(resolve=>requestAnimationFrame(resolve));
+       await document.fonts.ready;
+       await frame();
+       if(stage==='plan') document.getElementById('decision').scrollIntoView({behavior:'instant'});
+       else window.scrollTo({top:0,behavior:'instant'});
+       await frame();
+       await frame();
+       const targets=document.querySelectorAll('header nav a, header nav button, .monitor summary, .monitor button, .facts a, .tools a');
+       return [...targets].filter(node=>node.getClientRects().length).flatMap(node=>{
+         const {width,height}=node.getBoundingClientRect();
+         return width<24 || height<24 ? [[node.textContent.trim(),width,height]] : [];
+       });
+     },name);
+     assert.deepEqual(small,[],name+' '+width+' undersized targets '+JSON.stringify(small));
      assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),name+' '+width);
      if (![390,1440].includes(width)) continue;
      if(out) await p.screenshot({path:out+'/'+name+width+'.png'});
      const violations = await p.evaluate(async()=> (await axe.run(document,{
        runOnly:['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22aa']
-     })).violations.map(v=>[v.id,v.nodes.map(n=>n.target)]));
-     assert.deepEqual(violations,[]);
+     })).violations.map(v=>[v.id,v.nodes.map(n=>[n.target,n.failureSummary])]));
+     assert.deepEqual(violations,[],name+' '+width+' '+JSON.stringify(violations));
    }
  }
  async function terms(){
@@ -158,7 +174,6 @@ const budget = new URL('/budget/',base).href;
      await p.locator('#decision p').filter({hasText:note}).first().waitFor();
      assert((await text()).includes(note));
    }
-   await p.locator('#decision').evaluate(n=>{document.documentElement.style.scrollBehavior='auto';n.scrollIntoView()});
    await inspect('plan');
    await logout();
    await act('cedar-reviewer');
