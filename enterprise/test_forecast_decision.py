@@ -63,3 +63,24 @@ class Decisions(TestCase):
         for status in ("delayed", "stale", "clock", "review", "held", "paused", "retry", "closed"):
             self.assertFalse(forecast_evidence.describe(state, dict(status=status, cutoff="2026-04-07")))
         self.assertEqual(decide([10]*3, 300, paused=True), {})
+
+
+class DelayedCommitment(TestCase):
+    def test_a_missing_day_does_not_clear_a_planned_overrun(self):
+        from .watch_priority import transition
+        plans = {"2026-04-19": dict(type="Commitment", label="Batch", amount="120000")}
+        snapshot = sample([5000]*15, 185000, freshness=1, plans=plans)
+        policy = snapshot["policy"]
+        self.assertEqual(snapshot["result"]["plan_shortfall"], "$10,000")
+        old = dict(result={}, active=False, acknowledged=False, peak=0, policy={})
+        prior = transition(old, policy, snapshot["result"]) | snapshot
+        self.assertTrue(prior["notice"])
+        delayed = watch_math.evaluate(policy, prior["rows"], date(2026, 4, 17))
+        self.assertEqual(delayed["outlook_exact"], "150000")
+        self.assertFalse(delayed.get("planned"))
+        update = transition(prior, policy, delayed)
+        self.assertNotIn("On track", update["notice"])
+        self.assertIn("excluded", update["notice"])
+        self.assertNotIn("cleared", update["rationale"])
+        self.assertFalse(transition(update | dict(policy=policy, result=delayed), policy, delayed)["notice"])
+        self.assertFalse(forecast_evidence.decision(policy, delayed))

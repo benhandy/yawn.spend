@@ -153,7 +153,8 @@ def transition(old, policy, result, corrected=False):
             reason = "This risk has already been flagged. No new escalation."
     elif old["active"] and status != "paused" and old.get("actionable", True):
         message = "Review updated"
-        reason = "The previous warning has cleared."
+        reason = ("Risk unresolved. Refresh the missing days before relying on this update."
+                  if result.get("delayed") else "The previous warning has cleared.")
 
     if message:
         message += " · " + result["headline"]

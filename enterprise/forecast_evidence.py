@@ -110,7 +110,8 @@ _METHODS = {
 
 def decision(policy, result):
     """Compare a validated snapshot at issue. Live callers must check coverage first."""
-    if (policy.get("paused") or result.get("status") not in {"watch", "threshold", "projected"}
+    if (policy.get("paused") or result.get("delayed")
+            or result.get("status") not in {"watch", "threshold", "projected"}
             or not result.get("scenarios")):
         return {}
     limit = Fraction(policy["limit"])
