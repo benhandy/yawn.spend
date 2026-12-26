@@ -30,7 +30,7 @@
 {% elif report.ref %}
 <h1>USD {{ report.ai|amount }}</h1>
 <p class="lead">Direct AI usage · {{ report.start|billing_date|date:"F Y" }}</p>
-<p>First-party usage labeled {% if report.provider == "AWS" %}AmazonBedrock{% else %}Azure OpenAI{% endif %}. Infrastructure may support AI. Its purpose is unknown.</p>
+<p>Charges labeled {% if report.provider == "AWS" %}AmazonBedrock{% else %}Azure OpenAI{% endif %}. Infrastructure use is unknown.</p>
 {% else %}
 <h1>USD {{ report.total|amount }}</h1>
 <p class="lead">Reported EA cost · {{ report.start|billing_date|date:"F Y" }}</p>
@@ -55,8 +55,8 @@
 {% if movement %}
 {% if movement.change and observed_ai %}<h2>{{ movement.change|amount }} USD since {{ movement.month }}</h2>
 <p>Change in direct AI usage over {{ movement.days.0 }} versus {{ movement.days.1 }} days. <a href="?review={{ movement.previous }}">See prior review →</a></p>
-{% if movement.changes %}<p class="label">Largest changes across all services</p>{% endif %}
-{% for change in movement.changes %}<p>{{ change.service }} · {{ change.account }} · {{ change.delta|amount }} USD</p>{% endfor %}
+{% if movement.changes %}<details><summary>Largest service changes</summary>{% endif %}
+{% for change in movement.changes %}<p>{{ change.service }} · {{ change.account }} · {{ change.delta|amount }} USD</p>{% endfor %}{% if movement.changes %}</details>{% endif %}
 {% else %}<p>Scope or coverage changed. A like-for-like change is unavailable.</p>
 {% for key in movement.added %}<p>Newly observed · {{ key.0 }} · {{ key.1 }} · {{ key.2 }}</p>{% endfor %}
 {% for key in movement.missing %}<p>Missing from this file · {{ key.0 }} · {{ key.1 }} · {{ key.2 }}</p>{% endfor %}{% endif %}
@@ -110,7 +110,7 @@
 <h1>Check your selection</h1>
 {% else %}
 <h1>How much went to AI?</h1>
-<p class="lead">Bring a cloud cost export, even if it came in parts. See direct AI charges, infrastructure and the services that need a closer look.</p>
+<p class="lead">Choose one closed month. Preview the charges before saving.</p>
 {% if not owner %}<p>Ask the owner to save a cloud review here.</p>{% endif %}
 {% endif %}
 {% if owner and not preview and not matching %}
@@ -119,7 +119,7 @@
 <form action="/budget/full/" method="post" id="upload" enctype="multipart/form-data">{% include "budget_token.html" %}
 <label class="delivery">Choose or drop Azure or AWS files
 <input type="file" name="source" multiple required accept=".csv,.gz,.zip,.json" aria-describedby="formats"></label>
-<p id="formats">CSV, GZIP or a ZIP containing one CSV. For a split report, select the manifest JSON and all parts together.{% if local_pair %} Optional · Include one invoice API response (JSON or JSON.gz) for the same account and month.{% endif %}</p>
+<p id="formats">CSV, GZIP or one CSV in a ZIP. Split export? Include the manifest JSON and every part.{% if local_pair %} Optional · matching invoice JSON or JSON.gz.{% endif %}</p>
 <div id="selection"></div>
 <noscript>Choose a single file. Selecting multiple files requires JavaScript.</noscript>
 <button class="primary" name="action" value="preview">Review costs →</button>
@@ -127,11 +127,13 @@
 <p role="status" id="progress"></p></form>
 {% if cedar %}
 <div class="examples">
-<p><strong>Try Cedar’s three months</strong> · Each opens the original fictional files for review. Check the scope before saving.</p>
+<p><strong>Try Cedar’s fictional bills</strong> · Start with March.</p>
 <button type="button" data-sample="march">1 · March baseline</button>
 <button type="button" data-sample="april">2 · April in three parts</button>
 <button type="button" data-sample="may">3 · May follow-up</button>
-<p>To practise a correction, use Correct invoice on April and select the revised Azure invoice below. Inspect the new control before confirming.</p>
+</div>
+<details><summary>Sample files and invoice correction</summary>
+<div class="examples"><p>Use Correct invoice on April with the revised Azure invoice. Check the new amount before saving.</p>
 <p>April costs</p>
 <a href="/demo/invoice/april.zip">AWS ZIP ↓</a>
 <a href="/demo/invoice/azure-full.csv">Azure CSV ↓</a>
@@ -139,13 +141,13 @@
 <p>Optional API responses</p>
 <a href="/demo/invoice/azure.json">Azure invoice ↓</a>
 <a href="/demo/invoice/invoice.json">AWS invoice ↓</a>
-</div>
+</div></details>
 {% endif %}
-</div><div><h2>Leave every service in.</h2>
-<p>Use one closed USD month of Azure MCA actual costs or finalized AWS legacy CUR. Keep one invoice per review. Legacy Azure EA Cost files support a reported sum only.</p>
+</div><div><h2>Which export?</h2>
+<p>Azure MCA actual costs or finalized AWS legacy CUR. Include every service, in USD. Legacy Azure EA files show reported costs only.</p>
 <details><summary>File limits and evidence</summary>
 <p>Local demo · 32 parts plus a manifest, 160 MB uploaded, 320 MB expanded and up to 500,000 rows. Large evidence indexes may reach the limit sooner. Keep the original names and headers.</p><p>Don’t combine different deliveries. If a part is missing, return to the same export run. For corrections, use the new manifest and all revised parts.</p></details>
-<p class="note">Preview expires in 15 minutes. Members can inspect saved amounts, identifiers, file names and source references. We discard uploaded files.</p>
+<p class="note">Preview lasts 15 minutes. Members see saved amounts, IDs, file names and source references. Uploaded files are discarded.</p>
 </div></div>{% if report %}</details>{% endif %}
 {% endif %}
 {% if menu %}<details id="history"><summary>Review history · {{ menu|length }}</summary>

@@ -19,7 +19,7 @@
       <div>
         <h2>{{ item.title }} <a data-proof aria-label="Evidence {{ item.number }} for {{ item.title }}" href="{{ review_url }}&amp;ref={{ item.key }}">[{{ item.number }}]</a></h2>
         <strong class="figure{% if item.value|length > 13 %} precise{% endif %}">{{ item.value|cut:" USD" }}{% if " USD" in item.value %} <small>USD</small>{% endif %}</strong>
-        <p>{{ item.text }}</p>
+        <p>{% if item.key == "invoice" and item.urgent %}The pretax invoice is {% if difference.0 == "-" %}lower{% else %}higher{% endif %} than the export. The cause is unknown.{% else %}{{ item.text }}{% endif %}</p>
         {% if item.key == "invoice" %}
           <p class="note">{% if item.urgent %}Check export filters and omitted services first.{% else %}Agreement cannot confirm completeness or payment.{% endif %}</p>
         {% elif item.key == "ai" %}
@@ -42,7 +42,7 @@
   <div class="jump">
     {% for item in story.items_list %}
     {% if item.key == "invoice" or item.key == "ai" or item.key == "driver" or item.key == "change" or item.key == "scope" or item.urgent or item.key == "unchecked" %}
-    <a data-proof href="{{ review_url }}&amp;ref={{ item.key }}"><span>{% if item.key == "driver" %}Shift{% elif item.key == "change" %}vs {{ prior.month|date:"M" }}{% elif item.key == "ai" %}Direct AI{% else %}{{ item.title }}{% endif %} [{{ item.number }}]</span><strong>{{ item.value }}{% if item.key == "invoice" %} difference{% endif %}</strong></a>
+    <a data-proof href="{{ review_url }}&amp;ref={{ item.key }}"><span>{% if item.key == "driver" %}Daily shift{% elif item.key == "change" %}AI vs {{ prior.month|date:"M" }}{% elif item.key == "ai" %}Direct AI{% else %}{{ item.title }}{% endif %} [{{ item.number }}]</span><strong>{{ item.value }}{% if item.key == "invoice" %} difference{% endif %}</strong></a>
     {% endif %}{% endfor %}
   </div>
   {% if can_export and not historical %}<form method="post">{% include "budget_token.html" %}<button name="action" value="export">Download brief ↓</button></form>{% endif %}
@@ -68,7 +68,7 @@
 {% if not historical %}
 {% if caution %}<p class="notice"><a href="/budget/">Separate budget</a> · {{ caution }}</p>{% endif %}
 <details id="outlook" class="fold">
-  <summary>Separate outlook{% if forecast.status == "projected" or forecast.status == "over" %} · {{ policy.scope }} to {{ policy.end|billing_date|date:"j M Y" }} · {{ forecast.headline }}{% else %} · Budget and agent capacity{% endif %}</summary>
+  <summary>Separate plan{% if forecast.status == "projected" or forecast.status == "over" %} · {{ policy.scope }} to {{ policy.end|billing_date|date:"j M Y" }} · {{ forecast.headline }}{% else %} · Budget and agent capacity{% endif %}</summary>
   <div class="recap">
     <div><h2><a href="/budget/">Budget outlook ↗</a></h2>
     {% if policy %}<p>{{ policy.scope }} · {{ policy.limit|amount }} {{ policy.kind }} through {{ policy.end }}</p>

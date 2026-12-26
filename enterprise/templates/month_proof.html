@@ -9,7 +9,7 @@
 <p class="label">[{{ finding.number }}] · {{ business }} · Fictional</p>
 <h1>{{ finding.title }} · {{ finding.value }}</h1>
 <p>{{ finding.text }} {{ finding.why }}</p>
-{% for label, amount, width in finding.bars %}<p>{{ label }} · <strong>{{ amount }}</strong></p>{% endfor %}
+{% if finding.key != "invoice" %}{% for label, amount, width in finding.bars %}<p>{{ label }} · <strong>{{ amount }}</strong></p>{% endfor %}{% endif %}
 {% if invoice %}<p>{{ invoice.ref }} · {{ invoice.before|amount }} before tax + {{ invoice.tax|amount }} tax = {{ invoice.total|amount }} USD.</p>{% endif %}
 {% if finding.previous %}
 <nav class="links" aria-label="Source month">
@@ -17,14 +17,17 @@
 <a data-proof href="{{ review_url }}&amp;ref={{ finding.key }}&amp;side=prior" {% if side == "prior" %}aria-current="page"{% endif %}>{{ prior.month|date:"M Y" }} · v{{ prior.revision }}</a>
 </nav>{% endif %}
 <h2>{{ evidence.count }} contributing row{{ evidence.count|pluralize }}</h2>
-<p>{{ report.provider }} · {{ report.start }} – {{ report.end }} · v{{ row.revision }}<br>Saved {{ row.saved|date:"Y-m-d H:i T" }} · {{ report.payer }} {{ report.profile }}</p>
+<p>{{ report.provider }} · {{ report.start }} – {{ report.end }} · v{{ row.revision }}<br>{{ report.payer }} {{ report.profile }}</p>
 {% include "month_source.html" %}
-<nav class="links" aria-label="Evidence pages">
+{% if evidence.pages > 1 %}<nav class="links" aria-label="Evidence pages">
 {% if evidence.back != None %}<a data-proof href="{{ review_url }}&amp;ref={{ finding.key }}&amp;side={{ side }}&amp;block={{ evidence.back }}">← Previous</a>{% endif %}
 Page {{ evidence.page }} of {{ evidence.pages }}
 {% if evidence.more != None %}<a data-proof href="{{ review_url }}&amp;ref={{ finding.key }}&amp;side={{ side }}&amp;block={{ evidence.more }}">Next →</a>{% endif %}
-</nav>
+</nav>{% endif %}
 {% for coordinate,g,day,meter,tag,measurement,amount in evidence.records %}
+{% if evidence.records|length > 5 and forloop.counter == 2 %}
+<details class="other-rows"><summary>Show {{ evidence.records|length|add:"-2" }} rows between these records</summary>
+{% endif %}{% if evidence.records|length > 5 and forloop.last %}</details>{% endif %}
 <div class="charge"><strong>{{ amount|amount }} USD · {{ g.service }}</strong><br>{{ coordinate }}<br>{{ g.account }} · Day {{ day }} · {{ g.kind }} · {{ meter }}
 {% include "measurement.html" %}
 {% if tag %}<details><summary>Resource fingerprint</summary><code>{{ tag }}</code></details>{% endif %}</div>

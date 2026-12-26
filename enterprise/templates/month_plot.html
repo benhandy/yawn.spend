@@ -13,7 +13,7 @@
       {% if forloop.first %}<defs><pattern id="hatch-{{ item.key }}" width="6" height="36" patternUnits="userSpaceOnUse"><path d="M0 0V36" stroke="currentColor" stroke-width="5"/></pattern></defs>{% endif %}
       <rect width="100" height="{{ width }}" transform="translate(0 1000) scale(1 -1)" fill="{% if forloop.first %}url(#hatch-{{ item.key }}){% else %}currentColor{% endif %}"/>
     </svg>
-    <span>{{ label }}</span><strong>{{ value }}</strong>
+    <span>{% if item.key == "invoice" %}{% if forloop.first %}Cost export{% else %}Invoice pretax{% endif %}{% else %}{{ label }}{% endif %}</span><strong>{{ value }}</strong>
   </div>
   {% endfor %}
 </div>

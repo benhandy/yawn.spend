@@ -316,3 +316,11 @@ body:has(dialog[open]) { overflow:hidden }
   .journal .chapters { padding:0 }
   .journal .digest, .journal .fold summary { display:none }
 }
+#proof .other-rows { margin:0 }
+#proof .other-rows > summary { padding-block:14px }
+#proof .charge { line-height:1.55 }
+.journal .chapters .spread h2 { color:inherit }
+@media (max-width:760px) {
+  .journal .jump { column-gap:6px }
+  .journal .jump a { align-content:start }
+}
