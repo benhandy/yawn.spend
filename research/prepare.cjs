@@ -38,6 +38,7 @@ const day=n=>new Date(Date.now()+86400000*n).toISOString().slice(0,10);
   await form.locator('[name=daily]').setInputFiles({name:'cedar-1.csv',mimeType:'text/csv',
    buffer:Buffer.from('date,scope,unit,amount\n'+rows.join('\n')+'\n')});
   await form.locator('[name=complete]').check();await action('import');
+  await p.locator('#decision-form > summary').press('Enter');
   await p.selectOption('#decision-stage','investigate');
   const note='Check the batch contract at the next review.';
   await p.fill('#note',note);await action('note');

@@ -39,7 +39,7 @@
 <div class="coverage" role="status">
   {% if not coverage.current and coverage.status != "stale" and not warning %}<strong>{{ coverage.label }}</strong> · {% endif %}{{ coverage.detail }}
   {% if coverage.status == "delayed" or warning and warning != coverage.action %} {{ coverage.action }}{% endif %}
-  {% if "Trend" in result.method %}<strong class="trend-caution">A one-time jump can look like a trend. Check whether it will last.</strong>{% endif %}
+  {% if "Trend" in result.method %}<strong class="trend-caution">A one-time step can look like a trend. Check whether it will last.</strong>{% endif %}
   {% if feed.exception %}<a href="#{{ feed.target }}"><strong>{{ feed.action }} ↓</strong></a>{% endif %}
 </div>
 {% if chart %}
@@ -116,7 +116,7 @@
 <div class="reference-links">
   <a href="#revision-{{ since.version }}">Decision evidence</a>
   <a href="#daily">Current days</a>
-  {% if correction and correction.after > since.version %}<a href="#corrected">Latest correction</a>{% endif %}
+  {% if correction and correction.after > since.version %}<a href="#corrected">Compare replacement</a>{% endif %}
 </div>
 </details>
 {% endif %}
