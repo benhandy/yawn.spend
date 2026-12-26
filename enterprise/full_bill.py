@@ -70,6 +70,7 @@ def accumulate(reader, digest, *, local=False):
     fingerprints, positions, pages, block = [], [], [], []
     scope = None
     multi = False
+    measured_rows = 0
     namespace_conflict = None
 
     def flush():
@@ -86,9 +87,12 @@ def accumulate(reader, digest, *, local=False):
         try:
             fields = dict(zip(headers, cells))
             identity, account, service, meter, day, kind, value, key, resource = decode(fields, n)
-            if (provider == "Azure" and service in rules.DIRECT["Azure"] and namespace_conflict is None
-                    and not az.ai_namespace(resource, fields.get("consumedservice"))):
-                namespace_conflict = n
+            measurement = None
+            if provider == "Azure" and service in rules.DIRECT["Azure"]:
+                if namespace_conflict is None and not az.ai_namespace(resource, fields.get("consumedservice")):
+                    namespace_conflict = n
+                if kind == "Usage":
+                    measurement = rules.measured(fields, value)
         except ValueError as exc:
             raise ValueError(f"Row {n} · {exc}") from None
         if scope is None:
@@ -130,6 +134,11 @@ def accumulate(reader, digest, *, local=False):
         # Resource paths can contain customer names. Retain a fingerprint instead.
         tag = sha256(resource.encode()).hexdigest() if resource else ""
         block.append([n, group[0], day, meter, tag, amount])
+        # Append optional evidence only. Charge identities and duplicate checks
+        # must remain stable when an export adds pricing columns.
+        if measurement:
+            block[-1].append(measurement)
+            measured_rows += 1
         # AWS line IDs are unique within a delivery, not stable across reissues.
         position = [label, day, meter if provider != "AWS" else "", tag]
         positions.append(sha256(json.dumps(position).encode()).digest())
@@ -160,7 +169,7 @@ def accumulate(reader, digest, *, local=False):
     def digest_scope(parts):
         return sha256(json.dumps(sorted(parts)).encode()).hexdigest()
     scopes = ordered_digest(positions)
-    return dict(namespace_conflict=namespace_conflict, meters=digest_scope(coverage), coverage=scopes + digest_scope(coverage.items()),
+    return dict(measured_rows=measured_rows, namespace_conflict=namespace_conflict, meters=digest_scope(coverage), coverage=scopes + digest_scope(coverage.items()),
                 provider=provider, ref=ref, payer=payer, profile=profile, seller=seller, start=start, end=end,
                 count=count, total=display(gross), groups=lines, digest=digest, pages=pages,
                 fingerprint=ordered_digest(fingerprints), version=ea_cost.VERSION if ea else rules.VERSION,

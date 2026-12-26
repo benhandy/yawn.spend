@@ -261,7 +261,7 @@ def locked(request, seat, action, data, error):
                 page = query.filter(pk=old.pk).values_list(f"pages__{index}", flat=True).get()
                 lines = history.page_rows(page)
                 for line in lines:
-                    line.append(history.coordinate(summary, line[0]))
+                    line.insert(6, history.coordinate(summary, line[0]))
                     line[1] = summary["groups"][line[1]]
                 ctx.update(lines=lines, requested=int(number), back=index*250+1 if index else None,
                            more=index*250+252 if index*250+250 < summary["count"] else None)

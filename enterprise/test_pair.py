@@ -69,3 +69,24 @@ class Selection(TestCase):
             self.read({"bill.csv": AZ.replace(b"invoiceId", b"absent")})
         with self.assertRaisesRegex(ValueError, "same name"):
             self.read({"bill.csv": AZ, "BILL.CSV": AZ})
+
+    def test_quantity_is_evidence_never_a_new_charge(self):
+        from evaluation.pair99.measured import example
+        from evaluation.review98.cedar import documents
+        files = example()
+        old = self.read(documents("march"))
+        report = self.read(files)
+        self.assertEqual(report["measured_rows"], 31)
+        self.assertEqual(report["fingerprint"], old["fingerprint"])
+        self.assertEqual(report["total"], "139500")
+        self.assertEqual(full_history.compare_invoice(report, report["control"]), "0")
+        with self.assertRaisesRegex(ValueError, "already saved"):
+            full_history.replacement(old, report)
+        page = full_history.page_rows(report["pages"][0])
+        self.assertEqual(page[0][6], ["400000", "1K Tokens", "0.01"])
+        for rate in (b"0.010000000001", b"0", b"NaN"):
+            with self.subTest(rate=rate), self.assertRaises(ValueError):
+                self.read({**files, "measured.csv": files["measured.csv"].replace(b",0.01", b","+rate, 1)})
+        for field in (b"1K Tokens", b"0.01", b"400000"):
+            costs = files["measured.csv"].replace(b","+field, b",")
+            self.assertEqual(self.read({"cost.csv": costs})["measured_rows"], 0)

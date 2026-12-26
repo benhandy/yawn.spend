@@ -185,7 +185,9 @@ def evidence(report, item, block_at, page=None):
     records = []
     for row in full_history.page_rows(block_at(page)):
         if row[1] in indexes:
-            records.append((full_history.coordinate(report, row[0]), report["groups"][row[1]], *row[2:]))
+            measurement = row[6] if len(row) > 6 else None
+            records.append((full_history.coordinate(report, row[0]), report["groups"][row[1]],
+                            *row[2:5], measurement, row[5]))
     i = pages.index(page)
     return dict(records=records, count=sum(g["count"] for g in selected),
                 page=i+1, pages=len(pages), back=pages[i-1] if i else None,

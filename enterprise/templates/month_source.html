@@ -4,4 +4,5 @@
 {% if report.manifest %}<p>{{ report.manifest.name }} · Run {{ report.manifest.run }} · manifest SHA-256</p><code>{{ report.manifest.digest }}</code>{% endif %}
 {% for part in report.sources %}<p>{{ part.name }} · {{ part.encoding }} {{ part.member }}<br>{{ part.count }} row{{ part.count|pluralize }} · {{ part.size }} bytes → {{ part.expanded }} bytes</p><code>{{ part.digest }}</code>{% endfor %}
 {% if invoice %}<p>{{ invoice.filename }} · {{ invoice.issuer }} · {{ invoice.ref }} · SHA-256</p><code>{{ invoice.digest }}</code>{% if invoice.gzip_digest %}<p>GZIP SHA-256</p><code>{{ invoice.gzip_digest }}</code>{% endif %}{% endif %}
+{% if report.measured_rows %}<p>Quantity × effective price agrees on {{ report.measured_rows }} direct AI row{{ report.measured_rows|pluralize }}. Check each row’s units before comparing usage.</p>{% endif %}
 <p>Storage and compute are infrastructure. We leave unfamiliar services unclassified. No estimated allocation.</p></details>

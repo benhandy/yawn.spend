@@ -121,6 +121,9 @@ def brief(row, movement, story=None, prior=None, business="", note=""):
     for source in r.get("sources", []):
         sources.append(f"{source['name']} · {source['encoding']} {source['member']} · {source['count']} rows · "
                      f"SHA-256 {source['digest']}")
+    if r.get("measured_rows"):
+        lines.append(f"Quantity × effective USD price agrees on {r['measured_rows']} direct AI rows. "
+                     "Inspect the units on each source row before comparing usage.")
     if r["unknown"] != "0":
         lines.append(f"Investigate USD {r['unknown']} of unclassified usage before estimating AI share.")
     if r["gaps"]:
