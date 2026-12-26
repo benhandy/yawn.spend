@@ -37,3 +37,10 @@
 }
 
 #warning > .bill-start { margin: 16px 0 6px }
+#warning .case-line {
+  display:flex; align-items:baseline; justify-content:space-between; flex-wrap:wrap;
+  gap:4px 8px; border-top:1px solid #bbbcb5; margin:0; padding:10px 0; font-size:1rem
+}
+#warning .case-line strong { font-size:1.3em; letter-spacing:-.04em; font-weight:580 }
+#warning summary { padding:10px 0; min-height:44px; font-size:1rem; text-decoration:underline; text-underline-offset:3px }
+#warning details p { font-size:1rem }

@@ -8,6 +8,7 @@
     for (const view of all('[data-' + panel + ']')) view.hidden = view.dataset[panel] !== value;
   }
   function show(stage) {
+    for (const detail of all('details[open]')) detail.open = false;
     choose('stage', 'snapshot', stage);
     choose('delay', 'impact', null);
   }
