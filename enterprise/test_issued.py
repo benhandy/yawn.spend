@@ -153,7 +153,7 @@ class Issued(Rehearsal):
     def test_delayed_projection_keeps_its_freshness_qualification(self):
         from .issued import describe
 
-        self.change("save", **self.policy, freshness=2)
+        self.change("save", **(self.policy | dict(freshness=2)))
         self.now = self.now.replace(day=9)
         self.change("import", rows=rows([12]*7))
         review = self.review()
