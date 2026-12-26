@@ -149,3 +149,15 @@ class Issued(Rehearsal):
         self.change("save", **self.policy)
         self.change("import", rows=rows([1]*30))
         self.assertFalse(variance(watch.read(self.seat, include_issued=True)))
+
+    def test_delayed_projection_keeps_its_freshness_qualification(self):
+        from .issued import describe
+
+        self.change("save", **self.policy, freshness=2)
+        self.now = self.now.replace(day=9)
+        self.change("import", rows=rows([12]*7))
+        review = self.review()
+        self.assertTrue(review["signal"]["delayed"])
+        self.assertTrue(review["notice"]["delayed"])
+        for _, lines in describe(review)["blocks"]:
+            self.assertIn("reporting behind at issue", lines[0])

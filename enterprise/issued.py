@@ -25,7 +25,7 @@ def _issue(event, label):
     path = ("outlook and recent pace" if primary_date == recent_date else
             "outlook" if predicted == primary_date else "recent pace")
     observed = tuple(Fraction(value) for _, value in event.snapshot["rows"])
-    return dict(observed=observed, label=label, version=event.pk, at=at, through=result["through"],
+    return dict(observed=observed, delayed=result.get("delayed", False), label=label, version=event.pk, at=at, through=result["through"],
                 method=result["method"], outlook=outlook, recent=recent, limit=limit,
                 over=outlook > limit, crossing=predicted, path=path)
 
@@ -131,7 +131,8 @@ def describe(review):
         return sign + show(abs(value))
 
     def stamp(issue):
-        return f"{issue['at']:%Y-%m-%d %H:%M} UTC · revision {issue['version']}"
+        lag = " · reporting behind at issue" if issue.get("delayed") else ""
+        return f"{issue['at']:%Y-%m-%d %H:%M} UTC · revision {issue['version']}{lag}"
 
     issues, comparisons = review["issues"], review["comparisons"]
     blocks = []

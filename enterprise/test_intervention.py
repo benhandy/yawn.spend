@@ -93,3 +93,19 @@ class Intervention(TestCase):
                 self.assertIn("three days", state["rationale"])
             old = dict(state, result=result, policy=policy, acknowledged=True)
             self.assertFalse(transition(old, policy, result)["notice"])
+
+    def test_note_or_ack_does_not_reset_a_moved_response_date(self):
+        from .intervention import window
+
+        result = dict(status="projected", outlook_crossing="2028-03-04", through="2028-02-25")
+        event = dict(policy=self.policy, result=result, at="2028-02-26T12:00:00+00:00", action="import")
+        earlier = dict(event, result=result | dict(outlook_crossing="2028-03-07"))
+        history = [dict(event, action="ack"), dict(event, action="note"), event, earlier]
+        state = dict(policy=self.policy, history=history)
+        plan = describe(self.policy, result, self.today)
+        movement = window(state, self.today, plan)
+        self.assertEqual((movement["change"], movement["before"]), (-3, "2028-03-04"))
+        for held in (dict(earlier, policy=self.policy | dict(limit="120")),
+                     dict(earlier, result=result | dict(delayed=True)),
+                     dict(earlier, policy=self.policy | dict(lead_days=7))):
+            self.assertIsNone(window(dict(state, history=[event, held, earlier]), self.today, plan)["before"])

@@ -50,11 +50,15 @@ def window(state, today, plan):
     """Compare decisions against the last comparable issued projection, never a refit."""
     before = None
     policy = state["policy"]
-    for entry in state.get("history", [])[1:]:
+    current = True
+    for entry in state.get("history", []):
         prior = entry.get("policy") or {}
         if any(prior.get(k) != policy.get(k) for k in ("start", "end", "scope", "kind", "limit")):
             break
         if entry.get("action") in ("ack", "note"):
+            continue
+        if current:
+            current = False
             continue
         result = entry["result"]
         if (result.get("delayed") or result["status"] != "projected"
@@ -65,4 +69,4 @@ def window(state, today, plan):
     deadline = date.fromisoformat(plan["deadline"])
     change = (deadline - date.fromisoformat(before)).days if before else None
     return dict(before=before, change=change, shift=abs(change) if change else 0,
-                overdue=deadline < today, remaining=(deadline-today).days)
+                overdue=deadline < today)
