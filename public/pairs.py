@@ -104,9 +104,10 @@ def narrative(key, before, after, result):
     offset = sum(Decimal(d["change"]) for d in result["drivers"][1:])
     other = "added" if offset > 0 else "offset"
     direction = "fell" if result["change"].startswith("-") else "rose"
+    limit = "A lower bill alone can’t prove savings." if direction == "fell" else "The bills don’t explain why."
     chapters = [
         (f"Spending {direction}", result["change"], periods, [before["total"], after["total"]],
-         "South changed the most.", "The bills don’t explain why."),
+         "South changed the most.", limit),
         (f"South {direction}", lead["change"], periods, [lead["before"], lead["after"]],
          f"North and Harbor {other} ${_money(str(abs(offset)))} in total.", "Check usage and rates before assigning a cause."),
         ("South’s biggest daily change", match["change"], dates, [r["amount"] for r in match["rows"]],
