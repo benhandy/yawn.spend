@@ -94,12 +94,17 @@
   .review .byline .label { font-size: 12px }
 }
 #prepare:not([hidden]) + #fallback { display: none }
+#include-plans { display:flex; align-items:center; gap:10px; min-height:44px; text-align:left; background:none; font-size:15px; padding:6px 0 }
+#include-plans::before { content:""; width:15px; height:15px; border:1px solid currentColor; flex:none }
+#include-plans[aria-pressed=true]::before { background:currentColor; outline:2px solid #f7f6f2; outline-offset:-3px }
+#include-plans:hover { text-decoration:underline; text-underline-offset:4px }
+#selection .note { margin-block:8px 0 }
 #print { padding: 12px 0; background: none }
 #copy { font-family: inherit; font-variant-numeric: tabular-nums; font-size: 15px }
 @media print {
   body:has(#prepare:not([hidden])) { width: 100%; background: white }
   .review:has(#prepare:not([hidden])) > :not(#report), #prepare:not([hidden]) :is(.actions,summary),
-  #report:has(#prepare:not([hidden])) :is(a,p) { display: none }
+  #report:has(#prepare:not([hidden])) :is(a,p,#include-plans) { display: none }
   #report { display: block; margin: 0; border: 0; padding: 0 }
   #prepare details::details-content { content-visibility: visible }
   #copy { padding: 0; border: 0; font-size: 10pt; line-height: 1.34 }
