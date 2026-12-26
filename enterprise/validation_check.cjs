@@ -173,7 +173,7 @@ const budget = new URL('/budget/',base).href;
    assert.match(await text(),/18,000 left/);
    assert.match(await p.innerText('#decision'),/Recheck the batch contract/);
    await p.getByText('Reopen previous close',{exact:false}).click();
-   assert.match(await p.locator('details:target').textContent(),/162,000/);
+   assert.match(await p.locator('details[open] > .revision:target:focus').innerText(),/162,000/);
    await p.evaluate(()=>window.scrollTo(0,0));
    await inspect('fresh');
    for(const [selector, target] of [['.facts a[href="#daily"]','#daily'],
