@@ -53,6 +53,10 @@
     {% if decision.schedule %}<p><a href="#plans">{% if upcoming|length == 1 %}{{ upcoming.0|billing_date|date:"j M" }} minimum{% else %}Planned minimums{% endif %} · {{ result.plan_minimum }}</a> raise{% if upcoming|length == 1 %}s{% endif %} the forecast by {{ result.plan_lift }}.</p>{% endif %}
     {% if decision.state == "sensitive" or decision.state == "edge" or decision.state == "shortfall" %}<p>{{ forecast_evidence.detail }}</p>
     {% else %}<p>{{ decision.why }}</p>{% endif %}
+    {% if batch %}
+      <p class="batch-impact"><a href="#workload">{% if state.work.next %}With one rerun{% else %}If the batch is finished{% endif %} · <strong>{{ batch.impact }}</strong></a></p>
+    {% elif state.work.hold %}<p><a href="#workload">Workload comparison on hold ↓</a></p>
+    {% elif batch_days and result.status == "projected" %}<p><a href="#workload">Was this a one-time job? ↓</a></p>{% endif %}
     {% if window %}{% include "budget_window.html" %}{% endif %}
     {% if guidance %}{% include "budget_signal.html" %}{% endif %}
   </div>
@@ -112,6 +116,7 @@
 </div>
 {% if not state.note %}<p class="note">No decision recorded this cycle.</p>
 {% include "budget_decision.html" %}{% endif %}
+{% if batch_days or state.work %}{% include "budget_workload.html" %}{% endif %}
 {% include "budget_options.html" %}
 {% if previous_close %}
 <p class="note prior">Last cycle · {{ previous_close.result.used }} · {{ previous_close.result.headline }} <a href="#revision-{{ previous_close.version }}">Reopen previous close · revision {{ previous_close.version }} ↓</a></p>
