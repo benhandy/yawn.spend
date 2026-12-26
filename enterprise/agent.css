@@ -93,6 +93,7 @@
 .capacity #capacity-outlook { padding-block: 16px; border-block: 1px solid var(--line); margin: 10px 0 }
 .capacity #capacity-outlook p + p { margin-top: 4px }
 .capacity .capacity-work .actions { margin-top: 16px }
+.capacity #cycle-table summary { min-height:44px; padding-block:10px }
 .capacity .capacity-work table { table-layout: fixed; margin-top: 0 }
 .capacity .capacity-work th:first-child { width: 31% }
 .phone-balance { display:none }

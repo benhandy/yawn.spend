@@ -141,6 +141,8 @@ const browserType = require('playwright')[engine];
     assert.match(await page.innerText('.capacity-head'),/Next 12 days · through 30 Apr 2026[\s\S]*9,200 tasks fit[\s\S]*10,800 projected[\s\S]*96,000 credits over[\s\S]*2,400.00/);
     await check('capacity');
     assert.match(await page.innerText('.timing'),/29 Apr 2026/);
+    await page.locator('#cycle-table summary').press('Enter');
+    assert.match(await page.innerText('#cycle-table table'), /29 Apr 2026/);
     const fit=page.locator('.capacity-work [data-growth]').first();
     await fit.press('Enter');
     assert.equal(await fit.getAttribute('aria-pressed'),'true');

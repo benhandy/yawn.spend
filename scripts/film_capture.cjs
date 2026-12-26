@@ -16,7 +16,7 @@ const targets = {
   secondSummary:'#evidence details:nth-of-type(2) summary', firstTable:'#evidence table',
   secondTable:'#evidence details:nth-of-type(2) table', history:'#history', matched:'#matched', pair:'#matched table', key:'#brief-key',
   form:'form[action="/save/"]', growth:'#id_growth', outlook:'#capacity-outlook',
-  balance:'.credit-balance', legend:'.capacity-key', plan:'.capacity-spread section', sliderLabel:'label[for=id_growth]', forecast:'#capacity-outlook + table'
+  balance:'.credit-balance', legend:'.capacity-key', plan:'.capacity-spread section', sliderLabel:'label[for=id_growth]', forecast:'#cycle-table table'
 };
 
 (async () => {
@@ -90,6 +90,7 @@ const targets = {
     await brief.saveAs(output+'/brief.txt');
     await p.goto(base+'/capacity/?example=aster');
     await p.waitForSelector(targets.growth);
+    await p.locator('#cycle-table summary').click();
     await capture('capacity');
     for (let growth=5;growth<=50;growth+=5) {
       await p.locator(targets.growth).press('ArrowRight');
