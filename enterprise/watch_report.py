@@ -29,12 +29,13 @@ def plot(policy, rows, result):
                          for i, value in enumerate(values, len(rows)+1)])
 
     future = f"{points[-1]} 600,{y(forecast)}" if result.get("projected_exact") else ""
+    recent = future
     shade = ""
     if curves:
         future = project(curves[0])
         bands = [list(map(Fraction, day)) for day in zip(*curves, strict=True)]
         shade = project(map(max, bands)) + " " + " ".join(reversed(project(map(min, bands)).split()))
-    return dict(actual=" ".join(points), boundary=y(limit), future=future, shade=shade)
+    return dict(actual=" ".join(points), boundary=y(limit), future=future, shade=shade, recent=recent)
 
 
 def variance(state):
