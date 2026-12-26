@@ -32,11 +32,12 @@
           <p class="note">{{ r.utilization }}% of {{ r.allowance }} credits used through {{ r.through|date:"j M" }}.</p>
         </section>
         <section class="capacity-work">
-          <h2>Plan the workload</h2>
+          <h2>{% if owner %}Plan the workload{% else %}Try a workload{% endif %}</h2>
+          <p class="note" id="scenario-role">{% if owner %}Simulation only. Saving shares the plan without changing provider limits.{% else %}Read-only · Changes here are temporary.{% endif %}</p>
           <form action="/capacity/" method="post">
             {% if owner %}{% csrf_token %}<input type="hidden" name="token" value="{{ token }}">{% endif %}
-            <label for="id_growth">Change in daily tasks <span data-value="growth" aria-hidden="true">{{ s.growth }}</span></label>
-            <input id="id_growth" type="range" name="growth" min="-100" max="100" step="5" value="{{ growth }}" aria-valuetext="{{ s.growth }}" aria-describedby="pace">
+            <label for="id_growth"><span><span data-value="tasks_day">{{ s.tasks_day }}</span> tasks/day</span> <span data-value="growth" aria-hidden="true">{{ s.growth }}</span></label>
+            <input id="id_growth" type="range" name="growth" min="-100" max="100" step="5" value="{{ growth }}" aria-valuetext="{{ s.growth }}" aria-label="Change in daily tasks" aria-describedby="scenario-role pace">
             <div class="range-scale"><span aria-hidden="true">−100%</span><span id="pace">Log · {{ b.tasks_day }} tasks/day</span><span aria-hidden="true">+100%</span></div>
             <noscript>{% if owner %}<button name="action" value="compare">Update estimate</button>{% else %}<p>Enable JavaScript to explore other estimates.</p>{% endif %}</noscript>
             <div class="capacity-shortcuts">
@@ -45,7 +46,7 @@
               {% if highest != "100" %}<button type="button" hidden data-growth="100">Double volume</button>{% endif %}
             </div>
             <div id="capacity-outlook" role="status" aria-atomic="true">
-              <p class="note">Projected at {{ r.end|date:"j M Y" }} · <span data-value="tasks_day">{{ s.tasks_day }}</span> tasks/day</p>
+              <p class="note">Projected at {{ r.end|date:"j M Y" }}</p>
               <p><span data-value="tasks">{{ s.tasks }}</span> projected tasks · <span data-value="outside">{{ s.outside }}</span> beyond capacity</p>
               <strong class="capacity-result"><span data-value="balance">{{ s.balance }}</span> credits <span data-value="direction">{{ s.direction }}</span></strong>
               <p class="timing">First day over · <span data-value="first_over">{{ s.first_over }}</span></p>

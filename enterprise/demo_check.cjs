@@ -139,6 +139,7 @@ const browserType = require('playwright')[engine];
     await page.keyboard.press('Home');
     for(let i=0;i<30;i++) await page.keyboard.press('ArrowRight');
     assert.match(await page.innerText('.capacity-head'),/Next 12 days · through 30 Apr 2026[\s\S]*9,200 tasks fit[\s\S]*10,800 projected[\s\S]*96,000 credits over[\s\S]*2,400.00/);
+    assert.match(await page.innerText('label[for=id_growth]'), /900 tasks\/day/);
     await check('capacity');
     assert.match(await page.innerText('.timing'),/29 Apr 2026/);
     await page.locator('#cycle-table summary').press('Enter');
