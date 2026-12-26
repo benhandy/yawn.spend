@@ -113,6 +113,7 @@ document.addEventListener('click', async event => {
     const selection = new DataTransfer();
     selection.items.add(new File([await res.blob()],'delivery.bin'));
     input.files = selection.files;
+    document.querySelector('#selection').replaceChildren();
     input.disabled = false;
     form.requestSubmit(form.querySelector('[value=preview]'));
   } catch {

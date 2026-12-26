@@ -66,7 +66,9 @@ def compare_invoice(report, doc):
 def trend(report, prior):
     if not prior or not report["ref"]:
         return
+    require_identity(report)
     old = prior.summary
+    require_identity(old)
     if (old["end"] != str(date.fromisoformat(report["start"]) - timedelta(days=1)) or
             any(report[k] != old[k] for k in ("payer", "profile", "seller", "version", "provider"))):
         return
@@ -95,6 +97,7 @@ def coordinate(report, number):
 
 def brief(row, movement, story=None, prior=None, business="", note=""):
     r = row.summary
+    require_identity(r)
     lines = [f"yawn.spend · {r['provider']} · {r['start']} through {r['end']} · USD · review {row.pk} v{row.revision}",
              f"Invoice {r['ref']} · billing account {r['payer']} · profile {r['profile'] or '—'}",
              f"Reported rows {r['count']} · signed sum {r['total']}",
@@ -110,7 +113,7 @@ def brief(row, movement, story=None, prior=None, business="", note=""):
         lines.append("Actual and amortized files share this layout. Do not interpret as an invoice.")
     if r.get("manifest"):
         manifest = r["manifest"]
-        sources.append(f"All {len(r['sources'])} listed parts supplied · run {manifest['run']} · "
+        sources.append(f"All {len(r['sources'])} listed parts supplied · {manifest.get('name', 'manifest')} · run {manifest['run']} · "
                      f"manifest SHA-256 {manifest['digest']}")
         sources.append("Names and controls do not authenticate a run or establish full billing coverage.")
     else:
@@ -121,13 +124,15 @@ def brief(row, movement, story=None, prior=None, business="", note=""):
     if r["unknown"] != "0":
         lines.append(f"Investigate USD {r['unknown']} of unclassified usage before estimating AI share.")
     if r["gaps"]:
-        lines.append(f"Check {r['gaps']} usage series for missing days. No zeros inferred.")
+        lines.append(pairing_limit(r))
     if r["exceptions"]:
         lines.append("Inspect the individual postings below. Their signed sum can conceal offsets.")
     if row.invoice:
         d = row.invoice
         lines += [f"Invoice before tax {d['before']} + tax {d['tax']} = {d['total']}",
                   "Pretax less report " + compare_invoice(r, d) + " USD"]
+        if d.get("filename"):
+            sources.append("Invoice file " + d["filename"])
         sources.append("Invoice SHA-256 " + d["digest"])
         if d.get("gzip_digest"):
             sources.append("GZIP SHA-256 " + d["gzip_digest"])

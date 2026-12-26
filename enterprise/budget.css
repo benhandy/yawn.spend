@@ -209,3 +209,8 @@ body:has(dialog[open]) { overflow:hidden }
 @media screen {
   .cloud .journal [hidden] { display:none }
 }
+.cloud #selection ul { margin:12px 0; padding:0; list-style:none }
+.cloud #selection li { display:flex; gap:12px; align-items:center; justify-content:space-between; border-bottom:1px solid currentColor }
+.cloud #selection bdi { min-width:0; overflow-wrap:anywhere }
+.cloud #selection button { min-height:44px; font-size:15px; margin:0 10px 0 0 }
+.cloud #selection li button { flex:none; margin:0 }

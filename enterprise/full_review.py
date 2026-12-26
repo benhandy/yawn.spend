@@ -207,6 +207,10 @@ def locked(request, seat, action, data, error):
             raise store.Conflict
     except ValueError as exc:
         error = str(exc)
+    if error and action == "preview":
+        # Never put an older month's totals under a new selection's hold.
+        ctx["recovering"] = True
+        summary = None
     if summary:
         candidates = previous(query, summary)
         prior = candidates.first()
@@ -246,7 +250,8 @@ def locked(request, seat, action, data, error):
             group["origin"] = history.coordinate(summary, group["first"])
         accounts = {g["account"] for g in summary["groups"]}
         services = {g["service"] for g in summary["groups"]}
-        ctx.update(observed_ai=bool(month_story.select(summary, "ai")),
+        ctx.update(pairing_limit=history.pairing_limit(summary) if ctx["local_pair"] and summary["provider"] == "Azure" else "",
+                   observed_ai=bool(month_story.select(summary, "ai")),
                    account_count=len(accounts), service_count=len(services), report=summary, invoice=proof, movement=movement,
                    difference=history.compare_invoice(summary, proof) if proof else None)
         if not preview and request.GET.get("rows", "").isdigit():

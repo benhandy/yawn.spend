@@ -1,7 +1,7 @@
 <details><summary>Source and classification</summary>
 <p>{{ report.payer }} · {{ report.profile }} {% if report.ref %}· invoice {{ report.ref }}{% endif %}<br>{{ report.version }} · submission SHA-256</p>
 <code>{{ report.digest }}</code>
-{% if report.manifest %}<p>Run {{ report.manifest.run }} · manifest SHA-256</p><code>{{ report.manifest.digest }}</code>{% endif %}
+{% if report.manifest %}<p>{{ report.manifest.name }} · Run {{ report.manifest.run }} · manifest SHA-256</p><code>{{ report.manifest.digest }}</code>{% endif %}
 {% for part in report.sources %}<p>{{ part.name }} · {{ part.encoding }} {{ part.member }}<br>{{ part.count }} row{{ part.count|pluralize }} · {{ part.size }} bytes → {{ part.expanded }} bytes</p><code>{{ part.digest }}</code>{% endfor %}
 {% if invoice %}<p>{{ invoice.filename }} · {{ invoice.issuer }} · {{ invoice.ref }} · SHA-256</p><code>{{ invoice.digest }}</code>{% if invoice.gzip_digest %}<p>GZIP SHA-256</p><code>{{ invoice.gzip_digest }}</code>{% endif %}{% endif %}
 <p>Storage and compute are infrastructure. We leave unfamiliar services unclassified. No estimated allocation.</p></details>
