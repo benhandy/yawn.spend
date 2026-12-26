@@ -1,0 +1,32 @@
+{% if owner %}
+<details id="decision-form"{% if error and request.POST.action == 'note' %} open{% endif %}>
+<summary>{% if state.note %}Update decision{% else %}Record decision{% endif %} or follow-up</summary>
+<p class="note">Save this revision as the comparison point for the team’s next visit. This won’t acknowledge a warning.</p>
+<form method="post">{% include "budget_token.html" %}
+<label for="decision-stage">Investigation stage</label>
+<select name="decision" id="decision-stage">
+<option value="investigate">Investigating</option>
+<option value="plan"{% if state.decision == "plan" %} selected{% endif %}>Action planned</option>
+<option value="reported"{% if state.decision == "reported" %} selected{% endif %}>Action reported by owner</option>
+<option value="reviewed"{% if state.decision == "reviewed" %} selected{% endif %}>Outcome reviewed</option>
+</select>
+<label for="note">Record a decision or follow-up</label>
+<p class="note">Shared with this workspace. A note can’t verify savings or clear a warning.</p>
+<input id="note" name="note" required maxlength="300">
+<label>Next review date · optional UTC<input type="date" name="followup" value="{{ state.followup }}"></label>
+<p class="note">Clear the date to remove the reminder.</p>
+<button name="action" value="note">Save note →</button></form>
+</details>
+{% endif %}
+{% if show_target and not warning %}
+<details id="target-form"{% if alternative or error and request.POST.action == 'compare' %} open{% endif %}>
+<summary>Try a lower daily spend</summary>
+<form method="post" action="#timing" id="timing">{% include "budget_token.html" %}
+<label for="target">Try a lower daily spend · USD</label>
+<div class="target"><input id="target" name="target" required inputmode="decimal" value="{{ target|default:'' }}" placeholder="Daily target">
+<button name="action" value="compare" class="primary">Compare timing</button></div></form>
+{% if alternative %}<div class="outcome" role="status">{% if result.planned %}<p>Both options reserve higher daily minimums.</p>{% endif %}<p>At ${{ target }} a day starting today, the cycle would close at <strong>{{ alternative.now }}</strong> ({{ alternative.now_over }} over).</p>
+<p>Waiting seven days at the recent pace would bring the close to <strong>{{ alternative.later }}</strong> ({{ alternative.over }} over). That’s {{ alternative.difference }} more spend.</p><p>Scenario only. No limits were applied.</p></div>{% endif %}
+</details>
+{% endif %}
+{% if can_export and not warning %}<form method="post">{% include "budget_token.html" %}<button name="action" value="export">Download review · TXT ↓</button></form>{% endif %}

@@ -120,9 +120,14 @@ def brief(state, coverage=None):
                   f"{prior['policy']['end']} UTC · {prior['result']['used']}"]
         if prior.get("note"):
             lines.append(f"Previous {stage(prior)} · {prior['note']}")
-    since = review_context.since_decision(state)
+    since = review_context.since_decision(state, coverage)
     if since:
         lines.append(f"Since owner note · revision {since['version']} · {since['summary']}")
+        for day, then, now in since["changes"]:
+            prior_value = "New day" if then is None else then
+            lines.append(f"{day} · {prior_value} → {now} {policy['kind']}")
+        if since["outlook"]:
+            lines.append(since["outlook"] + " Estimates only. A change cannot establish the effect of a decision.")
     correction = review_context.correction_review(state)
     if correction:
         lines += [f"Latest correction · revisions {correction['before']} to {correction['after']} "

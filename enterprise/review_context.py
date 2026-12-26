@@ -2,6 +2,8 @@
 from datetime import date, timedelta
 from fractions import Fraction
 
+from .agent_math import number
+
 
 def adjacent_close(state):
     policy = state["policy"]
@@ -86,7 +88,36 @@ def correction_review(state):
     )}
 
 
-def since_decision(state):
+def _movement(before, after, kind):
+    """Explain the net of accepted rows only. Estimates never enter this sum."""
+    delta = sum(map(Fraction, after.values())) - sum(map(Fraction, before.values()))
+    if not delta:
+        return "Recorded total unchanged."
+    value = abs(delta)
+    direction = "rose" if delta > 0 else "fell"
+    if kind == "USD":
+        amount = number(value, money=True).removesuffix(".00")
+        return f"Recorded spend {direction} ${amount}."
+    return f"Recorded usage {direction} by {number(value, 6)} credits."
+
+
+def _saved_outlooks(event, state, coverage):
+    """Display the two saved estimates only with complete coverage at both checks."""
+    old, new = event["result"], state["result"]
+    if not coverage or not coverage.get("current") or not event.get("at"):
+        return ""
+    if not all(r.get("outlook") and r.get("method") and r.get("through") for r in (old, new)):
+        return ""
+    if (old["through"] != event["rows"][-1][0] or new["through"] != state["rows"][-1][0]
+            or new["through"] != coverage.get("cutoff")
+            or date.fromisoformat(old["through"]) != date.fromisoformat(event["at"][:10]) - timedelta(days=1)):
+        return ""
+    if old["outlook"] == new["outlook"] and old["method"] == new["method"]:
+        return ""
+    return f"Estimated close · {old['outlook']} ({old['method']}) → {new['outlook']} ({new['method']})."
+
+
+def since_decision(state, coverage=None):
     """Compare accepted days to the latest owner note, never to a login or another cycle."""
     if not state.get("note") or not state.get("policy"):
         return None
@@ -101,12 +132,21 @@ def since_decision(state):
             if (not before or not before.keys() <= after.keys()
                     or len(before) != len(event["rows"]) or len(after) != len(state["rows"])):
                 return None
-            changed = sum(Fraction(before[d]) != Fraction(after[d]) for d in before)
+            # The last replacement may account for only part of the movement.
+            # Preserve every differing day against the note, including explicit zeros.
+            changes = [(day, before.get(day), value) for day, value in after.items()
+                       if day not in before or Fraction(value) != Fraction(before[day])]
             added = len(after) - len(before)
+            changed = len(changes) - added
             summary = (f"Revised days · {changed}. New days · {added}."
                        if changed or added else "No daily totals changed.")
             old, new = event["result"], state["result"]
             if (changed or added) and old.get("used") and new.get("used"):
                 summary += f" Recorded · {old['used']} → {new['used']}."
-            return dict(version=event["version"], summary=summary, changed=changed, added=added)
+            outlook = _saved_outlooks(event, state, coverage)
+            return dict(version=event["version"], summary=summary, changed=changed, added=added,
+                        date=event.get("at", "")[:10], outlook=outlook, changes=changes,
+                        movement=_movement(before, after, state["policy"]["kind"]) if changed or added else "",
+                        previous=old["outlook"] if outlook else "",
+                        switched=bool(outlook and old["method"] != new["method"]))
     return None

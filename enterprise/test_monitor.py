@@ -121,6 +121,31 @@ class BudgetJourney(Rehearsal):
             self.assertEqual(self.submit_budget("note", note="Done", followup="").status_code, 302)
             self.assertFalse(self.current()["state"]["followup"])
 
+    def test_return_is_read_only_and_shared_decision_is_version_bound(self):
+        self.submit_budget("example")
+        today = str(timezone.now().date())
+        self.assertContains(self.east.get("/budget/"), "No decision recorded this cycle.")
+        self.assertEqual(self.submit_budget("note", note="Review reservation", followup=today).status_code, 302)
+        checkpoint = self.current()
+        version = checkpoint["state"]["version"]
+        for client in (self.east, self.reader, self.signed_in(self.owner_seat)):
+            page = client.get("/budget/")
+            self.assertContains(page, "Follow-up due · " + today)
+            self.assertContains(page, "Review reservation")
+            self.assertEqual(page.context["since"]["version"], version)
+            self.assertEqual(page.context["state"]["version"], version)
+            self.assertFalse(page.context["state"]["acknowledged"])
+        self.assertEqual(self.submit_budget("note", self.reader, note="Unauthorized").status_code, 403)
+        self.assertEqual(self.submit_budget("ack").status_code, 302)
+        self.assertEqual(self.submit_budget("note", token=checkpoint["token"], note="Stale").status_code, 409)
+        self.assertContains(self.reader.get("/budget/"), "Acknowledged · risk still open")
+        self.assertNotContains(self.west.get("/budget/"), "Review reservation")
+        self.assertEqual(self.submit_budget("pause").status_code, 302)
+        self.assertIsNone(self.current().get("since"))
+        self.assertEqual(self.submit_budget("resume").status_code, 302)
+        self.assertIsNone(self.current().get("since"))
+        self.assertContains(self.reader.get("/budget/"), "Follow-up due · " + today)
+
     def test_followup_survives_history_window(self):
         self.submit_budget("example")
         today = str(timezone.now().date())

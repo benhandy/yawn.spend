@@ -1,15 +1,15 @@
+{% if practice == "current" and state.rows|length >= 14 %}
+<p class="note" id="practice">Practice complete · 2 of 2</p>
+{% else %}
 <div class="outcome" id="practice">
 <h3>Cedar practice · {% if practice == "close" %}1 of 2{% else %}2 of 2{% endif %}</h3>
 {% if practice == "close" %}
 <p><a href="/demo/close.csv">Download the last 30 days of that cycle</a>. Upload the CSV below. Check the $162,000 close against the budget.</p>
 {% if result.status == "closed" %}<p>Download the review, then open “End this cycle” and archive it to try the next cycle.</p>{% endif %}
 {% else %}
-{% if state.rows|length >= 14 %}
-<p>Practice complete. Compare the accepted charges with the budget, record your decision and choose when to review it again.</p>
-{% else %}
 {% if state.rows|length < 12 %}<p>Start with the <a href="/demo/delayed.csv">12-day file</a>. Look for the missing days.</p>{% endif %}
 <p>Upload the <a href="/demo/current.csv">14-day file</a> to bring the evidence through yesterday. Practice downloads follow today’s UTC date.</p>
 {% endif %}
-{% endif %}
 </div>
+{% endif %}
 {% include "budget_source.html" %}
