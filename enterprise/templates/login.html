@@ -12,7 +12,6 @@
       <p class="note">New accounts need a current workspace invitation.</p>
       {% else %}
       <div class="actions"><a href="/signup/">Create a free account <span aria-hidden="true">→</span></a></div>
-      <p class="note">New workspaces start empty.</p>
       {% endif %}
     </div>
     <form action="/login/" method="post" class="sheet">
@@ -26,7 +25,7 @@
       <input type="password" id="password" name="password" autocomplete="current-password" required>
       <div class="actions"><button class="primary">Sign in <span aria-hidden="true">→</span></button><a href="/reset/">Forgot your password?</a></div>
       {% if demo_url %}
-        <p class="note"><a href="{{ demo_url }}">Choose a fictional identity instead</a></p>
+        <p class="note"><a href="{{ demo_url }}">Try the demo without an account</a></p>
       {% else %}
       <details>
         <summary>Where are my sign-in details?</summary>
