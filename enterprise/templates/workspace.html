@@ -41,6 +41,10 @@
           </div>
           {% if demo_url %}</details>{% endif %}
         {% endif %}
+      {% elif cloud_review %}
+        <p class="label">Latest cloud review · v{{ cloud_review.revision }}</p>
+        <h1>{{ cloud_review.month|date:"F Y" }}<br>{{ cloud_review.provider }}</h1>
+        <div class="actions"><a class="primary" href="/budget/full/">Resume monthly review →</a></div>
       {% elif owner %}
         <h1>Start with one bill.</h1>
         {% include "first.html" %}
@@ -79,7 +83,12 @@
         </div>
       </div>
     {% elif owner %}
-      <div class="sheet">{% include "upload.html" %}{% include "recent.html" %}</div>
+      <div class="sheet">
+      {% if cloud_review %}<h2>Compare other bills</h2>
+      <p>Use the separate provider ledger for CSV or XLSX statements.</p>
+      <details {% if imports or paused %}open{% endif %}><summary>Import a statement</summary>{% endif %}
+      {% include "upload.html" %}{% include "recent.html" %}
+      {% if cloud_review %}</details>{% endif %}</div>
     {% endif %}
   </div>
   {% if result %}
