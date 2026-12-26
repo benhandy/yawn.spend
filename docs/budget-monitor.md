@@ -136,6 +136,16 @@ Try $20,000 tomorrow in the Aster example. The forecast already allows $8,000 fo
 
 The [paired simulation](../evaluation/commitments90/PROTOCOL.md) found earlier warnings and **more repeats**. Leave the schedule empty for the original usage-only behavior.
 
+## Time a local check to a regular export
+
+When a daily file usually arrives before your regular check, choose **24 hours** in Budget settings, leave catch-up off and expand **Time a check to your local export**. Pick a UTC minute shortly after the file normally lands. Confirm the terms, save and check the displayed schedule. Clear the time and save to switch it off.
+
+The worker looks for missing days at that time through seven days after close. It keeps the regular daily read for late files and corrections. The regular time comes from the existing daily source schedule when available, otherwise the UTC minute when you save. A check coinciding with the regular slot needs only one read. Owner approval, corrections and retries still apply. If the file arrives one minute too late it can wait until the next read. For unpredictable arrivals consider catch-up below.
+
+On a current projection, open the response date to see which estimate crosses first. The planned start subtracts your calendar-day allowance from that date. It can move earlier or later than the prior comparable revision. A follow-up is a separate date set by the owner. Check assumptions now if needed. A projected crossing is conditional and the time of day is unknown.
+
+After close, owners can compare the first projected risk with the first local projection notice in **Forecasts as issued**. Some projections remain on Watch. Each uses its original limit, even after a revision. Neither proves anyone received or acted on a warning. See the [paired timing results](../evaluation/lead106/README.md).
+
 ## Catch a late local file
 
 When a daily check runs just before the exporter finishes, yesterday’s figures can sit unread until tomorrow. In Budget settings, select **Catch up on late local files**, confirm the terms and save. Connect a scheduled local file and leave the worker running. The owner can turn this option off without deleting the evidence.
