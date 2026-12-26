@@ -115,7 +115,7 @@ def narrative(key, before, after, result):
     limit = "A lower bill alone can’t prove savings." if direction == "fell" else "The bills don’t explain why."
     chapters = [
         (f"Spending {direction}", result["change"], periods, [before["total"], after["total"]],
-         f"South {movement} by ${magnitude}. The others {offset_text} ${_money(str(abs(offset)))}.", limit),
+         f"South {movement} by ${magnitude}. North and Harbor {offset_text} ${_money(str(abs(offset)))}.", limit),
         (f"South {movement}", lead["change"], periods, [lead["before"], lead["after"]],
          ". ".join(map(contribution, result["drivers"][1:])) + ".", "Check usage and rates to understand why."),
         ("South’s biggest daily change", match["change"], dates, [r["amount"] for r in match["rows"]],

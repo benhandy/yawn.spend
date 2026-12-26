@@ -77,9 +77,12 @@
   .review .stops { font-size:13px; padding-top:16px }
 }
 @media(max-width:370px) {
-  .review .turn { justify-content:space-between; column-gap:6px }
+  .review .turn { justify-content:space-between }
   .review .stops { font-size:12px; gap:5px }
-  .review .turn .primary { min-width:0 }
+  .review .turn .primary { min-width:0; padding-inline:6px }
+  .review .turn .back { width:26px }
+  .review .turn { column-gap:5px }
+  .review .scene .note { font-size:14px }
 }
 @media(max-height:440px) { .review .proof-links { position:static } }
 .review .ledger .line:has(strong) { color: inherit; border-top: 1px solid; padding-block: 18px }
@@ -104,7 +107,10 @@
   .tools, #choices button { font-size: 13px }
   #choices { width: 100% }
   #choices button { flex: 1; padding-inline: 3px }
-  .review .compare { margin-block: 14px 18px }
+  .review { margin-top:4px }
+  .review .compare { margin-block:6px 12px; gap:10px }
+  .review .compare h1 { margin-bottom:6px }
+  .review .scene { padding-bottom:12px }
   .review .byline .label { font-size: 12px }
 }
 #prepare:not([hidden]) + #fallback { display: none }
