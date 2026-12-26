@@ -94,10 +94,11 @@ def _movement(before, after, kind):
     if not delta:
         return "Recorded total unchanged."
     value = abs(delta)
-    amount = ("$" + number(value, money=True).removesuffix(".00") if kind == "USD"
-              else number(value, 6) + " credits")
-    return f"Recorded spend {'rose' if delta > 0 else 'fell'} {amount}." if kind == "USD" else (
-        f"Recorded usage {'rose' if delta > 0 else 'fell'} by {amount}.")
+    direction = "rose" if delta > 0 else "fell"
+    if kind == "USD":
+        amount = number(value, money=True).removesuffix(".00")
+        return f"Recorded spend {direction} ${amount}."
+    return f"Recorded usage {direction} by {number(value, 6)} credits."
 
 
 def _saved_outlooks(event, state, coverage):
@@ -131,8 +132,12 @@ def since_decision(state, coverage=None):
             if (not before or not before.keys() <= after.keys()
                     or len(before) != len(event["rows"]) or len(after) != len(state["rows"])):
                 return None
-            changed = sum(Fraction(before[d]) != Fraction(after[d]) for d in before)
+            # The last replacement may account for only part of the movement.
+            # Preserve every differing day against the note, including explicit zeros.
+            changes = [(day, before.get(day), value) for day, value in after.items()
+                       if day not in before or Fraction(value) != Fraction(before[day])]
             added = len(after) - len(before)
+            changed = len(changes) - added
             summary = (f"Revised days · {changed}. New days · {added}."
                        if changed or added else "No daily totals changed.")
             old, new = event["result"], state["result"]
@@ -140,7 +145,7 @@ def since_decision(state, coverage=None):
                 summary += f" Recorded · {old['used']} → {new['used']}."
             outlook = _saved_outlooks(event, state, coverage)
             return dict(version=event["version"], summary=summary, changed=changed, added=added,
-                        date=event.get("at", "")[:10], outlook=outlook,
+                        date=event.get("at", "")[:10], outlook=outlook, changes=changes,
                         movement=_movement(before, after, state["policy"]["kind"]) if changed or added else "",
                         previous=old["outlook"] if outlook else "",
                         switched=bool(outlook and old["method"] != new["method"]))

@@ -106,6 +106,13 @@
 <details><summary>Changes since the decision</summary>
 <p id="comparison" tabindex="-1">{{ since.summary }}</p>
 {% if since.outlook %}<p>{{ since.outlook }} These are estimates. This change does not establish savings.</p>{% endif %}
+{% if since.changes %}
+<table class="day-changes"><caption>{{ policy.kind }} · changes since the owner note</caption>
+<thead><tr><th scope="col">UTC day</th><th scope="col">At decision</th><th scope="col">Now</th></tr></thead>
+<tbody>{% for day, then, now in since.changes %}
+<tr><th scope="row">{{ day }}</th><td>{{ then|default_if_none:"New day" }}</td><td>{{ now }}</td></tr>
+{% endfor %}</tbody></table>
+{% endif %}
 <p><a href="#revision-{{ since.version }}">Decision evidence</a> · <a href="#daily">Current days</a>{% if correction and correction.after > since.version %} · <a href="#corrected">Latest correction</a>{% endif %}</p>
 </details>
 {% endif %}

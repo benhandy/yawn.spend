@@ -106,3 +106,13 @@ class Context(TestCase):
             result = since_decision(dict(note, history=[note], rows=rows))
             self.assertEqual(result["movement"], label)
             self.assertFalse(result["outlook"])
+
+    def test_latest_replacement_does_not_hide_earlier_revisions_or_invent_a_zero(self):
+        from .review_context import since_decision
+        note = dict(action="note", version=1, policy=self.p, note="Investigate", result={},
+                    rows=[["01", "4"], ["02", "0"], ["03", "20"]])
+        first = dict(note, action="import", version=2, rows=[["01", "3"], ["02", "0"], ["03", "20"]])
+        last = dict(first, version=3, rows=[["01", "3"], ["02", "1"], ["03", "20.00"], ["04", "0"]])
+        comparison = since_decision(dict(last, history=[last, first, note]))
+        self.assertEqual(comparison["changes"], [("01", "4", "3"), ("02", "0", "1"), ("04", None, "0")])
+        self.assertEqual(comparison["movement"], "Recorded total unchanged.")

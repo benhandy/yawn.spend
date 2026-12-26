@@ -95,6 +95,7 @@ const budget = new URL('/budget/',base).href;
      await change.getByText('Check changes').press('Enter');
      await p.locator('#comparison').waitFor();
      assert.match(await p.innerText('#comparison'),/87,500 → .88,900/);
+     assert.match(await p.innerText('.day-changes'),/8000\s+9400/);
      await p.locator('a[href="#corrected"]').press('Enter');
      await p.locator('#corrected').waitFor();
      assert.match(await p.innerText('#corrected'),/8000\s+9400/);
