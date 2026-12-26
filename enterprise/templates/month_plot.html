@@ -1,0 +1,28 @@
+{% if item.days %}
+<div class="run">
+  <svg viewBox="0 0 1000 600" preserveAspectRatio="none" aria-hidden="true">
+    {% for day,height in item.days %}<svg x="{% widthratio forloop.counter0 item.days|length 1000 %}" width="{% widthratio 1 item.days|length 1000 %}" height="600" viewBox="0 0 10 1000" preserveAspectRatio="none"><rect x="0" width="7" height="{{ height }}" transform="translate(0 1000) scale(1 -1)"/></svg>{% endfor %}
+  </svg>
+  <div><span>Day 1</span><span>Daily charges · USD</span><span>{{ item.days|length }}</span></div>
+</div>
+{% elif item.bars %}
+<div class="columns">
+  {% for label,value,width in item.bars %}
+  <div>
+    <svg viewBox="0 0 100 1000" preserveAspectRatio="none" aria-hidden="true">
+      {% if forloop.first %}<defs><pattern id="hatch-{{ item.key }}" width="6" height="36" patternUnits="userSpaceOnUse"><path d="M0 0V36" stroke="currentColor" stroke-width="5"/></pattern></defs>{% endif %}
+      <rect width="100" height="{{ width }}" transform="translate(0 1000) scale(1 -1)" fill="{% if forloop.first %}url(#hatch-{{ item.key }}){% else %}currentColor{% endif %}"/>
+    </svg>
+    <span>{{ label }}</span><strong>{{ value }}</strong>
+  </div>
+  {% endfor %}
+</div>
+{% elif item.share %}
+<div class="orbit">
+  <svg viewBox="0 0 220 220" aria-hidden="true">
+    <circle class="rail" cx="110" cy="110" r="92"/>
+    <circle cx="110" cy="110" r="92" pathLength="1000" stroke-dasharray="{{ item.share.0 }} 1000" transform="rotate(-90 110 110)"/>
+  </svg>
+  <div><strong>{{ item.share.1 }}%</strong><a data-proof href="{{ review_url }}&amp;ref=total">of reported costs [{{ story.lookup.total.number }}]</a></div>
+</div>
+{% else %}<div class="aside"><p class="label">Next step</p>{{ story.action }}</div>{% endif %}

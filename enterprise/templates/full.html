@@ -17,10 +17,11 @@
 {% if report %}
 {% if story %}
 {% include "month.html" %}
-<div class="split"><div>
-<h2>Source records</h2>
+<div class="filing"><div>
+<details><summary>Sources · {{ report.count }} rows</summary>
 <p>{{ report.count }} rows · {{ account_count }} account{{ account_count|pluralize }} · {{ service_count }} service{{ service_count|pluralize }}</p>
 {% if report.manifest %}<p>{{ report.sources|length }} of {{ report.sources|length }} listed files received. Check the run and filters.</p>{% else %}<p>No manifest checked. Confirm all files were supplied.</p>{% endif %}
+{% include "month_source.html" %}</details>
 </div><div>
 {% else %}
 <p class="label">{{ report.provider }} · {{ report.start }} – {{ report.end }} · {% if preview or matching %}Preview{% elif latest %}Saved v{{ selected.revision }}{% else %}Superseded v{{ selected.revision }} · historical only{% endif %}</p>
@@ -81,8 +82,8 @@
 <dt>Sum of {{ report.count }} row{{ report.count|pluralize }}</dt><dd>USD {{ report.total|amount }}</dd></dl>
 <p>{% if report.unknown != "0" %}Check the {{ report.unknown|amount }} USD in unclassified usage before estimating total AI spend. {% endif %}Only submitted rows count. Forecasts and alerts stay unchanged.</p>
 {% if invoice %}<dl><dt>Before tax</dt><dd>{{ invoice.before|amount }}</dd><dt>Tax</dt><dd>{{ invoice.tax|amount }}</dd><dt>Invoice · USD</dt><dd>{{ invoice.total|amount }}</dd></dl>{% endif %}
-{% endif %}
 {% include "month_source.html" %}
+{% endif %}
 {% if not preview and not matching and latest and not historical and owner and report.comparable %}
 <details {% if error %}open{% endif %}><summary>{% if invoice %}Correct invoice{% else %}Check against invoice{% endif %}</summary>
 <form action="/budget/full/" method="post" enctype="multipart/form-data">{% include "budget_token.html" %}
@@ -92,15 +93,19 @@
 <button name="action" value="invoice">Check document →</button></form></details>
 {% elif report.ref and not report.comparable %}<p>Reported only. Resolve coverage, account scope and separate postings before an invoice comparison.</p>{% endif %}
 </div></div>
-<h2>By account and service</h2>
+{% if story %}
+<dl class="locator"><dt>Source rows</dt><dd><a href="{{ review_url }}&amp;rows=2#row-2">{{ report.groups.0.origin }} ↗</a></dd></dl>
+<details {% if lines %}open{% endif %}><summary>By account and service</summary>
+{% else %}<h2>By account and service</h2>{% endif %}
 <dl>{% for g in report.groups %}<dt>{{ g.service }} · {{ g.kind }}<br><span class="note">{{ g.account }} · {{ g.count }} row{{ g.count|pluralize }} · {% if g.category == "exception" %}separate posting{% elif g.category == "ai" %}direct AI{% elif g.category == "other" %}infrastructure{% else %}unclassified{% endif %}</span></dt>
-<dd>{{ g.amount|amount }} USD{% if not preview and not matching %}<br><a href="?review={{ selected.pk }}&amp;rows={{ g.first }}#row-{{ g.first }}">First row · {{ g.origin }} ↗</a>{% endif %}</dd>{% endfor %}</dl>
+<dd>{{ g.amount|amount }} USD{% if not preview and not matching %}<br><a href="{{ review_url|default_if_none:'' }}{% if not review_url %}?review={{ selected.pk }}{% endif %}&amp;rows={{ g.first }}#row-{{ g.first }}">First row · {{ g.origin }} ↗</a>{% endif %}</dd>{% endfor %}</dl>
+{% if story %}</details>{% endif %}
 {% if not preview and not matching %}
 <details id="rows" {% if lines %}open{% endif %}><summary>Trace original rows</summary>
-<form method="get" action="#rows"><input type="hidden" name="review" value="{{ selected.pk }}"><label>{% if report.manifest %}Combined row (first is 2, in manifest order){% else %}CSV row including header{% endif %}<input name="rows" type="number" required min="2" max="{{ report.count|add:1 }}" value="2"></label><button>Show source page</button></form>
+<form method="get" action="#rows"><input type="hidden" name="review" value="{{ selected.pk }}">{% if basis %}<input type="hidden" name="basis" value="{{ basis }}">{% endif %}<label>{% if report.manifest %}Combined row (first is 2, in manifest order){% else %}CSV row including header{% endif %}<input name="rows" type="number" required min="2" max="{{ report.count|add:1 }}" value="2"></label><button>Show source page</button></form>
 {% for line in lines %}<p id="row-{{ line.0 }}"{% if line.0 == requested %} class="outcome"{% endif %}>Row {{ line.0 }} · {{ line.6 }} · {{ line.1.account }} · {{ line.1.service }} · {{ line.1.kind }} · USD {{ line.5 }}<br>Day {{ line.2 }} · {{ line.3 }}{% include "measurement.html" with measurement=line.7 %}{% if line.4 %} · Resource SHA-256 {{ line.4 }}{% endif %}</p>{% endfor %}
-{% if back %}<a href="?review={{ selected.pk }}&amp;rows={{ back }}#rows">← Previous</a>{% endif %}
-{% if more %}<a href="?review={{ selected.pk }}&amp;rows={{ more }}#rows">Next →</a>{% endif %}</details>{% endif %}
+{% if back %}<a href="{{ review_url|default_if_none:'' }}{% if not review_url %}?review={{ selected.pk }}{% endif %}&amp;rows={{ back }}#rows">← Previous</a>{% endif %}
+{% if more %}<a href="{{ review_url|default_if_none:'' }}{% if not review_url %}?review={{ selected.pk }}{% endif %}&amp;rows={{ more }}#rows">Next →</a>{% endif %}</details>{% endif %}
 {% elif recovering %}
 <h1>Check your selection</h1>
 {% else %}

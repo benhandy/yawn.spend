@@ -6,12 +6,19 @@ function setupReview() {
   const steps = [...deck.querySelectorAll('.steps button')];
   const last = pages.length-1, prev = deck.querySelector('#prev'), next = deck.querySelector('#next');
   let current = 0;
-  function show(i) {
+  const overview = root.querySelector('#overview');
+  const summary = () => {
+    overview.open = true;
+    overview.querySelector('summary').focus();
+    overview.scrollIntoView({block:'start'});
+  };
+  function show(i, remember=true) {
     current = Math.max(0, Math.min(last, i));
     pages.forEach((page,index) => {
       page.hidden = index !== current;
       steps[index].setAttribute('aria-current', String(index === current));
     });
+    if (remember) history.replaceState(history.state, '', '#'+pages[current].id);
     deck.querySelector('#position').textContent = (current+1)+' / '+pages.length;
     deck.querySelector('#inspect').href = pages[current].querySelector('a').href;
     prev.disabled = current === 0;
@@ -20,7 +27,7 @@ function setupReview() {
   deck.querySelector('.turn').hidden = deck.querySelector('.steps').hidden = false;
   steps.forEach((button,i) => button.onclick = () => show(i));
   prev.onclick = () => show(current-1);
-  next.onclick = () => current === last ? root.querySelector('#overview').focus() : show(current+1);
+  next.onclick = () => current === last ? summary() : show(current+1);
   deck.onkeydown = e => {
     if (e.altKey || e.metaKey || e.ctrlKey || !['ArrowLeft','ArrowRight'].includes(e.key)) return;
     e.preventDefault();
@@ -35,7 +42,22 @@ function setupReview() {
     if (Math.abs(dx) > Math.max(50, Math.abs(end.clientY-touch.clientY)*2)) show(current+Math.sign(dx));
     touch = null;
   };
-  show(pages.findIndex(page => '#'+page.id === location.hash));
+  function restoreView() {
+    if (!root.isConnected) return;
+    const i = pages.findIndex(page => '#'+page.id === location.hash);
+    if (i >= 0) show(i, false);
+    const target = document.getElementById(location.hash.slice(1));
+    if (target && target.closest('details')) target.closest('details').open = true;
+  }
+  show(0, false);
+  restoreView();
+  window.addEventListener('hashchange', restoreView);
+  let folded;
+  window.addEventListener('beforeprint', () => {
+    folded = [...root.querySelectorAll('.fold:not([open])')];
+    folded.forEach(el => el.open = true);
+  });
+  window.addEventListener('afterprint', () => folded?.forEach(el => el.open = false));
   root.querySelectorAll('[data-open]').forEach(link => link.onclick = () => {
     document.querySelector(link.hash).closest('details').open = true;
   });
