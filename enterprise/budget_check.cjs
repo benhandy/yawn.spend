@@ -70,7 +70,10 @@ assert(/^http:\/\/127\.0\.0\.1:\d+\/demo\/$/.test(url));
   await p.locator('[value=compare]').press('Enter');
   assert.match(await p.innerText('#decision'),/167,500[\s\S]*188,500[\s\S]*8,500/);
   await inspect('timing');
-  if (await p.isVisible('[value=ack]')) await p.locator('[value=ack]').click();
+  if (await p.isVisible('[value=ack]')) {
+    await p.locator('[value=ack]').click();
+    await p.getByText('Acknowledged · risk still open').waitFor();
+  }
   await p.locator('#decision-form > summary').press('Enter');
   await p.fill('#note','Review scheduled work');
   await p.locator('[value=note]').click();

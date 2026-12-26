@@ -15,6 +15,7 @@
       stops.children[i].setAttribute('aria-pressed', String(i === step));
     });
     const forward = pair.querySelector('.forward');
+    pair.querySelector('.report-link').href = '#report-' + pair.dataset.pair + '-' + (step + 1);
     forward.hidden = false;
     forward.textContent = ['See South →','See dates →','Open brief →'][step];
     const back = pair.querySelector('.back');
@@ -34,6 +35,14 @@
       const story = pair.querySelector('.story');
       if (story.getBoundingClientRect().top < 0) story.scrollIntoView();
     };
+    pair.querySelector('.stops').addEventListener('keydown', event => {
+      const delta = {ArrowLeft:-1, ArrowRight:1}[event.key];
+      if (!delta || event.altKey || event.metaKey || event.ctrlKey) return;
+      event.preventDefault();
+      const index = Math.max(0,Math.min(2,+pair.dataset.step+delta));
+      move(index);
+      pair.querySelector('.stops').children[index].focus();
+    });
     pair.querySelectorAll('.stops button').forEach((button,i) => {
       button.onclick = () => { if (+pair.dataset.step !== i) move(i); };
     });
@@ -50,6 +59,8 @@
       button.setAttribute('aria-pressed', String(button.dataset.show === active.dataset.pair));
     }
     showStep(active,step);
+    const team = document.getElementById('continue-team');
+    if (team) team.search = '?pair=' + active.dataset.pair;
     document.getElementById('position').textContent = active.dataset.position;
     document.dispatchEvent(new Event('review-change'));
   };
@@ -72,6 +83,14 @@
   }
   function restore() {
     const hash = location.hash;
+    // Only fictional comparison IDs and steps belong in shared links.
+    const brief = hash.match(/^#report-(12|13|23)-([123])$/);
+    if (brief) {
+      select(brief[1], Number(brief[2]) - 1);
+      showChapter('');
+      reveal(document.getElementById('report'));
+      return;
+    }
     const deepLink = hash.match(/^#(bills|south|checks|provider|story)-(12|13|23)(?:-([123]))?$/);
     const step = deepLink?.[1] === 'bills' ? Number(deepLink[3] || 1)-1 : history.state?.step;
     select(deepLink?.[2] || history.state?.pair, step);
@@ -99,7 +118,8 @@
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
     const {pair,step} = root.querySelector('.pair:not([hidden])').dataset;
-    const hash = link.getAttribute('aria-expanded') === 'true' ? '#plans' : link.hash;
+    let hash = link.getAttribute('aria-expanded') === 'true' ? '#plans' : link.hash;
+    if (hash === '#bills') hash = '#story-' + pair;
     history.pushState({pair,step:+step}, '', hash);
     restore();
   }));

@@ -14,13 +14,11 @@
       {% if review_due %}<p class="notice"><a href="/governance/">Retention review due →</a></p>{% endif %}
       {% if result %}
         {% if earlier %}
-          {% if demo_url and first_pair %}
-            <div class="pair-switch">
-            {% if earlier.pk == history.2.pk and later.pk == history.1.pk %}
-              <a href="/">Compare the latest two bills</a>
-            {% else %}
-              <a href="/?earlier={{ history.2.pk }}&amp;later={{ history.1.pk }}">Compare the first two bills · {{ history.1.data.currency }} {{ first_pair.change|amount }}</a>
-            {% endif %}
+          {% if shortcuts %}
+            <div class="pair-switch" role="group" aria-label="Compare bills by closing date">
+              {% for link in shortcuts %}
+                <a href="/?earlier={{ link.before.pk }}&amp;later={{ link.after.pk }}"{% if link.active %} aria-current="true"{% endif %}>{{ link.before.end|date:link.style }} → {{ link.after.end|date:link.style }}</a>
+              {% endfor %}
             </div>
           {% endif %}
           <div class="bill-pair" role="group" aria-label="Saved bills">
@@ -68,13 +66,13 @@
     </div>
     {% if result %}
       <div class="sheet ledger">
-        <div class="totals" id="bill-totals" tabindex="-1">
+        <div class="totals{% if earlier %} compared{% endif %}" id="bill-totals" tabindex="-1">
           {% for p in periods %}
             <div>
               <p class="label">{% if earlier %}{% if forloop.first %}Earlier{% else %}Later{% endif %}{% else %}Recorded spend{% endif %} · {{ p.currency }}</p>
               <p class="sum">{{ p.total|amount }}</p>
               <p class="dates">{{ p.start }}{% if p.start != p.end %} to {{ p.end }}{% endif %}</p>
-              <p class="note">{{ p.format }} · Rev {% if forloop.first and earlier %}{{ earlier.version }}{% else %}{{ later.version }}{% endif %}{% if not p.checked %} · No printed total{% endif %}</p>
+              <p class="note"><span class="period-label">{% if forloop.first %}Earlier{% else %}Later{% endif %} · </span>{{ p.format }} · Rev {% if forloop.first and earlier %}{{ earlier.version }}{% else %}{{ later.version }}{% endif %}{% if not p.checked %} · No printed total{% endif %}</p>
             </div>
           {% endfor %}
         </div>

@@ -33,6 +33,9 @@
   <input id="file" type="file" name="file" required accept=".csv,.xlsx" aria-describedby="limits">
   {% if preflight_nonce %}<div id="precheck" data-rules="{{ preflight_rules }}" data-days="{{ comparison_days|default:'' }}" data-unit="{{ history.0.data.currency }}" role="status" aria-live="polite" aria-atomic="true"></div>{% endif %}
   <div class="actions"><button class="primary">Preview export <span aria-hidden="true">→</span></button><span class="note">15 minutes to confirm</span></div>
+  {% if not history and not cloud_review %}
+    <p class="note first-privacy">We discard the file. Saved charges and row references stay on this computer for workspace members until replaced or deleted.</p>
+  {% endif %}
 </form>
 {% if preflight_nonce %}{% include "preflight.html" %}{% endif %}
 <div class="other-files" aria-label="Cloud billing files" role="group">

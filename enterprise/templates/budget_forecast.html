@@ -17,9 +17,16 @@
 <details id="analysis"{% if result.status == "closed" %} open{% endif %}>
 <summary>{% if result.projected %}How the forecast works{% else %}Budget and daily trend{% endif %}</summary>
 <p id="balance" tabindex="-1">[2] Budget · {{ policy.limit|amount }} {{ policy.kind }}<br>Recorded · {{ result.used }}<br>Remaining · {{ result.remaining }}{% if result.actual_excess and result.crossing %}<br>Recorded excess · {{ result.actual_excess }}{% endif %}</p>
+<a class="return-summary" href="#budget-summary">Back to budget ↑</a>
 
 {% if result.projected %}
-<p id="calculation" tabindex="-1">[3] {{ result.detail }}</p>
+<div id="calculation" tabindex="-1">
+  {% if result.outlook %}
+    <p><strong>[3] Estimated close · {{ result.outlook }}</strong><br>{{ result.method }} · {{ result.reason }}{% if result.outlook_crossing %} First projected over on {{ result.outlook_crossing }} UTC.{% endif %}</p>
+  {% endif %}
+  <p>{{ result.detail }}</p>
+</div>
+<a class="return-summary" href="#budget-summary">Back to budget ↑</a>
 <p>{{ result.utilized }} used · {{ result.elapsed }} of cycle observed</p>
 {% if state.priority and state.rationale != result.headline %}<p><strong>{{ state.priority }}</strong> · {{ state.rationale }}</p>{% endif %}
 {% if result.status == "projected" and not warning and coverage.current and not policy.paused %}<p><strong>Review start · {{ response.deadline }} UTC</strong><br>{{ response.detail }}</p>{% endif %}
@@ -29,7 +36,6 @@
 <dt>Recent pace excess</dt><dd>{{ result.excess }}</dd>
 {% if not result.sustainable %}<dt>Daily pace that fits</dt><dd>Unavailable</dd>{% endif %}
 </dl>
-{% if result.outlook %}<p>{{ result.method }} · {{ result.reason }}{% if result.outlook_crossing %} First projected over on {{ result.outlook_crossing }} UTC.{% endif %}</p>{% endif %}
 <p>Recent pace extends the average of up to seven complete days. The full cycle averages {{ result.average }} per day and would project {{ result.cycle_projection }}. Both assume steady use. Neither anticipates new workloads.</p>
 {% if result.wait_cost and not warning and coverage.current %}<p>Waiting seven days at the recent pace before switching to {{ result.sustainable }} a day would mean {{ result.wait_cost }} in estimated excess cost.</p>{% endif %}
 {% if result.status == "projected" %}

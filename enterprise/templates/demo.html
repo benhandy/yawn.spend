@@ -5,7 +5,7 @@
   <div>
     <p class="label">Fictional businesses</p>
     <h1>Start a review</h1>
-    <p class="lead">{% if study %}Study workspace · Use only the files released for this method.{% else %}Choose a fictional business. Open as owner to make changes or use read-only access.{% endif %}</p>
+    <p class="lead">{% if study %}Study workspace · Use only the files released for this method.{% else %}Choose a task. Owners can make changes. Reviewers can inspect the same evidence.{% endif %}</p>
   </div>
   {% if user.is_authenticated %}
     <form method="post" action="/logout/" class="sheet">
@@ -20,13 +20,21 @@
       {% if unavailable %}
         <p role="alert" class="notice">Access or sign-in details changed. Choose another role or <a href="/login/">sign in with your own password</a>.</p>
       {% endif %}
+      <section class="sheet" aria-labelledby="aster">
+        <h2 id="aster">Aster Studio</h2>
+        <p>{% if pair_label %}Continue your {{ pair_label }} comparison in USD.<input type="hidden" name="pair" value="{{ pair }}">{% else %}Compare the latest two AI bills in USD or revisit the first two.{% endif %}</p>
+        <div class="actions">
+          <button class="primary" name="seat" value="aster-owner" aria-label="Compare bills as owner of Aster Studio">Compare bills →</button>
+          <button name="seat" value="aster-reviewer" aria-label="Read-only reviewer at Aster Studio">Read-only reviewer</button>
+        </div>
+      </section>
       {% if has_cedar %}
       <section class="sheet" aria-labelledby="cedar">
         <h2 id="cedar">Cedar Research</h2>
         {% if not study %}
-        <p>Check a cloud invoice or track a budget in USD.</p>
+        <p>Check an invoice or review a separate spending forecast in USD.</p>
         <div class="actions">
-          <button class="primary" name="seat" value="cedar-monthly">Open monthly review →</button>
+          <button name="seat" value="cedar-monthly">Open monthly review →</button>
           <button name="seat" value="cedar-read-monthly">Read-only review</button>
         </div>
         {% endif %}
@@ -36,14 +44,6 @@
         </div>
       </section>
       {% endif %}
-      <section class="sheet" aria-labelledby="aster">
-        <h2 id="aster">Aster Studio</h2>
-        <p>See which AI provider changed the bill in USD.</p>
-        <div class="actions">
-          <button {% if study or not has_cedar %}class="primary"{% endif %} name="seat" value="aster-owner" aria-label="Compare bills as owner of Aster Studio">Compare bills →</button>
-          <button name="seat" value="aster-reviewer" aria-label="Read-only reviewer at Aster Studio">Read-only reviewer</button>
-        </div>
-      </section>
       {% if not study %}<section class="sheet" aria-labelledby="birch">
         <h2 id="birch">Birch Works</h2>
         <p>Compare charges in EUR in a separate workspace.</p>

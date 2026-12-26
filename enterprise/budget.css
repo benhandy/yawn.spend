@@ -255,7 +255,7 @@ body:has(dialog[open]) { overflow:hidden }
 #budget-summary { scroll-margin-top:20px }
 .daily-monitor .facts strong { font-size:clamp(1.15rem,2vw,1.85rem); font-weight:550 }
 .daily-monitor .facts a:hover .ref { text-decoration-thickness:2px }
-.daily-monitor .checkpoint { margin:8px 0 14px; background:var(--ink); color:var(--paper); padding:16px; overflow-wrap:anywhere }
+.daily-monitor .checkpoint { margin:8px 0 14px; border-top:2px solid var(--ink); padding:16px 0 0; overflow-wrap:anywhere }
 .daily-monitor .checkpoint p { margin:6px 0; color:inherit; font-size:1rem }
 .daily-monitor .checkpoint .note { font-size:.875rem }
 .daily-monitor .checkpoint a { color:inherit }
@@ -375,3 +375,21 @@ body:has(dialog[open]) { overflow:hidden }
   .journal .jump { column-gap:6px }
   .journal .jump a { align-content:start }
 }
+
+.journal .review-context { font-size:14px; margin-block:8px; color:var(--muted) }
+.daily-monitor .risk-amount { display:inline; font-size:1.15em; font-variant-numeric:tabular-nums }
+.daily-monitor .checkpoint .next-step { font-size:clamp(17px,1.45vw,21px); line-height:1.4; letter-spacing:-.025em }
+.daily-monitor .checkpoint .baseline { padding-top:14px; border-top:1px solid var(--line); color:var(--muted); font-size:14px }
+.daily-monitor .checkpoint #decision-form { border:0 }
+.daily-monitor .checkpoint #decision-form summary { text-decoration:underline; text-underline-offset:4px; font-weight:560 }
+.daily-monitor .checkpoint #decision-form[open] { padding-bottom:18px }
+.daily-monitor button.secondary { background:none; color:var(--ink); padding-inline:0; text-decoration:underline; text-underline-offset:4px }
+.daily-monitor .return-summary { display:none }
+.daily-monitor #daily:target .return-summary, .daily-monitor :target + .return-summary {
+  display:inline-flex; align-items:center; min-height:44px; font-size:14px
+}
+.daily-monitor :is(#calculation,#balance,#daily,#comparison) { scroll-margin-top:20px }
+.daily-monitor :is(#calculation,#balance,#comparison):target { padding-inline-start:12px; border-inline-start:2px solid }
+.daily-monitor .forecast-basis { margin-bottom:8px; font-size:15px; font-weight:550 }
+.daily-monitor .forecast-basis span { display:block }
+.daily-monitor .forecast-basis a { display:inline-flex; align-items:center; min-height:38px; font-weight:480 }

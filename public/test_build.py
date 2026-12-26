@@ -9,6 +9,19 @@ from . import build
 class Release(TestCase):
     @mock.patch.dict(os.environ, YAWN_SITE_PROFILE="release", YAWN_APP_ORIGIN="https://app.studio.test",
                      YAWN_SITE_ORIGIN="https://studio.test")
+    def test_team_links_never_reach_release(self):
+        with self.assertRaises(ValueError):
+            build.build(team_port=58069)
+
+    def test_local_team_requires_explicit_port(self):
+        with TemporaryDirectory() as root, mock.patch.object(build, "OUTPUT", Path(root)):
+            page = build.build(team_port=54321) / "review.html"
+            self.assertIn('href="http://127.0.0.1:54321/demo/?pair=12"', page.read_text())
+            build.build()
+            self.assertNotIn('id="continue-team"', page.read_text())
+
+    @mock.patch.dict(os.environ, YAWN_SITE_PROFILE="release", YAWN_APP_ORIGIN="https://app.studio.test",
+                     YAWN_SITE_ORIGIN="https://studio.test")
     def test_separate_static_site(self):
         with TemporaryDirectory() as root, mock.patch.object(build, "OUTPUT", Path(root)):
             site = build.build()

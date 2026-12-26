@@ -64,8 +64,16 @@ def show(request, member, pk=None, *, error="", status=200):
         context.update(budget_stage=watch_report.stage(budget), budget_note=budget["note"],
                        budget_followup=budget.get("followup"),
                        budget_due=bool(budget.get("followup") and budget["followup"] <= str(timezone.now().date())))
-    if getattr(settings, "DEMO_MODE", False) and len(history) == 3:
-        context["first_pair"] = finance.review(history[2].data, history[1].data)
+    if len(history) == 3 and len(selected) == 2:
+        # Same revision-bound links as the full chooser, including non-adjacent periods.
+        ends = [r.end for r in history]
+        compact = len({d.month for d in ends}) == 3 and len({d.year for d in ends}) == 1
+        context["shortcuts"] = [
+            dict(before=history[i], after=history[j],
+                 active=selected == [history[i], history[j]],
+                 style="M" if compact else "j M Y")
+            for i, j in ((2, 1), (1, 0), (2, 0))
+        ]
     owner = context["owner"]
     imports = jobs.recent(member) if owner else []
     paused = ops.paused()

@@ -14,9 +14,9 @@
         <p><strong>{{ inputs.pool }}</strong> <span>{{ r.start|date:"j M Y" }} – {{ r.end|date:"j M Y" }}</span></p>
         <p class="note">{% if example %}Fictional replay from {{ r.through|date:"j F Y" }}.{% else %}{{ basis }}{% endif %}</p>
       </div>
-      <div class="capacity-head capacity-spread">
+      <div class="capacity-head capacity-spread" id="capacity-summary" tabindex="-1">
         <section>
-          <p class="label">Next {{ r.days_left }} day{{ r.days_left|pluralize }} · through {{ r.end|date:"j M Y" }}</p>
+          <p class="label">Estimate · Next {{ r.days_left }} day{{ r.days_left|pluralize }} · through {{ r.end|date:"j M Y" }}</p>
           <h1>{{ r.tasks_left }} tasks fit <a class="cite" href="#capacity-proof" aria-label="How many tasks fit [1]">[1]</a></h1>
           <a class="phone-balance" href="#id_growth">Projected · <span data-value="balance">{{ s.balance }}</span> credits <span data-value="direction">{{ s.direction }}</span>&nbsp;↓</a>
           <p class="credit-balance"><strong>{{ r.remaining }} credits left</strong> at {{ r.credits_per_task }} credits per task.</p>
@@ -40,18 +40,21 @@
             <div class="range-scale"><span aria-hidden="true">−100%</span><span id="pace">Log · {{ b.tasks_day }} tasks/day</span><span aria-hidden="true">+100%</span></div>
             <noscript>{% if owner %}<button name="action" value="compare">Update estimate</button>{% else %}<p>Enable JavaScript to explore other estimates.</p>{% endif %}</noscript>
             <div class="capacity-shortcuts">
-              {% if fit %}<button type="button" hidden data-growth="{{ highest }}">Try {{ fit.growth }}</button>{% endif %}
-              {% if highest != "0" %}<button type="button" hidden data-growth="0">Use log pace</button>{% endif %}
+              {% if fit %}<button type="button" hidden data-growth="{{ highest }}">Fits · {{ fit.growth }}</button>{% endif %}
+              {% if highest != "0" %}<button type="button" hidden data-growth="0">Log pace</button>{% endif %}
               {% if highest != "100" %}<button type="button" hidden data-growth="100">Double volume</button>{% endif %}
             </div>
             <div id="capacity-outlook" role="status" aria-atomic="true">
               <p class="note">Projected at {{ r.end|date:"j M Y" }} · <span data-value="tasks_day">{{ s.tasks_day }}</span> tasks/day</p>
-              <p><span data-value="tasks">{{ s.tasks }}</span> projected · <span data-value="outside">{{ s.outside }}</span> beyond capacity</p>
+              <p><span data-value="tasks">{{ s.tasks }}</span> projected tasks · <span data-value="outside">{{ s.outside }}</span> beyond capacity</p>
               <strong class="capacity-result"><span data-value="balance">{{ s.balance }}</span> credits <span data-value="direction">{{ s.direction }}</span></strong>
+              <p class="timing">First day over · <span data-value="first_over">{{ s.first_over }}</span></p>
               <p>{% if inputs.price %}Estimated overage · USD <span data-value="cost">{{ s.cost }}</span><br>
                 <span class="note"><span data-value="excess_exact">{{ s.excess_exact }}</span> excess credits × USD {{ inputs.price }} if allowed</span>{% else %}Overage cost unknown · no rate supplied{% endif %}</p>
             </div>
-            <table>
+            <details id="cycle-table">
+              <summary>Compare with log pace</summary>
+              <table>
               <caption>Cycle forecast</caption>
               <thead><tr><th scope="col">Estimate</th><th scope="col">Log pace</th><th scope="col">Scenario</th></tr></thead>
               <tbody>
@@ -60,7 +63,8 @@
                 <tr><th scope="row">First day over</th><td>{{ b.first_over }}</td><td data-value="first_over">{{ s.first_over }}</td></tr>
                 {% if inputs.price %}<tr><th scope="row">Overage in USD</th><td>{{ b.cost }}</td><td data-value="cost">{{ s.cost }}</td></tr>{% endif %}
               </tbody>
-            </table>
+              </table>
+            </details>
             {% if owner %}
             <div class="actions">
               <button type="submit" class="primary" name="action" value="save">{% if saved %}Replace saved plan{% else %}Save capacity plan{% endif %}</button>
@@ -74,7 +78,7 @@
         </section>
         <div class="capacity-guide">
           {% if fit %}
-            <p><strong>{{ fit.growth }} fits at {{ fit.tasks_day }} tasks per day.</strong> Highest 5% step within the allowance. Check provider limits first.</p>
+            <p><strong>{{ fit.tasks_day }} tasks/day at {{ fit.growth }}.</strong> Highest 5% step that fits. Check provider limits first.</p>
           {% endif %}
           <details class="capacity-risk">
             <summary>What if each task uses 25% more?</summary>
@@ -125,6 +129,7 @@
               <dt>Estimated cycle overage</dt>
               <dd>{% if inputs.price %}<span data-value="excess_exact">{{ s.excess_exact }}</span> excess credits × USD {{ inputs.price }} = USD <span data-value="charge_exact">{{ s.charge_exact }}</span>{% else %}Supply a flat USD rate per excess credit to estimate cost.{% endif %}</dd>
             </dl>
+            <a class="trace" href="#capacity-summary">Back to capacity ↑</a>
             <p>No provider is connected. Check whether excess use is allowed. Fixed fees, tax, tiered prices, token limits, request rates and concurrency are outside this estimate.</p>
             {% if log %}
             <table>
@@ -135,6 +140,7 @@
             </table>
             {% endif %}
           </details>
+
           <p class="note">Separate from saved bills and the <a href="/budget/">budget monitor</a>. Check for overlapping charges before combining costs.</p>
         </div>
       </div>
