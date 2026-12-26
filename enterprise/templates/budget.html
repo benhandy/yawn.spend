@@ -34,7 +34,7 @@
 <p class="account-line"><strong>{{ policy.scope }}</strong> · <time>{{ policy.start }}</time> – <time datetime="{{ policy.end }}">{{ policy.end }}&nbsp;UTC</time></p>
 {% if state.native %}<p>Recorded from {{ cost_report.profile }} · <a href="#source">Inspect source ↓</a>{% if owner and not policy.paused %}　<a href="/budget/native/">Update export →</a>{% endif %}</p>
 {% elif owner and not state.rows and not policy.synthetic and policy.kind == "USD" %}<p><a href="/budget/native/">Review an AWS CUR or FOCUS export →</a></p>{% endif %}
-<div class="split monitor-answer">
+<div class="split monitor-answer" id="budget-summary" tabindex="-1">
 <div>
 {% if warning %}<strong>Last accepted figures · historical only</strong>
 {% elif state.priority %}<p class="label">{{ state.priority }}{% if result.status == "projected" and coverage.current and not policy.paused %} · May go over on {{ response.crossing }} UTC{% endif %}</p>{% endif %}
@@ -46,11 +46,11 @@
   {% if feed.exception %}<a href="#{{ feed.target }}"><strong>{{ feed.action }} ↓</strong></a>{% endif %}
 </div>
 {% if chart %}
-<p class="allowance">Budget · <a href="#balance">{{ policy.limit|amount }} {{ policy.kind }}</a> · <a href="#coverage">Check freshness</a></p>
+<p class="allowance">Budget · <a href="#balance">{{ policy.limit|amount }} {{ policy.kind }}</a> · <a href="#coverage">Check dates</a></p>
 <div class="facts">
-  <a href="#daily">Recorded<strong>{{ result.used }}</strong></a>
-  <a href="#balance">Remaining<strong>{{ result.remaining }}</strong></a>
-  {% if result.outlook %}<a href="#calculation">Estimated close<strong>{{ result.outlook }}</strong></a>{% endif %}
+  <a href="#daily">Recorded<strong>{{ result.used }}</strong><span class="ref">[1]</span></a>
+  <a href="#balance">Remaining<strong>{{ result.remaining }}</strong><span class="ref">[2]</span></a>
+  {% if result.outlook %}<a href="#calculation">Estimated close<strong>{{ result.outlook }}</strong><span class="ref">[3]</span></a>{% endif %}
 </div>
 {% endif %}
 <div id="decision" tabindex="-1">
@@ -66,7 +66,7 @@
     {% if since.outlook %}
     <p><a href="#calculation">Estimated close</a> · {{ since.previous }} → {{ result.outlook }}{% if since.switched %}<br>The forecast method changed.{% endif %}</p>
     {% endif %}
-    {% if since.movement or since.outlook %}<p class="note"><a href="#comparison">Check changes</a> · The figures alone can’t explain why.</p>{% endif %}
+    {% if since.movement or since.outlook %}<p class="note"><a href="#comparison">Check changes</a> · The cause is unknown.</p>{% endif %}
   {% elif warning %}<p>Refresh the evidence before comparing with this decision.</p>
   {% else %}<p class="note">No matching daily baseline in the latest 30 changes. Check the terms and coverage before comparing.</p>
   {% endif %}
@@ -93,8 +93,7 @@
 {% else %}<strong>Awaiting owner review</strong>{% endif %}<a href="#history-watch">Warning history ↓</a>
 </form>{% endif %}
 <div class="tools">
-  {% if state.rows %}<a href="#daily">Daily evidence ↓</a>{% endif %}
-  {% if chart %}<a href="#balance">Check totals ↓</a>{% endif %}
+  {% if state.rows and not chart %}<a href="#daily">Daily evidence ↓</a>{% endif %}
   {% if can_plan or policy.plans %}{% if not result.planned or warning %}<a href="#plans">Scheduled spending ↓</a>{% endif %}{% endif %}
 </div>
 {% if not state.note %}<p class="note">No decision recorded this cycle.</p>{% endif %}

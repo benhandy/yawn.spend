@@ -17,7 +17,7 @@
       <div class="capacity-head capacity-spread">
         <section>
           <p class="label">Next {{ r.days_left }} day{{ r.days_left|pluralize }} · through {{ r.end|date:"j M Y" }}</p>
-          <h1>{{ r.tasks_left }} tasks fit</h1>
+          <h1>{{ r.tasks_left }} tasks fit <a class="cite" href="#capacity-proof" aria-label="How many tasks fit [1]">[1]</a></h1>
           <a class="phone-balance" href="#id_growth">Projected · <span data-value="balance">{{ s.balance }}</span> credits <span data-value="direction">{{ s.direction }}</span>&nbsp;↓</a>
           <p class="credit-balance"><strong>{{ r.remaining }} credits left</strong> at {{ r.credits_per_task }} credits per task.</p>
           <p class="capacity-limit">{% if r.over %}Already over the allowance. Check your contract before scheduling more work.{% else %}Up to {{ r.daily_limit }} whole tasks a day at this mix.{% endif %}</p>
@@ -32,7 +32,7 @@
           <p class="note">{{ r.utilization }}% of {{ r.allowance }} credits used through {{ r.through|date:"j M" }}.</p>
         </section>
         <section class="capacity-work">
-          <h2>Try a different workload</h2>
+          <h2>Plan the workload</h2>
           <form action="/capacity/" method="post">
             {% if owner %}{% csrf_token %}<input type="hidden" name="token" value="{{ token }}">{% endif %}
             <label for="id_growth">Change in daily tasks <span data-value="growth" aria-hidden="true">{{ s.growth }}</span></label>
@@ -106,8 +106,8 @@
             <p>{{ inputs.source }} · {% if example %}Fictional records, separate from the bill.{% else %}Entered by the owner. Source files aren’t attached.{% endif %}</p>
             <p>One dedicated pool, {{ r.elapsed }} complete UTC day{{ r.elapsed|pluralize }}. These estimates assume the same task mix, model and retry rate. Recheck the log if any change.</p>
             <p class="note">Figures above may round to two decimal places. Exact calculations below use a slash for fractions.</p>
-            <dl class="capacity-math">
-              <dt>Credits per task</dt>
+            <dl class="capacity-math" id="capacity-proof" tabindex="-1">
+              <dt>[1] Credits per task</dt>
               <dd>{{ r.used }} ÷ {{ r.completed }} = {{ r.unit_exact }}</dd>
               <dt>Whole tasks still covered</dt>
               <dd>{{ r.remaining }} remaining credits ÷ {{ r.unit_exact }} per task, rounded down to {{ r.tasks_left }}.</dd>
