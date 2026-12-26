@@ -383,7 +383,7 @@ body:has(dialog[open]) { overflow:hidden }
 .daily-monitor .checkpoint #decision-form[open] { padding-bottom:18px }
 .daily-monitor button.secondary { background:none; color:var(--ink); padding-inline:0; text-decoration:underline; text-underline-offset:4px }
 .daily-monitor .return-summary { display:none }
-.daily-monitor #daily:target .return-summary, .daily-monitor :target + .return-summary {
+.daily-monitor .revision:target > .return-summary, .daily-monitor #daily:target .return-summary, .daily-monitor :target + .return-summary {
   display:inline-flex; align-items:center; min-height:44px; font-size:14px
 }
 .daily-monitor :is(#calculation,#balance,#daily,#comparison) { scroll-margin-top:20px }
@@ -410,3 +410,5 @@ body:has(dialog[open]) { overflow:hidden }
   .daily-monitor .monitor-answer .checkpoint { margin-top:0; padding-top:10px }
   .daily-monitor .monitor-answer .coverage { margin-top:6px; font-size:.875rem }
 }
+
+.daily-monitor .revision:target { border-inline-start:2px solid; padding-inline-start:12px; scroll-margin-top:6rem }
