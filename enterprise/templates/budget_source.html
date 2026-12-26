@@ -61,8 +61,7 @@ Only changed or added days appear below. The current budget still uses the accep
 {% endif %}
 {% elif owner and not policy.paused %}
 <details {% if not state.rows %}open{% endif %}><summary>Schedule a local export</summary>
-<p>Read a file every {{ policy.interval }} minute{{ policy.interval|pluralize }}.{% if policy.export_time %}<p class="note">Regular read at {{ policy.regular_read }} UTC. Also check at {{ policy.export_time }} UTC for missing days through seven days after close. File errors can delay reads.</p>{% endif %}
-{% if policy.catch_up %} Late files get extra checks.{% endif %} You’ll get a private folder for your exporter. Only this workspace can review accepted days.</p>
+<p>Read a file every {{ policy.interval }} minute{{ policy.interval|pluralize }}.{% if policy.export_time %} Also check for missing days at {{ policy.export_time }} UTC.{% endif %}{% if policy.catch_up %} Late files get extra checks.{% endif %} You’ll get a private folder for your exporter. Only this workspace can review accepted days.</p>
 <form method="post">{% include "budget_token.html" %}
 <label>Source format<select name="kind"><option value="csv">Daily totals · CSV</option>
 {% if policy.kind == "USD" %}<option value="json">OpenAI API costs · JSON replay</option>{% endif %}</select></label>

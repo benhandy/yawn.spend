@@ -128,6 +128,28 @@ class ScheduledCoverage(Rehearsal):
         self.assertEqual(self.change("pause")["due"], None)
         self.assertFalse(ingest.tick(seat, now=self.now + DAY))
 
+    def test_enabling_at_five_does_not_move_noon_read_or_create_early_stale_notice(self):
+        seat = self.owner_seat
+        self.now += 12*HOUR
+        daily = POLICY | dict(interval=1440)
+        watch.change(seat, watch.read(seat)["version"], "save", daily, now=self.now)
+        self.assertTrue(ingest.tick(seat, now=self.now))
+        self.now += 5*HOUR
+        state = watch.change(seat, watch.read(seat)["version"], "save",
+                             daily | dict(export_time="06:00"), now=self.now)
+        self.assertEqual(state["policy"]["regular_read"], "12:00")
+        self.assertTrue(ingest.tick(seat, now=self.now))
+        self.now += 13*HOUR
+        self.path.write_text("date,scope,unit,amount\n2028-02-28,Trial,USD,30\n2028-02-29,Trial,USD,80\n")
+        self.assertTrue(ingest.tick(seat, now=self.now))
+        self.assertTrue(ingest.tick(seat, now=self.now+6*HOUR))
+        self.assertTrue(watch.tick(seat, now=self.now+6*HOUR))
+        self.now += DAY
+        self.assertTrue(ingest.tick(seat, now=self.now))
+        self.assertFalse(watch.tick(seat, now=self.now))
+        self.assertEqual(watch.read(seat)["result"]["status"], "missing")
+        self.assertEqual(ingest.read(seat, now=self.now)["due"], self.now+6*HOUR)
+
     def test_timed_pickup_preserves_correction_hold_and_duplicate_guard(self):
         seat = self.owner_seat
         self.now += 12*HOUR

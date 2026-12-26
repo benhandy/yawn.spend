@@ -84,24 +84,30 @@ def file_exceptions(history):
     return episodes[::-1]
 
 
+def _next_slot(now, slot):
+    hour, minute = map(int, slot.split(":"))
+    at = now.replace(hour=hour, minute=minute, second=0, microsecond=0)
+    return at if at > now else at + timedelta(days=1)
+
+
+def next_check(policy, now):
+    """An early import must not bring tomorrow's missing-data check forward."""
+    if policy.get("export_time"):
+        return _next_slot(utc(now), policy["regular_read"])
+    return now + timedelta(minutes=policy["interval"])
+
+
 def next_read(policy, now, through):
     """Bound local read latency after UTC rollover. Never assume a file exists."""
     now = utc(now)
-    usual = now + timedelta(minutes=policy["interval"])
-    if policy.get("export_time") and policy["interval"] == 1440 and not policy.get("catch_up"):
-        # Only look for new complete days. Keep the regular slot for late files
-        # and corrections, including after the last expected reporting date.
+    usual = next_check(policy, now)
+    if policy.get("export_time"):
+        extra = _next_slot(now, policy["export_time"])
         end = date.fromisoformat(policy["end"])
-        for slot in (policy["regular_read"], policy["export_time"]):
-            hour, minute = map(int, slot.split(":"))
-            at = now.replace(hour=hour, minute=minute, second=0, microsecond=0)
-            if at <= now:
-                at += timedelta(days=1)
-            if slot == policy["regular_read"] or (
-                    through != policy["end"] and policy["start"] < str(at.date())
-                    and (at.date() - end).days <= 7
-                    and (not through or (at.date() - date.fromisoformat(through)).days > 1)):
-                usual = min(usual, at)
+        missing = not through or (extra.date() - date.fromisoformat(through)).days > 1
+        if (missing and through != policy["end"] and policy["start"] < str(extra.date())
+                and (extra.date() - end).days <= 7):
+            return min(usual, extra)
         return usual
     if policy.get("catch_up") is not True or policy["interval"] <= 15:
         return usual
@@ -118,7 +124,7 @@ def next_read(policy, now, through):
     return min(usual, midnight) if now.date() >= start else usual
 
 
-def with_export_time(policy, now, previous):
+def with_export_time(policy, now, previous, due=None):
     """Anchor an extra daily file read without shifting the ordinary check."""
     policy = dict(policy)
     policy.pop("regular_read", None)
@@ -129,5 +135,7 @@ def with_export_time(policy, now, previous):
     if (not isinstance(slot, str) or not re.fullmatch(r"(?:[01][0-9]|2[0-3]):[0-5][0-9]", slot)
             or policy["interval"] != 1440 or policy.get("catch_up") or policy.get("synthetic")):
         raise ValueError("Set a UTC file time only for a daily local export without catch-up.")
+    if due and previous.get("interval") == 1440 and not previous.get("catch_up"):
+        now = due
     policy["regular_read"] = previous.get("regular_read") or utc(now).strftime("%H:%M")
     return policy
