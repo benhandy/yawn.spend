@@ -90,7 +90,8 @@ h1 { font-size:clamp(34px,3.5vw,48px); line-height:1.055; letter-spacing:-.06em 
 .review .contribution { color:var(--ink); font-size:clamp(20px,2vw,28px); line-height:1.23; font-weight:520; letter-spacing:-.042em }
 .review .contribution + .lead { margin-top:10px }
 .review .figure { display:block; line-height:1.12 }
-.bill-pair { max-width:27em; margin:12px 0; font-size:14px; font-variant-numeric:tabular-nums }
+.pair-switch a { font-size:14px; display:inline-flex; align-items:center; min-height:44px; text-decoration:underline; text-underline-offset:4px }
+.bill-pair { display:none; max-width:27em; margin:12px 0; font-size:14px; font-variant-numeric:tabular-nums }
 .bill-pair div { display:flex; flex-wrap:wrap; justify-content:space-between; gap:0 10px; padding:5px 0 }
 .bill-pair div + div { border-top:1px solid var(--line) }
 .cite { display:inline-flex; font-size:14px; letter-spacing:0; align-items:center; justify-content:center; min-height:40px; min-width:40px; vertical-align:middle; font-weight:520 }
@@ -128,6 +129,7 @@ main > .notice[role=status] { font-size:14px; text-wrap:pretty }
 }
 @media(max-width:850px) {
   .spread { grid-template-columns:minmax(0,1fr) }
+  .bill-pair { display:block }
   .welcome { margin-top:0 }
   header { padding-top:6px; min-height:68px; gap:0 6px; reading-flow:flex-visual }
   header .session { margin-left:auto }

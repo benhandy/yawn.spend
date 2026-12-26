@@ -56,6 +56,10 @@ const browserType = require('playwright')[engine];
     await login('aster-owner');
     assert.match(await text(),/Aster Studio[\s\S]*21,000[\s\S]*312,000[\s\S]*291,000/);
     await check('review');
+    await page.setViewportSize({width:390,height:844});
+    const replay = page.getByText(/Compare the first two bills · USD \+64,000/);
+    assert(await replay.evaluate(el => el.getBoundingClientRect().bottom <= innerHeight));
+    assert(await page.isVisible('.bill-pair'));
     assert.match(await page.innerText('.bill-pair'),/1 Mar 2026 – 28 Mar 2026[\s\S]*312,000[\s\S]*29 Mar 2026 – 25 Apr 2026[\s\S]*291,000/);
     for (const id of ['bill-totals','provider-charges','matched']) {
       await page.locator('#finding a[href="#'+id+'"]').press('Enter');
