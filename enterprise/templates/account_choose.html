@@ -27,8 +27,8 @@
   </div>
   <form class="sheet" method="post">
     {% csrf_token %}
-    <h2>{% if memberships or invitations %}Create a separate workspace{% else %}Create a workspace{% endif %}</h2>
-    <p>Each business starts empty. Only you can see its bills and plans until you invite a reviewer.</p>
+    <h2>{% if memberships or invitations %}New workspace{% else %}Create a workspace{% endif %}</h2>
+    <p>Each workspace starts empty. Only you can see its bills and plans until a reviewer joins.</p>
     {{ form.as_div }}
     <div class="actions"><button {% if not memberships and not invitations %}class="primary" {% endif %}name="action" value="create">Create workspace →</button></div>
   </form>

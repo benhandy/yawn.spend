@@ -1,12 +1,16 @@
 (() => {
   const text = document.getElementById('copy');
   const buttons = document.getElementById('prepare');
+  const extra = document.getElementById('include-plans');
   function prepare() {
     const pair = document.querySelector('.pair:not([hidden])');
     const plan = document.getElementById('forecast').dataset.brief;
     const tasks = document.getElementById('experiment').dataset.brief;
     if (!plan || !tasks || !pair) return;
-    const lines = [pair.dataset.brief.trim(), 'Separate scenarios · Excluded from the bill. Do not add these estimates together.', plan, tasks].join('\n\n').split('\n');
+    const include = extra.getAttribute('aria-pressed') === 'true';
+    const sections = [pair.dataset.brief.trim()];
+    if (include) sections.push('Separate scenarios · Excluded from the bill. Do not add these estimates together.', plan, tasks);
+    const lines = sections.join('\n\n').split('\n');
     const output = document.createDocumentFragment();
     for (const [index, line] of lines.entries()) {
       if (index) output.append('\n');
@@ -23,12 +27,17 @@
       pair.querySelector('h2').textContent;
     const separate = document.createElement('p');
     separate.className = 'note';
-    separate.textContent = 'Separate scenarios in this brief · Credit overage estimate ' +
+    separate.textContent = !include ? 'Bill comparison only.' : 'Separate scenarios in this brief · Credit overage estimate ' +
       document.getElementById('pace-cost').textContent + ' · Agent plan ' +
       document.getElementById('count').textContent + ' tasks/day. Neither changes the bill.';
     selection.replaceChildren(bill, separate);
     buttons.hidden = false;
   }
+  extra.addEventListener('click', () => {
+    extra.setAttribute('aria-pressed', String(extra.getAttribute('aria-pressed') !== 'true'));
+    prepare();
+  });
+  document.addEventListener('review-reset', () => extra.setAttribute('aria-pressed','false'));
   document.addEventListener('review-change', prepare);
   document.getElementById('save').addEventListener('click', () => {
     prepare();

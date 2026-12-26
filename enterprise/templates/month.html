@@ -68,7 +68,7 @@
 {% if not historical %}
 {% if caution %}<p class="notice"><a href="/budget/">Separate budget</a> · {{ caution }}</p>{% endif %}
 <details id="outlook" class="fold">
-  <summary>Separate plan{% if forecast.status == "projected" or forecast.status == "over" %} · {{ policy.scope }} to {{ policy.end|billing_date|date:"j M Y" }} · {{ forecast.headline }}{% else %} · Budget and agent capacity{% endif %}</summary>
+  <summary>Separate plan{% if forecast.status == "projected" or forecast.status == "over" %} · {{ policy.scope }} · {{ policy.start|billing_date|date:"j M Y" }} – {{ policy.end|billing_date|date:"j M Y" }} · {{ forecast.headline }}{% else %} · Budget and agent capacity{% endif %}</summary>
   <div class="recap">
     <div><h2><a href="/budget/">Budget outlook ↗</a></h2>
     {% if policy %}<p>{{ policy.scope }} · {{ policy.limit|amount }} {{ policy.kind }} through {{ policy.end }}</p>

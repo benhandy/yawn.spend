@@ -87,6 +87,12 @@ const base = "http://localhost:8770/";
     assert(brief.includes("+89.75") && !brief.includes("South"));
     for (const path of ["build.py","home/","preview/","examples/pilot/aster.csv"])
       assert.equal((await page.request.get(base + path)).status(),404);
+    const missing = await page.request.get(base + "unknown/path");
+    const recovery = await missing.text();
+    assert.equal(missing.status(), 404);
+    assert.match(recovery, /name="robots" content="noindex"/);
+    assert.match(recovery, /class="primary" href="\/review.html"/);
+    assert.equal((await page.request.head(base + "unknown/path")).status(), 404);
     assert.deepEqual(errors, []);
     console.log("Public checks passed.");
   } finally { await browser.close(); }

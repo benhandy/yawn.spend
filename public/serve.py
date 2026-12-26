@@ -35,8 +35,8 @@ class Site(BaseHTTPRequestHandler):
                 self.end_headers()
                 return
             name = pages.get(path, name)
-            if name not in inventory:
-                status, name = 404, "404.html"
+        if name not in inventory:
+            status, name = 404, "404.html"
         source = self.server.directory / name
         if name not in inventory or not source.is_file() or source.is_symlink():
             self.send_error(404, "Page unavailable. Return to the home page.")

@@ -14,11 +14,11 @@ Use the tour on Intel Macs and Windows (`py demo.py --tour` on Windows). The ful
 
 ## Follow the money
 
-1. Choose **Open as owner** for Aster Studio. The latest bill fell from $312,000 to $291,000. South fell $23,000 while Harbor and North rose $1,000 each. Trace the figures to row 50 before asking for usage and rate records. The exports alone cannot explain why spending fell.
+1. Choose **Compare bills** for Aster Studio. The latest bill fell from $312,000 to $291,000. South fell $23,000 while Harbor and North rose $1,000 each. Trace the figures to row 50 before asking for usage and rate records. The exports alone cannot explain why spending fell.
 2. Select **Compare the first two bills** for [the $64,000 increase in the film](walkthrough.md). Download the brief. Names are replaced with provider numbers. The source rows remain.
 3. In **Agent capacity**, try Aster Studio and raise the daily workload by 50%. At 900 tasks a day, the model projects a possible $2,400 overage. This separate estimate never changes a bill.
 4. Under **Add or correct a bill**, download the first practice CSV. Preview it alone. A one-cent mismatch holds the import. Return to the workspace and preview the corrected CSV. Confirm the scope only after checking it. Saving adds a fourth period.
-5. Sign out. Try Aster’s reviewer or switch to Birch Works to see a separate review in euros. The four shortcuts use generated local identities. Removing access or changing their credentials can disable a shortcut.
+5. Sign out. Try Aster’s reviewer or switch to Birch Works to see a separate review in euros. The shortcuts use generated local identities. Removing access or changing their credentials can disable a shortcut.
 
 ## Stop, return or start over
 

@@ -7,19 +7,19 @@
     <h1>Your account</h1>
     <p class="lead recipient" id="sample-email">{{ user.username }}</p>
     {% include "copy_address.html" %}
-    <p>Your sign-in address stays the same across workspaces. Your display name appears on your workspace list.</p>
     <div class="actions"><a href="/choose/">Open a workspace →</a></div>
   </div>
   <form class="sheet" method="post" id="profile">
     {% csrf_token %}
     {{ form.as_div }}
+    <p class="note">Shown on your workspace list.</p>
     <div class="actions"><button class="primary" name="action" value="profile">Save display name</button></div>
   </form>
 </div>
 <div class="spread records">
   <section class="sheet">
-    <h2>Where you’re signed in</h2>
-    <p>Keep this browser signed in and end all other sessions on their next request. This also expires recovery links.</p>
+    <h2>Other sessions</h2>
+    <p>Other sessions end on their next request. Recovery links expire. This browser stays signed in.</p>
     <form method="post" id="revoke">
       {% csrf_token %}
       <label>Current password<input name="password" type="password" required autocomplete="current-password"></label>

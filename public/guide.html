@@ -1,21 +1,23 @@
 <article>
-<p class="label">How it works</p>
-<h1>Prepare a billing export.</h1>
-<p>Use fictional files in the local workspace. This site takes no uploads.</p>
-<section id="formats"><h2>01　Check the file.</h2>
-<div><p>Use a UTF-8 CSV or a single values-only XLSX sheet called Charges. Include up to 500 daily charges in one currency, at most 1,000,000 bytes. Use anonymous provider names and nonnegative amounts in major units.</p>
+<h1>Prepare a billing export</h1>
+<p>For daily provider comparisons in the local workspace. Use fictional files only. This site takes no uploads.</p>
+<section id="formats"><h2>1. Check the file</h2>
+<div><p>Use a UTF-8 CSV or one XLSX sheet named <strong>Charges</strong> with values only.</p>
+<ul><li>Up to 500 daily charges and 1,000,000 bytes per file</li>
+<li>One currency, anonymous provider names</li>
+<li>Zero or positive amounts in major units, such as dollars</li></ul>
+<p>Include every completed day. Exclude taxes, payments, credits and subtotals. The final Total row is optional.</p>
 <pre tabindex="0" aria-label="Sample charge file">date,provider,amount,currency
 2026-03-17,South,23200.00,USD
-,Total,23200.00,USD</pre>
-<p>Use completed dates and include every day. Leave out taxes, payments, credits and subtotals. A final Total row is optional.</p></div></section>
-<section><h2>02　Read the preview.</h2>
-<div><p>Finance checks the dates, scope and amounts before saving. Without a total, the figures are reported only. Even a one-cent mismatch stops the save.</p>
+,Total,23200.00,USD</pre></div></section>
+<section><h2>2. Check the preview</h2>
+<div><p>Check dates, scope and amounts before saving. Without a total, the figures are reported only. Even a one-cent mismatch stops the save.</p>
 <details><summary>How do I clear a hold?</summary><p>Check the export filters and dates against the source. Regenerate the export and preview again. Never fill missing days with zeros or remove a conflicting total to pass the check. The previous save remains available.</p></details>
 <details><summary>What if two charges look identical?</summary><p>Check the original posting references. One posting may have been exported twice, or two separate charges may share a date and amount. Keep the hold if you cannot tell.</p><p>For one matching pair, compare a fresh source export with your decision. For several groups, check the posting count in each. Larger cases require a printed total on both exports. Use a corrected or consolidated file with its own printed Total. Keep all other charges unchanged. Do not include posting identifiers.</p></details></div></section>
-<section><h2>03　Compare and ask.</h2>
-<div><p>Return with a second, non-overlapping period of the same length, currency and business scope. A founder can spot the largest change. IT can check usage. Procurement can compare effective rates with the contract.</p>
+<section><h2>3. Compare two bills</h2>
+<div><p>Use non-overlapping periods with the same length, currency and business scope. Check the largest change against usage logs and contract rates.</p>
 <details><summary>What if one month has more days?</summary><p>The file stays held. If the dates do not overlap and the scope matches, the owner can temporarily inspect both full totals and their daily averages. An average can hide a one-time fee. It never enters a comparison brief.</p></details>
-<p>Pick a provider and save a question for IT, finance or procurement. Revisit it on the next comparable bill. A change in charges alone cannot tell you why it happened.</p>
+<p>A bill can’t explain the cause. Save a question about a provider and revisit it on the next comparable bill.</p>
 <details><summary>Practising with shorter periods?</summary><p>Compare two five-day exports in the <a href="/original.html">archived pilot review →</a>. Keep this example in a separate workspace from the four-week series.</p></details>
 <p>Check the brief with a reviewer. Keep up to 36 comparable periods. The latest two appear first. Pick any earlier and later bill to check a longer trend. Correcting a bill retires briefs that reference its previous revision.</p>
 <a class="primary" href="/review.html">Explore Aster Studio →</a></div></section>

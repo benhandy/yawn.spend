@@ -5,7 +5,7 @@
 {% block content %}
 <article class="monitor service">
 <p class="label">{{ business }} · Fictional data only</p>
-<p><a href="/budget/">← Budget</a>　<a href="/budget/full/">Multi-service costs →</a>　<a href="/budget/invoice/">AWS invoices &amp; PDF hints ↗</a></p>
+<nav class="links" aria-label="Billing reviews"><a href="/budget/">← Budget</a><a href="/budget/full/">Multi-service costs →</a><a href="/budget/invoice/">AWS invoices &amp; PDF hints ↗</a></nav>
 {% if error %}<p>No saved figures changed.</p>{% endif %}
 {% if reading %}
 <p class="label">{{ reading.api }} · {{ reading.start }} – {{ reading.end }} UTC</p>

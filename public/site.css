@@ -3,6 +3,22 @@ body:not(.home) header, footer, footer nav, body:not(.home) header nav { flex-wr
 body:not(.home) nav a[aria-current] { display: block; text-decoration: underline; text-underline-offset: 5px }
 article { margin: clamp(54px,8vw,130px) auto; max-width: 1160px }
 article > p { max-width: 34em }
+
+/* Reference pages share the editorial grid. Keep the review and home composition separate. */
+article:not(.review) { margin-block:clamp(24px,4vw,64px) clamp(48px,6vw,88px) }
+article:not(.review) h1 { font-size:clamp(34px,4.2vw,60px); margin:12px 0 16px; text-wrap:balance }
+article:not(.review) h2 { font-size:clamp(23px,2.2vw,30px); line-height:1.16; letter-spacing:-.045em; margin-bottom:16px; text-wrap:balance }
+article:not(.review) section { grid-template-columns:34% 62%; margin-top:32px; padding-top:24px }
+article:not(.review) section :is(p,ul) { font-size:clamp(16px,1.2vw,18px); line-height:1.55; max-width:60ch; margin-block:0 16px }
+article:not(.review) section p:last-child { margin-bottom:0 }
+article:not(.review) ul { padding-left:1.2em; color:#53534f }
+article:not(.review) li + li { margin-top:4px }
+article:not(.review) strong { font-weight:580; color:#161616 }
+article:not(.review) details + p, article:not(.review) details[open] { margin-bottom:16px }
+article:not(.review) details + p { margin-top:16px }
+article:not(.review) p + .primary { margin-top:4px }
+article:not(.review) summary { padding-block:14px }
+article:not(.review) :target { scroll-margin-top:24px }
 article section { align-items: start; border-top: 1px solid #bbbcb5; margin-top: 56px; padding-top: 36px; grid-template-columns: 42% 54%; gap: 4% }
 article h2 { font-size: clamp(29px,3vw,44px); margin-top: 0 }
 article section p { margin-top: 0; max-width: 32em }
@@ -30,7 +46,7 @@ details { border-top: 1px solid #cccac3 }
 
 }
 @media(max-width: 390px) {
-  body:not(.home) header nav, footer nav, .ledger { font-size: 12px }
+  footer nav, .ledger { font-size: 12px }
 }
 @media print {
   header,footer,.actions { display: none }

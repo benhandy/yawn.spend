@@ -38,7 +38,7 @@ python3 demo.py
 ```
 
 For a [monthly cloud review](docs/monthly-review.md), choose **Cedar Research → Open monthly review**. Follow three fictional bills from source charges to an invoice gap and a corrected brief.
-Choose **Open as owner** under Aster Studio. Select **Compare the first two bills** to replay the $64,000 increase. Sign out to switch roles. Press Ctrl+C in the terminal to stop.
+Choose **Compare bills** under Aster Studio. Select **Compare the first two bills** to replay the $64,000 increase. Sign out to switch roles. Press Ctrl+C in the terminal to stop.
 
 For a [three-bill review and overage forecast](docs/interactive-review.md) in your browser, run `python3 demo.py --tour` after cloning. For a quick terminal forecast, run `python3 forecast.py --demo`.
 

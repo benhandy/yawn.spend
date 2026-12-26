@@ -21,6 +21,7 @@ OUTPUT = ROOT / "reports" / "site"
 ASSETS = ("inter.woff2", "mark.svg", "home/home.css", "home/interior.webp",
           "home/glass.webp", "home/vitrine.js", "home/trail.js", "home/geometry.js")
 PAGES = {
+    "404": ("Page unavailable", "Return to the fictional billing review."),
     "index": ("AI Spend Intelligence", "Compare two AI bills and trace the biggest change to the rows behind it."),
     "review": ("Northstar and Aster Studio · Sample review", "Compare three fictional AI bills, forecast an overage and see how much agent work fits."),
     "original": ("Aster Studio · Archive", "Original five-day fictional billing example."),
@@ -122,14 +123,16 @@ def enterprise_sample():
                        '<details class="all-days"><summary>Compare all 28 days</summary>'
                        + charges.replace('class="peak"', 'class="highlight"') + '</details>')
 
-        rows.append(f"""<details><summary><span>{name}</span>
+        anchor = ' id="provider-12"' if name == 'South' else ''
+        rows.append(f"""<details{anchor}><summary><span>{name}</span>
             <span><span class="sr">February </span>{money(driver["before"])}</span>
             <span><span class="sr">March </span>{money(driver["after"])}</span>
             <strong><span class="sr">Change </span>{money(driver["change"], True)}</strong></summary>
             {charges}</details>""")
     log = "".join(f"<tr><th scope='row'>{date.day} Apr</th><td>{tasks:,}</td><td>{credits:,}</td></tr>"
                   for date, tasks, credits in aster_rows())
-    return "".join(rows), log, pairs.comparison_brief(*periods, result)
+    return ("".join(rows), log, pairs.comparison_brief(*periods, result),
+            pairs.narrative("12", *periods, result))
 
 
 def projections():
@@ -190,7 +193,7 @@ def destinations():
 
 def render(app, site):
     original, brief = sample()
-    rows, log, current = enterprise_sample()
+    rows, log, current, story = enterprise_sample()
     base = (HOME / "index.html").read_text(encoding="utf-8")
     intro = base.split("<main>")[1].split('<section id="example"')[0]
     # Preserve the offline hero, including its interaction layers and two-link header.
@@ -220,7 +223,7 @@ def render(app, site):
             html = html[:html.index("<header>")] + hero + html[html.index("@content"):]
             html = html.replace('<body>', '<body class="home">')
         html = html.replace("@content", body).replace("@rows", original if name == "original" else rows)
-        html = html.replace("@log", log)
+        html = html.replace("@log", log).replace("@story", story)
         if name == "review":
             html = html.replace('id="experiment"', f'id="experiment" data-projections="{projections()}"')
             html = html.replace("@pairs", pairs.render()).replace("@hold", pairs.hold())
@@ -246,6 +249,8 @@ def render(app, site):
             canonical = site + ("/" if name == "index" else f"/{name}.html")
             html = html.replace('content="/home/interior.webp"', f'content="{site}/home/interior.webp"')
             html = html.replace("</head>", f'<link rel="canonical" href="{canonical}">\n</head>')
+        if name == "404" and app is not None:
+            html = html.replace("</head>", '<meta name="robots" content="noindex">\n</head>')
         href = f'href="/{name}.html"'
         generated[name + ".html"] = html.replace(href, href + ' aria-current="page"')
     return files, generated

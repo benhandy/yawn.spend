@@ -1,7 +1,7 @@
 {% if owner %}
 <details id="decision-form"{% if error and request.POST.action == 'note' %} open{% endif %}>
 <summary>{% if state.note %}Update decision{% else %}Record decision{% endif %} or follow-up</summary>
-<p class="note">Save this revision as the comparison point for the team’s next visit. This won’t acknowledge a warning.</p>
+<p class="note">Your team will see what changed since this revision.</p>
 <form method="post">{% include "budget_token.html" %}
 <label for="decision-stage">Investigation stage</label>
 <select name="decision" id="decision-stage">
@@ -10,11 +10,11 @@
 <option value="reported"{% if state.decision == "reported" %} selected{% endif %}>Action reported by owner</option>
 <option value="reviewed"{% if state.decision == "reviewed" %} selected{% endif %}>Outcome reviewed</option>
 </select>
-<label for="note">Record a decision or follow-up</label>
-<p class="note">Shared with this workspace. A note can’t verify savings or clear a warning.</p>
-<input id="note" name="note" required maxlength="300">
-<label>Next review date · optional UTC<input type="date" name="followup" value="{{ state.followup }}"></label>
-<p class="note">Clear the date to remove the reminder.</p>
+<label for="note">Decision or follow-up</label>
+<input id="note" name="note" required maxlength="300" aria-describedby="note-sharing">
+<p class="note" id="note-sharing">Shared with this workspace. Notes can’t verify savings, acknowledge or clear a warning.</p>
+<label>Next review date · optional UTC<input type="date" name="followup" value="{{ state.followup }}" aria-describedby="reminder-help"></label>
+<p class="note" id="reminder-help">Clear the date to remove the reminder.</p>
 <button name="action" value="note">Save note →</button></form>
 </details>
 {% endif %}

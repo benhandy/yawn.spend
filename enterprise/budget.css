@@ -1,8 +1,8 @@
 .monitor { font-variant-numeric: tabular-nums; margin: 0 auto; max-width: 1160px }
 .monitor .split { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 36px 8%; margin-top: 32px }
 .monitor .ruled, .monitor .start { border-top: 1px solid; margin-top: 48px; padding-top: 30px }
-.monitor h1 { font-size: clamp(36px,4.1vw,62px) }
-.monitor h2 { margin-bottom: 16px; font-size: clamp(25px,2.3vw,34px) }
+.monitor h1 { font-size:clamp(32px,3.5vw,48px) }
+.monitor h2 { margin-bottom:16px; font-size:clamp(22px,2vw,28px) }
 .monitor .decision { color: var(--ink); font-weight: 550; margin-top: 22px; font-size: 19px }
 .monitor .facts, .monitor dl, .monitor .terms { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px 16px }
 .monitor .facts strong { display: block; font-size: clamp(22px,2.65vw,39px); font-weight: 530; letter-spacing: -.055em }
@@ -21,7 +21,6 @@
 .monitor .target { display: flex; flex-wrap: wrap; gap: 10px; margin: 12px 0 }
 .monitor .target input { margin: 0; flex: 1 1 120px; min-width: 0 }
 .monitor .target button { margin: 0 }
-.monitor select { margin-top: 6px; background: transparent; font: inherit; width: 100%; color: inherit; padding: 10px; border: 1px solid #777 }
 .monitor pre { white-space: pre-wrap; padding: 12px 0; font-size: 13px }
 .monitor input { max-width: 100% }
 .monitor .notice { margin: 20px 0 }
@@ -35,7 +34,7 @@
   .monitor .facts { gap: 6px }
 }
 /* Keep the hit area independent of font metrics and multi-row navigation. */
-header nav a, .monitor button {
+.monitor button {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
@@ -114,7 +113,8 @@ header nav a, .monitor button {
 }
 .links { justify-content:flex-start; font-size:.94rem }
 .links a, .journal a:not(.entry) { display:inline-flex; align-items:center; min-height:44px }
-.links a[aria-current] { text-decoration:underline }
+.links a[aria-current], .service > .links a { text-decoration:underline }
+.service > .links { gap:0 18px; font-size:14px; margin-block:4px 12px }
 .journal .mast { align-items:end }
 .journal #edition, #proof h1 { font:550 clamp(1.5rem,3.3vw,2.7rem)/1.16 Inter,sans-serif; letter-spacing:-.055em; margin:6px 0 0 }
 .journal #edition span { font-weight:415; color:var(--muted); font-size:.64em; letter-spacing:-.035em }
@@ -227,6 +227,20 @@ body:has(dialog[open]) { overflow:hidden }
 .daily-monitor .coverage { padding:0; border:none; margin:0; font-size:.9rem; color:var(--muted) }
 .daily-monitor .monitor-answer .decision { font-size:clamp(17px,1.36vw,20px); margin:0; font-weight:500 }
 .daily-monitor .monitor-head .links { gap:0 16px }
+.daily-monitor .setup h1 { margin-top:0 }
+.daily-monitor .tools .setup-link { display:none }
+.daily-monitor .start { margin-top:24px; padding-top:20px }
+.daily-monitor .start button { padding-inline:0; text-decoration:underline }
+.daily-monitor #terms { scroll-margin-top:20px }
+.daily-monitor .terms > div { min-width:0; display:flex; flex-direction:column }
+.daily-monitor .terms label:not(.check) { margin-bottom:auto }
+.daily-monitor .terms .note { margin-top:6px }
+.daily-monitor .terms input { min-width:0 }
+.daily-monitor .terms button { align-self:start }
+@media(max-width:820px) {
+  .daily-monitor .setup { margin-top:16px; gap:28px }
+  .daily-monitor .tools .setup-link { display:inline-flex; min-height:44px }
+}
 .daily-monitor .monitor-answer .tools, .daily-monitor .monitor-answer .actions {
   margin:8px 0; gap:0 16px; align-items:center; display:flex; flex-wrap:wrap
 }
@@ -235,9 +249,12 @@ body:has(dialog[open]) { overflow:hidden }
 }
 .daily-monitor .allowance { margin:4px 0 12px; font-size:.9rem }
 .daily-monitor .facts { padding:14px 0; margin:0 0 16px; display:flex; flex-wrap:wrap; justify-content:space-between; gap:12px 8px }
-.daily-monitor .facts a { min-width:0; color:inherit; text-decoration:none }
-.daily-monitor .facts strong { font-size:clamp(1.15rem,2vw,1.85rem); font-weight:550; text-decoration:underline; text-decoration-thickness:1px; text-underline-offset:4px }
-.daily-monitor .facts a:hover strong { text-decoration-thickness:2px }
+.daily-monitor .facts a { min-width:0; color:var(--muted); text-decoration:none; font-size:.875rem; display:grid; grid-template-columns:auto auto; align-items:center; column-gap:4px; justify-content:start; min-height:48px }
+.daily-monitor .facts .ref { font-size:.82rem; text-decoration:underline; text-underline-offset:3px }
+.daily-monitor .facts strong { grid-area:2/1/3/3 }
+#budget-summary { scroll-margin-top:20px }
+.daily-monitor .facts strong { font-size:clamp(1.15rem,2vw,1.85rem); font-weight:550 }
+.daily-monitor .facts a:hover .ref { text-decoration-thickness:2px }
 .daily-monitor .checkpoint { margin:8px 0 14px; background:var(--ink); color:var(--paper); padding:16px; overflow-wrap:anywhere }
 .daily-monitor .checkpoint p { margin:6px 0; color:inherit; font-size:1rem }
 .daily-monitor .checkpoint .note { font-size:.875rem }

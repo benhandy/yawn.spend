@@ -10,16 +10,11 @@
 <button data-show="12">Feb → Mar</button><button data-show="23">Mar → Apr</button><button data-show="13">Feb → Apr</button>
 </div></div>
 <section class="pair" data-pair="12" data-position="$248,000 → $312,000 · 1–28 Feb vs 1–28 Mar 2026" data-brief="@brief">
-<div><h2><span class="sr">Change </span>+$64,000</h2>
-<p>South added $78,000. North and Harbor offset $14,000.</p>
-<p class="note">Check South’s usage and rates on 17 February and 17 March. The bills can’t tell us why charges rose.</p>
-<div class="actions"><a class="primary" href="#south-12">Trace row 50 <span aria-hidden="true">→</span></a>
-<a href="#report">Finance brief ↓</a></div></div>
-<div class="ledger">
+@story
 <div class="line"><span>USD</span><span>Feb</span><span>Mar</span><span>Change</span></div>
 @rows
 <div class="line"><strong>Total</strong><strong>248,000</strong><strong>312,000</strong><strong>+64,000</strong></div>
-<details class="checks"><summary>Source files &amp; checks</summary>
+<details class="checks" id="checks-12"><summary>Source files &amp; checks</summary>
 <p class="note">1–28 Feb CSV → 1–28 Mar XLSX · 2026. Each export has 84 charges matching the printed total on row 86.</p>
 @scope
 <p class="key">Brief key · 1 South · 2 North · 3 Harbor</p></details>
@@ -37,16 +32,15 @@
 <a download href="/aster-return.txt">Download the follow-up brief · TXT ↓</a></details>
 </div>
 <nav class="tools" id="plans" aria-label="Separate fictional scenarios">
-<span class="label">Separate scenarios</span>
-<a href="#forecast">Credit forecast</a><a href="#capacity">Agent tasks</a><a href="#warning">Northstar budget</a>
+<span class="label">Separate examples</span>
+<a href="#forecast">Credit forecast</a><a href="#capacity">Agent capacity</a><a href="#warning">Northstar budget</a>
 </nav>
 @warning
 @forecast
 <section id="capacity">
 <div><h2>Agent capacity</h2>
 <p class="label">April 2026 · Inbox triage · Separate forecast</p>
-<p>The task log shows 10,800 completed tasks used 648,000 credits over 18 days. That’s 60 credits per task.</p>
-<p>The remaining 552,000 credits could cover <strong>9,200 similar tasks.</strong> This pool is separate from the bills and credit plan.</p></div>
+<p><strong>9,200 similar tasks fit</strong> in the remaining 552,000 credits at 60 per task. This pool is separate from the bills and credit plan.</p></div>
 <div>
 <div id="experiment" hidden>
 <label for="volume">Tasks per day for the next 12 days</label>
@@ -63,7 +57,7 @@
 <noscript><p>At 600 tasks a day, the next 12 days need 432,000 credits. At 900 a day, demand reaches 648,000 credits. That’s 96,000 over the allowance, a potential $2,400 charge at $0.025 per credit.</p></noscript>
 <p id="basis" class="note">Assumes a dedicated pool, unchanged task mix and permitted overage at $0.025 per excess credit. Provider limits may vary.</p>
 <details class="inputs"><summary>Check the inputs</summary>
-<p>Contract S-04 · 1–30 April 2026 · 1,200,000 dedicated credits, then $0.025 per credit.</p>
+<p>10,800 tasks used 648,000 credits in 18 days. Contract S-04 · 1–30 April 2026 · 1,200,000 dedicated credits, then $0.025 per credit.</p>
 <table><caption>T-04 · Inbox triage · 18 complete days</caption>
 <thead><tr><th>Day</th><th>Tasks</th><th>Credits</th></tr></thead><tbody>@log</tbody></table></details>
 </div></section>
@@ -73,14 +67,15 @@
 <a href="#bills">Return to the bills ↑</a></div>
 <div>
 <div id="prepare" hidden>
-<div id="selection"></div>
+<div id="selection" role="status"></div>
+<button id="include-plans" type="button" aria-pressed="false">Include credit and agent examples</button>
 <div class="actions"><button class="primary" id="save">Download brief · TXT ↓</button>
 <button id="print">Print or save PDF</button></div>
 <details><summary>Read the brief</summary><pre id="copy"></pre></details>
 </div>
 <p id="fallback">If the controls are unavailable, <a download href="/aster-enterprise.txt">download February to March · TXT ↓</a></p>
 </div></section>
-<section id="more"><h2>Ready for a pilot?</h2>
+<section id="more"><h2>Try it with your team</h2>
 <div>
 @start
 <p><a href="/pilot.html">Draft a two-cycle pilot plan →</a></p></div></section>

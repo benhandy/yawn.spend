@@ -1,6 +1,6 @@
+{% if paused %}
 {% if not cloud_review %}<p><a href="/budget/full/">Review a complete Azure or AWS bill →</a></p>
 {% elif result %}<p><a href="/budget/full/">Resume {{ cloud_review.provider }} · {{ cloud_review.month|date:"M Y" }} →</a></p>{% endif %}
-{% if paused %}
 <section id="upload">
   <h2>Imports paused</h2>
   <p>Saved reviews remain available. Check with the local operator before trying again.</p>
@@ -29,13 +29,17 @@
       <div class="actions"><a href="/demo/held.csv" download>Mismatched CSV ↓</a><a href="/demo/corrected.csv" download>Corrected CSV ↓</a></div>
     </aside>
   {% endif %}
-  <p class="note"><a href="/budget/invoice/">AWS invoice JSON or PDF? Open invoice review →</a></p>
   <p id="limits" class="note">Fictional data only · CSV or values-only XLSX · Up to 1 MB and 500 charges</p>
   <input id="file" type="file" name="file" required accept=".csv,.xlsx" aria-describedby="limits">
   {% if preflight_nonce %}<div id="precheck" data-rules="{{ preflight_rules }}" data-days="{{ comparison_days|default:'' }}" data-unit="{{ history.0.data.currency }}" role="status" aria-live="polite" aria-atomic="true"></div>{% endif %}
   <div class="actions"><button class="primary">Preview export <span aria-hidden="true">→</span></button><span class="note">15 minutes to confirm</span></div>
 </form>
 {% if preflight_nonce %}{% include "preflight.html" %}{% endif %}
+<div class="other-files" aria-label="Cloud billing files" role="group">
+  {% if not cloud_review %}<p><a href="/budget/full/">Review a complete Azure or AWS bill →</a></p>
+{% elif result %}<p><a href="/budget/full/">Resume {{ cloud_review.provider }} · {{ cloud_review.month|date:"M Y" }} →</a></p>{% endif %}
+  <p><a href="/budget/invoice/">Review an AWS invoice · JSON or PDF →</a></p>
+</div>
 <div class="guidance">
   <details>
     <summary>How to prepare a file</summary>

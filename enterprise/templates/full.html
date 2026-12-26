@@ -5,7 +5,7 @@
 {% block content %}
 <article class="monitor service cloud">
 {% if not story %}<p class="label">{{ business }} · Fictional data only</p>
-<p><a href="/budget/">← Budget</a>　<a href="/budget/providers/">Other provider files ↗</a></p>{% endif %}
+<nav class="links" aria-label="Billing reviews"><a href="/budget/">← Budget</a><a href="/budget/providers/">Other provider files ↗</a></nav>{% endif %}
 {% if error %}<p>Saved evidence is unchanged. <a href="/budget/full/">Return to saved reviews</a></p>{% endif %}
 {% if pdf %}
 <section class="notice"><h2>Check these lines on your invoice</h2>

@@ -3,9 +3,9 @@
 {% block content %}
 <div class="spread welcome demo">
   <div>
-    <p class="label">Fictional businesses · On this computer</p>
-    <h1>What changed on the bill?</h1>
-    <p class="lead">{% if study %}Study workspace · Use only the files released for this method.{% else %}Choose a fictional business. Start with Cedar’s invoice or compare provider bills at Aster.{% endif %}</p>
+    <p class="label">Fictional businesses</p>
+    <h1>Start a review</h1>
+    <p class="lead">{% if study %}Study workspace · Use only the files released for this method.{% else %}Choose a fictional business. Open as owner to make changes or use read-only access.{% endif %}</p>
   </div>
   {% if user.is_authenticated %}
     <form method="post" action="/logout/" class="sheet">
@@ -24,7 +24,7 @@
       <section class="sheet" aria-labelledby="cedar">
         <h2 id="cedar">Cedar Research</h2>
         {% if not study %}
-        <p>Check the cloud bill against the invoice.</p>
+        <p>Check a cloud invoice or track a budget in USD.</p>
         <div class="actions">
           <button class="primary" name="seat" value="cedar-monthly">Open monthly review →</button>
           <button name="seat" value="cedar-read-monthly">Read-only review</button>
@@ -38,22 +38,22 @@
       {% endif %}
       <section class="sheet" aria-labelledby="aster">
         <h2 id="aster">Aster Studio</h2>
-        <p>Compare AI providers · USD</p>
+        <p>See which AI provider changed the bill in USD.</p>
         <div class="actions">
-          <button {% if study or not has_cedar %}class="primary"{% endif %} name="seat" value="aster-owner" aria-label="Open as owner of Aster Studio">Owner →</button>
+          <button {% if study or not has_cedar %}class="primary"{% endif %} name="seat" value="aster-owner" aria-label="Compare bills as owner of Aster Studio">Compare bills →</button>
           <button name="seat" value="aster-reviewer" aria-label="Read-only reviewer at Aster Studio">Read-only reviewer</button>
         </div>
       </section>
       {% if not study %}<section class="sheet" aria-labelledby="birch">
         <h2 id="birch">Birch Works</h2>
-        <p>Separate accounts · EUR</p>
+        <p>Compare charges in EUR in a separate workspace.</p>
         <div class="actions">
-          <button name="seat" value="birch-owner" aria-label="Open as owner of Birch Works">Owner →</button>
+          <button name="seat" value="birch-owner" aria-label="Compare bills as owner of Birch Works">Compare bills →</button>
           <button name="seat" value="birch-reviewer" aria-label="Read-only reviewer at Birch Works">Read-only reviewer</button>
         </div>
       </section>
-      {% endif %}      <p class="note">Owners can save changes. Sign out to switch roles.</p>
-      <p class="note">Anyone here can use either role. Changes persist. Fictional files only.</p>
+      {% endif %}
+      <p class="note">Sign out to switch roles. Anyone here can use either role. Changes persist. Fictional files only.</p>
     </form>
   {% endif %}
 </div>

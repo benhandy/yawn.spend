@@ -10,11 +10,14 @@
 </div>
 {% if warning %}<p class="notice" role="alert">{% if coverage.label %}<strong>{{ coverage.label }}</strong> · {% endif %}{{ warning }}</p>{% endif %}
 {% if not policy %}
-<div class="split">
-<div><h1>Will you stay on budget?</h1>
-<p class="lead">Track daily totals for one USD account or credit pool. Warnings flag a possible overrun. They can’t stop spending.</p>
+<div class="split setup">
+<div><h1>Budget monitoring</h1>
+<p class="lead">Track one USD account or credit pool. Warnings flag possible overruns. They can’t stop spending.</p>
 {% if owner %}
-<p class="decision"><a href="/budget/native/">Track one service with CUR or FOCUS →</a></p>
+<div class="tools">
+<a class="setup-link" href="#terms">Set a budget ↓</a>
+<a href="/budget/native/">Track one service with CUR or FOCUS →</a>
+</div>
 {% if practice %}
 <h2>Two cycles to try</h2>
 <p><a href="?cycle=close" {% if practice == "close" %}aria-current="step"{% endif %}>1 · Close last cycle</a>　<a href="?cycle=current" {% if practice == "current" %}aria-current="step"{% endif %}>2 · Catch a delay</a></p>
@@ -22,16 +25,16 @@
 {% else %}<form method="post" class="start">{% include "budget_token.html" %}
 <h2>Practice in USD · $180,000</h2>
 <p>Start with 14 days of fictional charges. Northstar adds a day after midnight UTC, separate from saved bills.</p>
-<button class="primary" name="action" value="example">Start simulated feed →</button></form>{% endif %}
+<button name="action" value="example">Start simulated feed →</button></form>{% endif %}
 {% else %}<p>Ask the owner to start a cycle. You can inspect the evidence here once it’s ready.</p>{% endif %}
 </div>
-{% if owner %}<div><h2>{% if practice %}Check the $180,000 budget.{% else %}Set up a daily export.{% endif %}</h2><p>Set the budget first. Next, upload once or schedule a local file. Use separate workspaces for separate accounts.</p>{% include "budget_policy.html" %}</div>{% endif %}
+{% if owner %}<div><h2 id="terms" tabindex="-1">{% if practice %}Check the $180,000 budget{% else %}Set a budget{% endif %}</h2><p>After saving, upload a daily export or schedule a local file. Use a separate workspace for each account.</p>{% include "budget_policy.html" %}</div>{% endif %}
 </div>
 {% else %}
 <p class="account-line"><strong>{{ policy.scope }}</strong> · <time>{{ policy.start }}</time> – <time datetime="{{ policy.end }}">{{ policy.end }}&nbsp;UTC</time></p>
 {% if state.native %}<p>Recorded from {{ cost_report.profile }} · <a href="#source">Inspect source ↓</a>{% if owner and not policy.paused %}　<a href="/budget/native/">Update export →</a>{% endif %}</p>
 {% elif owner and not state.rows and not policy.synthetic and policy.kind == "USD" %}<p><a href="/budget/native/">Review an AWS CUR or FOCUS export →</a></p>{% endif %}
-<div class="split monitor-answer">
+<div class="split monitor-answer" id="budget-summary" tabindex="-1">
 <div>
 {% if warning %}<strong>Last accepted figures · historical only</strong>
 {% elif state.priority %}<p class="label">{{ state.priority }}{% if result.status == "projected" and coverage.current and not policy.paused %} · May go over on {{ response.crossing }} UTC{% endif %}</p>{% endif %}
@@ -43,11 +46,11 @@
   {% if feed.exception %}<a href="#{{ feed.target }}"><strong>{{ feed.action }} ↓</strong></a>{% endif %}
 </div>
 {% if chart %}
-<p class="allowance">Budget · <a href="#balance">{{ policy.limit|amount }} {{ policy.kind }}</a> · <a href="#coverage">Check freshness</a></p>
+<p class="allowance">Budget · <a href="#balance">{{ policy.limit|amount }} {{ policy.kind }}</a> · <a href="#coverage">Check dates</a></p>
 <div class="facts">
-  <a href="#daily">Recorded<strong>{{ result.used }}</strong></a>
-  <a href="#balance">Remaining<strong>{{ result.remaining }}</strong></a>
-  {% if result.outlook %}<a href="#calculation">Estimated close<strong>{{ result.outlook }}</strong></a>{% endif %}
+  <a href="#daily">Recorded<strong>{{ result.used }}</strong><span class="ref">[1]</span></a>
+  <a href="#balance">Remaining<strong>{{ result.remaining }}</strong><span class="ref">[2]</span></a>
+  {% if result.outlook %}<a href="#calculation">Estimated close<strong>{{ result.outlook }}</strong><span class="ref">[3]</span></a>{% endif %}
 </div>
 {% endif %}
 <div id="decision" tabindex="-1">
@@ -63,7 +66,7 @@
     {% if since.outlook %}
     <p><a href="#calculation">Estimated close</a> · {{ since.previous }} → {{ result.outlook }}{% if since.switched %}<br>The forecast method changed.{% endif %}</p>
     {% endif %}
-    {% if since.movement or since.outlook %}<p class="note"><a href="#comparison">Check changes</a> · The figures alone can’t explain why.</p>{% endif %}
+    {% if since.movement or since.outlook %}<p class="note"><a href="#comparison">Check changes</a> · The cause is unknown.</p>{% endif %}
   {% elif warning %}<p>Refresh the evidence before comparing with this decision.</p>
   {% else %}<p class="note">No matching daily baseline in the latest 30 changes. Check the terms and coverage before comparing.</p>
   {% endif %}
@@ -90,8 +93,7 @@
 {% else %}<strong>Awaiting owner review</strong>{% endif %}<a href="#history-watch">Warning history ↓</a>
 </form>{% endif %}
 <div class="tools">
-  {% if state.rows %}<a href="#daily">Daily evidence ↓</a>{% endif %}
-  {% if chart %}<a href="#balance">Check totals ↓</a>{% endif %}
+  {% if state.rows and not chart %}<a href="#daily">Daily evidence ↓</a>{% endif %}
   {% if can_plan or policy.plans %}{% if not result.planned or warning %}<a href="#plans">Scheduled spending ↓</a>{% endif %}{% endif %}
 </div>
 {% if not state.note %}<p class="note">No decision recorded this cycle.</p>{% endif %}

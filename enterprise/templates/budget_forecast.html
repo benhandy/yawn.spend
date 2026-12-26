@@ -10,13 +10,16 @@
 <polyline points="{{ chart.actual }}"/>
 {% if chart.future %}<polyline stroke-dasharray="9 7" points="{{ chart.future }}"/>{% endif %}
 </svg>
-<figcaption>{% if chart.future %}Dashed line · estimated close{% if chart.shade %}. Shading shows scenarios. Actual spend may fall outside them.{% endif %}{% else %}Recorded spending · {{ policy.kind }}{% endif %}</figcaption></figure>
+<figcaption>
+  <div>{{ result.used }} recorded through {{ result.through|billing_date|date:"j M Y" }} · Budget {{ policy.limit|amount }} {{ policy.kind }} through {{ policy.end|billing_date|date:"j M Y" }}</div>
+  {% if chart.future %}Dashed line · estimated close{% if chart.shade %}. Shading shows scenarios. Actual spend may fall outside them.{% endif %}{% endif %}
+</figcaption></figure>
 <details id="analysis"{% if result.status == "closed" %} open{% endif %}>
-<summary>{% if result.projected %}Forecast math, scenarios &amp; history{% else %}Budget and daily trend{% endif %}</summary>
-<p id="balance" tabindex="-1">Budget · {{ policy.limit|amount }} {{ policy.kind }}<br>Recorded · {{ result.used }}<br>Remaining · {{ result.remaining }}{% if result.actual_excess and result.crossing %}<br>Recorded excess · {{ result.actual_excess }}{% endif %}</p>
+<summary>{% if result.projected %}How the forecast works{% else %}Budget and daily trend{% endif %}</summary>
+<p id="balance" tabindex="-1">[2] Budget · {{ policy.limit|amount }} {{ policy.kind }}<br>Recorded · {{ result.used }}<br>Remaining · {{ result.remaining }}{% if result.actual_excess and result.crossing %}<br>Recorded excess · {{ result.actual_excess }}{% endif %}</p>
 
 {% if result.projected %}
-<p id="calculation" tabindex="-1">{{ result.detail }}</p>
+<p id="calculation" tabindex="-1">[3] {{ result.detail }}</p>
 <p>{{ result.utilized }} used · {{ result.elapsed }} of cycle observed</p>
 {% if state.priority and state.rationale != result.headline %}<p><strong>{{ state.priority }}</strong> · {{ state.rationale }}</p>{% endif %}
 {% if result.status == "projected" and not warning and coverage.current and not policy.paused %}<p><strong>Review start · {{ response.deadline }} UTC</strong><br>{{ response.detail }}</p>{% endif %}

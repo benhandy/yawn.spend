@@ -10,9 +10,8 @@ OUTPUT = ROOT / "reports/demo"
 DEMO_PAGES = PAGES | {
     "trust": ("Trust and privacy", "How the fictional example works and what its figures can establish."),
     "access": ("Workspace access", "Explore the three-bill review without signing in."),
-    "404": ("Page unavailable", "Return to the fictional billing review."),
 }
-FILES = ALLOW | {"access.html", "404.html", "robots.txt", "sitemap.xml", "_headers"}
+FILES = ALLOW | {"access.html", "robots.txt", "sitemap.xml", "_headers"}
 HEADERS = {
     "Content-Security-Policy": "default-src 'self'; frame-ancestors 'none'; form-action 'none'; "
                                "object-src 'none'; base-uri 'none'; connect-src 'none'",
@@ -36,7 +35,7 @@ def standalone(name, html, site):
                             '<div class="actions"><a class="primary" href="/guide#formats">File guide →</a>'
                             '<a href="/trust">Data handling</a></div>')
     if name == "pilot":
-        html = html.replace("Local rehearsal", "Fictional exercise").replace(
+        html = html.replace(
             "this local preview", "this demonstration").replace(
             "To rehearse a return visit, sign in locally as an owner, open Pilot and choose the fictional feed "
             "in an empty workspace.", "Open the third bill to rehearse the return visit.")
