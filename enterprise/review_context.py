@@ -86,7 +86,23 @@ def correction_review(state):
     )}
 
 
-def since_decision(state):
+def _saved_outlooks(event, state, coverage):
+    """Display the two saved estimates only with complete coverage at both checks."""
+    old, new = event["result"], state["result"]
+    if not coverage or not coverage.get("current") or not event.get("at"):
+        return ""
+    if not all(r.get("outlook") and r.get("method") and r.get("through") for r in (old, new)):
+        return ""
+    if (old["through"] != event["rows"][-1][0] or new["through"] != state["rows"][-1][0]
+            or new["through"] != coverage.get("cutoff")
+            or date.fromisoformat(old["through"]) != date.fromisoformat(event["at"][:10]) - timedelta(days=1)):
+        return ""
+    if old["outlook"] == new["outlook"] and old["method"] == new["method"]:
+        return ""
+    return f"Estimated close · {old['outlook']} ({old['method']}) → {new['outlook']} ({new['method']})."
+
+
+def since_decision(state, coverage=None):
     """Compare accepted days to the latest owner note, never to a login or another cycle."""
     if not state.get("note") or not state.get("policy"):
         return None
@@ -108,5 +124,6 @@ def since_decision(state):
             old, new = event["result"], state["result"]
             if (changed or added) and old.get("used") and new.get("used"):
                 summary += f" Recorded · {old['used']} → {new['used']}."
-            return dict(version=event["version"], summary=summary, changed=changed, added=added)
+            return dict(version=event["version"], summary=summary, changed=changed, added=added,
+                        date=event.get("at", "")[:10], outlook=_saved_outlooks(event, state, coverage))
     return None

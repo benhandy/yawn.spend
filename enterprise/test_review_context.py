@@ -72,3 +72,22 @@ class Context(TestCase):
                         dict(history=[now, dict(note, policy={}), note]),
                         dict(policy=dict(self.p, scope="Other")), dict(rows=[["01","10"],["01","1"]])):
             self.assertIsNone(since_decision(state | changes))
+
+    def test_saved_outlooks_are_distinct_from_charges_and_need_both_cutoffs(self):
+        from .review_context import since_decision
+        note = dict(action="note", note="Check", policy=self.p, version=4, at="2028-03-04T21:00:00+00:00",
+                    rows=[["2028-03-01", "4"], ["2028-03-02", "4"], ["2028-03-03", "4"]],
+                    result=dict(used="$12", method="Pace", outlook="$120", through="2028-03-03"))
+        now = dict(note, action="import", version=5, rows=note["rows"] + [["2028-03-04", "8"]],
+                   result=dict(used="$20", method="Trend", outlook="$150", through="2028-03-04"))
+        state = dict(now, history=[now, note])
+        fresh = dict(current=True, cutoff="2028-03-04")
+        reading = since_decision(state, fresh)
+        self.assertEqual(reading["outlook"], "Estimated close · $120 (Pace) → $150 (Trend).")
+        self.assertEqual(reading["summary"], "Revised days · 0. New days · 1. Recorded · $12 → $20.")
+        for coverage in (None, dict(fresh, current=False), dict(fresh, cutoff="2028-03-05")):
+            self.assertFalse(since_decision(state, coverage)["outlook"])
+        for older in (dict(note, at="2028-03-05"), dict(note, result={}), dict(note, at="")):
+            self.assertFalse(since_decision(dict(state, history=[now, older]), fresh)["outlook"])
+        for change in ({"limit": "20"}, {"plans": {"2028-03-08": {}}}, {"paused": True}):
+            self.assertIsNone(since_decision(dict(state, policy=self.p | change), fresh))
