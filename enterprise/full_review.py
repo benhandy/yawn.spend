@@ -20,7 +20,7 @@ from evidence.ingest import check
 from pilot import store
 from pilot.views import _context, _issue, _read
 from . import full_history as history, governance, ops, parser
-from . import month_context, month_story
+from . import month_brief, month_context, month_story
 from .models import BudgetWatch, CostReview, Workspace
 
 URL = "/budget/full/"
@@ -226,6 +226,7 @@ def locked(request, seat, action, data, error):
                 prior = candidates.filter(pk=saved_id).first()
                 ctx.update(historical=True)
             story = month_story.findings(summary, proof, prior)
+            month_brief.illustrate(story, summary, prior)
             movement = story["movement"]
             ctx.update(story=story, prior=prior, selected=old, basis=basis,
                        changed="comparison" in summary and saved_id != current_id, original=saved_id or 0,
@@ -234,6 +235,8 @@ def locked(request, seat, action, data, error):
                 return proof_page(request, query, ctx, old, prior, story)
             if latest and not ctx.get("historical"):
                 ctx.update(month_context.outlook(seat, ctx["owner"]))
+                if not request.GET and request.method == "GET" and selected:
+                    ctx["revisit"] = month_brief.revisit(request.session, seat, menu, selected, basis)
             note = month_context.note(ctx)
             current_stamp = sha256(note.encode()).hexdigest()
             if action == "export":

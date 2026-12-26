@@ -71,6 +71,11 @@ def show(request, member, pk=None, *, error="", status=200):
     paused = ops.paused()
     items = followup.records(history)
     landing = pk is None and "earlier" not in request.GET and not error
+    if landing:
+        from .models import CostReview
+        context["cloud_review"] = (CostReview.objects.filter(watch_id=member.workspace_id)
+                                   .only("pk", "month", "provider", "revision")
+                                   .order_by("-month", "-pk").first())
     context.update(
         spotlight=followup.spotlight(items) if landing else None,
         pending_count=sum(not item["closed"] for item in items),
