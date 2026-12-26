@@ -8,6 +8,7 @@ import secrets
 from tempfile import NamedTemporaryFile
 
 from django.conf import settings
+from django.contrib import messages
 from django.contrib.auth import authenticate, login
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import User
@@ -18,6 +19,7 @@ from django.http import HttpResponse
 from django.shortcuts import redirect, render
 from django.views.decorators.http import require_GET, require_POST
 
+from pilot import finance, store
 from pilot.views import _owner
 from . import jobs, retention
 from .models import Membership, Workspace
@@ -59,7 +61,7 @@ def prepare():
         _directory()
     seats = {}
     for slug, name, folder, files in (
-        ("aster", "Aster Studio", "enterprise-v1", ("previous.csv", "current.xlsx", "next.csv")),
+        ("aster", "Aster Studio", "enterprise-v1", BILLS),
         ("birch", "Birch Works", "pilot", ("birch.csv", "birch.xlsx")),
         ("cedar", "Cedar Research", "", ()),
     ):
@@ -93,10 +95,32 @@ def prepare():
     os.replace(temporary.name, path)
 
 
+PAIRS = {"12": "February to March", "23": "March to April", "13": "February to April"}
+BILLS = ("previous.csv", "current.xlsx", "next.csv")
+
+
+def _selected_bills(request, member, pair):
+    """Resolve fictional slots only after seat authentication. Never substitute newer bills."""
+    history = store.history(member)
+    ids = []
+    for slot in pair:
+        name = BILLS[int(slot) - 1]
+        source = settings.ROOT / "examples" / "enterprise-v1" / name
+        expected = finance.parse(source.read_bytes(), source.suffix[1:])
+        bill = next((r for r in history if r.data == expected), None)
+        if not bill:
+            messages.warning(request, "The sample bills have changed or were removed. Check the current workspace before comparing.")
+            return redirect("/")
+        ids.append(bill.pk)
+    return redirect(f"/?earlier={ids[0]}&later={ids[1]}")
+
+
 @require_GET
 def choose(request):
     require_demo()
-    return render(request, "demo.html", {"study": study(), "has_cedar": "cedar-owner" in _directory()})
+    pair = None if study() else request.GET.get("pair")
+    return render(request, "demo.html", {"study": study(), "has_cedar": "cedar-owner" in _directory(),
+                                         "pair": pair, "pair_label": PAIRS.get(pair)})
 
 
 @require_POST
@@ -120,6 +144,11 @@ def enter(request):
             return redirect("/budget/")
         if request.POST["seat"] == "aster-owner" and not study():
             request.session["demo_practice"] = profile["workspace"]
+        pair = request.POST.get("pair")
+        if (not study() and request.POST["seat"] in ("aster-owner", "aster-reviewer")
+                and pair in PAIRS and len(request.POST.getlist("pair")) == 1):
+            member = Membership.objects.get(pk=profile["seat"], user=user, workspace_id=profile["workspace"])
+            return _selected_bills(request, member, pair)
         return redirect("/")
     return render(request, "demo.html", {"unavailable": True}, status=403)
 
