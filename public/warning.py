@@ -32,7 +32,7 @@ def render():
     return f"""<section id="warning" aria-label="Simulated budget monitoring">
 <p class="label bill-start">Northstar · Production · 1–30 April 2026 · $180,000 USD budget</p>
 <div id="watch-dates" role="group" aria-label="Simulated review date" hidden>
-<button data-stage="0">8 Apr</button><button data-stage="split">11 Apr</button><button data-stage="1">15 Apr</button>
+<button data-stage="0">8 Apr</button><button id="warning-split" data-stage="split">11 Apr</button><button data-stage="1">15 Apr</button>
 <button data-stage="2">22 Apr</button><button data-stage="3">Close</button>
 </div>
 <div id="watch-result" role="status" aria-atomic="true">
