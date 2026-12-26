@@ -4,7 +4,7 @@
 {% block content %}
 <div class="capacity">
   <p class="label">{{ business }}{% if example %} · Fictional example{% else %} · Agent capacity{% endif %}
-    {% if reopened %} · Saved at {{ saved_growth }} on {{ saved.updated|date:"j M Y" }}{% elif report %} · Preview{% endif %}</p>
+    {% if reopened %} · Saved at {{ saved_growth }} change in daily tasks · {{ saved.updated|date:"j M Y" }}{% elif report %} · Preview{% endif %}</p>
   {% if expired %}
     <h1>Check the current plan.</h1>
     <a class="primary" href="/capacity/">Reopen capacity</a>
@@ -68,7 +68,7 @@
             {% else %}
             <p class="note">Read-only view. Your adjustments here are temporary.</p>
             {% endif %}
-            {% if saved %}<p class="note"><a href="/capacity/">Reload saved plan</a> · {{ saved.inputs.pool }} at {{ saved_growth }}</p>{% endif %}
+            {% if saved %}<p class="note"><a href="/capacity/">Reload saved plan</a> · {{ saved.inputs.pool }} · {{ saved_growth }} task change</p>{% endif %}
           </form>
         </section>
         <div class="capacity-guide">
