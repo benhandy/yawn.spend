@@ -170,8 +170,10 @@ class BudgetJourney(Rehearsal):
         self.assertEqual(self.submit_budget("import", daily=file, complete="yes").status_code, 302)
         state = self.current()["state"]
         self.assertEqual(state["result"]["status"], "projected")
+        # A new level without an imminent crossing stays visible on Watch.
+        self.assertEqual(state["priority"], "Watch")
+        self.assertFalse(state["notice"])
         for text in ("Forecasts disagree.", "$35,500 over", "$4,500 left"):
-            self.assertIn(text, state["notice"])
             self.assertContains(self.east.get("/"), text)
             self.assertContains(self.reader.get("/budget/"), text)
             self.assertContains(self.submit_budget("export"), text)

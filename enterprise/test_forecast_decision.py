@@ -30,6 +30,16 @@ class Decisions(TestCase):
                          ("split", "$110 left", "$185.71 over"))
         self.assertIn("spike", down["why"])
 
+    def test_when_a_notice_is_due_it_includes_both_sides(self):
+        from .watch_priority import transition
+        case = sample(range(1, 11), 300)
+        old = dict(result={}, active=False, acknowledged=False, peak=0, policy={})
+        issued = transition(old, case["policy"], case["result"])
+        self.assertIn("Forecasts disagree.", issued["notice"])
+        self.assertIn("$165 over", issued["notice"])
+        self.assertIn("$105 left", issued["notice"])
+        self.assertFalse(transition(issued | case, case["policy"], case["result"])["notice"])
+
     def test_no_false_consensus_or_false_bounds(self):
         same = decide([10]*7, 250)
         self.assertEqual(same["state"], "over")

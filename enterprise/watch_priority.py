@@ -2,6 +2,8 @@
 from datetime import date, timedelta
 from fractions import Fraction
 
+from . import forecast_evidence
+
 
 ACTIVE = {"missing", "stale", "threshold", "projected", "over"}
 OPEN = {"watch", "projected", "threshold"}
@@ -157,7 +159,11 @@ def transition(old, policy, result, corrected=False):
                   if result.get("delayed") else "The previous warning has cleared.")
 
     if message:
-        message += " · " + result["headline"]
+        # Wording is applied after escalation, identically in replay and persistence.
+        choice = forecast_evidence.decision(policy, result) if status == "projected" else {}
+        message += " · " + (choice["summary"] if choice.get("distinct") else result["headline"])
+        if status == "projected" and result.get("delayed"):
+            message += " Reporting behind. Refresh missing days before acting."
     opened = reviewed or status == "projected" and actionable
     remember = continuing and (reviewed or same and status != "projected")
     # Anchor escalation to notified levels. Gradual increases must accumulate.
