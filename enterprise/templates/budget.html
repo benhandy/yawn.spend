@@ -100,6 +100,7 @@
 </div>
 {% if not state.note %}<p class="note">No decision recorded this cycle.</p>
 {% include "budget_decision.html" %}{% endif %}
+{% include "budget_options.html" %}
 {% if previous_close %}
 <p class="note prior">Last cycle · {{ previous_close.result.used }} · {{ previous_close.result.headline }} <a href="#revision-{{ previous_close.version }}">Reopen previous close · revision {{ previous_close.version }} ↓</a></p>
 {% if previous_close.note %}<p><strong>Last cycle · {{ previous_close.stage }}</strong><br>{{ previous_close.note }}
