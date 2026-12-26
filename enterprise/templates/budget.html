@@ -39,10 +39,20 @@
 {% if warning %}<strong>Last accepted figures · historical only</strong>
 {% elif state.priority %}<p class="label">{{ state.priority }}{% if result.status == "projected" and coverage.current and not policy.paused %} · May go over on {{ response.crossing }} UTC{% endif %}</p>{% endif %}
 <h1>{% if result.status == "projected" and result.outlook_risk %}Projected <span class="risk-amount">{{ result.outlook_excess }}</span> over budget.{% else %}{{ result.headline }}{% endif %}</h1>
+{% if forecast_evidence and not warning and result.status == "projected" and result.outlook_exact != result.projected_exact %}
+<div class="forecast-basis">
+  {% if result.outlook_risk %}
+    <span>{{ result.method|cut:" · v1" }} estimate</span>
+    <a href="#calculation">{% if result.planned %}Recent usage alone{% else %}At recent pace{% endif %} · {% if result.projected_risk %}{{ result.excess }} over{% else %}{{ result.projected }} at close, within budget{% endif %} [3]</a>
+  {% else %}
+    <a href="#calculation">{{ result.method|cut:" · v1" }} · {{ result.outlook }} at close, within budget [3]</a>
+  {% endif %}
+</div>
+{% endif %}
 <div class="coverage" role="status">
   {% if not coverage.current and coverage.status != "stale" and not warning %}<strong>{{ coverage.label }}</strong> · {% endif %}{{ coverage.detail }}
   {% if coverage.status == "delayed" or warning and warning != coverage.action %} {{ coverage.action }}{% endif %}
-  {% if "Trend" in result.method %}<strong class="trend-caution">A one-time step can look like a trend. Check whether it will last.</strong>{% endif %}
+  {% if "Trend" in result.method %}<strong class="trend-caution">A one-time jump can look like a trend. Check whether it will last.</strong>{% endif %}
   {% if feed.exception %}<a href="#{{ feed.target }}"><strong>{{ feed.action }} ↓</strong></a>{% endif %}
 </div>
 {% if chart %}
@@ -66,7 +76,7 @@
     {% else %}<p>{{ since.summary }}</p>{% endif %}
     {% if since.outlook %}
     <p>{{ since.outlook }}</p>
-    {% if since.switched %}<p class="note">The forecast method changed.{% if result.projected and result.outlook_exact != result.projected_exact %} At recent pace alone, the estimate is {{ result.projected }}.{% endif %}</p>{% endif %}
+    {% if since.switched %}<p class="note">The forecast method changed. Only recorded charges count as spend.</p>{% endif %}
     {% endif %}
     {% if since.movement or since.outlook %}<p class="note"><a href="#comparison">Check changes</a> · The cause is unknown.</p>{% endif %}
   {% elif warning %}<p>Refresh the evidence before comparing with this decision.</p>

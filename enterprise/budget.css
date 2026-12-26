@@ -390,3 +390,6 @@ body:has(dialog[open]) { overflow:hidden }
 }
 .daily-monitor :is(#calculation,#balance,#daily,#comparison) { scroll-margin-top:20px }
 .daily-monitor :is(#calculation,#balance,#comparison):target { padding-inline-start:12px; border-inline-start:2px solid }
+.daily-monitor .forecast-basis { margin-bottom:8px; font-size:15px; font-weight:550 }
+.daily-monitor .forecast-basis span { display:block }
+.daily-monitor .forecast-basis a { display:inline-flex; align-items:center; min-height:38px; font-weight:480 }
