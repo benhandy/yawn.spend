@@ -29,6 +29,8 @@ Before and after this change, the EA ActualCost example conserved all 11 rows ac
 
 [Azure invoice access](https://learn.microsoft.com/en-us/azure/cost-management-billing/understand/download-azure-invoice), [AWS billing documents](https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/getting-viewing-bill.html), [GCP cost table](https://docs.cloud.google.com/billing/docs/how-to/cost-table), [OpenAI API usage export](https://help.openai.com/en/articles/20001072-exporting-monthly-usage-details-from-the-api-usage-dashboard) and [Claude reporting](https://support.claude.com/en/articles/9534590-cost-and-usage-reporting-in-the-claude-console) inform the search. Documentation does not supply the missing pair. Keep the [other provider routes](provider-review.md) separate.
 
+See [Azure file compatibility](azure-pair.md) for the six pinned invoice examples, hold recovery and exact quantity checks.
+
 ## Engineering contract
 
 - `month_story.findings` consumes the existing classification and exact signed totals. Keyed findings determine the tour, overview, evidence filters and brief. Money stays in integer trillionths on supported profiles. Geometry and rounded percentages never control a decision. Two constant daily sequences need complete days, a single transition and at least three days each. A different price, model or workload cannot be inferred.
