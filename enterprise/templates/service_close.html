@@ -5,7 +5,7 @@
 {% block content %}
 <article class="monitor service">
 <p class="label">{{ business }} · Fictional data only</p>
-<p><a href="/budget/">← Budget</a>　<a href="/">Spending</a></p>
+<nav class="links" aria-label="Billing reviews"><a href="/budget/">← Budget</a><a href="/">Spending</a></nav>
 {% if report %}<p class="account-line">{{ report.provider }} · {{ report.service }}<br>{{ policy.start }} – {{ policy.end }} UTC</p>
 {% elif policy %}<p class="account-line">{{ policy.scope }} · {{ policy.start }} – {{ policy.end }} UTC</p>{% endif %}
 {% if hold %}

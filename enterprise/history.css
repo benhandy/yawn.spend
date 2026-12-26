@@ -2,7 +2,7 @@
 #compare h2 {font-size:22px}
 .pair {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:12px}
 .pair label {min-width:0;margin:0;font-size:14px}
-select {display:block;width:100%;font:inherit;color:inherit;background:transparent;min-height:46px;padding:8px;border:1px solid #74746f;border-radius:4px;margin-top:6px}
+select {display:block;width:100%;font:inherit;font-size:1rem;color:inherit;background:transparent;min-height:48px;padding:10px 12px;border:1px solid #74746f;border-radius:var(--radius);margin-top:6px}
 select:focus-visible {outline:3px solid;outline-offset:3px}
 .recent {margin:24px 0}
 .recent a {display:inline-block;padding:4px 0;font-variant-numeric:tabular-nums}
@@ -34,9 +34,6 @@ a[href="#followups"] {display:inline-flex;min-height:44px;align-items:center}
 .fallback summary,.solution summary,.welcome summary {min-height:44px;padding-block:10px}
 #sample-address button {border:1px solid currentColor;padding:12px 18px;border-radius:6px;gap:16px}
 .welcome .sheet h2 + p, .records h2 + p {margin-top:12px}
-@media(max-width:420px) {
-  header:has(nav) .session {width:100%;justify-content:space-between}
-}
 .welcome #file {scroll-margin-top:120px}
 .welcome .actions + .note,.solution + .actions + .note {margin-top:12px}
 #precheck:not(:empty),#pair-check {border-block:1px solid var(--line);padding:18px 0;margin:18px 0;overflow-wrap:anywhere}
@@ -47,18 +44,28 @@ a[href="#followups"] {display:inline-flex;min-height:44px;align-items:center}
 #pair-check button:disabled {opacity:.65;cursor:default}
 
 /* Enterprise shell. The billing pilot retains its original stylesheet. */
-:root { --measure:1180px; --gutter:clamp(24px,5vw,76px) }
+:root { --measure:1180px; --gutter:clamp(24px,5vw,76px); --control:44px; --radius:6px }
 body { max-width:var(--measure); min-height:100svh; display:flex; flex-direction:column }
-header { min-height:82px; border-bottom:1px solid var(--line) }
+header { min-height:76px; border-bottom:1px solid var(--line) }
 .session,.tools { display:flex; flex-wrap:wrap; gap:0 20px; align-items:center; font-size:14px }
 .session a,.session button { text-decoration:none; font-size:inherit; font-weight:480; color:var(--muted); padding-block:12px }
-.session :is(a,button):hover, nav [aria-current] { text-decoration:underline; text-underline-offset:6px }
-nav [aria-current] { text-decoration-thickness:2px }
-main { width:100%; margin:clamp(40px,7svh,84px) auto; flex:1 }
+header nav a { display:inline-flex; align-items:center; min-width:var(--control); min-height:var(--control) }
+header :is(a,button):hover, header [aria-current] { text-decoration:underline; text-underline-offset:6px }
+header [aria-current] { color:var(--ink); text-decoration-thickness:2px }
+header .brand:hover { text-decoration:none }
+main button:not(.primary, :disabled) { text-underline-offset:.25em }
+main :is(.actions, .tools, .team, .workspaces, .records) button:not(.primary, :disabled) { text-decoration:underline }
+main button:disabled { cursor:default }
+main .helptext { font-size:14px; color:var(--muted); margin-block:4px }
+main .helptext ul { margin:0; padding-inline-start:1.3em }
+main .errorlist { list-style:none; margin:16px 0 0; padding:0 0 0 12px; border-left:2px solid; font-size:15px }
+main .errorlist + label { margin-top:6px }
+
+main { width:100%; margin:clamp(32px,5svh,56px) auto; flex:1 }
 .spread { grid-template-columns: minmax(0,1fr) minmax(0,1fr); column-gap:var(--gutter) }
-.welcome { margin-top:clamp(12px,5svh,72px); min-height:0 }
-.welcome h1 { max-width:11ch; font-size:clamp(54px,5.8vw,80px) }
-h1 { font-size:clamp(38px,4.2vw,60px); line-height:1.055; letter-spacing:-.06em }
+.welcome { margin-top:clamp(8px,2svh,28px); min-height:0 }
+.welcome h1 { max-width:16ch; font-size:clamp(42px,4.2vw,60px) }
+h1 { font-size:clamp(34px,3.5vw,48px); line-height:1.055; letter-spacing:-.06em }
 .lead { max-width:36ch }
 .actions .primary { gap:20px }
 .actions .note,.tools { font-weight:450; color:var(--muted) }
@@ -101,7 +108,7 @@ main > .notice[role=status] { font-size:14px; text-wrap:pretty }
 #history a:hover { text-decoration:underline }
 #compare .pair { margin-top:14px }
 #compare .actions { margin-top:8px }
-#compare button { text-decoration:underline; text-underline-offset:.25em }
+
 @media(max-width:900px) {
   nav { gap:18px }
   .session { gap:14px }
@@ -109,11 +116,13 @@ main > .notice[role=status] { font-size:14px; text-wrap:pretty }
 @media(max-width:850px) {
   .spread { grid-template-columns:minmax(0,1fr) }
   .welcome { margin-top:0 }
-  header { padding-top:6px; min-height:68px; gap:0 }
+  header { padding-top:6px; min-height:68px; gap:0 8px }
+  header .session { margin-left:auto }
   header nav { order:3; width:100%; justify-content:space-between; gap:0 8px }
-  main { margin-block:34px }
-  .welcome h1 { font-size:clamp(46px,12vw,66px); max-width:14ch }
-  h1,.review h1 { font-size:clamp(32px,9.6vw,50px) }
+  main { margin-block:24px }
+  .welcome h1 { font-size:clamp(34px,9.6vw,48px) }
+  h1 { font-size:clamp(30px,8.7vw,42px) }
+  .review h1 { font-size:clamp(32px,9.6vw,50px) }
   .review .lead { font-size:17px }
   .review .contribution { margin-top:14px; font-size:.62em }
   .totals { grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px }
@@ -144,7 +153,7 @@ main > .notice[role=status] { font-size:14px; text-wrap:pretty }
 .workspaces button:is([value=open],[value=join]) { font-size:21px; text-align:left; line-height:1.3; letter-spacing:-.035em }
 .workspaces button.primary[value=open] { margin-top:12px; font-size:17px }
 .workspaces .sheet + .sheet { margin-top:16px; border-top:1px solid var(--line) }
-.workspaces button[value=create]:not(.primary) { text-decoration:underline; text-underline-offset:.25em }
+.workspaces button:is([value=open],[value=join]) { width:100%; overflow-wrap:anywhere }
 .account-tools { margin-top:48px; padding-top:16px; border-top:1px solid var(--line) }
 .team { margin-top:28px }
 #brief-key { max-width:52ch; text-wrap:pretty }
@@ -243,3 +252,8 @@ time { white-space:nowrap }
 #outcome .observation:has(:checked) { border-top-color:var(--ink) }
 .feed-line { grid-column:1/-1; display:flex; flex-wrap:wrap; gap:4px 20px; color:var(--muted); font-variant-numeric:tabular-nums }
 .feed-line strong { color:var(--ink) }
+
+.sign-in .sheet > label:first-of-type { margin-top:0 }
+.sign-in h1 { margin-bottom:12px }
+.sign-in h1 + .actions { margin-top:0 }
+#profile .note { margin-top:6px }

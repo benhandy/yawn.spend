@@ -1,8 +1,8 @@
 .monitor { font-variant-numeric: tabular-nums; margin: 0 auto; max-width: 1160px }
 .monitor .split { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 36px 8%; margin-top: 32px }
 .monitor .ruled, .monitor .start { border-top: 1px solid; margin-top: 48px; padding-top: 30px }
-.monitor h1 { font-size: clamp(36px,4.1vw,62px) }
-.monitor h2 { margin-bottom: 16px; font-size: clamp(25px,2.3vw,34px) }
+.monitor h1 { font-size:clamp(32px,3.5vw,48px) }
+.monitor h2 { margin-bottom:16px; font-size:clamp(22px,2vw,28px) }
 .monitor .decision { color: var(--ink); font-weight: 550; margin-top: 22px; font-size: 19px }
 .monitor .facts, .monitor dl, .monitor .terms { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px 16px }
 .monitor .facts strong { display: block; font-size: clamp(22px,2.65vw,39px); font-weight: 530; letter-spacing: -.055em }
@@ -21,7 +21,6 @@
 .monitor .target { display: flex; flex-wrap: wrap; gap: 10px; margin: 12px 0 }
 .monitor .target input { margin: 0; flex: 1 1 120px; min-width: 0 }
 .monitor .target button { margin: 0 }
-.monitor select { margin-top: 6px; background: transparent; font: inherit; width: 100%; color: inherit; padding: 10px; border: 1px solid #777 }
 .monitor pre { white-space: pre-wrap; padding: 12px 0; font-size: 13px }
 .monitor input { max-width: 100% }
 .monitor .notice { margin: 20px 0 }
@@ -35,7 +34,7 @@
   .monitor .facts { gap: 6px }
 }
 /* Keep the hit area independent of font metrics and multi-row navigation. */
-header nav a, .monitor button {
+.monitor button {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
@@ -114,7 +113,8 @@ header nav a, .monitor button {
 }
 .links { justify-content:flex-start; font-size:.94rem }
 .links a, .journal a:not(.entry) { display:inline-flex; align-items:center; min-height:44px }
-.links a[aria-current] { text-decoration:underline }
+.links a[aria-current], .service > .links a { text-decoration:underline }
+.service > .links { gap:0 18px; font-size:14px; margin-block:4px 12px }
 .journal .mast { align-items:end }
 .journal #edition, #proof h1 { font:550 clamp(1.5rem,3.3vw,2.7rem)/1.16 Inter,sans-serif; letter-spacing:-.055em; margin:6px 0 0 }
 .journal #edition span { font-weight:415; color:var(--muted); font-size:.64em; letter-spacing:-.035em }

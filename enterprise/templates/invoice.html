@@ -5,7 +5,7 @@
 {% block content %}
 <article class="monitor service">
 <p class="label">{{ business }} · Fictional data only</p>
-<p><a href="/budget/">← Budget</a>　<a href="/budget/close/">Daily statement check ↗</a></p>
+<nav class="links" aria-label="Billing reviews"><a href="/budget/">← Budget</a><a href="/budget/close/">Daily statement check ↗</a></nav>
 {% if error %}<p>No saved figures changed.</p>{% endif %}
 {% if pdf %}
 <h1>Find the printed figures.</h1>

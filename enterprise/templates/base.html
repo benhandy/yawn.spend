@@ -1,4 +1,4 @@
-<!doctype html>
+{% load navigation %}<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
@@ -17,14 +17,16 @@
   <header>
     <a href="{% if demo_url and not user.is_authenticated %}{{ demo_url }}{% else %}/{% endif %}" class="brand"><img src="/mark.svg" width="29" height="28" alt="">yawn.spend</a>
     {% if business %}
+      {% with current=request.path|section %}
       <nav aria-label="Workspace">
-        <a href="/"{% if request.path == '/' %} aria-current="page"{% endif %}>Spending</a>
-        <a href="/budget/"{% if request.path == '/budget/' %} aria-current="page"{% endif %}>Budget</a>
+        <a href="/"{% if request.path == '/' %} aria-current="page"{% elif current == 'spending' %} aria-current="true"{% endif %}>Spending</a>
+        <a href="/budget/"{% if request.path == '/budget/' %} aria-current="page"{% elif current == 'budget' %} aria-current="true"{% endif %}>Budget</a>
         <a href="/capacity/"{% if request.path == '/capacity/' %} aria-current="page"{% endif %}>Agent capacity</a>
         {% if owner %}
-          <a href="/team/"{% if request.path == '/team/' %} aria-current="page"{% endif %}>Team</a>
+          <a href="/team/"{% if request.path == '/team/' %} aria-current="page"{% elif current == 'team' %} aria-current="true"{% endif %}>Team</a>
         {% endif %}
       </nav>
+      {% endwith %}
       <div class="session">
         <a href="/choose/">Workspaces</a>
         <a href="/account/">Account</a>
@@ -33,7 +35,7 @@
     {% else %}
       {% if user.is_authenticated %}
         <div class="session">
-          <a href="/choose/">Workspaces</a>
+          <a href="/choose/"{% if request.path == '/choose/' %} aria-current="page"{% endif %}>Workspaces</a>
           <a href="/account/"{% if request.path == '/account/' %} aria-current="page"{% endif %}>Account</a>
         </div>
       {% else %}
