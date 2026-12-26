@@ -18,8 +18,12 @@
 .capacity-guide details + details { margin-top: 0 }
 .capacity-guide details[open] { padding-bottom: 16px }
 .capacity-guide strong { color: var(--ink); font-weight: 560 }
-.capacity-shortcuts { display: flex; gap: 0 24px; flex-wrap: wrap }
-.capacity-shortcuts button { text-decoration: underline; text-underline-offset: .25em }
+.capacity-shortcuts { display: flex; gap: 4px 6px; flex-wrap: wrap }
+.capacity-shortcuts button { min-height:44px; padding:6px 10px; border:1px solid var(--line); border-radius:var(--radius) }
+.capacity-shortcuts button:hover { border-color:var(--ink) }
+.capacity-shortcuts button[aria-pressed=true] { color:var(--paper); background:var(--ink); border-color:var(--ink) }
+.capacity .timing { font-weight:540; color:var(--ink) }
+#capacity-summary { scroll-margin-top:20px }
 .capacity-math dt { font-weight: 560; margin: 16px 0 3px }
 .capacity-math dd { color: var(--muted); margin: 0 }
 .capacity-spread section { padding-top: 22px; border-top: 1px solid var(--ink) }
@@ -85,6 +89,7 @@
 .capacity .capacity-work label, .capacity .range-scale { flex-wrap: wrap }
 .capacity .capacity-shortcuts { margin-top: 6px }
 .capacity .capacity-shortcuts button { font-size: 14px }
+@media(max-width:500px) { .capacity .capacity-shortcuts button { font-size:13px; padding-inline:7px } }
 .capacity #capacity-outlook { padding-block: 16px; border-block: 1px solid var(--line); margin: 10px 0 }
 .capacity #capacity-outlook p + p { margin-top: 4px }
 .capacity .capacity-work .actions { margin-top: 16px }
