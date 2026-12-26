@@ -15,6 +15,7 @@
       stops.children[i].setAttribute('aria-pressed', String(i === step));
     });
     const forward = pair.querySelector('.forward');
+    pair.querySelector('.report-link').href = '#report-' + pair.dataset.pair + '-' + (step + 1);
     forward.hidden = false;
     forward.textContent = ['See South →','See dates →','Open brief →'][step];
     const back = pair.querySelector('.back');
@@ -34,6 +35,14 @@
       const story = pair.querySelector('.story');
       if (story.getBoundingClientRect().top < 0) story.scrollIntoView();
     };
+    pair.querySelector('.stops').addEventListener('keydown', event => {
+      const delta = {ArrowLeft:-1, ArrowRight:1}[event.key];
+      if (!delta || event.altKey || event.metaKey || event.ctrlKey) return;
+      event.preventDefault();
+      const index = Math.max(0,Math.min(2,+pair.dataset.step+delta));
+      move(index);
+      pair.querySelector('.stops').children[index].focus();
+    });
     pair.querySelectorAll('.stops button').forEach((button,i) => {
       button.onclick = () => { if (+pair.dataset.step !== i) move(i); };
     });
@@ -108,7 +117,6 @@
     event.preventDefault();
     const {pair,step} = root.querySelector('.pair:not([hidden])').dataset;
     let hash = link.getAttribute('aria-expanded') === 'true' ? '#plans' : link.hash;
-    if (hash === '#report') hash = '#report-' + pair + '-' + (+step + 1);
     if (hash === '#bills') hash = '#story-' + pair;
     history.pushState({pair,step:+step}, '', hash);
     restore();

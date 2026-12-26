@@ -104,14 +104,20 @@ def narrative(key, before, after, result):
     dates = [_day(r["date"]) for r in match["rows"]]
     periods = [f'{_day(b["start"])} – {_day(b["end"])}' for b in (before, after)]
     offset = sum(Decimal(d["change"]) for d in result["drivers"][1:])
-    other = "added" if offset > 0 else "offset"
+    movement = "fell" if lead["change"].startswith("-") else "rose"
+    magnitude = _money(str(abs(Decimal(lead["change"]))))
+    offset_text = "added" if offset > 0 else "offset"
+    def contribution(row):
+        action = "fell" if row["change"].startswith("-") else "rose"
+        return f'{row["provider"]} {action} by ${_money(str(abs(Decimal(row["change"]))))}'
+
     direction = "fell" if result["change"].startswith("-") else "rose"
     limit = "A lower bill alone can’t prove savings." if direction == "fell" else "The bills don’t explain why."
     chapters = [
         (f"Spending {direction}", result["change"], periods, [before["total"], after["total"]],
-         "South changed the most.", limit),
-        (f"South {direction}", lead["change"], periods, [lead["before"], lead["after"]],
-         f"North and Harbor {other} ${_money(str(abs(offset)))} in total.", "Check usage and rates before assigning a cause."),
+         f"South {movement} by ${magnitude}. The others {offset_text} ${_money(str(abs(offset)))}.", limit),
+        (f"South {movement}", lead["change"], periods, [lead["before"], lead["after"]],
+         ". ".join(map(contribution, result["drivers"][1:])) + ".", "Check usage and rates to understand why."),
         ("South’s biggest daily change", match["change"], dates, [r["amount"] for r in match["rows"]],
          f"Compare usage and rates on {dates[0]} and {dates[1]}.", "The bills alone can’t explain why."),
     ]
@@ -141,13 +147,13 @@ def narrative(key, before, after, result):
     return f"""<div class="story" id="story-{key}" data-key="{escape(mapping)}">
 <div class="stops" role="group" aria-label="Review steps" hidden>
 <button type="button" aria-pressed="true">1 · Bill</button>
-<button type="button" aria-pressed="false">2 · Provider</button>
+<button type="button" aria-pressed="false">2 · Providers</button>
 <button type="button" aria-pressed="false">3 · Dates</button></div>
 <div aria-live="polite" aria-atomic="true">{"".join(scenes)}</div>
 <div class="turn">
 <button class="back" aria-label="Previous finding" hidden>←</button>
 <button class="forward primary" hidden>See provider →</button>
-<a class="source-link" href="#south-{key}" aria-label="Row 50 [3] in both exports">Row 50 [3]</a>
+<a class="source-link" href="#south-{key}" aria-label="Evidence [3] from row 50 of both exports">Evidence [3]</a>
 <a class="report-link" href="#report" aria-label="Finance brief">Brief ↓</a>
 </div></div>
 <div class="ledger" id="ledger-{key}">
