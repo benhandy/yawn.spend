@@ -429,3 +429,7 @@ body:has(dialog[open]) { overflow:hidden }
 .daily-monitor .review-window time { font-weight:580; font-variant-numeric:tabular-nums }
 .daily-monitor .forecast-next .review-window p { font-size:.92rem }
 .daily-monitor .review-window[open] { padding-bottom:12px }
+.daily-monitor .review-window + .signal { border-top:0; margin-top:0 }
+.daily-monitor .signal a, .daily-monitor .milestones a { display:inline-block; padding-block:.45em; font-size:.94rem }
+.daily-monitor .milestones { list-style:none; padding:0; font-variant-numeric:tabular-nums }
+.daily-monitor .milestones li { border-bottom:1px solid #bdbbb5 }

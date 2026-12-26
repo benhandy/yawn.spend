@@ -39,6 +39,17 @@ class Priority(TestCase):
         self.assertTrue(self.step(**early, reached=True, exhausted=True)["notice"])
         self.assertTrue(self.step(**early, status="over", reached=True, exhausted=True)["notice"])
 
+    def test_agreement_does_not_imply_a_larger_projected_bill(self):
+        first = self.step(urgent=True, outlook_exact="99", outlook_band=9,
+                          outlook_risk=False, projected_exact="108", risk_band=10)
+        self.assertTrue(first["notice"])
+        self.old["acknowledged"] = True
+        second = self.step(urgent=True, outlook_exact="101", outlook_band=10,
+                           projected_exact="103", risk_band=10)
+        self.assertIn("Outlook over budget", second["notice"])
+        self.assertFalse(second["acknowledged"])
+        self.assertEqual(second["outlook_mark"], 10)
+
     def test_gradual_escalation_accumulates_across_dips(self):
         self.assertTrue(self.step()["notice"])
         self.assertFalse(self.step(risk_band=12)["notice"])
@@ -56,3 +67,27 @@ class Priority(TestCase):
         self.assertTrue(self.step(**stale)["notice"])
         self.assertFalse(self.step(**stale)["notice"])
         self.assertTrue(self.step(**stale, crossing="2026-01-10")["notice"])
+
+
+class EscalationReplay(TestCase):
+    def test_convergence_then_acknowledgement_cannot_hide_material_increase(self):
+        from datetime import date, timedelta
+        from .watch_math import evaluate
+        policy = dict(scope="Lab", start="2026-01-01", end="2026-01-16", limit="251",
+                      threshold=95, rate="", kind="USD", freshness=0, paused=False)
+        old = dict(policy={}, result={}, acknowledged=False, active=False, peak=0)
+        start = date.fromisoformat(policy["start"])
+        rows = [[str(start+timedelta(days=i)), str(n)]
+                for i, n in enumerate([50, 60, 10, 10, 10, 10, 10, 12, 34, 31])]
+        sent = []
+        for n in range(7, 11):
+            result = evaluate(policy, rows[:n], start + timedelta(days=n))
+            state = transition(old, policy, result)
+            if state["notice"]:
+                sent.append(n)
+            old = dict(state, policy=policy, result=result)
+            if n == 9:
+                old.update(acknowledged=True, notice="", delivery="")
+        self.assertEqual(sent, [7, 8, 10])
+        self.assertFalse(state["acknowledged"])
+        self.assertIn("three 10%", state["rationale"])

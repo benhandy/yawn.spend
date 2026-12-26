@@ -49,10 +49,12 @@
     </a>
   </div>
   <div class="forecast-next">
-    {% if decision.schedule %}<p><a href="#plans">{% if upcoming|length == 1 %}{{ upcoming.0|billing_date|date:"j M" }} plan{% else %}Planned work{% endif %}</a> adds {{ result.plan_lift }}.</p>{% endif %}
+    {% if followup_due and state.note %}<p class="now"><a href="#decision"><strong>{% if state.followup == today %}Today{% else %}Follow-up overdue{% endif %}</strong> · {{ state.note|truncatechars:90 }}</a></p>{% endif %}
+    {% if decision.schedule %}<p><a href="#plans">{% if upcoming|length == 1 %}{{ upcoming.0|billing_date|date:"j M" }} minimum{% else %}Planned minimums{% endif %} · {{ result.plan_minimum }}</a> raise{% if upcoming|length == 1 %}s{% endif %} the forecast by {{ result.plan_lift }}.</p>{% endif %}
     {% if decision.state == "sensitive" or decision.state == "edge" or decision.state == "shortfall" %}<p>{{ forecast_evidence.detail }}</p>
     {% else %}<p>{{ decision.why }}</p>{% endif %}
     {% if window %}{% include "budget_window.html" %}{% endif %}
+    {% if guidance %}{% include "budget_signal.html" %}{% endif %}
   </div>
 {% elif warning and result.status == "watch" %}<h1>Check the latest data.</h1>
 {% else %}<h1>{{ result.headline }}</h1>{% endif %}

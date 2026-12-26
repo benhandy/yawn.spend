@@ -1,6 +1,6 @@
 {% load ledger %}
 <details class="review-window">
-  <summary>{% if window.overdue %}Review now · start date passed{% elif response.due %}Start today{% else %}Start response by {{ response.deadline|billing_date|date:"j M" }}{% endif %}
+  <summary>{% if window.overdue %}Review now · start date passed{% elif response.due %}Start today{% else %}Latest start · {{ response.deadline|billing_date|date:"j M" }}{% endif %}
     <span>{% if window.shift %}{{ window.shift }} day{{ window.shift|pluralize }} {% if window.change < 0 %}earlier{% else %}later{% endif %} than before{% elif response.lead_days %}{{ response.lead_days }}-day response window{% else %}No time reserved{% endif %}</span>
   </summary>
   <ol aria-label="Review dates in UTC">

@@ -131,7 +131,15 @@ def transition(old, policy, result, corrected=False):
         elif urgent and not seen:
             message, reason = "Review now", "A projection crosses the limit within three days or sooner."
         elif reviewed and result.get("outlook_risk") and not old.get("outlook_seen", previous >= 10):
-            message, reason = "Risk increased", "The primary outlook now also projects an overrun."
+            # The primary estimate can cross as the higher estimate falls.
+            # Say what changed without inferring a higher probability or bill.
+            if result.get("outlook_exact") and not (
+                    outlook >= outlook_mark + 3 or band >= pace_mark + 3):
+                message = "Outlook over budget"
+                reason = ("Both estimates now project an overrun." if result.get("projected_risk")
+                          else "Only the primary outlook now projects an overrun.")
+            else:
+                message, reason = "Risk increased", "The primary outlook now also projects an overrun."
         elif reviewed and status == "projected" and (
                 band >= pace_mark + 3 and result.get("projected_risk")
                 or outlook >= outlook_mark + 3 and result.get("outlook_risk")):

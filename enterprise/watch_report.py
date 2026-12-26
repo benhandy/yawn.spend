@@ -3,7 +3,7 @@ from datetime import date
 from fractions import Fraction
 from itertools import accumulate
 
-from . import forecast_evidence, intervention, issued, pace_review, review_context, watch_math
+from . import review_signal, forecast_evidence, intervention, issued, pace_review, review_context, watch_math
 
 
 def plot(policy, rows, result):
@@ -35,7 +35,7 @@ def plot(policy, rows, result):
         future = project(curves[0])
         bands = [list(map(Fraction, day)) for day in zip(*curves, strict=True)]
         shade = project(map(max, bands)) + " " + " ".join(reversed(project(map(min, bands)).split()))
-    return dict(actual=" ".join(points), boundary=y(limit), future=future, shade=shade, recent=recent)
+    return dict(cutoff=round(Fraction(len(rows)*600, days)), actual=" ".join(points), boundary=y(limit), future=future, shade=shade, recent=recent)
 
 
 def variance(state):
@@ -95,6 +95,11 @@ def brief(state, coverage=None):
             lines.append(f"Daily minimums total {result['plan_minimum']}. Only the selected outlook uses them.")
         else:
             lines.append("No scheduled adjustment applied.")
+    example = review_signal.sensitivity(state, coverage)
+    if example:
+        lines += ["", f"What if {example['day']} ({example['peak']}) does not repeat?",
+                  f"Using the other six days’ average for {example['days']} days gives an estimated "
+                  f"{example['close']} at close. All recorded charges remain. The warning still applies."]
     if state.get("priority"):
         lines += [state["priority"] + " · " + state["rationale"],
                   "Acknowledged · " + ("yes" if state.get("acknowledged") else "no")]

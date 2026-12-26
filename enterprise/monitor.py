@@ -14,7 +14,7 @@ from django.views.decorators.http import require_http_methods
 
 from pilot import store
 from pilot.views import _context, _issue, _read
-from . import outbox
+from . import outbox, review_signal
 from . import forecast_evidence, freshness, governance, ingest, intervention, issued, ops, pace_review, review_context, watch, watch_delay, watch_input, watch_report
 from .models import Workspace
 
@@ -196,6 +196,8 @@ def budget(request):
     if policy:
         if not warning:
             context["since"] = review_context.since_decision(state, coverage)
+            context["guidance"] = review_signal.guidance(state, coverage)
+        context["milestones"] = list(review_signal.changes(state["history"], context["owner"]))[:6]
         context["previous_close"] = review_context.adjacent_close(state)
         context["correction"] = review_context.correction_review(state)
         context["issued_review"] = issued.describe(state.get("issued"))
