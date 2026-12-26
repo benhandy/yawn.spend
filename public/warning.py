@@ -1,4 +1,7 @@
 """Synthetic decisions from the same complete-day snapshots as the private monitor."""
+from datetime import date
+
+from enterprise.forecast_evidence import decision
 from enterprise.watch_delay import compare
 from enterprise.watch_math import evaluate, scenario
 
@@ -18,10 +21,18 @@ def render():
     if ([r["status"] for r in reports] != ["watch", "projected", "watch", "closed"]
             or surge["crossing"] != "2026-04-26" or choices["now"] != close["used"]):
         raise ValueError("Revisit the warning and close before publishing")
+    # Reveal the intervening review using only the charges visible on 11 April.
+    policy, rows, _ = cases[1]
+    split = evaluate(policy, rows[:10], date(2026, 4, 11))
+    call = decision(policy, split)
+    if (call.get("state") != "split" or split["method"] != "New level · v1"
+            or split["outlook_exact"] != "215500" or split["projected_exact"] != "175500"
+            or split["outlook_crossing"] != "2026-04-26"):
+        raise ValueError("Recheck the intervening Northstar forecasts")
     return f"""<section id="warning" aria-label="Simulated budget monitoring">
 <p class="label bill-start">Northstar · Production · 1–30 April 2026 · $180,000 USD budget</p>
 <div id="watch-dates" role="group" aria-label="Simulated review date" hidden>
-<button data-stage="0">8 Apr</button><button data-stage="1">15 Apr</button>
+<button data-stage="0">8 Apr</button><button data-stage="split">11 Apr</button><button data-stage="1">15 Apr</button>
 <button data-stage="2">22 Apr</button><button data-stage="3">Close</button>
 </div>
 <div id="watch-result" role="status" aria-atomic="true">
@@ -29,11 +40,24 @@ def render():
 <div><h2>{first['projected']} projected</h2>
 <p>The first seven days cost $4,500 each. If that pace holds, April stays within budget.</p></div>
 <div><p class="label">8 April · On track</p><p>{first['used']} spent through 7 April.
-{first['remaining']} left for 23 days.</p><p class="note">Simulated import · 7 complete days. Repeated files add no charges. Corrections wait for owner review. Move to 15 April to see the next update.</p></div>
+{first['remaining']} left for 23 days.</p><p class="note">Simulated import · 7 complete days. Repeated files add no charges. Corrections wait for owner review. Check 11 April after three higher days.</p></div>
 </div>
+<div data-snapshot="split" hidden>
+<div><h2>{call['title']}</h2>
+<p class="case-line">Last 3 days <strong>{call['selected']}</strong></p>
+<p class="case-line">Last 7 days <strong>{call['recent']}</strong></p>
+<details><summary>Check the estimates</summary>
+<p>1–7 April · $4,500 a day. 8–10 April · $8,000 a day.</p>
+<p>{split['used']} recorded + 20 days at $8,000 = {split['outlook']}.</p>
+<p>{split['used']} recorded + 20 days at {split['pace']} = {split['projected']}.</p>
+<p>Both use the same charges. Neither guarantees a result.</p></details></div>
+<div><p class="label">11 April · {split['used']} recorded</p>
+<p>Will the last three days repeat?</p>
+<p>At $8,000 a day, spending would cross the budget on 26 April. The seven-day average still includes four cheaper days.</p>
+<p class="note">Check upcoming work with IT. Choose 15 April to see which pace continued.</p></div></div>
 <div data-snapshot="1">
 <div><h2>Projected overage · {surge['excess']}</h2>
-<p>At $8,000 a day, spending crosses the budget on
+<p>Four more days at $8,000 put both estimates over budget. At that pace, spending crosses the budget on
 <strong>26 April</strong> and reaches {surge['projected']} by month end.</p>
 <p class="note">Daily charges rose from $4,500 on 1–7 April to $8,000 on 8–14 April.
 Check usage and rates before assigning a cause.</p>
@@ -62,6 +86,6 @@ See 22 April for the follow-up.</p>
 <p>On 15 April we projected {surge['projected']}. The 22 April estimate of {later['projected']} matched the close. April ended below even the lowest 15 April scenario of {surge['lower']}.</p>
 <p class="note">Seven days at $4,500, seven at $8,000 and sixteen at $5,000.</p></div>
 </div></div>
-<p class="note">Simulated dates · Complete UTC days · Forecast based on the last seven days.
+<p class="note">Simulated dates · Complete UTC days · Estimates assume the selected pace continues.
 No messages sent or provider settings changed.</p>
 </section>"""

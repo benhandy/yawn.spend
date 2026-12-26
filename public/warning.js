@@ -8,6 +8,7 @@
     for (const view of all('[data-' + panel + ']')) view.hidden = view.dataset[panel] !== value;
   }
   function show(stage) {
+    for (const detail of all('details[open]')) detail.open = false;
     choose('stage', 'snapshot', stage);
     choose('delay', 'impact', null);
   }
@@ -18,7 +19,8 @@
     button.addEventListener('click', () => choose('delay', 'impact', button.dataset.delay));
   }
   document.addEventListener('review-reset', () => show('1'));
-  show('1');
+  show(location.hash === '#warning-split' ? 'split' : '1');
+  addEventListener('hashchange', () => { if (location.hash === '#warning-split') show('split'); });
   root.querySelector('#watch-dates').hidden = false;
   root.querySelector('.watch-options').hidden = false;
 })();

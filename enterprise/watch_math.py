@@ -113,6 +113,8 @@ def evaluate(policy, rows, today):
                   urgent=False, exhausted=False)
 
     def finish(status, headline, detail, action):
+        if result.get("delayed") and policy.get("plans") and status in {"projected", "watch", "threshold"}:
+            headline += " Scheduled minimums excluded until reporting catches up."
         output = result | dict(status=status, headline=headline, detail=detail, action=action)
         if status == "projected" and policy.get("lead_days", 3) > 3:
             output["response_due"] = intervention.describe(policy, output, today)["due"]
@@ -156,6 +158,8 @@ def evaluate(policy, rows, today):
                       f"{show(used)} recorded against {show(limit)} through {through}.",
                       "Reconcile the closing statement. A change alone does not prove savings.")
 
+    if lag:
+        result["delayed"] = True
     actual = f"{show(used)} recorded against {show(limit)} through {through}."
     if len(values) < 3 and not reached:
         return finish("missing", "More evidence needed.", actual,
@@ -237,4 +241,6 @@ def evaluate(policy, rows, today):
                       f"{threshold}First projected over on {result['crossing']}. {method}", action)
     if reached:
         return finish("threshold", threshold.strip(), actual + " " + method, action)
+    if lag:
+        return finish("watch", "Reporting behind. Refresh before relying on the forecast.", method, action)
     return finish("watch", "On track at the recent pace.", method, action)

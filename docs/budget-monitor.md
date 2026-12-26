@@ -70,6 +70,23 @@ An event is the local delivery record. A new state, corrected evidence, changed 
 
 The [conditional outlook](forecast-diagnosis.md) adds a path based on observed patterns. Either the outlook or the recent pace can warn. Compare [blind results](../evaluation/forecast76/README.md) with [operational signals](../evaluation/forecast76/OPERATIONS.md). Across the released panels the outlook and trailing week had nearly identical dollar error. The scenario range has no probability guarantee. A changed forecast is not a new invoice. At close the monitor compares recorded days against the first exact outlook if available. Older snapshots without this field retain their original display.
 
+### When the numbers disagree
+
+Try **Budget risk · Northstar** in the public sample. Choose **11 Apr**. At that point, $55,500 of $180,000 is recorded. Twenty days remain. Repeating the last three days at $8,000 gives a $215,500 close. Repeating the last seven at $6,000 gives $175,500. Check scheduled work before assuming the change will persist. Move to **15 Apr** to see the next four days, then **Close** to compare the final amount with both earlier estimates. No later days enter the earlier forecasts.
+
+In a workspace, open **Why they differ** for the selected method, daily assumptions and projected crossing dates. The earlier crossing of these two estimates sets the response window. **Watch** can show an overage without interrupting the owner. **Review now** uses the existing notification rules. Neither action changes provider settings.
+
+| Evidence | What takes precedence |
+| --- | --- |
+| Paused, pending, held or overdue | Resolve the data issue first. Earlier estimates are historical. |
+| Delayed within tolerance | Missing days can still be estimated at recent pace. Scheduled minimums are excluded. Losing a projection this way does not resolve the risk. |
+| Already over or closed | Use recorded totals. Reconcile the actual bill separately. |
+| Fewer than three complete days | Keep any recorded threshold warning. Withhold the forecast. |
+| Current observations | Show any reached threshold and check whether planned minimums alone exceed the balance. |
+| Two projected closes | Compare each with the exact limit before rounding. Show a split when only one exceeds it. Equality means no margin. A stress case alone cannot trigger an overrun notice. |
+
+A scheduled minimum replaces the lower estimate for that day. The plan increment is the difference from that **same method without the plan**. The gap to recent pace can also reflect a different usage pattern. Dashes and dots show the two paths when the closes differ. Shading spans tested scenarios only. Neither the spread nor the next-day errors give a probability of exceeding the budget.
+
 ### How much weight to give a forecast
 
 Use [Forecasts as issued](issued-forecasts.md) to check what the owner could see before corrections and whether a local notice preceded the recorded overrun.

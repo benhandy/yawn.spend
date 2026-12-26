@@ -159,6 +159,30 @@ class BudgetJourney(Rehearsal):
         self.assertIn("Next review · " + today, report)
         self.assertIn("First projection · $215,500", report)
 
+    def test_diverging_estimates_on_every_review_surface(self):
+        from datetime import timedelta
+        today = timezone.now().date()
+        policy = sample_policy(today + timedelta(days=4))
+        self.assertEqual(self.submit_budget("save", **policy, agree="on").status_code, 302)
+        lines = ["date,scope,unit,amount"] + [
+            f"{day},Northstar / production,USD,{value}" for day, value in sample_rows(policy, today)]
+        file = SimpleUploadedFile("days.csv", "\n".join(lines).encode())
+        self.assertEqual(self.submit_budget("import", daily=file, complete="yes").status_code, 302)
+        state = self.current()["state"]
+        self.assertEqual(state["result"]["status"], "projected")
+        # A new level without an imminent crossing stays visible on Watch.
+        self.assertEqual(state["priority"], "Watch")
+        self.assertFalse(state["notice"])
+        for text in ("Forecasts disagree.", "$35,500 over", "$4,500 left"):
+            self.assertContains(self.east.get("/"), text)
+            self.assertContains(self.reader.get("/budget/"), text)
+            self.assertContains(self.submit_budget("export"), text)
+            self.assertNotContains(self.west.get("/budget/"), text)
+        self.assertNotContains(self.reader.get("/budget/"), "Local outbox")
+        with patch("enterprise.monitor.health", return_value="Check missed"):
+            self.assertNotContains(self.reader.get("/budget/"), "Forecasts disagree.")
+            self.assertEqual(self.submit_budget("export").status_code, 422)
+
     def test_daily_replacement_and_preservation(self):
         today = timezone.now().date()
         policy = sample_policy(today)

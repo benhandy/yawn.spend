@@ -207,6 +207,12 @@ def budget(request):
         context["variance"] = watch_report.variance(state)
         if not warning:
             context["forecast_evidence"] = forecast_evidence.describe(state, coverage)
+            context["decision"] = context["forecast_evidence"].get("decision")
+            if context["decision"]:
+                if state["result"].get("planned"):
+                    context["upcoming"] = sorted(day for day in policy["plans"] if day > coverage["cutoff"])
+                context["pace_days"] = min(len(state["rows"]), 7)
+                context["remaining_days"] = (date.fromisoformat(policy["end"]) - date.fromisoformat(coverage["cutoff"])).days
             context["pace_review"] = pace_review.explain(state, coverage)
         context["response"] = intervention.describe(policy, state["result"], now.date())
         context["chart"] = watch_report.plot(policy, state["rows"], state["result"])

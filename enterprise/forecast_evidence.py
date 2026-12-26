@@ -89,7 +89,66 @@ def describe(state, coverage):
         basis += f" Outlook and recent pace use the same data and differ by {show(abs(primary - recent))}."
     if policy.get("plans"):
         basis += " Next-day checks replay usage only. They exclude scheduled minimums."
-    return dict(title=title, detail=detail, basis=basis, error=error,
+    return dict(title=title, detail=detail, basis=basis, error=error, decision=decision(policy, result),
                 caution="Each check uses the method selected at that point on the accepted data, including corrections. This does not establish cycle-end accuracy or the probability of an overrun.",
                 checks=[(day, method, show(predicted), show(actual), show(miss))
                         for day, method, predicted, actual, miss in sample])
+
+
+# Names describe what would have to continue, never why an observed change happened.
+_METHODS = {
+    "Trend": ("Trend", "A one-time jump can look like a trend. Check whether the change will last."),
+    "After a spike": ("If the spike ends", "Recent pace includes the spike. Check whether it will repeat."),
+    "Weekly pattern": ("Weekday pattern", "Check whether the last two weeks reflect the next workload."),
+    "New level": ("Last 3 days", "Check whether the last three days are the new normal."),
+    "Acceleration": ("Accelerating usage", "Check whether daily increases will keep growing."),
+    "Short history": ("Daily average", "Less than a week of data. Check the next complete day."),
+    "Steady week": ("Last 7 days", "Check upcoming work against the last seven identical days."),
+    "Recent average": ("Last 7 days", "The average includes any spikes. Check upcoming work."),
+}
+
+
+def decision(policy, result):
+    """Compare a validated snapshot at issue. Live callers must check coverage first."""
+    if (policy.get("paused") or result.get("delayed")
+            or result.get("status") not in {"watch", "threshold", "projected"}
+            or not result.get("scenarios")):
+        return {}
+    limit = Fraction(policy["limit"])
+    chosen, recent = (Fraction(result[k]) for k in ("outlook_exact", "projected_exact"))
+
+    def impact(value):
+        if value == limit:
+            return "At budget"
+        suffix = " over" if value > limit else " left"
+        return _amount(abs(value-limit), policy["kind"]) + suffix
+
+    method = result["method"].removeprefix("Scheduled · ").removesuffix(" · v1")
+    label, why = _METHODS.get(method, (method, "Check the forecast assumptions before acting."))
+    schedule = ""
+    if result.get("planned") and result["method"].startswith("Scheduled · "):
+        label += " + plan"
+        schedule = f"Daily minimums add {result['plan_lift']} to the {result['plan_base']} usage estimate."
+        if result.get("plan_risk"):
+            why = "Check the planned dates and amounts before approving more work."
+    both = chosen > limit and recent > limit
+    distinct = chosen != recent
+    if result.get("plan_shortfall"):
+        state, title = "shortfall", "Planned minimums exceed the balance."
+    elif (chosen > limit) != (recent > limit):
+        state, title = "split", "Forecasts disagree."
+    elif both:
+        state = "over"
+        title = "Both estimates exceed budget." if distinct else "Projected over budget."
+    elif max(chosen, recent) == limit:
+        state, title = "edge", "No room in one estimate." if distinct else "Projected at budget."
+    elif result["adverse_risk"]:
+        state, title = "sensitive", "Within budget, with a risk."
+    else:
+        state, title = "fits", "Projected within budget."
+    selected, alternative = impact(chosen), impact(recent)
+    summary = f"{title} {label} · {selected}."
+    if distinct:
+        summary += f" Recent pace · {alternative}."
+    return dict(state=state, title=title, distinct=distinct, label=label, selected=selected,
+                recent=alternative, why=why, schedule=schedule, summary=summary)

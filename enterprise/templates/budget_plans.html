@@ -2,6 +2,7 @@
 <summary>Scheduled spending{% if policy.plans %} · {{ policy.plans|length }} day{{ policy.plans|length|pluralize }}{% endif %}</summary>
 <div id="plans" tabindex="-1">
 <p>{{ policy.scope }} · {{ policy.kind }} · UTC</p>
+<a class="return-summary" href="#budget-summary">Back to budget ↑</a>
 {% if result.planned and not warning %}
 <p class="decision">Usage alone {{ result.plan_base }} → with plans {{ result.outlook }}</p>
 <p>Daily minimums total {{ result.plan_minimum }}. Only {{ result.plan_lift }} is above the usage estimate. Recorded spending stays at {{ result.used }}.</p>

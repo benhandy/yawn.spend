@@ -8,11 +8,12 @@
 <path class="rule" d="M0 {{ chart.boundary }} H600"/>
 <text x="2" y="{{ chart.boundary|add:'-4' }}" fill="currentColor" stroke="none" font-size="22">Budget</text>
 <polyline points="{{ chart.actual }}"/>
+{% if decision.distinct %}<polyline stroke-dasharray="1 7" stroke-linecap="round" points="{{ chart.recent }}"/>{% endif %}
 {% if chart.future %}<polyline stroke-dasharray="9 7" points="{{ chart.future }}"/>{% endif %}
 </svg>
 <figcaption>
   <div>{{ result.used }} recorded through {{ result.through|billing_date|date:"j M Y" }} · Budget {{ policy.limit|amount }} {{ policy.kind }} through {{ policy.end|billing_date|date:"j M Y" }}</div>
-  {% if chart.future %}Dashed line · estimated close{% if chart.shade %}. Shading shows scenarios. Actual spend may fall outside them.{% endif %}{% endif %}
+  {% if chart.future %}{% if decision.distinct %}Dashes · {{ decision.label }} {{ result.outlook }}. Dots · recent average {{ result.projected }}{% else %}Dashed line · estimated close{% endif %}{% if chart.shade %}. Shading shows scenarios. Actual spend may fall outside them.{% endif %}{% endif %}
 </figcaption></figure>
 <details id="analysis"{% if result.status == "closed" %} open{% endif %}>
 <summary>{% if result.projected %}How the forecast works{% else %}Budget and daily trend{% endif %}</summary>
@@ -21,10 +22,17 @@
 
 {% if result.projected %}
 <div id="calculation" tabindex="-1">
-  {% if result.outlook %}
+  {% if decision.distinct %}
+    <p><strong>[3] Estimated close · {{ result.outlook }}</strong><br>{{ result.method }} · {{ result.reason }}</p>
+    <p><strong>Recent pace · {{ result.projected }}</strong><br>{{ result.pace }} per day for the remaining {{ remaining_days }} day{{ remaining_days|pluralize }}, based on the last {{ pace_days }} complete days. No planned minimums added.</p>
+    <p>{{ forecast_evidence.basis }} These are scenarios, not guaranteed bounds.</p>
+    {% if result.outlook_crossing %}<p>Under the selected forecast, spending first exceeds budget on {{ result.outlook_crossing }} UTC.</p>{% endif %}
+    {% if result.crossing %}<p>At recent pace, spending first exceeds budget on {{ result.crossing }} UTC.</p>{% endif %}
+    <a href="#past-errors">Check past forecast errors ↓</a>
+  {% elif result.outlook %}
     <p><strong>[3] Estimated close · {{ result.outlook }}</strong><br>{{ result.method }} · {{ result.reason }}{% if result.outlook_crossing %} First projected over on {{ result.outlook_crossing }} UTC.{% endif %}</p>
   {% endif %}
-  <p>{{ result.detail }}</p>
+  {% if not decision.distinct %}<p>{{ result.detail }}</p>{% endif %}
 </div>
 <a class="return-summary" href="#budget-summary">Back to budget ↑</a>
 <p>{{ result.utilized }} used · {{ result.elapsed }} of cycle observed</p>
@@ -47,7 +55,7 @@
 <details id="forecast-check">
 <summary>Check the forecast</summary>
 <p><strong>{{ forecast_evidence.title }}</strong><br>{{ forecast_evidence.basis }} {{ forecast_evidence.detail }}</p>
-<p>{{ forecast_evidence.error }}</p>
+<p id="past-errors" tabindex="-1">{{ forecast_evidence.error }}</p><a class="return-summary" href="#calculation">Back to estimates ↑</a>
 
 {% if forecast_evidence.checks %}
 <p>For each day, we estimated the charge using only earlier days in this cycle. A miss counts equally in either direction. Figures are rounded for display.</p>
