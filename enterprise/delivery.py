@@ -62,7 +62,9 @@ def read(source, name, accumulate, limit, *, pair=False):
             from .full_history import require_identity
             require_identity(result)
         if invoice:
-            from .full_history import compare_invoice
+            from .full_history import compare_invoice, pairing_limit
+            if not result["comparable"]:
+                raise ValueError(pairing_limit(result) + " Remove the invoice to review costs alone.")
             try:
                 doc = control(invoice[1], result["provider"])
                 compare_invoice(result, doc)

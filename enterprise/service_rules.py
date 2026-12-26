@@ -114,16 +114,3 @@ def aws(r, n):
             kind = "Net rate differs"
     scope = (payer, "", ref, str(a.date()), str((b-timedelta(days=1)).date()), seller)
     return scope, sub, service, line, x.day, kind, cost, line, ""
-
-
-def measured(row, cost):
-    """Check the reported USD effective rate. Never back-solve a unit price."""
-    quantity, price = row.get("quantity"), row.get("effectiveprice")
-    if not quantity or not price:
-        return
-    q, p = money(quantity), money(price)
-    check(q * p == cost * money("1"),
-          "Quantity times effective price differs from the reported cost. Check units, rounding and pricing terms.")
-    unit = row.get("unitofmeasure", "")
-    if q and cost and re.fullmatch(r"(?:1(?:K|M)? )?(?:Tokens?|Units?|Requests?|Hours?)", unit, re.I):
-        return [quantity, unit, price]

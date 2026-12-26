@@ -3,7 +3,7 @@ from io import BytesIO
 from unittest import TestCase
 
 from evaluation.files97.verify import pack
-from . import delivery, full_bill, full_history, month_story
+from . import azure_invoice, delivery, full_bill, full_history, month_story
 from .test_full import AZ, ROOT
 
 DOC = (ROOT/"multi95/example/azure.json").read_bytes()
@@ -40,7 +40,7 @@ class Selection(TestCase):
             with self.subTest(case=name):
                 if name == "missing_day":
                     self.assertEqual(decision, "report_only")
-                    with self.assertRaisesRegex(ValueError, "days 12"):
+                    with self.assertRaisesRegex(ValueError, "2025-03-12"):
                         self.read(files)
                     # Do not silently remove an invoice, even for an equal amount.
                     report = self.read({"month.csv": files["month.csv"]})
@@ -90,3 +90,12 @@ class Selection(TestCase):
         for field in (b"1K Tokens", b"0.01", b"400000"):
             costs = files["measured.csv"].replace(b","+field, b",")
             self.assertEqual(self.read({"cost.csv": costs})["measured_rows"], 0)
+
+    def test_single_service_cannot_bypass_price_control(self):
+        head, *rows = (ROOT/"multi95/example/azure.csv").read_bytes().splitlines()
+        header = head + b",Quantity,EffectivePrice,UnitOfMeasure"
+        measured = [r + b",1," + r.split(b",")[-1] + b",1K Tokens" for r in rows]
+        raw = b"\n".join([header, *measured])
+        self.assertEqual(azure_invoice.read_cost(raw)["cost"], "180000")
+        with self.assertRaisesRegex(ValueError, "Row 2 .*effective price"):
+            azure_invoice.read_cost(raw.replace(b",1,5500,", b",2,5500,", 1))

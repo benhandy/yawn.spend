@@ -48,6 +48,19 @@ def ai_namespace(resource, consumed):
     return all(value == "microsoft.cognitiveservices" for value in namespaces)
 
 
+def measured(row, cost):
+    """Check the reported USD effective rate. Never back-solve a unit price."""
+    quantity, price = row.get("quantity"), row.get("effectiveprice")
+    if not quantity or not price:
+        return
+    q, p = money(quantity), money(price)
+    check(q * p == cost * money("1"),
+          "Quantity times effective price differs from the reported cost. Check units, rounding and pricing terms.")
+    unit = row.get("unitofmeasure", "")
+    if q and cost and re.fullmatch(r"(?:1(?:K|M)? )?(?:Tokens?|Units?|Requests?|Hours?)", unit, re.I):
+        return [quantity, unit, price]
+
+
 def amount(properties, key):
     value = fields(properties[key], ("currency", "value"))
     check(value["currency"] == "USD", "Keep currencies separate. This check requires USD throughout.")
@@ -172,6 +185,10 @@ def read_cost(raw):
             check(start <= when <= end, f"Row {n} falls outside the billing month.")
             service = r["metercategory"]
             if service == "Azure OpenAI":
+                try:
+                    measured(r, cost)
+                except ValueError as exc:
+                    raise ValueError(f"Row {n} · {exc}") from None
                 check(ai_namespace(resource or "", r.get("consumedservice")),
                       f"Row {n} conflicts with the Azure OpenAI resource provider. Check the meter.")
             check(re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9 &()._/-]{0,99}", service) and service == service.strip()

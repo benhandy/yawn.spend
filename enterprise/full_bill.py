@@ -92,7 +92,7 @@ def accumulate(reader, digest, *, local=False):
                 if namespace_conflict is None and not az.ai_namespace(resource, fields.get("consumedservice")):
                     namespace_conflict = n
                 if kind == "Usage":
-                    measurement = rules.measured(fields, value)
+                    measurement = az.measured(fields, value)
         except ValueError as exc:
             raise ValueError(f"Row {n} · {exc}") from None
         if scope is None:

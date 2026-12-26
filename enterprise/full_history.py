@@ -38,9 +38,10 @@ def pairing_limit(report):
         return "The EA layout cannot establish actual cost or an invoice ID. Use an MCA ActualCost export."
     reasons = []
     if report["gaps"]:
-        days = ", ".join(str(n) for n in report.get("missing_days", []))
-        reasons.append(f"Missing usage in {report['gaps']} series" + (f" on billing days {days}" if days else "") +
-                       ". Check the dates and filters. No zeros assumed.")
+        days = report.get("missing_days", [])
+        dates = ", ".join(f"{report['start'][:8]}{day:02}" for day in days)
+        reasons.append(f"Missing rows in {report['gaps']} usage series" + (f" · {dates}" if dates else "") +
+                       ". Check export dates and filters. No zeros assumed.")
     if report["exceptions"]:
         kinds = sorted({g["kind"] for g in report["groups"] if g["category"] == "exception"})
         reasons.append("Separate postings need review · " + ", ".join(kinds) + ".")
