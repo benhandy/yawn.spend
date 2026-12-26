@@ -41,3 +41,26 @@ class Batch(TestCase):
     def test_credits_keep_full_precision(self):
         self.policy.update(kind="credits")
         self.assertEqual(Fraction(self.run_case(amount="59.999999")["exact"]), Fraction(200000001, 10**6))
+
+    def test_capture_native_amount_from_bound_line_only(self):
+        state = dict(policy=self.policy, rows=self.rows, result=watch_math.evaluate(
+            self.policy, self.rows, self.today), version=3, native="digest")
+        payload = dict(status="finished", reference="Run", amount="999", line="7", confirm=True)
+        report = dict(digest="digest", rows=self.rows, lines=[
+            dict(number=7, ref="source", amount="60.0000", start="2026-01-07T00:00:00Z"),
+            dict(number=8, ref="part", amount="0.0001", start="2026-01-07T00:00:00Z")])
+        item = workload.capture(state, payload, self.today, report)
+        self.assertEqual((item["amount"], item["basis"], item["revision"]), ("60.00", "record", 3))
+        with self.assertRaises(ValueError):
+            workload.capture(state, payload | dict(line="8"), self.today, report)
+        with self.assertRaises(ValueError):
+            workload.capture(state, payload, self.today, report | dict(digest="stale"))
+        workload.update(state, item, self.today)
+        self.assertEqual(state["what_if"]["exact"], "200")
+        state["native"] = "changed"
+        workload.update(state, item, self.today)
+        self.assertNotIn("what_if", state)
+        self.assertIn("hold", state["work"])
+        state["native"] = "digest"
+        workload.update(state, state["work"], self.today)
+        self.assertNotIn("what_if", state)

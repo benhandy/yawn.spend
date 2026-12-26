@@ -98,3 +98,70 @@ def scenario(policy, rows, result, today):
                 pace=show(pace), pace_exact=str(pace), days=remaining, window=len(values),
                 portion=show(amount), floor_lift=show(lift), expires=str(expires),
                 outlook=result["outlook"], through=result["through"])
+
+
+def native_choices(report, rows):
+    """Only accepted, cent-exact lines. Coordinates identify charges, never jobs."""
+    if not report:
+        return []
+    days = dict(rows[-7:])
+    choices = []
+    for line in report["lines"]:
+        day = line["start"][:10]
+        value = Fraction(line["amount"])
+        if day in days and value > 0 and (value * 100).denominator == 1:
+            cents = int(value * 100)
+            choices.append(dict(day=day, line=str(line["number"]), ref=line["ref"],
+                                amount=f"{cents//100}.{cents%100:02d}"))
+    return choices
+
+
+def capture(state, payload, today, report=None):
+    policy, rows = state["policy"], state["rows"]
+    if not current(policy, rows, state["result"], today):
+        raise ValueError("Refresh the complete days before comparing workloads.")
+    if payload.get("confirm") is not True:
+        raise ValueError("Check your workload records before confirming this share.")
+    if bool(state.get("work")) != payload.get("replace", False):
+        raise ValueError("Confirm replacement. Only one workload assumption can be active.")
+    label = payload.get("reference")
+    if not isinstance(label, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9 ./_-]{0,59}", label):
+        raise ValueError("Use a short fictional batch reference without secrets.")
+    item = dict(status=payload.get("status"), reference=label, as_of=str(today),
+                next=payload.get("next", ""), basis="owner", revision=state["version"])
+    if state.get("native"):
+        if not report or report["digest"] != state["native"] or report["rows"] != rows:
+            raise ValueError("Reopen the accepted cost export.")
+        source = next((c for c in native_choices(report, rows) if c["line"] == payload.get("line")), None)
+        if not source:
+            raise ValueError("Select one complete, cent-exact usage line.")
+        item.update(source, digest=report["digest"], basis="record")
+    else:
+        item.update(day=payload.get("day"), amount=payload.get("amount"))
+    item["recorded"] = dict(rows).get(item["day"])
+    checked(policy, rows, today, item)
+    return item
+
+
+def update(state, item, today, corrected=False):
+    """Hold permanently on conflicts. Only an explicit replacement can reactivate."""
+    state["work"] = item
+    state.pop("what_if", None)
+    policy, rows, result = state["policy"], state["rows"], state["result"]
+    if item.get("hold"):
+        return
+    if corrected or (item.get("digest") and item["digest"] != state.get("native")):
+        reason = "The source changed. Check the charge again."
+    elif item["day"] not in dict(rows[-7:]):
+        reason = "This charge has left the recent pace. The comparison ended."
+    elif item["next"] and rows[-1][0] >= item["next"]:
+        reason = "The expected date is recorded. Check whether the work ran."
+    elif not current(policy, rows, result, today):
+        return
+    else:
+        estimate = scenario(policy | dict(workload=item), rows, result, today)
+        if estimate:
+            state["what_if"] = estimate
+            return
+        reason = "Check later charges. A large day could be new work or delayed billing."
+    state["work"] = item | dict(hold=reason)
