@@ -3,9 +3,9 @@
 {% block content %}
 <div class="spread welcome demo">
   <div>
-    <p class="label">Local demo · Fictional businesses</p>
+    <p class="label">Fictional businesses</p>
     <h1>Choose a workspace</h1>
-    <p class="lead">{% if study %}Study workspace · Use only the files released for this method.{% else %}Owners can save changes. Reviewers can only read. Sign out to switch roles.{% endif %}</p>
+    <p class="lead">{% if study %}Study workspace · Use only the files released for this method.{% else %}Owners can save changes. Reviewers have read-only access. Sign out to switch roles.{% endif %}</p>
   </div>
   {% if user.is_authenticated %}
     <form method="post" action="/logout/" class="sheet">

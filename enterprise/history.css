@@ -53,8 +53,10 @@ header nav a { display:inline-flex; align-items:center; min-width:var(--control)
 header :is(a,button):hover, header [aria-current] { text-decoration:underline; text-underline-offset:6px }
 header [aria-current] { color:var(--ink); text-decoration-thickness:2px }
 header .brand:hover { text-decoration:none }
-main button:not(.primary, :disabled) { text-underline-offset:.25em }
-main :is(.actions, .tools, .team, .workspaces, .records) button:not(.primary, :disabled) { text-decoration:underline }
+main :is(.actions, .tools, .team, .workspaces, .records) button:not(.primary, :disabled),
+#copy-address { text-decoration:underline; text-underline-offset:.25em }
+main :is(.actions, .tools, .team, .workspaces, .records) button:not(.primary, :disabled):hover,
+#copy-address:hover { text-decoration-thickness:2px }
 main button:disabled { cursor:default }
 main .helptext { font-size:14px; color:var(--muted); margin-block:4px }
 main .helptext ul { margin:0; padding-inline-start:1.3em }
@@ -116,7 +118,7 @@ main > .notice[role=status] { font-size:14px; text-wrap:pretty }
 @media(max-width:850px) {
   .spread { grid-template-columns:minmax(0,1fr) }
   .welcome { margin-top:0 }
-  header { padding-top:6px; min-height:68px; gap:0 8px }
+  header { padding-top:6px; min-height:68px; gap:0 6px; reading-flow:flex-visual }
   header .session { margin-left:auto }
   header nav { order:3; width:100%; justify-content:space-between; gap:0 8px }
   main { margin-block:24px }
@@ -132,7 +134,7 @@ main > .notice[role=status] { font-size:14px; text-wrap:pretty }
   .records { margin-top:24px }
 }
 @media(max-width:490px) {
-  .session { font-size:13px; gap:12px }
+  .session { font-size:13px; gap:9px }
   .welcome .actions { gap:0 16px; font-size:14px }
   .sum { font-size:clamp(26px,8vw,33px) }
   .drivers :is(th,td) { padding-left:3px; letter-spacing:-.035em }
@@ -140,9 +142,14 @@ main > .notice[role=status] { font-size:14px; text-wrap:pretty }
   .drivers .number { font-size:11px }
   #matched table { font-size:14px }
 }
+@media(max-width:389px) {
+  .session { gap:8px; font-size:12px }
+}
+@media(max-width:344px) {
+  header:has(nav) .session { width:100%; justify-content:space-between }
+}
 @media(max-width:365px) {
   body { width:91% }
-  .session { gap:8px; font-size:12px }
   .brand { font-size:18px; gap:4px }
   .brand img { width:21px }
   .drivers :is(th,td) { padding-left:2px; font-size:12px }
@@ -150,10 +157,9 @@ main > .notice[role=status] { font-size:14px; text-wrap:pretty }
   .review .actions { gap:0 12px; font-size:14px }
   .review .actions .primary { padding-inline:12px; gap:10px; font-size:14px }
 }
-.workspaces button:is([value=open],[value=join]) { font-size:21px; text-align:left; line-height:1.3; letter-spacing:-.035em }
+.workspaces button:is([value=open],[value=join]) { width:100%; overflow-wrap:anywhere; font-size:21px; text-align:left; line-height:1.3; letter-spacing:-.035em }
 .workspaces button.primary[value=open] { margin-top:12px; font-size:17px }
 .workspaces .sheet + .sheet { margin-top:16px; border-top:1px solid var(--line) }
-.workspaces button:is([value=open],[value=join]) { width:100%; overflow-wrap:anywhere }
 .account-tools { margin-top:48px; padding-top:16px; border-top:1px solid var(--line) }
 .team { margin-top:28px }
 #brief-key { max-width:52ch; text-wrap:pretty }

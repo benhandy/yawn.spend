@@ -18,7 +18,7 @@
         <section>
           <p class="label">Next {{ r.days_left }} day{{ r.days_left|pluralize }} · through {{ r.end|date:"j M Y" }}</p>
           <h1>{{ r.tasks_left }} tasks fit</h1>
-          <a class="phone-balance" href="#id_growth">Projected · <span data-value="balance">{{ s.balance }}</span> credits <span data-value="direction">{{ s.direction }}</span> ↓</a>
+          <a class="phone-balance" href="#id_growth">Projected · <span data-value="balance">{{ s.balance }}</span> credits <span data-value="direction">{{ s.direction }}</span>&nbsp;↓</a>
           <p class="credit-balance"><strong>{{ r.remaining }} credits left</strong> at {{ r.credits_per_task }} credits per task.</p>
           <p class="capacity-limit">{% if r.over %}Already over the allowance. Check your contract before scheduling more work.{% else %}Up to {{ r.daily_limit }} whole tasks a day at this mix.{% endif %}</p>
           <p class="capacity-key"><span>Used</span><span>Projected</span><span>Overage</span></p>
