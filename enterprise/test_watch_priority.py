@@ -39,6 +39,17 @@ class Priority(TestCase):
         self.assertTrue(self.step(**early, reached=True, exhausted=True)["notice"])
         self.assertTrue(self.step(**early, status="over", reached=True, exhausted=True)["notice"])
 
+    def test_agreement_does_not_imply_a_larger_projected_bill(self):
+        first = self.step(urgent=True, outlook_exact="99", outlook_band=9,
+                          outlook_risk=False, projected_exact="108", risk_band=10)
+        self.assertTrue(first["notice"])
+        self.old["acknowledged"] = True
+        second = self.step(urgent=True, outlook_exact="101", outlook_band=10,
+                           projected_exact="103", risk_band=10)
+        self.assertIn("Outlook over budget", second["notice"])
+        self.assertFalse(second["acknowledged"])
+        self.assertEqual(second["outlook_mark"], 10)
+
     def test_gradual_escalation_accumulates_across_dips(self):
         self.assertTrue(self.step()["notice"])
         self.assertFalse(self.step(risk_band=12)["notice"])
