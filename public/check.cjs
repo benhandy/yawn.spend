@@ -49,6 +49,7 @@ const base = "http://localhost:8770/";
           assert(await page.locator(".peak").isVisible());
           await page.locator(".all-days summary").press("Enter");
           assert.equal(await page.locator(".all-days tbody tr").count(),28);
+          await page.locator('[href="#capacity"]').press("Enter");
           await page.getByText("Try +25%").click();
           assert.match(await page.innerText("#balance"), /12,000 credits left/);
           await page.getByText("Try +50%").click();

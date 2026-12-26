@@ -18,7 +18,8 @@
     }
     text.replaceChildren(output);
     document.getElementById('selection').textContent = [
-      pair.querySelector('h2').textContent, 'Credit plan · ' + document.getElementById('pace-cost').textContent,
+      document.querySelector('#choices [aria-pressed=true]').textContent + ' · ' + pair.querySelector('h2').textContent,
+      'Projected credit overage · ' + document.getElementById('pace-cost').textContent,
       'Agent plan · ' + document.getElementById('count').textContent + ' tasks/day'
     ].join('  /  ');
     buttons.hidden = false;
