@@ -46,7 +46,7 @@ details { border-top: 1px solid #cccac3 }
 
 }
 @media(max-width: 390px) {
-  body:not(.home) footer nav, .ledger { font-size: 12px }
+  footer nav, .ledger { font-size: 12px }
 }
 @media print {
   header,footer,.actions { display: none }
