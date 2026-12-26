@@ -1,17 +1,23 @@
 .capacity { font-variant-numeric: tabular-nums }
-.capacity-head, .capacity-spread, .capacity-fields {
+.capacity-spread, .capacity-fields {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 28px 7%;
 }
-.capacity-head { align-items: center; margin: 13px 0 34px }
-.capacity-head h1 { margin: 0; font-size: clamp(38px, 4.4vw, 68px) }
-.capacity-head p { margin: 0 }
+.capacity-scope { margin: 8px 0 26px }
+.capacity-scope p { max-width: none }
+.capacity-scope strong { color: var(--ink); font-weight: 565 }
+.capacity-scope span { display: inline-block; max-width: 100%; margin-inline-start: .3em }
+.capacity-scope p + p { margin-top: 4px }
+.capacity-head h1 { margin: 8px 0 16px; font-size: clamp(38px, 4.4vw, 68px) }
+
 .capacity-spread { grid-template-rows: auto 1fr; row-gap: 22px }
 .capacity-work { grid-area: 1 / 2 / 3 / 3 }
 .capacity-guide { border-top: 1px solid var(--line); padding-top: 20px }
-.capacity-guide details { margin-top: 12px }
-.capacity-guide strong, .capacity-usage strong { color: var(--ink); font-weight: 560 }
+.capacity-guide details { margin-top: 14px }
+.capacity-guide details + details { margin-top: 0 }
+.capacity-guide details[open] { padding-bottom: 16px }
+.capacity-guide strong { color: var(--ink); font-weight: 560 }
 .capacity-shortcuts { display: flex; gap: 0 24px; flex-wrap: wrap }
 .capacity-shortcuts button { text-decoration: underline; text-underline-offset: .25em }
 .capacity-math dt { font-weight: 560; margin: 16px 0 3px }
@@ -31,9 +37,7 @@
 .capacity label [data-value=growth] { font-size: 20px; letter-spacing: -.04em }
 .capacity #id_growth { margin: 8px 0 0; padding: 0; border: 0; height: 44px; cursor: pointer }
 .range-scale { color: var(--muted); margin-top: 8px }
-.capacity #capacity-outlook { margin: 20px 0 14px; font-size: 17px }
-.capacity .cycle-end { color: #555550; margin-top: 14px }
-.capacity-result { margin-top: 4px; display: block; font-size: clamp(26px, 2.6vw, 42px); line-height: 1.15; font-weight: 530; letter-spacing: -.052em }
+.capacity-result { margin-top: 4px; display: block; font-size: clamp(24px, 2.35vw, 36px); line-height: 1.15; font-weight: 530; letter-spacing: -.052em }
 .capacity-result + p { margin-top: 5px }
 .capacity-pair { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 10px; border-block: 1px solid var(--line); padding-block: 12px }
 .capacity-pair p { margin: 0; font-size: 14px }
@@ -52,17 +56,16 @@
 .capacity-fields .full { grid-column: 1 / -1 }
 .capacity-fields .errorlist { margin: 6px 0 0; padding: 0; list-style: none; color: #883114 }
 @media(max-width: 850px) {
-  .capacity-head, .capacity-spread { grid-template-columns: minmax(0, 1fr) }
+  .capacity-spread { grid-template-columns: minmax(0, 1fr) }
   .capacity-work { grid-area: auto }
   .capacity-spread { grid-template-rows: auto; row-gap: 18px }
-  .capacity-head { gap: 12px; margin-bottom: 24px }
+  .capacity-scope { margin-bottom: 16px }
+  .capacity-scope span { display: block; margin-inline-start: 0 }
   .capacity .capacity-key { margin-top: 12px }
   .capacity .credit-balance { font-size: 16px; margin-top: 6px }
   .capacity .capacity-limit { font-size: 14px }
-  .capacity .capacity-usage { margin-top: 6px }
   .capacity label[for=id_growth] { margin-top: 10px }
   .capacity svg { height: 36px }
-  .capacity #capacity-outlook { margin-top: 12px }
   .capacity-spread section { padding-top: 16px }
 }
 @media(max-width: 560px) {
@@ -76,12 +79,19 @@
   .capacity-pair strong { font-size: 17px }
   .capacity td, .capacity th { font-size: 13px }
 }
-.capacity-head .demo-demand { margin: 12px 0 4px }
-.capacity-head .demo-cost { display: block; font-size: clamp(16px,1.55vw,23px); letter-spacing: -.02em; font-weight: 570 }
-.capacity-head .demo-cost span { white-space: normal }
-.capacity-scope .note { margin-top: 12px; max-width: 43ch }
-.capacity .capacity-risk { border-color: var(--line); margin-top: 20px }
 .capacity-risk .capacity-pair { margin-top: 16px }
-.capacity .capacity-risk h2 { font-size: clamp(21px,1.8vw,25px) }
 .capacity-risk .capacity-pair strong { font-size: 21px }
 .capacity-spread, .capacity-scope { overflow-wrap: anywhere }
+.capacity .capacity-work label, .capacity .range-scale { flex-wrap: wrap }
+.capacity .capacity-shortcuts { margin-top: 6px }
+.capacity .capacity-shortcuts button { font-size: 14px }
+.capacity #capacity-outlook { padding-block: 16px; border-block: 1px solid var(--line); margin: 10px 0 }
+.capacity #capacity-outlook p + p { margin-top: 4px }
+.capacity .capacity-work .actions { margin-top: 16px }
+.capacity .capacity-work table { table-layout: fixed; margin-top: 0 }
+.capacity .capacity-work th:first-child { width: 31% }
+.phone-balance { display:none }
+@media (max-width:850px) {
+  .capacity .phone-balance { display:block; font-size:1.08rem; line-height:1.35; padding:10px 0; font-weight:570; letter-spacing:-.025em }
+  .capacity-head h1 { margin-bottom:0 }
+}

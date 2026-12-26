@@ -1,30 +1,46 @@
 <article class="review">
-<nav class="tools" aria-label="Demo">
-<a href="#forecast">Forecast</a><a href="#bills">Bills</a><a href="#capacity">Agent tasks</a><a href="#report">Brief</a>
-<button id="restart" hidden>Reset</button></nav>
-<p class="label">Fictional AI spending · No account or upload</p>
-<h1 id="overview" tabindex="-1">Will we go over budget?</h1>
-@warning
-<p id="bills" class="label bill-start">Aster Studio · Separate billing review · USD · No budget in these invoices</p>
+<div class="byline" id="bills">
+<p class="label">Fictional · USD · No sign-in or upload</p>
+<button id="restart" hidden>Reset</button>
+</div>
 <div class="compare">
-<strong id="position" role="status">$312,000 · 1–28 Mar 2026</strong>
+<div><h1 id="overview" tabindex="-1">Aster Studio’s AI bill</h1>
+<p id="position" role="status">$248,000 → $312,000 · 1–28 Feb vs 1–28 Mar 2026</p></div>
 <div id="choices" role="group" aria-label="Compare bills in 2026" hidden>
 <button data-show="12">Feb → Mar</button><button data-show="23">Mar → Apr</button><button data-show="13">Feb → Apr</button>
 </div></div>
-<section class="pair" data-pair="12" data-position="$312,000 · 1–28 Mar 2026" data-brief="@brief">
-<div><h2>Spend rose by $64,000.</h2>
-<p>South added $78,000. North and Harbor offset $14,000. Check South’s usage and rates on 17 March against 17 February. The bills alone can’t tell us why.</p>
-<p class="note">1–28 Feb CSV → 1–28 Mar XLSX · 2026. Each export has 84 charges matching the printed total on row 86.</p>
-<p class="key">Brief key · 1 South · 2 North · 3 Harbor</p></div>
+<section class="pair" data-pair="12" data-position="$248,000 → $312,000 · 1–28 Feb vs 1–28 Mar 2026" data-brief="@brief">
+<div><h2><span class="sr">Change </span>+$64,000</h2>
+<p>South added $78,000. North and Harbor offset $14,000.</p>
+<p class="note">Check South’s usage and rates on 17 February and 17 March. The bills can’t tell us why charges rose.</p>
+<div class="actions"><a class="primary" href="#south-12">Trace row 50 <span aria-hidden="true">→</span></a>
+<a href="#report">Finance brief ↓</a></div></div>
 <div class="ledger">
 <div class="line"><span>USD</span><span>Feb</span><span>Mar</span><span>Change</span></div>
 @rows
 <div class="line"><strong>Total</strong><strong>248,000</strong><strong>312,000</strong><strong>+64,000</strong></div>
+<details class="checks"><summary>Source files &amp; checks</summary>
+<p class="note">1–28 Feb CSV → 1–28 Mar XLSX · 2026. Each export has 84 charges matching the printed total on row 86.</p>
+@scope
+<p class="key">Brief key · 1 South · 2 North · 3 Harbor</p></details>
 </div>
 </section>
 @pairs
-<p class="note">Open a provider to trace the charges. All three bills cover the same accounts. Matching totals don’t authenticate a bill.</p>
+<div class="questions">
 @hold
+<details id="next" class="inputs"><summary>Did March’s increase last?</summary>
+<p class="label">Third bill · 29 March – 25 April 2026</p>
+<p>The next 28 days cost $291,000. That’s $21,000 less than the second bill and still $43,000 above the first.</p>
+<p>South fell $23,000. North and Harbor each rose $1,000. Check whether South’s usage or rates changed. A lower bill alone doesn’t prove savings.</p>
+@followup
+<p>Provider 1 is South, 2 is Harbor and 3 is North in this brief. The provider order follows the comparison.</p>
+<a download href="/aster-return.txt">Download the follow-up brief · TXT ↓</a></details>
+</div>
+<nav class="tools" id="plans" aria-label="Separate fictional scenarios">
+<span class="label">Separate scenarios</span>
+<a href="#forecast">Credit forecast</a><a href="#capacity">Agent tasks</a><a href="#warning">Northstar budget</a>
+</nav>
+@warning
 @forecast
 <section id="capacity">
 <div><h2>Agent capacity</h2>
@@ -51,23 +67,13 @@
 <table><caption>T-04 · Inbox triage · 18 complete days</caption>
 <thead><tr><th>Day</th><th>Tasks</th><th>Credits</th></tr></thead><tbody>@log</tbody></table></details>
 </div></section>
-<section id="next">
-<div><h2>Did the increase last?</h2>
-<p class="label">Third bill · 29 March – 25 April 2026</p>
-<p>The next 28 days cost $291,000. That’s $21,000 less than the second bill and still $43,000 above the first.</p></div>
-<div><p>South fell $23,000. North and Harbor each rose $1,000. Check whether South’s usage or rates changed. A lower bill alone doesn’t prove savings.</p>
-<details class="inputs"><summary>Check the third bill</summary>
-@followup
-<p>Provider 1 is South, 2 is Harbor and 3 is North in this brief. The provider order follows the comparison.</p>
-<a download href="/aster-return.txt">Download the follow-up brief · TXT ↓</a></details>
-</div></section>
 <section id="report">
 <div><h2>Finance brief</h2>
-<p>Take the evidence into your next review. Numbers follow the table. Use the same references across briefs. A01 is South, A02 North and A03 Harbor. Names stay out of the file.</p>
+<p>Provider names stay out of the file. A01 is South, A02 North and A03 Harbor.</p>
 <a href="#bills">Return to the bills ↑</a></div>
 <div>
 <div id="prepare" hidden>
-<p id="selection"></p>
+<div id="selection"></div>
 <div class="actions"><button class="primary" id="save">Download brief · TXT ↓</button>
 <button id="print">Print or save PDF</button></div>
 <details><summary>Read the brief</summary><pre id="copy"></pre></details>
@@ -77,5 +83,5 @@
 <section id="more"><h2>Ready for a pilot?</h2>
 <div>
 @start
-<p>Evaluating this with a colleague? <a href="/pilot.html">Plan a two-cycle pilot</a> with an unsent draft.</p></div></section>
+<p><a href="/pilot.html">Draft a two-cycle pilot plan →</a></p></div></section>
 </article>

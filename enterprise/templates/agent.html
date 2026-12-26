@@ -4,31 +4,23 @@
 {% block content %}
 <div class="capacity">
   <p class="label">{{ business }}{% if example %} · Fictional example{% else %} · Agent capacity{% endif %}
-    {% if reopened %} · Saved at {{ saved_growth }} on {{ saved.updated|date:"j M Y" }}{% elif report %} · Preview{% endif %}</p>
+    {% if reopened %} · Saved at {{ saved_growth }} change in daily tasks · {{ saved.updated|date:"j M Y" }}{% elif report %} · Preview{% endif %}</p>
   {% if expired %}
     <h1>Check the current plan.</h1>
     <a class="primary" href="/capacity/">Reopen capacity</a>
   {% elif report %}
     {% with r=report s=report.scenario b=report.baseline %}
-      <div class="capacity-head">
-        <div>
+      <div class="capacity-scope">
+        <p><strong>{{ inputs.pool }}</strong> <span>{{ r.start|date:"j M Y" }} – {{ r.end|date:"j M Y" }}</span></p>
+        <p class="note">{% if example %}Fictional replay from {{ r.through|date:"j F Y" }}.{% else %}{{ basis }}{% endif %}</p>
+      </div>
+      <div class="capacity-head capacity-spread">
+        <section>
           <p class="label">Next {{ r.days_left }} day{{ r.days_left|pluralize }} · through {{ r.end|date:"j M Y" }}</p>
           <h1>{{ r.tasks_left }} tasks fit</h1>
-          <p class="demo-demand"><span data-value="tasks">{{ s.tasks }}</span> projected · <span data-value="balance">{{ s.balance }}</span> credits <span data-value="direction">{{ s.direction }}</span></p>
-          <strong class="demo-cost">{% if inputs.price %}Estimated overage if allowed · USD <span data-value="cost">{{ s.cost }}</span>{% else %}Overage cost unknown · no rate supplied{% endif %}</strong>
-        </div>
-        <div class="capacity-scope">
-          <strong>{{ inputs.pool }}</strong>
-          <p>{{ r.start|date:"j M Y" }} – {{ r.end|date:"j M Y" }}</p>
-          <p class="note">{% if example %}Fictional replay from {{ r.through|date:"j F Y" }}.{% else %}{{ basis }}{% endif %}
-            Separate from saved bills and the <a href="/budget/">budget monitor</a>. Check for overlapping charges before combining costs.</p>
-        </div>
-      </div>
-      <div class="capacity-spread">
-        <section>
-          <h2>{{ r.utilization }}% used through {{ r.through|date:"j M" }}</h2>
-          <p class="capacity-usage">{{ r.used }} credits ÷ {{ r.completed }} tasks<br>
-            <strong>{{ r.credits_per_task }} credits/task</strong> · {{ r.credits_day }} credits/day</p>
+          <a class="phone-balance" href="#id_growth">Projected · <span data-value="balance">{{ s.balance }}</span> credits <span data-value="direction">{{ s.direction }}</span> ↓</a>
+          <p class="credit-balance"><strong>{{ r.remaining }} credits left</strong> at {{ r.credits_per_task }} credits per task.</p>
+          <p class="capacity-limit">{% if r.over %}Already over the allowance. Check your contract before scheduling more work.{% else %}Up to {{ r.daily_limit }} whole tasks a day at this mix.{% endif %}</p>
           <p class="capacity-key"><span>Used</span><span>Projected</span><span>Overage</span></p>
           <svg role="presentation" aria-hidden="true" viewBox="0 0 1000 60" preserveAspectRatio="none">
             <rect y="12" width="{{ r.allowance_width }}" height="36" fill="#e2e1db"/>
@@ -37,25 +29,24 @@
             <rect id="cap-extra" y="12" x="{{ r.allowance_width }}" width="{{ s.excess_width }}" height="36" fill="#a73d19"/>
             <rect x="{{ r.allowance_width }}" width="3" height="60" fill="#161616"/>
           </svg>
-          <p class="credit-balance"><strong>{{ r.remaining }} credits left</strong> · {{ r.days_left }} day{{ r.days_left|pluralize }} to go</p>
-          <p class="capacity-limit">{{ r.allowance }} included credits{% if r.over %} · Already over{% else %} · Up to {{ r.daily_limit }} whole tasks a day at the same average use{% endif %}.</p>
+          <p class="note">{{ r.utilization }}% of {{ r.allowance }} credits used through {{ r.through|date:"j M" }}.</p>
         </section>
         <section class="capacity-work">
-          <h2>Will the workload fit?</h2>
+          <h2>Try a different workload</h2>
           <form action="/capacity/" method="post">
             {% if owner %}{% csrf_token %}<input type="hidden" name="token" value="{{ token }}">{% endif %}
             <label for="id_growth">Change in daily tasks <span data-value="growth" aria-hidden="true">{{ s.growth }}</span></label>
             <input id="id_growth" type="range" name="growth" min="-100" max="100" step="5" value="{{ growth }}" aria-valuetext="{{ s.growth }}" aria-describedby="pace">
             <div class="range-scale"><span aria-hidden="true">−100%</span><span id="pace">Log · {{ b.tasks_day }} tasks/day</span><span aria-hidden="true">+100%</span></div>
             <noscript>{% if owner %}<button name="action" value="compare">Update estimate</button>{% else %}<p>Enable JavaScript to explore other estimates.</p>{% endif %}</noscript>
+            <div class="capacity-shortcuts">
+              {% if fit %}<button type="button" hidden data-growth="{{ highest }}">Try {{ fit.growth }}</button>{% endif %}
+              {% if highest != "0" %}<button type="button" hidden data-growth="0">Use log pace</button>{% endif %}
+              {% if highest != "100" %}<button type="button" hidden data-growth="100">Double volume</button>{% endif %}
+            </div>
             <div id="capacity-outlook" role="status" aria-atomic="true">
-              <div class="capacity-pair">
-                <p>Tasks per day<strong data-value="tasks_day">{{ s.tasks_day }}</strong></p>
-                <p>First day over<strong data-value="first_over">{{ s.first_over }}</strong></p>
-              </div>
-              <p class="cycle-end">Projected at {{ r.end|date:"j M Y" }}</p>
-              <p><span data-value="tasks">{{ s.tasks }}</span> tasks projected over {{ r.days_left }} days.
-                <span data-value="outside">{{ s.outside }}</span> beyond the remaining whole-task capacity at this mix.</p>
+              <p class="note">Projected at {{ r.end|date:"j M Y" }} · <span data-value="tasks_day">{{ s.tasks_day }}</span> tasks/day</p>
+              <p><span data-value="tasks">{{ s.tasks }}</span> projected · <span data-value="outside">{{ s.outside }}</span> beyond capacity</p>
               <strong class="capacity-result"><span data-value="balance">{{ s.balance }}</span> credits <span data-value="direction">{{ s.direction }}</span></strong>
               <p>{% if inputs.price %}Estimated overage · USD <span data-value="cost">{{ s.cost }}</span><br>
                 <span class="note"><span data-value="excess_exact">{{ s.excess_exact }}</span> excess credits × USD {{ inputs.price }} if allowed</span>{% else %}Overage cost unknown · no rate supplied{% endif %}</p>
@@ -74,47 +65,44 @@
             <div class="actions">
               <button type="submit" class="primary" name="action" value="save">{% if saved %}Replace saved plan{% else %}Save capacity plan{% endif %}</button>
             </div>
-            <p class="note">Saving shares one plan with this workspace and expires open previews.</p>
+            <p class="note">Saving shares this plan with the workspace and expires open previews.</p>
             {% else %}
             <p class="note">Read-only view. Your adjustments here are temporary.</p>
             {% endif %}
-            {% if saved %}<p class="note"><a href="/capacity/">Reload saved plan</a> · {{ saved.inputs.pool }} at {{ saved_growth }}</p>{% endif %}
+            {% if saved %}<p class="note"><a href="/capacity/">Reload saved plan</a> · {{ saved.inputs.pool }} · {{ saved_growth }} task change</p>{% endif %}
           </form>
         </section>
         <div class="capacity-guide">
           {% if fit %}
-            <p><strong>{{ fit.growth }} fits at {{ fit.tasks_day }} tasks per day.</strong> That’s the highest 5% step within the allowance. Check provider limits before scheduling work.</p>
-          {% else %}
-            <p>Even stopping now would leave an overage. Check how the provider bills excess use before scheduling more work.</p>
+            <p><strong>{{ fit.growth }} fits at {{ fit.tasks_day }} tasks per day.</strong> Highest 5% step within the allowance. Check provider limits first.</p>
           {% endif %}
-          <div class="capacity-shortcuts">
-            {% if fit %}<button type="button" hidden data-growth="{{ highest }}">Try {{ fit.growth }}</button>{% endif %}
-            {% if highest != "0" %}<button type="button" hidden data-growth="0">Use current pace</button>{% endif %}
-            {% if highest != "100" %}<button type="button" hidden data-growth="100">Double volume</button>{% endif %}
-            {% if stress_fit and stress.highest != highest and stress.highest != "0" %}<button type="button" hidden data-growth="{{ stress.highest }}">Try {{ stress_fit.growth }} for heavier tasks</button>{% endif %}
-          </div>
-          <section class="capacity-risk">
-            <h2>What if each task uses more?</h2>
-            <p>Allow <strong>25% more credits per future task</strong> for longer requests or retries. Keep the selected volume.</p>
+          <details class="capacity-risk">
+            <summary>What if each task uses 25% more?</summary>
+            <p>Keep the same task volume and allow for longer requests or retries.</p>
             <div class="capacity-pair">
               <p>Credits per task<strong>{{ stress.unit }}</strong></p>
               <p>Whole tasks covered<strong>{{ stress.capacity }}</strong></p>
             </div>
             <p role="status" aria-atomic="true" id="capacity-risk">
-              With 25% more per task · <strong><span data-value="stress_balance">{{ pressure.stress_balance }}</span> credits <span data-value="stress_direction">{{ pressure.stress_direction }}</span></strong>{% if inputs.price %} · USD <span data-value="stress_cost">{{ pressure.stress_cost }}</span> overage if allowed{% else %} · Overage cost unknown{% endif %}.
+              Estimated balance · <strong><span data-value="stress_balance_display">{{ pressure.stress_balance_display }}</span> credits <span data-value="stress_direction">{{ pressure.stress_direction }}</span></strong>{% if inputs.price %} · USD <span data-value="stress_cost">{{ pressure.stress_cost }}</span> overage if allowed{% else %} · Overage cost unknown{% endif %}.
             </p>
             {% if stress_fit %}
               <p>Highest 5% step at this usage · <strong>{{ stress_fit.growth }}</strong> ({{ stress_fit.tasks_day }} tasks/day).</p>
             {% endif %}
+            {% if stress_fit and stress.highest != highest and stress.highest != "0" %}
+              <div class="capacity-shortcuts"><button type="button" hidden data-growth="{{ stress.highest }}">Try {{ stress_fit.growth }} for heavier tasks</button></div>
+            {% endif %}
             <details>
               <summary>Check this assumption</summary>
-              <p>Illustrative sensitivity only. The plan still uses the logged mix. Existing use stays fixed.</p>
+              <p>This example changes only future use. The saved plan uses the logged mix. The estimate rounds to two decimal places.</p>
+              <p>Exact balance · <span data-value="stress_balance">{{ pressure.stress_balance }}</span> credits <span data-value="stress_direction">{{ pressure.stress_direction }}</span>.</p>
               <p>{{ r.used }} credits used + (<span data-value="future_exact">{{ s.future_exact }}</span> projected credits × 1.25) = <span data-value="stress_total">{{ pressure.stress_total }}</span> credits at close.</p>
               <p>{{ r.remaining }} credits left ÷ {{ stress.unit }} per task, rounded down. Fractions use a slash.</p>
             </details>
-          </section>
+          </details>
           <details>
             <summary>Evidence and assumptions</summary>
+            <p>Average daily use · {{ r.credits_day }} credits</p>
             <p>{{ inputs.source }} · {% if example %}Fictional records, separate from the bill.{% else %}Entered by the owner. Source files aren’t attached.{% endif %}</p>
             <p>One dedicated pool, {{ r.elapsed }} complete UTC day{{ r.elapsed|pluralize }}. These estimates assume the same task mix, model and retry rate. Recheck the log if any change.</p>
             <p class="note">Figures above may round to two decimal places. Exact calculations below use a slash for fractions.</p>
@@ -147,6 +135,7 @@
             </table>
             {% endif %}
           </details>
+          <p class="note">Separate from saved bills and the <a href="/budget/">budget monitor</a>. Check for overlapping charges before combining costs.</p>
         </div>
       </div>
       {{ projections|json_script:"capacity-projections" }}
@@ -154,7 +143,7 @@
     {% endwith %}
   {% else %}
     <h1>How much work will fit?</h1>
-    <p class="lead">Estimate how many more tasks your agent can complete before you exceed its credit allowance.</p>
+    <p class="lead">See how many more tasks fit your agent’s credit allowance.</p>
     <p>Use the credit allowance from one contract and the completed tasks and credits from its log. Saved bills and the <a href="/budget/">budget monitor</a> stay separate.</p>
     <div class="actions"><a class="primary" href="/capacity/?example=aster">Try Aster Studio</a>
       {% if owner %}<a href="#capacity-inputs">Enter a workload</a>{% else %}<span>Ask the owner to save a plan here.</span>{% endif %}

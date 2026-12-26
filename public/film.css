@@ -19,9 +19,9 @@
 #seek::-moz-range-thumb { background: #161616; border: none; border-radius: 50%; width: 12px; height: 12px }
 #seek:disabled { cursor: default }
 @media (forced-colors: active) { #seek { appearance: auto } }
-#film .inspect { float: right; padding-block: 18px }
+#film .inspect { float: right; padding-block: 18px; font-weight: 630; text-decoration: underline; text-underline-offset: 4px }
 #film summary { width: fit-content }
-@media (max-width: 374px) {
+@media (max-width: 410px) {
   #film .inspect { float: none; display: block; padding-block: 12px }
   #film summary { padding-block: 12px }
 }

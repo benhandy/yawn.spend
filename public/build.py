@@ -116,11 +116,12 @@ def enterprise_sample():
         charges = (f"<table><caption>{name} · USD · Same row in both exports</caption>"
                    f"{headings}<tbody>{''.join(evidence)}</tbody></table>")
         if name == "South":
-            charges = (f'<table><caption>Largest change · Tuesday 17th</caption>{headings}'
+            charges = (f'<table id="south-12"><caption>Largest change · Tuesday 17th</caption>{headings}'
                        f'<tbody>{evidence[16]}</tbody></table>'
                        '<p class="note">Row 50 accounts for $18,000 of South’s $78,000 increase.</p>'
                        '<details class="all-days"><summary>Compare all 28 days</summary>'
                        + charges.replace('class="peak"', 'class="highlight"') + '</details>')
+
         rows.append(f"""<details><summary><span>{name}</span>
             <span><span class="sr">February </span>{money(driver["before"])}</span>
             <span><span class="sr">March </span>{money(driver["after"])}</span>
@@ -223,6 +224,8 @@ def render(app, site):
         if name == "review":
             html = html.replace('id="experiment"', f'id="experiment" data-projections="{projections()}"')
             html = html.replace("@pairs", pairs.render()).replace("@hold", pairs.hold())
+            html = html.replace("@scope", '<p class="note">Same accounts across all three exports. '
+                                'Matching totals don’t authenticate a bill. The invoices contain no budget.</p>')
             html = html.replace("@warning", warning.render())
             html = html.replace("@forecast", pace.render()).replace("@brief", escape(current))
             styles = "".join(f'<link rel="stylesheet" href="/{path}">' for path in STYLES)

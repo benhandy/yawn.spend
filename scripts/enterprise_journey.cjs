@@ -97,6 +97,9 @@ async function run(browser, width, height) {
   await click('summary');
   assert(await get('.peak').isVisible());
   if(record) await p.waitForTimeout(1200);
+  assert.equal(await get('#capacity').isVisible(),false);
+  await click('#plans a[href="#capacity"]');
+  assert(await get('#capacity').isVisible());
   await click('[data-pace="900"]');
   assert.match(await p.innerText('#estimate'),/2,400/);
   await view('public-estimate');

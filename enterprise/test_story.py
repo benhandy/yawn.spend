@@ -41,6 +41,8 @@ class Scenarios(SimpleTestCase):
     def test_no_false_zero(self):
         result = full_bill.read(AZ.replace(b"Azure OpenAI", b"SomethingElse"))
         self.assertEqual(month_story.findings(result, None, None)["items_list"][0]["key"], "absent")
+        bars = month_story.findings(result, None, None)["lookup"]["total"]["bars"]
+        self.assertNotIn("Direct AI", [label for label, _, _ in bars])
 
 
 class Story(Rehearsal):

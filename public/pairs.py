@@ -64,7 +64,7 @@ def _table(title, rows):
             f'<tbody>{"".join(rows)}</tbody></table>')
 
 
-def _provider(before, after, driver, match):
+def _provider(before, after, driver, match, key):
     name = driver["provider"]
     rows = []
     spotlight = ""
@@ -80,8 +80,10 @@ def _provider(before, after, driver, match):
         rows.append(row)
     charges = _table(f'{name} · USD · Same row in both exports', rows)
     if spotlight:
-        charges = (spotlight + '<details class="pair-days"><summary>Compare all 28 days</summary>'
+        charges = (f'<div id="south-{key}">{spotlight}</div>'
+                   '<details class="pair-days"><summary>Compare all 28 days</summary>'
                    + charges + '</details>')
+
     return (f'<details><summary><span>{name}</span>'
             f'<span><span class="sr">Earlier </span>{_money(driver["before"])}</span>'
             f'<span><span class="sr">Later </span>{_money(driver["after"])}</span>'
@@ -96,30 +98,37 @@ def _section(key, before, after):
     changes = {d["provider"]: d["change"] for d in drivers}
     if key == "23":
         expected = {"South": "-23000.00", "Harbor": "+1000.00", "North": "+1000.00"}
-        title = "Spend fell by $21,000."
+        first = "1–28 Mar"
         detail = "South fell $23,000. Harbor and North each rose $1,000."
     else:
         expected = {"South": "+55000.00", "Harbor": "-4000.00", "North": "-8000.00"}
-        title = "Spend rose by $43,000."
+        first = "1–28 Feb"
         detail = "South rose $55,000. North and Harbor offset $12,000 between them."
     if changes != expected or match["provider"] != "South" or match["rows"][0]["number"] != 50:
         raise ValueError("Recheck the Aster comparison before publishing.")
     order = " · ".join(f"{i} {d['provider']}" for i, d in enumerate(drivers, 1))
-    ledger = "".join(_provider(before, after, d, match) for d in drivers)
+    total = _money(before["total"])
+    title = _money(result["change"], signed=True)
+    ledger = "".join(_provider(before, after, d, match, key) for d in drivers)
     brief = escape(comparison_brief(before, after, result))
-    return f"""<section class="pair" data-position="$291,000 · 29 Mar – 25 Apr 2026" data-pair="{key}" hidden data-brief="{brief}">
-<div><h2>{title}</h2>
-<p>{detail} Check South’s usage and rates on {_day(match["later"])} against {_day(match["earlier"])}.
+    return f"""<section class="pair" data-position="${total} → $291,000 · {first} vs 29 Mar – 25 Apr 2026" data-pair="{key}" hidden data-brief="{brief}">
+<div><h2><span class="sr">Change </span>{title[0]}${title[1:]}</h2>
+<p>{detail}</p>
+<p class="note">Check South’s usage and rates on {_day(match["earlier"])} and {_day(match["later"])}.
 Charges alone cannot establish a cause or savings.</p>
-<p class="note">{_day(before["start"])}–{_day(before["end"])} {before["format"]} →
-{_day(after["start"])}–{_day(after["end"])} {after["format"]} · 2026.
-Both exports have 84 charges matching the printed total on row 86.</p>
-<p class="key">Brief key · {order}</p></div>
+<div class="actions"><a class="primary" href="#south-{key}">Trace row 50 <span aria-hidden="true">→</span></a>
+<a href="#report">Finance brief ↓</a></div></div>
 <div class="ledger">
 <div class="line"><span>USD</span><span>Earlier</span><span>Later</span><span>Change</span></div>
 {ledger}
 <div class="line"><strong>Total</strong><strong>{_money(before["total"])}</strong>
 <strong>{_money(after["total"])}</strong><strong>{_money(result["change"], signed=True)}</strong></div>
+<details class="checks"><summary>Source files &amp; checks</summary>
+<p class="note">{_day(before["start"])}–{_day(before["end"])} {before["format"]} →
+{_day(after["start"])}–{_day(after["end"])} {after["format"]} · 2026.
+Both exports have 84 charges matching the printed total on row 86.</p>
+@scope
+<p class="key">Brief key · {order}</p></details>
 </div></section>"""
 
 

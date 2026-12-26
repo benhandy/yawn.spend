@@ -6,7 +6,7 @@
     const plan = document.getElementById('forecast').dataset.brief;
     const tasks = document.getElementById('experiment').dataset.brief;
     if (!plan || !tasks || !pair) return;
-    const lines = [pair.dataset.brief.trim(), plan, tasks].join('\n\n').split('\n');
+    const lines = [pair.dataset.brief.trim(), 'Separate scenarios · Excluded from the bill. Do not add these estimates together.', plan, tasks].join('\n\n').split('\n');
     const output = document.createDocumentFragment();
     for (const [index, line] of lines.entries()) {
       if (index) output.append('\n');
@@ -17,10 +17,16 @@
       } else output.append(line);
     }
     text.replaceChildren(output);
-    document.getElementById('selection').textContent = [
-      pair.querySelector('h2').textContent, 'Credit plan · ' + document.getElementById('pace-cost').textContent,
-      'Agent plan · ' + document.getElementById('count').textContent + ' tasks/day'
-    ].join('  /  ');
+    const selection = document.getElementById('selection');
+    const bill = document.createElement('strong');
+    bill.textContent = document.querySelector('#choices [aria-pressed=true]').textContent + ' · ' +
+      pair.querySelector('h2').textContent;
+    const separate = document.createElement('p');
+    separate.className = 'note';
+    separate.textContent = 'Separate scenarios in this brief · Credit overage estimate ' +
+      document.getElementById('pace-cost').textContent + ' · Agent plan ' +
+      document.getElementById('count').textContent + ' tasks/day. Neither changes the bill.';
+    selection.replaceChildren(bill, separate);
     buttons.hidden = false;
   }
   document.addEventListener('review-change', prepare);

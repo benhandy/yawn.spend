@@ -17,10 +17,11 @@
 {% if report %}
 {% if story %}
 {% include "month.html" %}
-<div class="split"><div>
-<h2>Source records</h2>
+<div class="filing"><div>
+<details><summary>Sources · {{ report.count }} rows</summary>
 <p>{{ report.count }} rows · {{ account_count }} account{{ account_count|pluralize }} · {{ service_count }} service{{ service_count|pluralize }}</p>
 {% if report.manifest %}<p>{{ report.sources|length }} of {{ report.sources|length }} listed files received. Check the run and filters.</p>{% else %}<p>No manifest checked. Confirm all files were supplied.</p>{% endif %}
+{% include "month_source.html" %}</details>
 </div><div>
 {% else %}
 <p class="label">{{ report.provider }} · {{ report.start }} – {{ report.end }} · {% if preview or matching %}Preview{% elif latest %}Saved v{{ selected.revision }}{% else %}Superseded v{{ selected.revision }} · historical only{% endif %}</p>
@@ -29,7 +30,7 @@
 {% elif report.ref %}
 <h1>USD {{ report.ai|amount }}</h1>
 <p class="lead">Direct AI usage · {{ report.start|billing_date|date:"F Y" }}</p>
-<p>First-party usage labeled {% if report.provider == "AWS" %}AmazonBedrock{% else %}Azure OpenAI{% endif %}. Infrastructure may support AI. Its purpose is unknown.</p>
+<p>Charges labeled {% if report.provider == "AWS" %}AmazonBedrock{% else %}Azure OpenAI{% endif %}. Infrastructure use is unknown.</p>
 {% else %}
 <h1>USD {{ report.total|amount }}</h1>
 <p class="lead">Reported EA cost · {{ report.start|billing_date|date:"F Y" }}</p>
@@ -54,8 +55,8 @@
 {% if movement %}
 {% if movement.change and observed_ai %}<h2>{{ movement.change|amount }} USD since {{ movement.month }}</h2>
 <p>Change in direct AI usage over {{ movement.days.0 }} versus {{ movement.days.1 }} days. <a href="?review={{ movement.previous }}">See prior review →</a></p>
-{% if movement.changes %}<p class="label">Largest changes across all services</p>{% endif %}
-{% for change in movement.changes %}<p>{{ change.service }} · {{ change.account }} · {{ change.delta|amount }} USD</p>{% endfor %}
+{% if movement.changes %}<details><summary>Largest service changes</summary>{% endif %}
+{% for change in movement.changes %}<p>{{ change.service }} · {{ change.account }} · {{ change.delta|amount }} USD</p>{% endfor %}{% if movement.changes %}</details>{% endif %}
 {% else %}<p>Scope or coverage changed. A like-for-like change is unavailable.</p>
 {% for key in movement.added %}<p>Newly observed · {{ key.0 }} · {{ key.1 }} · {{ key.2 }}</p>{% endfor %}
 {% for key in movement.missing %}<p>Missing from this file · {{ key.0 }} · {{ key.1 }} · {{ key.2 }}</p>{% endfor %}{% endif %}
@@ -81,8 +82,8 @@
 <dt>Sum of {{ report.count }} row{{ report.count|pluralize }}</dt><dd>USD {{ report.total|amount }}</dd></dl>
 <p>{% if report.unknown != "0" %}Check the {{ report.unknown|amount }} USD in unclassified usage before estimating total AI spend. {% endif %}Only submitted rows count. Forecasts and alerts stay unchanged.</p>
 {% if invoice %}<dl><dt>Before tax</dt><dd>{{ invoice.before|amount }}</dd><dt>Tax</dt><dd>{{ invoice.tax|amount }}</dd><dt>Invoice · USD</dt><dd>{{ invoice.total|amount }}</dd></dl>{% endif %}
-{% endif %}
 {% include "month_source.html" %}
+{% endif %}
 {% if not preview and not matching and latest and not historical and owner and report.comparable %}
 <details {% if error %}open{% endif %}><summary>{% if invoice %}Correct invoice{% else %}Check against invoice{% endif %}</summary>
 <form action="/budget/full/" method="post" enctype="multipart/form-data">{% include "budget_token.html" %}
@@ -92,29 +93,33 @@
 <button name="action" value="invoice">Check document →</button></form></details>
 {% elif report.ref and not report.comparable %}<p>Reported only. Resolve coverage, account scope and separate postings before an invoice comparison.</p>{% endif %}
 </div></div>
-<h2>By account and service</h2>
+{% if story %}
+<dl class="locator"><dt>Source rows</dt><dd><a href="{{ review_url }}&amp;rows=2#row-2">{{ report.groups.0.origin }} ↗</a></dd></dl>
+<details {% if lines %}open{% endif %}><summary>By account and service</summary>
+{% else %}<h2>By account and service</h2>{% endif %}
 <dl>{% for g in report.groups %}<dt>{{ g.service }} · {{ g.kind }}<br><span class="note">{{ g.account }} · {{ g.count }} row{{ g.count|pluralize }} · {% if g.category == "exception" %}separate posting{% elif g.category == "ai" %}direct AI{% elif g.category == "other" %}infrastructure{% else %}unclassified{% endif %}</span></dt>
-<dd>{{ g.amount|amount }} USD{% if not preview and not matching %}<br><a href="?review={{ selected.pk }}&amp;rows={{ g.first }}#row-{{ g.first }}">First row · {{ g.origin }} ↗</a>{% endif %}</dd>{% endfor %}</dl>
+<dd>{{ g.amount|amount }} USD{% if not preview and not matching %}<br><a href="{{ review_url|default_if_none:'' }}{% if not review_url %}?review={{ selected.pk }}{% endif %}&amp;rows={{ g.first }}#row-{{ g.first }}">First row · {{ g.origin }} ↗</a>{% endif %}</dd>{% endfor %}</dl>
+{% if story %}</details>{% endif %}
 {% if not preview and not matching %}
 <details id="rows" {% if lines %}open{% endif %}><summary>Trace original rows</summary>
-<form method="get" action="#rows"><input type="hidden" name="review" value="{{ selected.pk }}"><label>{% if report.manifest %}Combined row (first is 2, in manifest order){% else %}CSV row including header{% endif %}<input name="rows" type="number" required min="2" max="{{ report.count|add:1 }}" value="2"></label><button>Show source page</button></form>
+<form method="get" action="#rows"><input type="hidden" name="review" value="{{ selected.pk }}">{% if basis %}<input type="hidden" name="basis" value="{{ basis }}">{% endif %}<label>{% if report.manifest %}Combined row (first is 2, in manifest order){% else %}CSV row including header{% endif %}<input name="rows" type="number" required min="2" max="{{ report.count|add:1 }}" value="2"></label><button>Show source page</button></form>
 {% for line in lines %}<p id="row-{{ line.0 }}"{% if line.0 == requested %} class="outcome"{% endif %}>Row {{ line.0 }} · {{ line.6 }} · {{ line.1.account }} · {{ line.1.service }} · {{ line.1.kind }} · USD {{ line.5 }}<br>Day {{ line.2 }} · {{ line.3 }}{% include "measurement.html" with measurement=line.7 %}{% if line.4 %} · Resource SHA-256 {{ line.4 }}{% endif %}</p>{% endfor %}
-{% if back %}<a href="?review={{ selected.pk }}&amp;rows={{ back }}#rows">← Previous</a>{% endif %}
-{% if more %}<a href="?review={{ selected.pk }}&amp;rows={{ more }}#rows">Next →</a>{% endif %}</details>{% endif %}
+{% if back %}<a href="{{ review_url|default_if_none:'' }}{% if not review_url %}?review={{ selected.pk }}{% endif %}&amp;rows={{ back }}#rows">← Previous</a>{% endif %}
+{% if more %}<a href="{{ review_url|default_if_none:'' }}{% if not review_url %}?review={{ selected.pk }}{% endif %}&amp;rows={{ more }}#rows">Next →</a>{% endif %}</details>{% endif %}
 {% elif recovering %}
 <h1>Check your selection</h1>
 {% else %}
 <h1>How much went to AI?</h1>
-<p class="lead">Bring a cloud cost export, even if it came in parts. See direct AI charges, infrastructure and the services that need a closer look.</p>
+<p class="lead">Choose one closed month in USD. Preview before saving.</p>
 {% if not owner %}<p>Ask the owner to save a cloud review here.</p>{% endif %}
 {% endif %}
 {% if owner and not preview and not matching %}
 {% if report %}<details {% if error %}open{% endif %}><summary id="another">Review another file or correct a month</summary>{% endif %}
 <div class="split"><div>
 <form action="/budget/full/" method="post" id="upload" enctype="multipart/form-data">{% include "budget_token.html" %}
-<label class="delivery">Choose or drop Azure or AWS files
+<label class="delivery">Azure or AWS · one closed USD month
 <input type="file" name="source" multiple required accept=".csv,.gz,.zip,.json" aria-describedby="formats"></label>
-<p id="formats">CSV, GZIP or a ZIP containing one CSV. For a split report, select the manifest JSON and all parts together.{% if local_pair %} Optional · Include one invoice API response (JSON or JSON.gz) for the same account and month.{% endif %}</p>
+<p id="formats">Select or drop a CSV, GZIP or ZIP with one CSV. Split export? Include the manifest JSON and every part.{% if local_pair %} Optional · matching invoice JSON or JSON.gz.{% endif %}</p>
 <div id="selection"></div>
 <noscript>Choose a single file. Selecting multiple files requires JavaScript.</noscript>
 <button class="primary" name="action" value="preview">Review costs →</button>
@@ -122,11 +127,13 @@
 <p role="status" id="progress"></p></form>
 {% if cedar %}
 <div class="examples">
-<p><strong>Try Cedar’s three months</strong> · Each opens the original fictional files for review. Check the scope before saving.</p>
+<p><strong>Try Cedar’s fictional bills</strong> · Start with March.</p>
 <button type="button" data-sample="march">1 · March baseline</button>
 <button type="button" data-sample="april">2 · April in three parts</button>
 <button type="button" data-sample="may">3 · May follow-up</button>
-<p>To practise a correction, use Correct invoice on April and select the revised Azure invoice below. Inspect the new control before confirming.</p>
+</div>
+<details><summary>Sample files and invoice correction</summary>
+<div class="examples"><p>Use Correct invoice on April with the revised Azure invoice. Check the new amount before saving.</p>
 <p>April costs</p>
 <a href="/demo/invoice/april.zip">AWS ZIP ↓</a>
 <a href="/demo/invoice/azure-full.csv">Azure CSV ↓</a>
@@ -134,13 +141,13 @@
 <p>Optional API responses</p>
 <a href="/demo/invoice/azure.json">Azure invoice ↓</a>
 <a href="/demo/invoice/invoice.json">AWS invoice ↓</a>
-</div>
+</div></details>
 {% endif %}
-</div><div><h2>Leave every service in.</h2>
-<p>Use one closed USD month of Azure MCA actual costs or finalized AWS legacy CUR. Keep one invoice per review. Legacy Azure EA Cost files support a reported sum only.</p>
+</div><div><h2>Which export?</h2>
+<p>Azure MCA actual costs or finalized AWS legacy CUR. Include every service, in USD. Legacy Azure EA files show reported costs only.</p>
 <details><summary>File limits and evidence</summary>
 <p>Local demo · 32 parts plus a manifest, 160 MB uploaded, 320 MB expanded and up to 500,000 rows. Large evidence indexes may reach the limit sooner. Keep the original names and headers.</p><p>Don’t combine different deliveries. If a part is missing, return to the same export run. For corrections, use the new manifest and all revised parts.</p></details>
-<p class="note">Preview expires in 15 minutes. Members can inspect saved amounts, identifiers, file names and source references. We discard uploaded files.</p>
+<p class="note">Preview lasts 15 minutes. Members see saved amounts, IDs, file names and source references. Uploaded files are discarded.</p>
 </div></div>{% if report %}</details>{% endif %}
 {% endif %}
 {% if menu %}<details id="history"><summary>Review history · {{ menu|length }}</summary>

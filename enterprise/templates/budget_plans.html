@@ -1,5 +1,6 @@
-<section id="plans" class="ruled">
-<h2>Scheduled spending</h2>
+<details{% if planning or error %} open{% endif %}>
+<summary>Scheduled spending{% if policy.plans %} · {{ policy.plans|length }} day{{ policy.plans|length|pluralize }}{% endif %}</summary>
+<div id="plans" tabindex="-1">
 <p>{{ policy.scope }} · {{ policy.kind }} · UTC</p>
 {% if result.planned and not warning %}
 <p class="decision">Usage alone {{ result.plan_base }} → with plans {{ result.outlook }}</p>
@@ -44,4 +45,5 @@
 <button class="primary" name="action" value="plan">Save minimum →</button>
 </form></details>
 {% endif %}
-</section>
+</div>
+</details>

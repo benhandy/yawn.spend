@@ -1,4 +1,5 @@
-<p><a href="/budget/full/">Review a complete Azure or AWS bill →</a></p>
+{% if not cloud_review %}<p><a href="/budget/full/">Review a complete Azure or AWS bill →</a></p>
+{% elif result %}<p><a href="/budget/full/">Resume {{ cloud_review.provider }} · {{ cloud_review.month|date:"M Y" }} →</a></p>{% endif %}
 {% if paused %}
 <section id="upload">
   <h2>Imports paused</h2>

@@ -1,4 +1,5 @@
 <details><summary>Source and classification</summary>
+{% if row %}<p>Saved {{ row.saved|date:"Y-m-d H:i T" }} · v{{ row.revision }}</p>{% endif %}
 <p>{{ report.payer }} · {{ report.profile }} {% if report.ref %}· invoice {{ report.ref }}{% endif %}<br>{{ report.version }} · submission SHA-256</p>
 <code>{{ report.digest }}</code>
 {% if report.manifest %}<p>{{ report.manifest.name }} · Run {{ report.manifest.run }} · manifest SHA-256</p><code>{{ report.manifest.digest }}</code>{% endif %}

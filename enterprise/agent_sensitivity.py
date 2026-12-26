@@ -23,6 +23,7 @@ def stress(inputs, estimates):
         excess = max(0, closing - limit)
         estimate.update(
             stress_balance=exact(abs(closing - limit)),
+            stress_balance_display=number(abs(closing - limit)),
             stress_direction="over" if excess else "left",
             stress_total=exact(closing),
             stress_cost=number(excess * price, money=True) if price is not None else None,

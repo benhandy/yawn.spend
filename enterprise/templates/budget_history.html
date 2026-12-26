@@ -17,6 +17,8 @@
 {% endfor %}
 </details>
 {% endif %}
+<details>
+<summary>Review {{ state.history|length }} recent change{{ state.history|length|pluralize }}</summary>
 {% for item in state.history %}
 <details id="revision-{{ item.version }}">
 <summary>{{ item.at|slice:":10" }} · {{ item.at|slice:"11:19" }} · {{ item.action|capfirst }} · {% if item.archived %}Cycle archived{% else %}{{ item.result.headline }}{% endif %}</summary>
@@ -42,5 +44,6 @@
 {% endif %}
 </details>
 {% endfor %}
+</details>
 </section>
 {% endif %}
