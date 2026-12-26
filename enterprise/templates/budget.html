@@ -10,11 +10,14 @@
 </div>
 {% if warning %}<p class="notice" role="alert">{% if coverage.label %}<strong>{{ coverage.label }}</strong> · {% endif %}{{ warning }}</p>{% endif %}
 {% if not policy %}
-<div class="split">
-<div><h1>Will you stay on budget?</h1>
-<p class="lead">Track daily totals for one USD account or credit pool. Warnings flag a possible overrun. They can’t stop spending.</p>
+<div class="split setup">
+<div><h1>Budget monitoring</h1>
+<p class="lead">Track one USD account or credit pool. Warnings flag possible overruns. They can’t stop spending.</p>
 {% if owner %}
-<p class="decision"><a href="/budget/native/">Track one service with CUR or FOCUS →</a></p>
+<div class="tools">
+<a class="setup-link" href="#terms">Set a budget ↓</a>
+<a href="/budget/native/">Track one service with CUR or FOCUS →</a>
+</div>
 {% if practice %}
 <h2>Two cycles to try</h2>
 <p><a href="?cycle=close" {% if practice == "close" %}aria-current="step"{% endif %}>1 · Close last cycle</a>　<a href="?cycle=current" {% if practice == "current" %}aria-current="step"{% endif %}>2 · Catch a delay</a></p>
@@ -22,10 +25,10 @@
 {% else %}<form method="post" class="start">{% include "budget_token.html" %}
 <h2>Practice in USD · $180,000</h2>
 <p>Start with 14 days of fictional charges. Northstar adds a day after midnight UTC, separate from saved bills.</p>
-<button class="primary" name="action" value="example">Start simulated feed →</button></form>{% endif %}
+<button name="action" value="example">Start simulated feed →</button></form>{% endif %}
 {% else %}<p>Ask the owner to start a cycle. You can inspect the evidence here once it’s ready.</p>{% endif %}
 </div>
-{% if owner %}<div><h2>{% if practice %}Check the $180,000 budget.{% else %}Set up a daily export.{% endif %}</h2><p>Set the budget first. Next, upload once or schedule a local file. Use separate workspaces for separate accounts.</p>{% include "budget_policy.html" %}</div>{% endif %}
+{% if owner %}<div><h2 id="terms" tabindex="-1">{% if practice %}Check the $180,000 budget{% else %}Set a budget{% endif %}</h2><p>After saving, upload a daily export or schedule a local file. Use a separate workspace for each account.</p>{% include "budget_policy.html" %}</div>{% endif %}
 </div>
 {% else %}
 <p class="account-line"><strong>{{ policy.scope }}</strong> · <time>{{ policy.start }}</time> – <time datetime="{{ policy.end }}">{{ policy.end }}&nbsp;UTC</time></p>

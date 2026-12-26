@@ -3,7 +3,7 @@
 {% block title %}Agent capacity{% endblock %}
 {% block content %}
 <div class="capacity">
-  <p class="label">{{ business }}{% if example %} · Fictional example{% else %} · Agent capacity{% endif %}
+  <p class="label">{{ business }}{% if example %} · Fictional example{% endif %}
     {% if reopened %} · Saved at {{ saved_growth }} change in daily tasks · {{ saved.updated|date:"j M Y" }}{% elif report %} · Preview{% endif %}</p>
   {% if expired %}
     <h1>Check the current plan.</h1>

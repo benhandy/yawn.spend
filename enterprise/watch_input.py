@@ -16,18 +16,19 @@ class Policy(forms.Form):
                              help_text="Use a fictional reference, never a credential.")
     kind = forms.ChoiceField(label="Measure", choices=[("USD", "USD spending"), ("credits", "Credits")])
     limit = quantity("Approved budget or included credits")
-    rate = quantity("USD per excess credit · optional", price=True)
+    rate = quantity("USD per excess credit · credits only, optional", price=True)
     start = day("First UTC day")
     end = day("Last UTC day")
-    threshold = forms.IntegerField(label="Warn at actual use (%)", min_value=1, max_value=100, initial=90)
-    lead_days = forms.IntegerField(label="Time to investigate and act · UTC calendar days",
+    threshold = forms.IntegerField(label="Warn when usage reaches (%)", min_value=1, max_value=100, initial=90)
+    lead_days = forms.IntegerField(label="Time to act (UTC days)",
         min_value=0, max_value=14, initial=3, required=False,
-        help_text="Allow 0–14 days. Count weekends and your own holidays. Allow extra time for partial days and local cutoffs. More than three days may prompt earlier, more frequent reviews.")
+        help_text="0–14 calendar days, including weekends and holidays. Allow for partial days and local cutoffs. Over 3 days may trigger earlier, more frequent reviews.")
     interval = forms.TypedChoiceField(label="Check every", coerce=int, initial=60,
         choices=[(1, "Minute"), (15, "15 minutes"), (60, "Hour"), (1440, "24 hours")])
     catch_up = forms.BooleanField(required=False, label="Catch up on late local files",
-        help_text="Check at UTC rollover and at least every 15 minutes while days are missing, through seven days after close. Read errors still back off. No live provider access.")
-    freshness = forms.IntegerField(label="Allow this many days behind yesterday", min_value=0, max_value=7, initial=0)
+        help_text="Check at midnight UTC and at least every 15 minutes while days are missing, up to 7 days after close. File errors slow retries. No live provider access.")
+    freshness = forms.IntegerField(label="Allowed reporting delay (days)", min_value=0, max_value=7, initial=0,
+        help_text="Use 0 to require data through yesterday. Allow up to 7 extra days.")
     agree = forms.BooleanField(label="I checked these terms for one fictional account. The workspace owner is responsible.")
 
     def clean_lead_days(self):
