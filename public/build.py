@@ -21,6 +21,7 @@ OUTPUT = ROOT / "reports" / "site"
 ASSETS = ("inter.woff2", "mark.svg", "home/home.css", "home/interior.webp",
           "home/glass.webp", "home/vitrine.js", "home/trail.js", "home/geometry.js")
 PAGES = {
+    "404": ("Page unavailable", "Return to the fictional billing review."),
     "index": ("AI Spend Intelligence", "Compare two AI bills and trace the biggest change to the rows behind it."),
     "review": ("Northstar and Aster Studio · Sample review", "Compare three fictional AI bills, forecast an overage and see how much agent work fits."),
     "original": ("Aster Studio · Archive", "Original five-day fictional billing example."),
@@ -246,6 +247,8 @@ def render(app, site):
             canonical = site + ("/" if name == "index" else f"/{name}.html")
             html = html.replace('content="/home/interior.webp"', f'content="{site}/home/interior.webp"')
             html = html.replace("</head>", f'<link rel="canonical" href="{canonical}">\n</head>')
+        if name == "404" and app is not None:
+            html = html.replace("</head>", '<meta name="robots" content="noindex">\n</head>')
         href = f'href="/{name}.html"'
         generated[name + ".html"] = html.replace(href, href + ' aria-current="page"')
     return files, generated
