@@ -377,7 +377,7 @@ body:has(dialog[open]) { overflow:hidden }
 }
 
 .journal .review-context { font-size:14px; margin-block:8px; color:var(--muted) }
-.daily-monitor .risk-amount { display:block; font-size:1.15em; font-variant-numeric:tabular-nums }
+.daily-monitor .risk-amount { display:inline; font-size:1.15em; font-variant-numeric:tabular-nums }
 .daily-monitor .checkpoint .next-step { font-size:clamp(17px,1.45vw,21px); line-height:1.4; letter-spacing:-.025em }
 .daily-monitor .checkpoint .baseline { padding-top:14px; border-top:1px solid var(--line); color:var(--muted); font-size:14px }
 .daily-monitor .checkpoint #decision-form { border:0 }
