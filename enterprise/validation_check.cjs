@@ -87,6 +87,7 @@ const budget = new URL('/budget/',base).href;
    await inspect('practice');
    await terms();
    await upload('close',/162,000 recorded/);
+   await p.locator('#decision-form > summary').press('Enter');
    await p.selectOption('#decision-stage','investigate');
    await p.fill('#note','Recheck the batch contract at the next close');
    await update('note',{decision:'investigate',note:'Recheck the batch contract at the next close'});
@@ -113,6 +114,7 @@ const budget = new URL('/budget/',base).href;
    await inspect('fresh');
    await update('ack');
    for(const [stage,note] of [['investigate','Check batch pricing'],['plan','Defer optional batches']]){
+     await p.locator('#decision-form > summary').press('Enter');
      await p.selectOption('#decision-stage',stage);
      await p.fill('#note',note);
      await update('note',{decision:stage,note});
