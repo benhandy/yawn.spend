@@ -12,6 +12,10 @@ From the [project checkout](../README.md#run-the-demo), run `python3 demo.py` as
 
 Use the tour on Intel Macs and Windows (`py demo.py --tour` on Windows). The full launcher requires a supported parser sandbox and matching binary wheels. Windows users can try the Linux path in a compatible WSL2 environment. CI exercises the read-only tour on native Windows and Intel Mac runners. WSL2 has not been exercised. If Python is missing, [install Python](https://www.python.org/downloads/) first. Run on a trusted single-user computer only.
 
+## Continue a public comparison locally
+
+Start the team demo with `python3 demo.py`. In a second terminal with the public build dependencies installed, run `python3 -m public.serve --team-port PORT`, replacing PORT with the port printed by the team demo. Open [the local review](http://127.0.0.1:8770/review.html). Choose a comparison and select **Continue with Aster** below the brief. Only a fictional pair number crosses between the apps. Select an Aster role to reopen the matching exports. If the original bills are unavailable, check the workspace notice before continuing.
+
 ## Follow the money
 
 1. Choose **Compare bills** for Aster Studio. The latest bill fell from $312,000 to $291,000. South fell $23,000 while Harbor and North rose $1,000 each. Trace the figures to row 50 before asking for usage and rate records. The exports alone cannot explain why spending fell.

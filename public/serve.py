@@ -88,11 +88,17 @@ def preview(port, root, handler):
 
 
 if __name__ == "__main__":
+    import argparse
     from .build import destinations
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--team-port", type=int, help="Local port printed by python3 demo.py")
+    args = parser.parse_args()
     app, site = destinations()
     if app is None:
+        if args.team_port is not None:
+            parser.error("Team pairing is local only")
         verify(OUTPUT, site)
         server = preview(8772, OUTPUT, Demo)
     else:
-        server = preview(8770, build(), Site)
+        server = preview(8770, build(team_port=args.team_port), Site)
     server.serve_forever()

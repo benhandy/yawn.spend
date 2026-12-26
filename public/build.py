@@ -191,7 +191,7 @@ def destinations():
     return app, site
 
 
-def render(app, site):
+def render(app, site, *, team=False):
     original, brief = sample()
     rows, log, current, story = enterprise_sample()
     base = (HOME / "index.html").read_text(encoding="utf-8")
@@ -243,7 +243,12 @@ def render(app, site):
             html = standalone(name, html, site)
         else:
             if name == "review":
-                html = html.replace("@start", (HERE / "start.html").read_text(encoding="utf-8"))
+                if team:
+                    start = ('<p>Open the selected bills in the local team demo. Choose an owner or reviewer.</p>'
+                             '<a id="continue-team" class="primary" href="@app/demo/?pair=12">Continue with Aster →</a>')
+                else:
+                    start = (HERE / "start.html").read_text(encoding="utf-8")
+                html = html.replace("@start", start)
             html = html.replace("@app/", app + "/")
         if site and app:
             canonical = site + ("/" if name == "index" else f"/{name}.html")
@@ -256,12 +261,16 @@ def render(app, site):
     return files, generated
 
 
-def build():
+def build(*, team_port=None):
     app, site = destinations()
+    if team_port is not None:
+        if site or type(team_port) is not int or not 1 <= team_port <= 65535:
+            raise ValueError("Choose a local team demo port in a local preview only.")
+        app = f"http://127.0.0.1:{team_port}"
     if app is None:
         from .demo import package
         return package(site)
-    files, generated = render(app, site)
+    files, generated = render(app, site, team=team_port is not None)
     if OUTPUT.is_symlink():
         raise ValueError("Build destination must be a real directory")
     OUTPUT.mkdir(parents=True, exist_ok=True)

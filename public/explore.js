@@ -59,6 +59,8 @@
       button.setAttribute('aria-pressed', String(button.dataset.show === active.dataset.pair));
     }
     showStep(active,step);
+    const team = document.getElementById('continue-team');
+    if (team) team.search = '?pair=' + active.dataset.pair;
     document.getElementById('position').textContent = active.dataset.position;
     document.dispatchEvent(new Event('review-change'));
   };
