@@ -50,6 +50,29 @@ assert(/^http:\/\/127\.0\.0\.1:\d+\/demo\/$/.test(url));
   }
   if (await p.isVisible('[value=example]')) {
     await inspect('setup');
+    // The optional example needs an explicit start on an empty demo budget.
+    await signOut();
+    await p.goto(url);
+    await p.locator('[value=aster-budget]').press('Enter');
+    await p.locator('[value=batch-example]').press('Enter');
+    await p.locator('.batch-impact a').press('Enter');
+    await p.locator('#workload:focus').waitFor();
+    assert.match(await p.innerText('#workload'), /300,000.*10,000 left/);
+    assert.match(await p.innerText('.facts'), /200,000/);
+    await inspect('finished-workload');
+    await p.getByText('Change this assumption',{exact:true}).press('Enter');
+    await p.selectOption('#job-status','recurring');
+    await p.fill('#job-next',await p.locator('#job-next').getAttribute('max'));
+    await p.check('[name=replace]');
+    await p.check('form:has(#job-ref) [name=confirm]');
+    await p.locator('[value=workload]').press('Enter');
+    await p.locator(".batch-impact").filter({hasText:"once more"}).waitFor();
+    assert.match(await p.innerText('.batch-impact'), /50,000 over/);
+    await p.locator('#terms-panel > summary').press('Enter');
+    await p.getByText('End this cycle',{exact:true}).press('Enter');
+    await p.check('#terms-panel [name=confirm]');
+    await p.locator('[value=archive]').press('Enter');
+    await p.locator('[value=example]').waitFor();
     await p.locator('[value=example]').press('Enter');
   }
   await inspect('warning-owner');
