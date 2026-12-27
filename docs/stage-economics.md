@@ -12,6 +12,8 @@ Prefer managed, directly authenticated identities for the first trial. [Cognito]
 
 ## Monthly USD, modeled only
 
+The [launch review](launch-review.md) adds standalone website and interactive demonstration scenarios. Each models $0 incremental static delivery on the same site, subject to current plan limits and excluding the domain. Review the linked rate sheets before any purchase. The private estimates below use the same published anchors as the prior rehearsal. No paid service has been tested.
+
 Run `python -m infrastructure.economics` for every line item. Excludes engineering time, taxes, support contracts, identity messaging fees, data migration, domain, legal and assurance work. No measured hosted consumption or charges. These are scenarios to budget a trial, with unpriced controls still capable of changing the total.
 
 | Environment | Businesses | Web + worker | Primary + storage | Redundancy | Archive | Logs + monitoring | Edge/security | Identity + mail | Transfer | Total |
