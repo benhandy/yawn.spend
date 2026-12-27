@@ -1,9 +1,11 @@
-// Complete quarters imported after close. Never backdate an owner decision or a forecast.
+// Three consecutive four-week billing cycles imported after close. Never backdate an owner decision or a forecast.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 
-function fixture(month, days, rate, billed) {
-  const dates = Array.from({length:days}, (_, i)=>'2025-'+month+'-'+String(i+1).padStart(2,'0'));
+function fixture(cycle, rate, billed) {
+  const days = 28;
+  const dates = Array.from({length:days}, (_, i)=>
+    new Date(Date.UTC(2025,0,1+days*(cycle-1)+i)).toISOString().slice(0,10));
   const start = dates[0], end = dates.at(-1);
   const unit = i => i===days-1 ? rate+2400 : rate;
   const providers = i => i%2===0 ? 'Pine' : 'Harbor';
@@ -11,16 +13,16 @@ function fixture(month, days, rate, billed) {
   const bill = 'date,provider,amount,currency\n'+dates.map((d,i)=>
     [d,providers(i),unit(i),'USD'].join(',')+'\n').join('')+',Total,'+billed+',USD\n';
   const evidence = kind => 'source,document,account,scope,start,end,currency,basis,date,provider,line,amount\n'+
-    dates.map((d,i)=>[kind,kind+month,'Orbit','Production',start,end,'USD','service',d,
+    dates.map((d,i)=>[kind,kind+cycle,'Orbit','Production',start,end,'USD','service',d,
       kind==='usage'?'ALL':providers(i),'L'+i,kind==='usage'?rate:unit(i)].join(',')+'\n').join('');
   return {start,end,daily,bill,evidence};
 }
 
 module.exports = async function closeQuarter(p,{base,press,open,view,action,until,deliver}){
-  for (const row of [['01',31,6000,188400],['02',28,6500,184400],['03',31,7000,219400]]) {
+  for (const row of [[1,6000,170400],[2,6500,184400],[3,7000,198400]]) {
     const {start,end,daily,bill,evidence}=fixture(...row);
     await p.goto(base+'/budget/');
-    if(row[0]!=='01'){
+    if(row[0]!==1){
       await (await open(p,'form:has(button[value=archive]) input[name=confirm]')).check();
       await press(p,action('archive'));
     }
@@ -40,7 +42,7 @@ module.exports = async function closeQuarter(p,{base,press,open,view,action,unti
     await p.waitForSelector('#precheck .note');
     await press(p,'#upload button');
     await p.waitForSelector('#import-result',{timeout:30000});
-    await (await open(p,'form[action="/save/"] [name=scope]')).check();
+    await p.check('form[action="/save/"] [name=scope]');
     await press(p,'form[action="/save/"] button.primary');
     await p.goto(base+'/budget/close/');
     await p.selectOption('select[name=bill]',{index:1});
@@ -58,7 +60,7 @@ module.exports = async function closeQuarter(p,{base,press,open,view,action,unti
     assert.ok(brief.includes(end+' · USD +2400'));
     assert.match(brief,/No eligible forecast issued before close/);
     console.error('reconciled',end,'unexplained USD +2400');
-    if(row[0]==='03') {
+    if(row[0]===3) {
       await p.evaluate(()=>scrollTo(0,0));
       await view(p,'close');
       await p.goto(base+'/');

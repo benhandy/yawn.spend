@@ -87,6 +87,8 @@ async function view(p, label) {
     await view(p,'offline');
     await fault('resume');
     const start = Date.now();
+    await p.goto(base+'/login/');
+    await view(p,'login');
     await register(p,'owner@orbit.test');
     await view(p,'new');
     await create(p,'Orbit Research');
@@ -105,6 +107,7 @@ async function view(p, label) {
     const key = fs.readFileSync(await (await download).path());
     await p.reload();
     await press(p,action('delivery-enable'));
+    await open(p,'#source h3');
     await view(p,'inbox');
     function deliver(raw, number, expected=0, credential=key) {
       const file = state+'/demo.csv';
@@ -124,6 +127,7 @@ async function view(p, label) {
     deliver(csv([...days.slice(0,7),8]),2);
     await until(p,/Expected |gap or repeated/);
     assert.match(await text(p),/31,500/);
+    await open(p,'#source h3');
     await view(p,'late');
     deliver(csv(days),3);
     await until(p,/87,500/);
@@ -139,6 +143,7 @@ async function view(p, label) {
     deliver(csv(days,4100),4);
     await until(p,/Review changes|Review before saving|revised day|correction to review/i);
     await (await open(p,'#source [name=corrected]')).check();
+    await open(p,'#source-review');
     await view(p,'correction');
     await press(p,action('source-accept'));
     await until(p,/87,100/);
