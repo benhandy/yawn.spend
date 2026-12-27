@@ -132,12 +132,9 @@ class UsageSource(models.Model):
     cursor = models.CharField(max_length=10, blank=True)
     pending = models.JSONField(default=list)
     history = models.JSONField(default=list)
-    # A single encrypted, bounded handoff shares this row's forced RLS and lifetime.
-    publisher_hash = models.CharField(max_length=64, blank=True)
     sequence = models.PositiveBigIntegerField(default=0)
     received = models.DateTimeField(null=True)
     digest = models.CharField(max_length=64, blank=True)
-    envelope = models.BinaryField(default=bytes)
     queued = models.BooleanField(default=False)
 
 
@@ -178,3 +175,12 @@ class DeliveryBox(models.Model):
     failures = models.PositiveSmallIntegerField(default=0)
     history = models.JSONField(default=list)
     version = models.UUIDField(default=uuid.uuid4)
+
+
+class InboxObject(models.Model):
+    """The proposal, encrypted object and capability verifier are owner-only."""
+    source = models.OneToOneField(UsageSource, db_column="workspace_id", primary_key=True,
+                                  related_name="payload", on_delete=models.CASCADE)
+    publisher_hash = models.CharField(max_length=64, blank=True)
+    envelope = models.BinaryField(default=bytes)
+    pending = models.JSONField(default=list)

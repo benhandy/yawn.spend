@@ -19,7 +19,7 @@ from django.utils import timezone
 from pilot import store
 from . import day_folder, inbox, ops, watch, watch_input, watch_math
 from .freshness import next_read, utc
-from .models import Membership, UsageSource
+from .models import InboxObject, Membership, UsageSource
 from .publish import FILES, LIMIT, folder as _folder
 
 WAIT = "Publish a complete snapshot in the approved folder."
@@ -98,16 +98,20 @@ def read(seat, *, now=None):
         warning = "Source check overdue. Check the worker before relying on the last accepted result."
     is_inbox = source.kind == "inbox"
     return dict(connected=True, operator_paused=operator_paused, version=source.version,
-                stage=inbox.enabled(), keyed=owner and bool(source.publisher_hash),
+                stage=inbox.enabled(), keyed=owner and is_inbox and bool(source.payload.publisher_hash),
                 sequence=source.sequence, received=source.received,
-                expires=source.received + inbox.TTL if owner and source.envelope else None,
+                expires=source.received + inbox.TTL if owner and is_inbox and source.payload.envelope else None,
                 automatic=source.automatic, kind=source.kind,
                 paused=source.paused, checked=source.checked, due=source.due, success=source.success,
                 status=latest["status"], detail=latest["detail"], warning=warning, cursor=source.cursor,
-                history=source.history if owner else [], pending=source.pending if owner else [],
+                history=source.history if owner else [], pending=_proposal(source).pending if owner else [],
                 corrected=latest.get("corrected", False),
                 rejected=owner and latest["detail"] == REJECTED,
                 path=str(_root() / source.identity.hex / FILES.get(source.kind, "")) if owner and not is_inbox else "")
+
+
+def _proposal(source):
+    return source.payload if source.kind == "inbox" else source
 
 
 def _fingerprint(rows):
@@ -121,24 +125,26 @@ def _record(source, seat, now, status, detail, *, digest="", revision=None, thro
     if source.kind == "inbox":
         event["sequence"] = source.sequence
         if status in ("accepted", "duplicate"):
-            source.envelope = b""
+            source.payload.envelope = b""
         if status in ("held", "review", "accepted", "duplicate"):
             source.queued = False
     # Keep the most recent declined proposal across polling errors, pauses
     # and log rotation. Only accepting new evidence retires this decision.
     previous = source.history[0] if source.history else {}
     if rejecting:
-        event["declined"] = _fingerprint(source.pending)
+        event["declined"] = _fingerprint(_proposal(source).pending)
     elif previous.get("declined") and status != "accepted" and not (
-            status == "review" and previous["declined"] == _fingerprint(source.pending)):
+            status == "review" and previous["declined"] == _fingerprint(_proposal(source).pending)):
         event["declined"] = previous["declined"]
     if not source.history or any(source.history[0].get(k) != v for k, v in event.items()):
         source.version = secrets.randbits(52) + 1
         source.history = [dict(event, at=now.isoformat()), *source.history[:19]]
         ops.audit(seat, "source." + status)
     if status != "review":
-        source.pending = []
+        _proposal(source).pending = []
     source.save()
+    if source.kind == "inbox":
+        source.payload.save()
 
 
 def _retry(source, seat, now):
@@ -163,14 +169,14 @@ def _sync(source, seat, state, now, *, approve=False, confirmed=False, reconside
     try:
         if source.kind == "inbox":
             # Idle polling never upgrades evidence or retries a quarantined object.
-            if not source.envelope or (scheduled and not source.queued):
+            if not source.payload.envelope or (scheduled and not source.queued):
                 return source.save(update_fields=["checked", "due"])
             digest = source.digest
             loaded = inbox.load(source, now)
         else:
             loaded = _delivery(source, policy)
         if loaded is None:
-            if source.success or source.pending or approve:
+            if source.success or _proposal(source).pending or approve:
                 raise OSError
             return _record(source, seat, now, "waiting", WAIT)
         if source.kind == "days":
@@ -193,7 +199,7 @@ def _sync(source, seat, state, now, *, approve=False, confirmed=False, reconside
     through = rows[-1][0]
     if reconsider and previous["digest"] != digest:
         raise store.Conflict
-    if approve and (previous["digest"] != digest or rows != source.pending):
+    if approve and (previous["digest"] != digest or rows != _proposal(source).pending):
         raise store.Conflict
     if rows == state["rows"]:
         source.cursor, source.success = through, now
@@ -205,7 +211,7 @@ def _sync(source, seat, state, now, *, approve=False, confirmed=False, reconside
         if not reconsider and (previous.get("declined") == records or (
                 previous["detail"] == REJECTED and previous["digest"] == digest)):
             return _record(source, seat, now, "held", REJECTED, digest=digest)
-        source.pending = rows
+        _proposal(source).pending = rows
         detail = ("Prior daily amounts changed. Review the correction before accepting." if corrected
                   else "Review the new days before adding them to this budget.")
         return _record(source, seat, now, "review", detail, digest=digest, through=through, corrected=corrected)
@@ -255,7 +261,9 @@ def change(seat, budget_version, source_version, action, payload, *, now=None):
             raise ValueError("Confirm the scope and complete UTC days before connecting.")
         source = UsageSource(workspace=workspace, seat_id=seat.pk, scope=_scope(policy), kind=kind,
                              automatic=payload.get("automatic") == "yes", due=now)
-        if kind != "inbox":
+        if kind == "inbox":
+            source.payload = InboxObject(source=source)
+        else:
             _prepare(source)
         ops.audit(seat, "source.automatic" if source.automatic else "source.manual")
         _record(source, seat, now, "waiting", inbox.WAIT if kind == "inbox" else WAIT)
@@ -271,7 +279,7 @@ def change(seat, budget_version, source_version, action, payload, *, now=None):
             _record(source, seat, now, "paused", "Source paused. The last accepted snapshot is historical.")
         else:
             if source.kind == "inbox":
-                source.queued = bool(source.envelope)
+                source.queued = bool(source.payload.envelope)
             _record(source, seat, now, "waiting", inbox.WAIT if source.kind == "inbox" else WAIT)
     elif not _enabled(source, seat, policy):
         raise ValueError("Check the connection and resume monitoring before importing.")
@@ -286,9 +294,9 @@ def change(seat, budget_version, source_version, action, payload, *, now=None):
         _sync(source, seat, state, now)
     elif action == "reconsider" and source.history[0]["detail"] == REJECTED:
         _sync(source, seat, state, now, reconsider=True)
-    elif action == "accept" and source.pending:
+    elif action == "accept" and _proposal(source).pending:
         _sync(source, seat, state, now, approve=True, confirmed=payload.get("corrected") == "yes")
-    elif action == "reject" and source.pending:
+    elif action == "reject" and _proposal(source).pending:
         _record(source, seat, now, "held", REJECTED, digest=source.history[0]["digest"], rejecting=True)
     else:
         raise ValueError("Choose an available source action.")
@@ -302,7 +310,7 @@ def tick(seat, *, now=None):
     source = UsageSource.objects.filter(workspace=workspace).first()
     if source and source.kind == "inbox" and inbox.expired(source, now):
         # Erase on the first worker sweep, even when reading is paused.
-        source.envelope = b""
+        source.payload.envelope = b""
         _record(source, seat, now, "held", inbox.EXPIRED, digest=source.digest)
         return True
     if not source or not source.due or source.due > now:

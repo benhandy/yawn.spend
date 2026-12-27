@@ -34,8 +34,8 @@ def enabled():
 def issue(source):
     """The caller has locked the workspace and verified the current owner."""
     token = f"{source.seat_id}.{secrets.token_urlsafe(32)}"
-    source.publisher_hash = sha256(token.encode()).hexdigest()
-    source.envelope = b""
+    source.payload.publisher_hash = sha256(token.encode()).hexdigest()
+    source.payload.envelope = b""
     source.queued = False
     source.failures = 0
     source.version = secrets.randbits(52) + 1
@@ -48,17 +48,17 @@ def _binding(source):
 
 
 def expired(source, now):
-    return bool(source.envelope and now >= source.received + TTL)
+    return bool(source.payload.envelope and now >= source.received + TTL)
 
 
 def load(source, now):
     if expired(source, now):
-        source.envelope = b""
+        source.payload.envelope = b""
         raise ValueError(EXPIRED)
     if now < source.received:
         raise ValueError("Check the UTC clock before reprocessing this delivery.")
     try:
-        content = settings.IMPORT_CIPHER.decrypt(bytes(source.envelope))
+        content = settings.IMPORT_CIPHER.decrypt(bytes(source.payload.envelope))
     except InvalidToken:
         raise ValueError(QUARANTINE) from None
     prefix = _binding(source)
@@ -85,7 +85,7 @@ def publish(token, raw, sequence, *, now=None):
         raise PermissionDenied
     workspace = store._workspace(seat, write=True)
     source = UsageSource.objects.filter(workspace=workspace, kind="inbox").first()
-    if (not source or not secrets.compare_digest(source.publisher_hash, sha256(token.encode()).hexdigest())
+    if (not source or not secrets.compare_digest(source.payload.publisher_hash, sha256(token.encode()).hexdigest())
             or not ingest._enabled(source, seat, watch.read(seat, history_limit=1)["policy"])):
         raise PermissionDenied
     digest = sha256(raw).hexdigest()
@@ -94,10 +94,10 @@ def publish(token, raw, sequence, *, now=None):
     now = utc(now or timezone.now())
     if sequence <= source.sequence or (source.received and now < source.received):
         raise ValueError("Out-of-order publication.")
-    if (source.queued or source.pending) and not expired(source, now):
+    if (source.queued or source.payload.pending) and not expired(source, now):
         raise ValueError("A delivery is still awaiting processing or review.")
     source.sequence, source.digest, source.received = sequence, digest, now
-    source.envelope = settings.IMPORT_CIPHER.encrypt(_binding(source) + raw)
+    source.payload.envelope = settings.IMPORT_CIPHER.encrypt(_binding(source) + raw)
     source.queued = True
     source.failures = 0
     source.due = now

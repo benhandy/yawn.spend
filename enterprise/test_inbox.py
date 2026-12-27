@@ -12,7 +12,7 @@ from django.db import connections, transaction
 
 from pilot import store
 from . import inbox, ingest, watch
-from .models import Membership, UsageSource
+from .models import InboxObject, Membership, UsageSource
 from .test_ingest import CORRECTION, ONE, TWO, SourceFixture
 
 
@@ -33,21 +33,21 @@ class Inbox(SourceFixture):
 
     @transaction.atomic
     def stored(self):
-        return UsageSource.objects.get(workspace=store._workspace(self.a))
+        return UsageSource.objects.select_related("payload").get(workspace=store._workspace(self.a))
 
     def test_gaps_recovery_and_correction_preserve_original(self):
         self.bind()
         self.assertTrue(self.send(ONE))
         sealed = self.stored()
-        self.assertNotIn(b"Northstar", bytes(sealed.envelope))
+        self.assertNotIn(b"Northstar", bytes(sealed.payload.envelope))
         self.assertNotIn(self.key, str(self.source()))
-        self.assertEqual(sealed.publisher_hash, sha256(self.key.encode()).hexdigest())
+        self.assertEqual(sealed.payload.publisher_hash, sha256(self.key.encode()).hexdigest())
         self.assertFalse(watch.read(self.a)["rows"])
         self.assertFalse(self.send(ONE))
         with self.assertRaises(ValueError):
             self.send(TWO, 2)
         self.tick()
-        self.assertFalse(self.stored().envelope)
+        self.assertFalse(self.stored().payload.envelope)
         self.assertFalse(self.send(ONE))
         self.assertEqual(watch.read(self.a)["result"]["used"], "$92,000")
         self.send(TWO.replace(b"04-02", b"04-03"), 2)
@@ -76,7 +76,7 @@ class Inbox(SourceFixture):
         self.assertEqual(final["result"]["used"], "$110,000")
         self.assertFalse(final["provenance"]["automatic"])
         self.assertEqual(final["history"][1]["provenance"], old["provenance"])
-        self.assertFalse(self.stored().envelope)
+        self.assertFalse(self.stored().payload.envelope)
 
     def test_bounds_order_pause_transfer_and_deletion(self):
         with self.settings(STAGE_REHEARSAL=False), self.assertRaises(ValueError):
@@ -141,7 +141,7 @@ class Inbox(SourceFixture):
         with self.assertRaises(ValueError):
             self.change("key")
         fresh = self.change("key", rotate="yes")["key"]
-        self.assertFalse(self.stored().envelope)
+        self.assertFalse(self.stored().payload.envelope)
         with self.assertRaises(PermissionDenied):
             self.send(TWO, 2)
         self.key = fresh
@@ -182,7 +182,7 @@ class Inbox(SourceFixture):
         self.change("reject")
         self.send(TWO, 2)
         with transaction.atomic():
-            UsageSource.objects.filter(workspace=store._workspace(self.a, write=True)).update(envelope=old.envelope)
+            InboxObject.objects.filter(source_id=store._workspace(self.a, write=True).pk).update(envelope=old.payload.envelope)
         self.tick()
         self.assertEqual(self.source()["detail"], inbox.QUARANTINE)
         self.send(TWO, 3)
@@ -191,7 +191,7 @@ class Inbox(SourceFixture):
         self.change("pause")
         self.now += inbox.TTL
         self.tick()
-        self.assertFalse(self.stored().envelope)
+        self.assertFalse(self.stored().payload.envelope)
         self.assertFalse(self.source()["pending"])
         self.assertFalse(watch.read(self.a)["rows"])
 
@@ -225,3 +225,19 @@ class Inbox(SourceFixture):
         self.assertEqual(self.source()["status"], "review")
         self.assertFalse(watch.read(self.a)["rows"])
         self.assertEqual(self.change("accept")["status"], "accepted")
+
+    def test_private_proposal_requires_current_owner_scope(self):
+        self.bind(automatic="no")
+        self.send(ONE)
+        self.tick()
+        reviewer = Membership.objects.create(workspace=self.a.workspace, role="reviewer", user=self.b.user)
+        with transaction.atomic():
+            store._workspace(self.a)
+            self.assertTrue(InboxObject.objects.get().pending)
+            store._workspace(reviewer)
+            self.assertFalse(InboxObject.objects.exists())
+            self.assertEqual(UsageSource.objects.get().pending, [])
+            store._workspace(self.b)
+            self.assertFalse(InboxObject.objects.exists())
+        self.assertEqual(ingest.read(reviewer)["status"], "review")
+        self.assertEqual(ingest.read(reviewer)["pending"], [])
