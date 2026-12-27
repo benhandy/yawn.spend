@@ -106,7 +106,7 @@
     const text = new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer());
     const lines = text.replace(/(?:\r\n|\r|\n)$/,'').split(/\r\n|\r|\n/,rules.rows+4);
     const header=lines.shift();
-    for(const delimiter of [',',';','\\t']){
+    for(const delimiter of [',',';','\t']){
       let fields;
       try{fields=columns(header,510,delimiter)}catch{continue}
       if(fields.length!==4 || fields.some(h=>!/^[A-Za-z_ ]{1,64}$/.test(h)))continue;
