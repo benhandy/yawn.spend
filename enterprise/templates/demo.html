@@ -60,6 +60,16 @@
         </div>
       </section>
       {% endif %}
+      {% if has_juniper %}
+      <section class="sheet" aria-labelledby="juniper">
+        <h2 id="juniper">Juniper</h2>
+        <p>Trace an April spending decision to the AWS invoice. Separate late corrections from tax.</p>
+        <div class="actions">
+          <button name="seat" value="juniper-owner">Check a past decision →</button>
+          <button name="seat" value="juniper-reviewer">Read the invoice check</button>
+        </div>
+      </section>
+      {% endif %}
       {% if not study %}<section class="sheet" aria-labelledby="birch">
         <h2 id="birch">Birch Works</h2>
         <p>Compare charges in EUR in a separate workspace.</p>
