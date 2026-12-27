@@ -14,7 +14,7 @@ from django.views.decorators.http import require_http_methods
 
 from pilot import store
 from pilot.views import _context, _issue, _read
-from . import outbox, review_signal, workload
+from . import daily_review, outbox, review_signal, workload
 from . import forecast_evidence, freshness, governance, ingest, intervention, issued, ops, pace_review, review_context, watch, watch_delay, watch_input, watch_report
 from .models import Workspace
 
@@ -238,7 +238,5 @@ def budget(request):
         if context.get("decision") and context["response"]["deadline"] and coverage["current"]:
             context["window"] = intervention.window(state, now.date(), context["response"])
         context["chart"] = watch_report.plot(policy, state["rows"], state["result"])
-        context["show_target"] = (policy["kind"] == "USD" and len(state["rows"]) >= 7
-            and state["rows"][-1][0] == str(now.date()-timedelta(days=1))
-            and (date.fromisoformat(policy["end"])-now.date()).days >= 7 and state["result"].get("pace"))
+        context["show_target"] = daily_review.available_target(policy, state["rows"], state["result"], now.date())
     return render(request, "budget.html", context, status=status)

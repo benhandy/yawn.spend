@@ -46,8 +46,9 @@ def show(request, member, pk=None, *, error="", status=200):
     selected = periods.select(history, request.GET, pk) if not error else history[:2][::-1]
     data = [row.data for row in selected]
     context = _context(member, history)
-    from . import forecast_evidence, ingest, watch, monitor, watch_report
-    budget = watch.read(member, history_limit=1)
+    from . import daily_review, forecast_evidence, ingest, watch, monitor, watch_report
+    landing = pk is None and "earlier" not in request.GET and not error
+    budget = watch.read(member, history_limit=30 if landing else 1)
     now = timezone.now()
     source = ingest.read(member, now=now)
     coverage, warning, context["feed"] = monitor.signals(budget, source, now, context["owner"])
@@ -84,7 +85,11 @@ def show(request, member, pk=None, *, error="", status=200):
     imports = jobs.recent(member) if owner else []
     paused = ops.paused()
     items = followup.records(history)
-    landing = pk is None and "earlier" not in request.GET and not error
+    if landing and budget["policy"]:
+        context["day"] = daily_review.overview(budget, coverage, warning, context["feed"], now.date(), owner)
+        if context["day"]["can_try"]:
+            context["scenario_token"] = _issue(request, member, "budget",
+                                               [member.pk, budget["version"], source["version"]])
     if landing:
         from .models import CostReview
         with transaction.atomic():
