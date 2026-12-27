@@ -24,7 +24,7 @@
     </form>
   {% else %}
     <div><p class="label">Fictional identities only</p><h1>Who’s signing in?</h1>
-      <p class="lead">Choose a test address for yawn.spend.</p>
+      <p class="lead">Use new@studio.test for a fresh workspace. For the seeded demo, sign in as owner@orbit.test.</p>
       <p>Use the same address each time you return. Each business decides who gets access.</p></div>
     <form method="post" action="/choose" class="sheet">
       {% csrf_token %}<input type="hidden" name="ticket" value="{{ ticket }}">

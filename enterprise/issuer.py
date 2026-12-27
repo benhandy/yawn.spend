@@ -24,7 +24,7 @@ import jwt
 ROOT = Path(__file__).resolve().parent.parent
 CLIENT = "yawn-stage-test"
 DIRECTORY = {"person-001": "owner@orbit.test", "person-002": "reviewer@orbit.test",
-             "person-003": "owner@other.test"}
+             "person-003": "owner@other.test", "person-004": "new@studio.test"}
 OPAQUE = re.compile(r"[a-zA-Z0-9_-]{43}")
 
 
