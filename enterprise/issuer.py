@@ -95,7 +95,7 @@ def page(request, ticket=None, address=None):
 def authorize(request):
     args = request.GET
     required = dict(client_id=CLIENT, redirect_uri=settings.CALLBACK, response_type="code",
-                    scope="openid email", code_challenge_method="S256", prompt="login")
+                    scope="openid email", code_challenge_method="S256", prompt="login", max_age="0")
     if (any(args.getlist(k) != [v] for k, v in required.items())
             or any(len(args.getlist(k)) != 1 or not OPAQUE.fullmatch(args[k])
                    for k in ("state", "nonce", "code_challenge"))):
@@ -115,7 +115,7 @@ def choose(request):
 @require_POST
 def verify(request):
     data = tickets.take(request.POST.get("ticket"), "verify")
-    if not data or not (code := tickets.issue("code", data, ttl=60)):
+    if not data or not (code := tickets.issue("code", data | {"auth_time": int(time.time())}, ttl=60)):
         return page(request)
     return redirect(settings.CALLBACK + "?" + urlencode(dict(code=code, state=data["state"], iss=settings.ISSUER)))
 
@@ -135,7 +135,8 @@ def token(request):
         return JsonResponse({"error": "invalid_grant"}, status=400)
     now = int(time.time())
     claims = dict(iss=settings.ISSUER, sub=data["sub"], aud=CLIENT, nonce=data["nonce"], iat=now,
-                  exp=now + 120, email=DIRECTORY[data["sub"]], email_verified=True, amr=["test"])
+                  exp=now + 120, auth_time=data["auth_time"], email=DIRECTORY[data["sub"]],
+                  email_verified=True, amr=["test"])
     header = {"kid": oidc.key_id(settings.SIGNING_KEY.public_key())}
     signed = jwt.encode(claims, settings.SIGNING_KEY, algorithm="RS256", headers=header)
     return JsonResponse(dict(id_token=signed, token_type="Bearer",

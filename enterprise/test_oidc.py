@@ -39,7 +39,7 @@ class Discovery(SimpleTestCase):
     def token(self, key, **headers):
         now = int(time.time())
         data = dict(iss=ORIGIN, aud=issuer.CLIENT, sub="person-001", nonce="bound",
-                    email=issuer.DIRECTORY["person-001"], email_verified=True, amr=["test"], iat=now, exp=now+90)
+                    email=issuer.DIRECTORY["person-001"], email_verified=True, amr=["test"], iat=now, auth_time=now, exp=now + 90)
         return jwt.encode(data, key, algorithm="RS256", headers={"kid": oidc.key_id(key.public_key())} | headers)
 
     def test_rotation_overlap_retirement_and_no_stale_fallback(self):
@@ -53,16 +53,16 @@ class Discovery(SimpleTestCase):
         self.assertEqual(pins, self.pins)
         with patch.object(managed, "_request", return_value=self.published()) as fetch:
             for token in (new, old):
-                self.assertEqual(managed.claims(token, "bound")["sub"], "person-001")
+                self.assertEqual(managed.claims(token, "bound", started=0)["sub"], "person-001")
             previous.unlink()
             with self.settings(PUBLIC_KEYS=oidc.public_keys(folder)):
                 fetch.return_value = self.published()
             with self.assertRaises(ValueError):
-                managed.claims(old, "bound")
-            self.assertEqual(managed.claims(new, "bound")["sub"], "person-001")
+                managed.claims(old, "bound", started=0)
+            self.assertEqual(managed.claims(new, "bound", started=0)["sub"], "person-001")
             fetch.side_effect = TimeoutError
             with self.assertRaises(TimeoutError):
-                managed.claims(new, "bound")
+                managed.claims(new, "bound", started=0)
 
     def test_unknown_ambiguous_substituted_or_private_keys(self):
         first, second = self.published()["keys"]
@@ -71,14 +71,14 @@ class Discovery(SimpleTestCase):
                      [first | {"alg": "HS256"}], [first | {"use": "enc"}], [first | {"d": "private"}],
                      [first, oidc.jwk(self.unknown.public_key())]):
             with patch.object(managed, "_request", return_value={"keys": keys}), self.assertRaises(ValueError):
-                managed.claims(self.token(self.first), "bound")
+                managed.claims(self.token(self.first), "bound", started=0)
         with patch.object(managed, "_request", return_value=self.published()):
             for token in (self.token(self.unknown), self.token(self.first, jku="https://other.test/keys"),
                           self.token(self.first, kid="unknown"), self.token(self.first, typ="logout+jwt")):
                 with self.assertRaises(ValueError):
-                    managed.claims(token, "bound")
+                    managed.claims(token, "bound", started=0)
             with self.assertRaises(jwt.InvalidSignatureError):
-                managed.claims(self.token(self.unknown, kid=first["kid"]), "bound")
+                managed.claims(self.token(self.unknown, kid=first["kid"]), "bound", started=0)
 
     def test_discovery_cannot_redirect_a_code_or_downgrade_pkce(self):
         info = json.loads(issuer.discovery(self.factory.get(oidc.DISCOVERY)).content)

@@ -25,4 +25,10 @@ Move the current issuer directory to protected offline storage. Move the complet
 
 Run `python -m enterprise test enterprise.test_oidc enterprise.test_managed` with the [disposable enterprise test setup](business.md). The tests exercise overlap and retirement using fresh synthetic keys, including removal from the published set while an old pin is still installed.
 
+## Session assurance
+
+The local flow requests [fresh authentication](https://openid.net/specs/openid-connect-core-1_0.html#AuthRequest) and checks that the signed authentication time falls between flow start and token issue. On the next request, a changed issuer or subject, inactive account, missing session binding or newly required MFA without an [MFA claim](https://www.rfc-editor.org/rfc/rfc8176.html#section-2) ends access before protected upload handling. Existing sessions from an earlier build need one fresh sign-in. The browser fixture asserts only `test`. Tests supply signed synthetic MFA claims to exercise enforcement. They do not demonstrate a second factor.
+
+The account action to sign out other sessions requires fresh proof. It rotates the [Django session authentication hash](https://docs.djangoproject.com/en/5.2/topics/auth/default/#session-invalidation-on-password-change). Pending reverification in a revoked browser cannot restore access. Provider-initiated logout and real managed recovery remain unverified.
+
 Before any hosted use, independently verify HTTPS issuer ownership, key custody, provider metadata and rollover policy, identity recovery, MFA enforcement, revocation propagation and failure handling against the approved provider. No hosted listener or provider connection is enabled here.
