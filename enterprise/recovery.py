@@ -222,7 +222,7 @@ def verify(reference, inspect=None):
     """Prove recovery in quarantine. No promotion or replacement of the source."""
     from django.contrib.auth.models import User
     from django.contrib.sessions.models import Session
-    from . import retention
+    from . import readiness, retention
     from .models import Invitation, Membership
 
     started = monotonic()
@@ -256,12 +256,7 @@ def verify(reference, inspect=None):
                        "SELECT (SELECT count(*) FROM enterprise_importjob) + "
                        "(SELECT count(*) FROM enterprise_usagesource)")
             require(count.strip() == b"0", "Transient imports present")
-            with connection.cursor() as cursor:
-                cursor.execute("SELECT count(*) FROM pg_class WHERE relname IN "
-                               "('enterprise_revision','enterprise_importjob','enterprise_agentplan',"
-                               "'enterprise_costreview','enterprise_budgetwatch','enterprise_budgetevent','enterprise_usagesource') "
-                               "AND relrowsecurity AND relforcerowsecurity")
-                require(cursor.fetchone() == (7,), "Missing restored row policies")
+            require(all(readiness.isolation().values()), "Unexpected restored role or row policy inventory")
             # Activate only internal owner rows with unusable passwords during
             # reconciliation. The temporary cluster is never served.
             owners = Membership.objects.filter(role="owner")
