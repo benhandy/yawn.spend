@@ -40,7 +40,9 @@ This command path never provisions fixture accounts. It preserves any existing d
 
 ## Check a future configuration offline
 
-The following template is intentionally incomplete. Use synthetic fixtures only. Provide absolute paths to mounted files outside the checkout. Keep each secret on one line, private to the owner (mode 0400 or 0600), independent and randomly generated. The Django key must contain at least 50 characters. The CA file must contain a readable PEM trust anchor.
+The following template is intentionally incomplete. Use synthetic fixtures only. Provide absolute paths to mounted files outside the checkout. Keep each secret on one line, private to the owner (mode 0400 or 0600), independent and randomly generated. For this synthetic profile use at least 32 characters for each database password and 50 for the Django key. Length checks cannot establish randomness. Use regular files in trusted, stable mount directories. The check rejects final symlinks, hard-linked secrets, non-owner secret access and group or world writable trust anchors. The CA bundle must contain a readable PEM trust anchor and no private key. It may be readable by other users. The command checks file contents and permissions on the same open descriptor. It cannot guard a later mount replacement or inspect host ACLs.
+
+Run from a clean environment. Remove local rehearsal flags, inline credentials, Django settings overrides, `DATABASE_URL` and inherited `PG*` or `SPEND_*` variables. Only the documented settings in [the example](../infrastructure/preview.env.example) are accepted in the `YAWN_` namespace. The optional free limits in that file apply to local rehearsal only.
 
 ```sh
 YAWN_ENV=hosted-check \

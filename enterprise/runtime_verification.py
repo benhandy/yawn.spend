@@ -28,7 +28,9 @@ class Configuration(unittest.TestCase):
         ca = root / "ca.crt"
         certificate = ssl.create_default_context().get_ca_certs(binary_form=True)[0]
         ca.write_text(ssl.DER_cert_to_PEM_cert(certificate))
-        self.env = dict(os.environ, YAWN_ENV="hosted-check", YAWN_APP_ORIGIN="https://app.example.test",
+        clean = {k: v for k, v in os.environ.items()
+                 if not k.startswith(("YAWN_", "DJANGO_", "SPEND_", "PG")) and k != "DATABASE_URL"}
+        self.env = dict(clean, YAWN_ENV="hosted-check", YAWN_APP_ORIGIN="https://app.example.test",
                         YAWN_DB_HOST="db.example.test", YAWN_DB_NAME="spend", YAWN_DB_USER="runtime",
                         YAWN_DB_CA_FILE=str(ca))
         for name in ("YAWN_DB_PASSWORD_FILE", "YAWN_SECRET_KEY_FILE"):
@@ -64,6 +66,12 @@ class Configuration(unittest.TestCase):
             dict(YAWN_APP_ORIGIN="https://app.example.test/signup/"),
             dict(YAWN_DB_HOST="/tmp/db"), dict(YAWN_DB_HOST="127.0.0.1"),
             dict(YAWN_DB_USER="postgres"), dict(YAWN_DB_USER="workspace"),
+            dict(YAWN_DB_USER="spend_production_migrate"), dict(YAWN_DB_HOST="app.example.test"),
+            dict(YAWN_DB_HOST="db.local"), dict(YAWN_ENV="local"), dict(YAWN_RUNTIME="stage-test"),
+            dict(YAWN_SITE_PROFILE="release", YAWN_SITE_ORIGIN=self.env["YAWN_APP_ORIGIN"]),
+            dict(YAWN_ENROLLMENT="open"), dict(YAWN_DB_PASSWORD="inline"), dict(DATABASE_URL="inline"),
+            dict(PGSERVICE="other"), dict(PGHOSTADDR="127.0.0.1"), dict(PGSSLMODE="disable"),
+            dict(DJANGO_SETTINGS_MODULE="enterprise.settings"),
             dict(YAWN_DB_PASSWORD_FILE=self.env["YAWN_SECRET_KEY_FILE"]),
         ]:
             with self.subTest(key=next(iter(change))), self.assertRaises(ImproperlyConfigured):
@@ -73,6 +81,38 @@ class Configuration(unittest.TestCase):
             profile(self.env)
         Path(self.env["YAWN_DB_CA_FILE"]).write_text("invalid")
         with self.assertRaises(ssl.SSLError):
+            profile(self.env)
+
+    def test_refuse_untrusted_mounts(self):
+        password = Path(self.env["YAWN_DB_PASSWORD_FILE"])
+        alias = password.with_name("alias")
+        alias.symlink_to(password)
+        with self.assertRaises(ImproperlyConfigured):
+            profile(self.env | {"YAWN_DB_PASSWORD_FILE": str(alias)})
+        alias.unlink()
+        alias.hardlink_to(password)
+        with self.assertRaises(ImproperlyConfigured):
+            profile(self.env)
+        alias.unlink()
+        password.chmod(0o700)
+        with self.assertRaises(ImproperlyConfigured):
+            profile(self.env)
+        password.chmod(0o600)
+        original = password.read_bytes()
+        for value in (b"short", b"a" * 4097, original + b"\nextra", original + b"\xff"):
+            password.write_bytes(value)
+            with self.assertRaises(ImproperlyConfigured):
+                profile(self.env)
+        password.write_bytes(original)
+        password.chmod(0o400)
+        profile(self.env)
+        ca = Path(self.env["YAWN_DB_CA_FILE"])
+        ca.chmod(0o666)
+        with self.assertRaises(ImproperlyConfigured):
+            profile(self.env)
+        ca.chmod(0o644)
+        ca.write_text(ca.read_text() + "-----BEGIN PRIVATE KEY-----\n")
+        with self.assertRaises(ImproperlyConfigured):
             profile(self.env)
 
 
