@@ -3,8 +3,8 @@
 <h3>{% if source.kind == "csv" %}Daily CSV{% elif source.kind == "days" %}Daily folder{% else %}API costs replay{% endif %} · {{ source.status|capfirst }}</h3>
 <p role="status">{{ source.detail }}</p>
 {% if feed.next_day and coverage.lag and not source.pending %}
-<p><strong>First missing day · {{ feed.next_day }} UTC</strong><br>
-{% if owner %}{% if feed.folder %}Publish {{ feed.next_day }}.csv and any later complete days. Keep earlier files in place.{% else %}Publish an updated export from {{ policy.start }} through the latest complete day.{% endif %}
+<p><strong>Next day awaiting acceptance · {{ feed.next_day }} UTC</strong><br>
+{% if owner %}{% if feed.folder and source.status == "held" %}Fix the file issue above. Keep all other complete days in place.{% elif feed.folder %}Publish {{ feed.next_day }}.csv and any later complete days. Keep earlier files in place.{% else %}Publish an updated export from {{ policy.start }} through the latest complete day.{% endif %}
 {% if not source.paused and not policy.paused %}Wait for the next check or choose Read file now.{% endif %}
 {% else %}Ask the owner to check the export.{% endif %}</p>
 {% endif %}

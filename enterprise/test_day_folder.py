@@ -88,6 +88,8 @@ class Journal(test_ingest.SourceFixture):
             self.assertContains(owner.get("/"), "Replacement held")
             page = owner.get("/budget/")
             self.assertContains(page, "2026-04-02.csv")
+            self.assertNotContains(page, "Publish 2026-04-01.csv")
+            self.assertContains(page, "Fix the file issue above")
             self.assertContains(page, str(self.path))
             page = self.signed_in(reader).get("/budget/")
             self.assertNotContains(page, str(self.path))

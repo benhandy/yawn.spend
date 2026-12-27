@@ -54,7 +54,7 @@
       {% endif %}
       {% if feed %}
         <p class="day-date"><a href="/budget/#source">Scheduled export · {{ feed.label }}</a>
-          {% if feed.next_day and c.lag %}<br>Missing from {{ feed.next_day }} UTC{% endif %}
+          {% if feed.next_day and c.lag %}<br>Awaiting acceptance from {{ feed.next_day }} UTC{% endif %}
           {% if feed.due and not p.paused %} · Next check {{ feed.due|date:"j M H:i" }} UTC{% endif %}</p>
       {% endif %}
       {% if budget_note %}
