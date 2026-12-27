@@ -12,7 +12,7 @@ from django.test import Client, RequestFactory, TestCase, override_settings
 from django.utils import timezone
 import jwt
 
-from . import issuer, managed, urls
+from . import issuer, managed, oidc, urls
 from .models import ManagedIdentity
 
 urlpatterns = managed.urlpatterns + urls.urlpatterns
@@ -30,9 +30,16 @@ class Managed(TestCase):
         cls.key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
 
     def setUp(self):
-        keys = self.settings(OIDC_KEY=self.key.public_key(), SIGNING_KEY=self.key)
+        self.kid = oidc.key_id(self.key.public_key())
+        pins = {self.kid: self.key.public_key()}
+        keys = self.settings(OIDC_PINS=pins, PUBLIC_KEYS=pins, SIGNING_KEY=self.key)
         keys.enable()
         self.addCleanup(keys.disable)
+        self.enterContext(patch.object(managed, "_request", side_effect=self.document))
+
+    def document(self, path):
+        self.assertEqual(path, oidc.KEYS)
+        return json.loads(issuer.jwks(RequestFactory().get(path)).content)
 
     def begin(self, intent="signup"):
         with patch.object(managed, "available", return_value=True):
@@ -46,7 +53,7 @@ class Managed(TestCase):
         self.params = dict(iss=ORIGIN, state=query["state"][0], code=secrets.token_urlsafe(32))
 
     def complete(self, **changes):
-        signed = jwt.encode(self.data | changes, self.key, algorithm="RS256")
+        signed = jwt.encode(self.data | changes, self.key, algorithm="RS256", headers={"kid": self.kid})
         with patch.object(managed, "exchange", return_value=signed):
             return self.client.get("/oidc/callback/", self.params)
 
