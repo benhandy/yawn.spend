@@ -26,6 +26,8 @@ With the [browser prerequisites](home-film.md) and OpenSSL on PATH, run `python 
 
 The anonymous review opens a brief directly for the chosen pair. Browser Back returns to the citation. The separate Orbit example shows a USD 2,400 service discrepancy in Production and a USD 400 correction in Research. Production uses the fixed third cycle from the stage exercise. Research freezes the rolling example at 15 April 2026. Neither account appears in Aster’s brief.
 
+For the exact static candidate set the demo origin, then run `python -m public.rehearse --built`. The browser connects only to a temporary loopback HTTPS listener. The command checks every file against the selected origin before and after the browser run. See [the origin and first-release checklist](static-decision.md).
+
 ### Exercise a static rollback locally
 
 Build the candidate as above. Retain the previous approved demo ZIP and its SHA-256 from an independent release record. Use the same origin for both versions. For a first rehearsal, build the previous revision in a separate clean checkout and retain its archive digest before starting the new build.
