@@ -52,7 +52,11 @@
           {% endif %}
         </div>
       {% endif %}
-      {% if feed %}<p>Scheduled export · {{ feed.label }}</p>{% endif %}
+      {% if feed %}
+        <p class="day-date"><a href="/budget/#source">Scheduled export · {{ feed.label }}</a>
+          {% if feed.next_day and c.lag %}<br>Missing from {{ feed.next_day }} UTC{% endif %}
+          {% if feed.due and not p.paused %} · Next check {{ feed.due|date:"j M H:i" }} UTC{% endif %}</p>
+      {% endif %}
       {% if budget_note %}
         <div class="day-task">
           {% if budget_followup %}<strong>Budget follow-up {% if budget_due %}due{% else %}planned{% endif %} · {{ budget_followup }} UTC</strong>{% endif %}
@@ -88,6 +92,7 @@
     {% if history %}<a href="#finding">Saved bills · {{ history|length }} ↓</a>{% endif %}
     {% if cloud_review %}<a href="/budget/full/?review={{ cloud_review.pk }}">{{ cloud_review.provider }} · {{ cloud_review.month|date:"M Y" }}{% if invoice_gap %} · Invoice gap{% elif invoice_hold %} · Check invoice{% endif %} →</a>{% endif %}
     {% if owner and not paused %}<a href="#{% if not history and cloud_review %}finding{% else %}upload{% endif %}">Review a bill ↓</a>{% endif %}
+    {% if owner and not feed and not p.paused and not p.synthetic and not day.native and not day.closed %}<a href="/budget/#schedule-source">Schedule updates →</a>{% endif %}
     <a href="/budget/#history-watch">Budget history →</a>
   </nav>
 </section>

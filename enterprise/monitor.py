@@ -59,6 +59,12 @@ def signals(state, source, now, owner):
     exception = status not in ("current", "closed") or bool(warning)
     feed = dict(exception=exception, label=coverage["label"], action=action, target=target,
                 cutoff=coverage["cutoff"], lag=coverage["lag"], due=source.get("due"))
+    accepted = date.fromisoformat(coverage["cutoff"]) if coverage["cutoff"] else None
+    policy = state["policy"]
+    if not accepted or accepted < date.fromisoformat(policy["end"]):
+        feed["next_day"] = str(accepted + timedelta(days=1)) if accepted else policy["start"]
+    feed.update(checked=source.get("checked"), accepted=coverage["accepted"],
+                folder=source["kind"] == "days")
     return coverage, warning, feed
 
 

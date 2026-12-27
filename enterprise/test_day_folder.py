@@ -71,3 +71,25 @@ class Journal(test_ingest.SourceFixture):
         self.assertFalse(watch.read(self.a)["rows"])
         self.change("accept")
         self.assertEqual(watch.read(self.a)["provenance"]["kind"], "days")
+
+    def test_owner_sees_next_missing_day_without_exposing_destination(self):
+        from django.contrib.auth.models import User
+        from .models import Membership
+
+        owner = self.signed_in(self.a)
+        self.assertContains(owner.get("/"), "Schedule updates")
+        self.connect(kind="days")
+        self.put(1, "100")
+        self.put(3, "50")
+        self.change("refresh")
+        reader = Membership.objects.create(workspace=self.a.workspace, role="reviewer",
+                                           user=User.objects.create_user("Journal reviewer"))
+        with patch("enterprise.monitor.timezone.now", return_value=self.now):
+            self.assertContains(owner.get("/"), "Replacement held")
+            page = owner.get("/budget/")
+            self.assertContains(page, "2026-04-02.csv")
+            self.assertContains(page, str(self.path))
+            page = self.signed_in(reader).get("/budget/")
+            self.assertNotContains(page, str(self.path))
+            self.assertNotContains(page, "source-refresh")
+            self.assertContains(page, "Ask the owner")
