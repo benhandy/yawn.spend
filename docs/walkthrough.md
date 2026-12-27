@@ -16,9 +16,9 @@ Aster spent $64,000 more in the first 28 days of March than in February. South w
 
 South’s biggest change was on 17 March. Check row 50 in the [February CSV](../examples/enterprise-v1/previous.csv) and [March workbook](../examples/enterprise-v1/current.xlsx). Ask South for usage and rates before assigning a cause.
 
-## 00:28 · Download the brief
+## 00:28 · Prepare the brief
 
-Finance can reopen the original rows. The private brief omits names and identifies South as Provider 1 for this comparison.
+The sample brief asks for South’s usage and unit rates on 17 February and 17 March. It refers to South as A01. The private download uses Provider 1 for this comparison and cites both source rows.
 
 ## 00:35 · Test agent capacity
 
