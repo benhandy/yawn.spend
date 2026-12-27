@@ -148,6 +148,13 @@ def show(request, member, pk=None, *, error="", status=200):
         token=_issue(request, member, "preview", str(uuid4())) if owner else "",
         imports=imports,
     )
+    # Keep the independent statement workflow one disclosure away only when
+    # nothing waiting for action would be pushed out of sight.
+    context["separate_bills"] = bool(context.get("day") and not (
+        paused or context.get("cloud_review") or context["review_due"] or
+        context["pending_count"] or context["source_checks"] or error or
+        any(job.state in jobs.ACTIVE or job.state in ("held", "failed", "duplicate") for job in imports)
+    ))
     ops.audit(member, "review.read")
     response = render(request, "workspace.html", context, status=status)
     if context["preflight_nonce"]:

@@ -4,6 +4,7 @@
   <div class="day-line">
     <strong>{% if p.synthetic %}Simulated feed · {% endif %}{{ p.scope }}</strong>
     <span>From <time>{{ p.start }}</time> · cycle ends <time>{{ p.end }}</time> UTC</span>
+    {% if owner and not paused %}<a href="#{% if not history and cloud_review %}finding{% else %}upload{% endif %}">Review a bill ↓</a>{% endif %}
   </div>
   <div class="day-answer">
     <div>
@@ -107,9 +108,9 @@
   </div>
   <nav class="day-nav" aria-label="Separate reviews">
     {% if not day.closed and day.recorded and day.anchor != "daily" %}<a href="/budget/#daily">Daily evidence</a>{% endif %}
-    {% if history %}<a href="#finding">Saved bills · {{ history|length }} ↓</a>{% endif %}
+    {% if history and not separate_bills %}<a href="#finding">Saved bills · {{ history|length }} ↓</a>{% endif %}
     {% if cloud_review %}<a href="/budget/full/?review={{ cloud_review.pk }}">{{ cloud_review.provider }} · {{ cloud_review.month|date:"M Y" }}{% if invoice_gap %} · Invoice gap{% elif invoice_hold %} · Check invoice{% endif %} →</a>{% endif %}
-    {% if owner and not paused %}<a href="#{% if not history and cloud_review %}finding{% else %}upload{% endif %}">Review a bill ↓</a>{% endif %}
+
     {% if owner and not feed and not p.paused and not p.synthetic and not day.native and not day.closed %}<a href="/budget/#schedule-source">Schedule updates →</a>{% endif %}
     <a href="/budget/#history-watch">Budget history →</a>
   </nav>
