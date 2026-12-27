@@ -64,7 +64,7 @@ def signals(state, source, now, owner):
     if not accepted or accepted < date.fromisoformat(policy["end"]):
         feed["next_day"] = str(accepted + timedelta(days=1)) if accepted else policy["start"]
     feed.update(checked=source.get("checked"), accepted=coverage["accepted"],
-                folder=source["kind"] == "days")
+                folder=source.get("kind") == "days")
     return coverage, warning, feed
 
 
