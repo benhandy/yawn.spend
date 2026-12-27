@@ -53,6 +53,10 @@ const browserType = require('playwright')[engine];
     assert.equal(await page.locator('form[action="/login/"] .primary').count(),1);
     await go('/demo/');
     await check('choose');
+    await page.locator('[value=aster-bills]').press('Enter');
+    await page.waitForURL('**/#finding');
+    assert.match(await page.innerText('#finding'),/21,000/);
+    await signOut();
     for (const [pair, delta] of [['12','64,000'], ['13','43,000'], ['23','21,000']]) {
       await go('/demo/?pair='+pair);
       await page.locator('[value=aster-reviewer]').press('Enter');

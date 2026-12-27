@@ -22,9 +22,14 @@
       {% endif %}
       <section class="sheet" aria-labelledby="aster">
         <h2 id="aster">Aster Studio</h2>
-        <p>{% if pair_label %}Continue your {{ pair_label }} comparison in USD.<input type="hidden" name="pair" value="{{ pair }}">{% else %}Compare the latest two AI bills in USD or revisit the first two.{% endif %}</p>
+        <p>{% if pair_label %}Continue your {{ pair_label }} comparison in USD.<input type="hidden" name="pair" value="{{ pair }}">{% else %}Review current spending or compare saved bills in USD.{% endif %}</p>
         <div class="actions">
+          {% if not study and not pair_label %}
+          <button class="primary" name="seat" value="aster-owner">Open overview →</button>
+          <button name="seat" value="aster-bills" aria-label="Compare bills as owner of Aster Studio">Compare bills →</button>
+          {% else %}
           <button class="primary" name="seat" value="aster-owner" aria-label="Compare bills as owner of Aster Studio">Compare bills →</button>
+          {% endif %}
           {% if not study and not pair_label %}<button name="seat" value="aster-budget">Review a one-time job →</button>{% endif %}
           <button name="seat" value="aster-reviewer" aria-label="Read-only reviewer at Aster Studio">Read-only reviewer</button>
         </div>
