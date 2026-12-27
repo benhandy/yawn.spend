@@ -193,7 +193,7 @@
         (printed===null?' · No printed total.':' · Printed total matches.')+' Check dates, accounts and filters.'};
   }
 
-  const preview=byId('upload').querySelector('button');
+  const preview=byId('upload').querySelector('button'), previewTime=byId('preview-time');
   const action=document.createElement('a');
   action.className='primary';
   // Keep the selected file in this page until the owner chooses a specific review.
@@ -211,7 +211,7 @@
   async function check() {
     const file=input.files[0];
     original=fresh=selected=null;
-    byId('preview-time').hidden=false;
+    if(previewTime)previewTime.hidden=false;
     preview.hidden=false;
     for(const form of [daily,month])if(form){ form.hidden=true; form.reset(); }
     pair.hidden=true;
@@ -237,7 +237,7 @@
     note.dataset.kind=result.kind;
     if(['daily','month','daily-help','delivery'].includes(result.kind)){
       const route=result.kind==='month'?month:result.kind==='daily'?daily:null;
-      byId('preview-time').hidden=true;
+      if(previewTime)previewTime.hidden=true;
       preview.hidden=true;
       if(route && 'FormDataEvent' in window){
         selected=file;
