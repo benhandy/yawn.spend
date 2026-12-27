@@ -106,10 +106,10 @@ async function view(p, label) {
     await p.reload();
     await press(p,action('delivery-enable'));
     await view(p,'inbox');
-    function deliver(raw, number, expected=0) {
+    function deliver(raw, number, expected=0, credential=key) {
       const file = state+'/demo.csv';
       fs.writeFileSync(file,raw,{mode:0o600});
-      const r=spawnSync('python',['-m','enterprise.inbox_publish',file,String(number)],{input:key});
+      const r=spawnSync('python',['-m','enterprise.inbox_publish',file,String(number)],{input:credential});
       assert.equal(r.status,expected,r.stderr.toString());
       return r.stdout.toString();
     }
@@ -162,6 +162,7 @@ async function view(p, label) {
     current=p;
     await p.goto(base+'/choose/');
     await create(p,'Orbit Production');
+    await require('./stage_cycles.cjs')(p,{base,press,open,view,action,until,deliver});
     await p.goto(base+'/choose/');
     await view(p,'portfolio');
     await press(p,'form:has-text("Orbit Research") '+action('open'));
