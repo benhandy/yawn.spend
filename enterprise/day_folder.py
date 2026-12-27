@@ -56,7 +56,7 @@ def read(folder, policy):
                 raise ValueError(f"Replace {name} with a finished CSV up to 2 KiB ending in a newline.")
             stamps[name] = _stamp(info)
         try:
-            values = watch_input.snapshot(SimpleUploadedFile(name, raw), dict(policy, start=day))
+            values = watch_input.snapshot(SimpleUploadedFile(name, raw), dict(policy, start=day), canonical=True)
         except ValueError as exc:
             raise ValueError(f"{name} · {exc}") from None
         if len(values) != 1:

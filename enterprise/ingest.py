@@ -79,7 +79,7 @@ def _parse(kind, raw, policy):
         return cost_pages.parse(raw, policy)
     if not raw.endswith(b"\n"):
         raise ValueError("End the CSV with a newline and publish only a finished file.")
-    return watch_input.snapshot(SimpleUploadedFile(FILES[kind], raw), policy)
+    return watch_input.snapshot(SimpleUploadedFile(FILES[kind], raw), policy, canonical=True)
 
 
 @transaction.atomic
