@@ -7,7 +7,7 @@
     <h1>{% if memberships or invitations %}Your workspaces{% else %}Set up your workspace{% endif %}</h1>
     {% if memberships|length > 1 or batch.has_other_pages %}
     <p class="lead">Needs review · {{ attention }} of {{ memberships|length }}{% if batch.has_other_pages %} on this page{% endif %}.</p>
-    <p class="note">Each account has its own dates, units and budget. Figures stay separate.</p>
+    <p class="note">Accounts have separate budgets, dates and units.</p>
     {% endif %}
     {% if scan %}{% include "account_scan.html" %}{% endif %}
     {% for invitation in invitations %}
@@ -42,7 +42,7 @@
         {% endif %}
       </form>
     {% empty %}
-      {% if not invitations %}<p class="lead">Start with a fictional business name. You can preview a bill or explore an example before saving anything.</p>{% endif %}
+      {% if not invitations %}<p class="lead">Name a fictional business, then preview its first bill.</p>{% endif %}
     {% endfor %}
     {% if batch.has_other_pages %}
     <nav class="actions" aria-label="More workspaces">
@@ -51,15 +51,15 @@
       {% if batch.has_next %}<a href="?page={{ batch.next_page_number }}">Next →</a>{% endif %}
     </nav>{% endif %}
   </div>
-  {% if memberships|length > 1 or batch.has_other_pages %}<details class="create-account"{% if form.errors %} open{% endif %}><summary>Create another workspace</summary>{% endif %}
+  {% if memberships|length > 1 or batch.has_other_pages or invitations or memberships.0.role == "reviewer" %}<details class="create-account"{% if form.errors %} open{% endif %}><summary>Create another workspace</summary>{% endif %}
   <form class="sheet" method="post">
     {% csrf_token %}
     <h2>{% if memberships or invitations %}New workspace{% else %}Create a workspace{% endif %}</h2>
-    <p>Each workspace starts empty. Only you can see its bills and plans until a reviewer joins.</p>
+    <p>Only you can see saved data until a reviewer joins.</p>
     {{ form.as_div }}
     <div class="actions"><button {% if not memberships and not invitations %}class="primary" {% endif %}name="action" value="create">Create workspace →</button></div>
   </form>
-  {% if memberships|length > 1 or batch.has_other_pages %}</details>{% endif %}
+  {% if memberships|length > 1 or batch.has_other_pages or invitations or memberships.0.role == "reviewer" %}</details>{% endif %}
 </div>
 <div class="tools account-tools">
   <form method="post" action="/logout/">{% csrf_token %}<button>Sign out</button></form>

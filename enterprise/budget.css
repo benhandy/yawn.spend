@@ -456,3 +456,18 @@ body:has(dialog[open]) { overflow:hidden }
 .monitor .decision-check dl { margin:6px 0 20px; font-size:clamp(15px,1.12vw,17px); line-height:1.35 }
 .monitor .decision-check dl :is(dt,dd):nth-last-child(-n+2) { border-top:1px solid var(--ink); padding-top:10px }
 .monitor .split:has(.decision-check) .invoice-arithmetic { margin-top:32px; padding-top:22px; border-top:1px solid var(--line) }
+
+/* Keep a day's actual source lines beside the discrepancy they explain. */
+.service .close-totals { gap:0; font-variant-numeric:tabular-nums; align-items:baseline }
+.service .close-totals > * { padding-block:7px }
+.service .close-totals dd { text-align:right }
+.service .close-totals > :nth-last-child(-n+2) { border-top:1px solid var(--line); font-weight:600 }
+.service .difference summary { line-height:1.6; font-variant-numeric:tabular-nums }
+.service .difference p { margin:0 0 12px; font-size:15px }
+.service .difference .ref { text-decoration:underline }
+.service :target { scroll-margin-top:16px }
+.service .difference { margin-block:12px 26px }
+.service .difference + .difference { margin-top:-26px }
+.service .difference summary { cursor:pointer; font-size:18px; letter-spacing:-.025em }
+.service .difference summary small { color:var(--muted) }
+.service .note + h2 { margin-top:26px }

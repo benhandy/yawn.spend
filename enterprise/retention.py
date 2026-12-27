@@ -13,7 +13,7 @@ from contextlib import closing, contextmanager
 from django.conf import settings
 from django.db import connection, transaction
 from pilot import store
-from .models import AgentPlan, Audit, BudgetEvent, Invitation, Membership, UsageSource, Workspace
+from .models import AgentPlan, Audit, BudgetEvent, CostReview, ImportJob, Invitation, Membership, UsageSource, Workspace
 
 CLOSED = "Deletion receipt closed "
 
@@ -73,16 +73,33 @@ def _confirm(db, business, reference):
 
 
 def closure_state(workspace):
-    """Bind owner confirmation to the saved plan, seats and invitations as well as billing."""
+    """Called under the workspace lock for both billing erasure and full closure."""
     changed = AgentPlan.objects.filter(workspace=workspace).values_list("updated", flat=True).first()
     revision = BudgetEvent.objects.filter(workspace=workspace).order_by("-pk").values_list("pk", flat=True).first()
     state = [
         revision, UsageSource.objects.filter(workspace=workspace).values_list("version", flat=True).first(),
         workspace.pilot.get("version", 0), str(changed),
+        list(ImportJob.objects.filter(workspace=workspace).order_by("pk").values_list("pk", "state")),
+        CostReview.objects.filter(watch_id=workspace.pk).order_by("-pk").values_list("pk", flat=True).first(),
         list(Membership.objects.filter(workspace=workspace).order_by("pk").values_list("pk", flat=True)),
         list(Invitation.objects.filter(workspace=workspace).order_by("pk").values_list("pk", flat=True)),
     ]
-    return sha256(json.dumps(state).encode()).hexdigest()
+    return sha256(json.dumps(state, default=str).encode()).hexdigest()
+
+
+def inventory(workspace):
+    """Summarize monitoring evidence separately from saved statements."""
+    event = BudgetEvent.objects.filter(workspace=workspace).order_by("-pk").first()
+    source = UsageSource.objects.filter(workspace=workspace).first()
+    return dict(
+        budget=event.snapshot.get("policy") if event else None,
+        revision=event.pk if event else None,
+        days=len(event.snapshot.get("rows", [])) if event else 0,
+        connected=bool(source), queued=bool(source and source.queued),
+        imports=ImportJob.objects.filter(workspace=workspace).exclude(state="saved").count(),
+        reviews=CostReview.objects.filter(watch_id=workspace.pk).count(),
+        plan=AgentPlan.objects.filter(workspace=workspace).exists(),
+    )
 
 
 def _close(business):
@@ -91,17 +108,14 @@ def _close(business):
     Workspace.objects.filter(pk=business).update(name="", review_days=0, review_due=None)
 
 
-def erase(member, generation, *, pilot_version=None, closing=None):
+def erase(member, generation, *, reviewed=None, closing=None):
     reference = (CLOSED if closing is not None else "Deletion receipt ") + uuid4().hex
     business = member.workspace_id
     with ledger() as db:
         with transaction.atomic(durable=True):
-            if closing is not None and closure_state(store._workspace(member, write=True)) != closing:
+            expected = closing if closing is not None else reviewed
+            if expected is not None and closure_state(store._workspace(member, write=True)) != expected:
                 raise store.Conflict
-            if pilot_version is not None:
-                current = store._workspace(member, write=True)
-                if current.pilot.get("version", 0) != pilot_version:
-                    raise store.Conflict
             store.erase(member, generation)
             if closing is not None:
                 _close(business)

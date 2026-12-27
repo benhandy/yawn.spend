@@ -1,5 +1,6 @@
 """One current statement and one current closed monitor in a locked workspace."""
 import secrets
+from urllib.parse import urlencode
 
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
@@ -33,16 +34,18 @@ def eligibility(state, coverage, warning, revision):
 
 def daily_changes(pair, report):
     changes = close_math.differences(pair)
-    if report:
-        costs = {row["date"]: row["amount"] for row in pair["usage"]["rows"]}
-        charges = {}
-        for row in pair["statement"]["rows"]:
-            charges[row["date"]] = charges.get(row["date"], 0) + money(row["amount"])
-        for change in changes:
-            change["cost"] = costs[change["date"]]
-            change["charge"] = display(charges[change["date"]])
-            change["usage"] = ", ".join(str(line["number"]) for line in report["lines"]
-                                        if line["start"][:10] == change["date"])
+    usage = {row["date"]: row for row in pair["usage"]["rows"]}
+    billed = {}
+    for row in pair["statement"]["rows"]:
+        billed.setdefault(row["date"], []).append(row)
+    for change in changes:
+        day = change["date"]
+        lines = billed[day]
+        change.update(cost=usage[day]["amount"], meter=usage[day], charges=lines,
+                      charge=display(sum(money(line["amount"]) for line in lines)))
+        if report:
+            change["native_lines"] = [line for line in report["lines"] if line["start"][:10] == day]
+            change["usage"] = ", ".join(str(line["number"]) for line in change["native_lines"])
     return changes
 
 
@@ -61,9 +64,10 @@ def brief(record, revision, forecasts, report=None, decision=None):
     lines.extend([*decision_close.brief(decision), ""])
     changes = daily_changes(pair, report)
     lines.append(f"Days with differences · {len(changes)}")
+    if changes and not report:
+        lines.append("Usage combines all providers. These rows cannot tell us which provider accounts for the difference.")
     for change in changes:
-        if report:
-            lines.append("Recorded USD {cost} · billed USD {charge}".format(**change))
+        lines.append("Recorded USD {cost} · billed USD {charge}".format(**change))
         lines.append("{date} · USD {difference} · usage row {usage} · statement rows {statement}".format(**change))
     lines.append("")
     for label, details in forecasts.get("blocks", []):
@@ -137,23 +141,38 @@ def _assessment(workspace, state, coverage, warning, revision):
     return hold, usage, report, detail, current, ready, mismatch
 
 
-def exception(seat, state, source, now):
+def evidence_id(binding):
+    """A locator, never an access grant. A rebind changes the saved timestamp."""
+    return f"{binding['statement']}.{binding['usage']}.{binding['saved']}"
+
+
+def overview(seat, state, source, now):
     """Only a live, revision-bound comparison can identify a specific amount."""
     policy = state["policy"]
     if not policy or state.get("result", {}).get("status") != "closed":
-        return ""
+        return {}
     workspace = store._workspace(seat)
     revision = Revision.objects.filter(workspace=workspace, start=policy["start"], end=policy["end"]).first()
     if not revision or not revision.close_check:
-        return ""
+        return {}
     coverage, warning, _ = monitor.signals(state, source, now, seat.role == "owner")
     _, _, _, _, current, _, _ = _assessment(workspace, state, coverage, warning, revision)
     if not current:
-        return "Recheck the bill"
+        return {"label": "Recheck the bill"}
     pair = revision.close_check["pair"]
-    if pair["difference"] != "0":
-        return f"USD {readable(signed(pair))} unexplained"
-    return "Same total, different days" if close_math.differences(pair) else ""
+    changes = close_math.differences(pair)
+    if not changes:
+        return {}
+    label = (f"USD {readable(signed(pair))} unexplained" if pair["difference"] != "0"
+             else "Same total, different days")
+    return dict(label=label, url="/budget/close/?" + urlencode({"evidence": evidence_id(revision.close_check)}),
+                billed=readable(pair["statement"]["total"]),
+                recorded=readable(pair["usage"]["total"]), count=len(changes),
+                day=changes[0]["date"] if len(changes) == 1 else "")
+
+
+def exception(seat, state, source, now):
+    return overview(seat, state, source, now).get("label", "")
 
 
 @login_required
@@ -174,6 +193,10 @@ def review(request):
                                        end=policy["end"]).first() if policy else None
     hold, usage, report, detail, current, ready, mismatch = _assessment(workspace, state, coverage, warning, revision)
     binding = revision.close_check if revision else None
+    if "evidence" in request.GET and (
+        not current or request.GET.getlist("evidence") != [evidence_id(binding)]
+    ):
+        return render(request, "changed.html", {**_context(seat, []), "expired_close": True}, status=409)
     version = [seat.pk, state["version"], source["version"], revision.pk if revision else None,
                close_math.RULE, binding["saved"] if binding else None]
     forecasts = issued.describe(state.get("issued")) if not hold else {}

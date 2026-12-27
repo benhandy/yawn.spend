@@ -265,9 +265,12 @@ class Source(SourceFixture):
         self.connect()
         reviewer = Membership.objects.create(workspace=self.a.workspace, role="reviewer",
                                              user=User.objects.create_user("New"))
-        response = self.signed_in(self.a).post("/team/", dict(action="transfer", membership=reviewer.pk,
+        owner = self.signed_in(self.a)
+        self.assertContains(owner.get("/team/"), "Scheduled imports and alert delivery disconnect")
+        response = owner.post("/team/", dict(action="transfer", membership=reviewer.pk,
                                                               workspace=self.a.workspace_id, confirm="yes"))
         self.assertEqual(response.status_code, 302)
+        self.assertContains(owner.get("/"), "Ask the new owner to reconnect")
         self.assertFalse(ingest.read(reviewer)["connected"])
         with self.assertRaises(PermissionDenied):
             ingest.tick(self.a)

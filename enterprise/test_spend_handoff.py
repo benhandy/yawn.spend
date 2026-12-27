@@ -1,4 +1,4 @@
-"""The download key describes this review without changing the exported text."""
+"""The download key describes this review with alias-free source references."""
 from django.conf import settings
 from django.contrib.auth.models import User
 
@@ -42,6 +42,12 @@ class SpendHandoff(Rehearsal):
         page = self.client.get("/")
         self.assertContains(page, "1,010.000000000001")
         self.assertContains(page, "row 2 of the earlier export and row 3 of the later one")
+        brief = self.client.get(page.context["brief_url"])
+        self.assertContains(brief, "Export 1 · 2025-02-01 · row 2 · USD 1000.000000000001")
+        self.assertContains(brief, "Export 2 · 2025-02-08 · row 3 · USD 1010.000000000001")
+        self.assertContains(brief, "Change on these two dates · USD +10.00")
+        self.assertNotContains(brief, "Aspen")
+        self.assertEqual(self.client.get(page.context["report_url"]).context["audit_text"], brief.content.decode())
         url = f"/check/{earlier.pk}/{later.pk}/"
         answer = dict(provider="Lime", amount="10", earlier="3", later="2")
         self.assertContains(self.client.post(url, answer), "Provider 2 is Lime.")

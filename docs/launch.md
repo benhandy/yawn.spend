@@ -4,7 +4,7 @@
 
 **Decision today — fictional data on a trusted machine only.** The public site is independently buildable. The app runs a real workflow against PostgreSQL. Its signup, mail, support, durability and network assumptions remain local. An offline preflight passing is no authorization to serve traffic.
 
-[Controlled local staging](controlled-stage.md) · [Release and approval gates](stage-release.md) · [Updated operating budget](stage-economics.md)
+[Commercial decision and release gates](launch-review.md) · [Controlled local staging](controlled-stage.md) · [Release and approval gates](stage-release.md) · [Updated operating budget](stage-economics.md)
 
 ## The fourteen launch decisions
 

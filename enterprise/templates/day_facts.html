@@ -1,0 +1,34 @@
+{% load ledger %}
+{# Embedded evidence uses the same accepted snapshot as the headline, even across a worker update. #}
+<div class="day-facts">
+  <details>
+    <summary>Recorded <span>[1]</span><strong>{{ day.recorded }}</strong></summary>
+    <div class="fact-detail">
+      <p>{{ day.rows|length }} accepted UTC day{{ day.rows|length|pluralize }} · revision {{ day.version }}.</p>
+      <div class="day-rows" role="region" aria-label="Accepted daily amounts" tabindex="0">
+        <table><thead><tr><th scope="col">Date</th><th scope="col">{{ p.kind }}</th></tr></thead>
+        <tbody>{% for date, value in day.rows %}<tr><th scope="row">{{ date }}</th><td>{{ value|amount }}</td></tr>{% endfor %}</tbody></table>
+      </div>
+    </div>
+  </details>
+  {% if day.current or day.closed %}
+    <details>
+      <summary>Remaining <span>[2]</span><strong>{{ r.remaining }}</strong></summary>
+      <div class="fact-detail">
+        <p>{{ p.limit|amount }} {{ p.kind }} budget less {{ day.recorded }} recorded.{% if day.observed_excess %} Already {{ day.observed_excess }} over.{% endif %}</p>
+        <a href="/budget/#balance">Open the current budget →</a>
+      </div>
+    </details>
+    {% if d %}
+    <details>
+      <summary>Estimated close <span>[3]</span><strong>{{ r.outlook }}</strong></summary>
+      <div class="fact-detail" id="outlook-proof" tabindex="-1">
+        <p><b>{{ d.label }} · {{ r.outlook }}</b><br>{{ r.reason }}</p>
+        {% if d.distinct %}<p><b>Recent pace · {{ r.projected }}</b><br>{{ r.pace }} per day from the last {{ day.days }} days. Excludes planned minimums.</p>{% endif %}
+        <p>{{ day.basis }} Actual spending can fall outside these estimates.</p>
+        <a href="/budget/#calculation">Inspect the current calculation →</a>
+      </div>
+    </details>
+    {% endif %}
+  {% endif %}
+</div>

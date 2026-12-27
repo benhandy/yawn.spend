@@ -24,7 +24,7 @@
           {% csrf_token %}
           <input type="hidden" name="workspace" value="{{ workspace.pk }}">
           <input type="hidden" name="membership" value="{{ member.pk }}">
-          <label class="check"><input type="checkbox" required name="confirm" value="yes">I understand I’ll become a reviewer and this person can delete billing data and remove my access.</label>
+          <label class="check"><input type="checkbox" required name="confirm" value="yes">I understand I’ll become a reviewer and this person can delete billing data and remove my access. Scheduled imports and alert delivery disconnect. The new owner must set them up again.</label>
           <button name="action" value="transfer">Transfer ownership</button>
         </form>
         {% endif %}

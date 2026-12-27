@@ -1,0 +1,26 @@
+{# Older engines do not reveal fragment targets inside collapsed details. #}
+<script nonce="{{ jump_nonce }}">
+(() => {
+  function reveal() {
+    const target = document.getElementById(location.hash.slice(1));
+    if (!target || !target.closest('main')) return;
+    let opened = false;
+    for (let node = target.parentElement; node; node = node.parentElement) {
+      if (node.tagName === 'DETAILS' && !node.open) {
+        node.open = true;
+        opened = true;
+      }
+    }
+    if (opened) {
+      target.focus({preventScroll:true});
+      target.scrollIntoView({block:'start'});
+    }
+  }
+  window.addEventListener('hashchange', reveal);
+  window.addEventListener('pageshow', reveal);
+  document.addEventListener('click', event => {
+    const link = event.target.closest('a');
+    if (link && link.hash && link.href === location.href) reveal();
+  });
+})();
+</script>

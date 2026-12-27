@@ -18,15 +18,11 @@
 {% if pair %}
 <p class="label">Statement minus recorded usage · USD</p>
 <h1>{% if pair.outcome == "agree" %}{% if changes %}Same total, different days.{% else %}The totals agree.{% endif %}{% else %}{{ delta }} unexplained{% endif %}</h1>
-<dl><dt>Recorded usage</dt><dd>{{ recorded }}</dd><dt>Service charges</dt><dd>{{ billed }}</dd>
+<dl class="close-totals"><dt>Recorded usage <a class="cite" href="#usage-lines" aria-label="Inspect usage rows [1]">[1]</a></dt><dd>{{ recorded }}</dd>
+<dt>Service charges <a class="cite" href="#bill-lines" aria-label="Inspect statement rows [2]">[2]</a></dt><dd>{{ billed }}</dd>
 <dt>Difference</dt><dd>{{ delta }}</dd></dl>
-<p class="decision">{% if pair.outcome == "agree" %}{% if changes %}Daily differences cancel out. Investigate the dates below before approving the bill.{% else %}Arithmetic agreement only. Verify both documents independently.{% endif %}{% else %}Check the dated charges and contract rates with the issuer before approving the bill.{% endif %}</p>
-{% if changes %}
-<details open><summary>{{ changes|length }} day{{ changes|length|pluralize }} to investigate</summary>
-{% for row in changes %}<p>{{ row.date }} · <strong>USD {% if report %}{{ row.difference|amount }}{% else %}{{ row.difference }}{% endif %}</strong>{% if report %}<br>Recorded {{ row.cost|amount }} · billed {{ row.charge|amount }}{% endif %}<br>Usage row {{ row.usage }} · Statement rows {{ row.statement }}</p>{% endfor %}
-</details>
-{% endif %}
-<p>Service charges only. Tax, credits, payments and previous balances are outside this check. It cannot prove authenticity, settlement, cause or savings.</p>
+<p class="decision">{% if pair.outcome == "agree" %}{% if changes %}Daily differences cancel out. Investigate the dates below before approving the bill.{% else %}Arithmetic agreement only. Verify both documents independently.{% endif %}{% else %}Check the dated charges and rates with the issuer before approval.{% endif %}</p>
+<p class="note">Service charges only. Excludes tax, credits, payments and prior balances. No proof of authenticity, settlement, cause or savings.</p>
 {% if can_export %}<form method="post">{% include "budget_token.html" %}<button class="primary" name="action" value="export">Download close brief · TXT ↓</button></form>{% endif %}
 <p class="note">Checked {{ record.saved|slice:":10" }} at {{ record.saved|slice:"11:19" }} UTC · {{ record.rule }}</p>
 {% else %}
@@ -44,14 +40,29 @@
 {% endif %}
 </div>
 <div>
+{% if changes %}
+<h2>{{ changes|length }} day{{ changes|length|pluralize }} to investigate</h2>
+{% for row in changes %}
+<details class="difference">
+<summary>{{ row.date }} · <strong>USD {% if report %}{{ row.difference|amount }}{% else %}{{ row.difference }}{% endif %}</strong><br>Recorded {{ row.cost|amount }} · billed {{ row.charge|amount }} <span class="ref">[{{ forloop.counter|add:"2" }}]</span><br><small>Usage row {{ row.usage }} · Statement rows {{ row.statement }}</small></summary>
+{% if report %}
+{% for line in row.native_lines %}<p>Row {{ line.number }} · {{ line.ref }} · USD {{ line.amount }}<br>{{ line.start }} → {{ line.end }}</p>{% endfor %}
+{% else %}
+<p>All providers · {{ pair.usage.document }} · {{ row.meter.line }} · USD {{ row.meter.amount }}</p>
+{% endif %}
+{% for line in row.charges %}<p>{{ pair.statement.document }} · Row {{ line.number }} · {{ line.line }} · {{ line.provider }} · USD {{ line.amount }}</p>{% endfor %}
+{% if not report %}<p class="note">Usage combines all providers. These rows cannot tell us which provider accounts for the difference.</p>{% endif %}
+</details>
+{% endfor %}
+{% endif %}
 {% if pair %}{% include "decision_close.html" %}{% endif %}
-<h2>Forecast versus recorded usage</h2>
 {% if forecasts %}
+<h2>Forecast versus recorded usage</h2>
 <p class="decision">{{ forecasts.blocks.0.0 }}</p><p>{{ forecasts.summary }}</p><p>Forecast error uses recorded daily totals. The bill difference is a separate check.</p>
 {% for label, lines in forecasts.blocks %}
 <details><summary>{{ label }}</summary>{% for line in lines %}<p>{{ line }}</p>{% endfor %}</details>
 {% endfor %}
-{% else %}<p>No eligible forecast was recorded before this close. A later estimate cannot fill that gap.</p>{% endif %}
+{% else %}<p class="note">No eligible forecast before close.</p>{% endif %}
 {% if report %}{% include "native_lines.html" %}{% endif %}
 {% if detail %}<details><summary>Statement {{ bill.data.identity.document }} · File SHA-256</summary><code>{{ bill.data.statement_hash }}</code></details>{% endif %}
 {% if pair %}
@@ -59,7 +70,8 @@
 <p>Usage revision {{ record.usage }} · <a href="/period/{{ bill.pk }}/">Spending {{ bill.pk }} v{{ bill.version }}</a> · Total row {{ bill.data.control }}</p>
 {% for part in parts %}
 <details><summary>{% if forloop.first %}{% if report %}Derived daily totals{% else %}Usage · {{ part.document }}{% endif %}{% else %}Statement · {{ part.document }}{% endif %} · {{ part.rows|length }} lines</summary>
-<p>Through {{ part.end }} UTC · USD service charges</p>
+<p id="{% if forloop.first %}usage{% else %}bill{% endif %}-lines" tabindex="-1">{{ part.document }} · Through {{ part.end }} UTC · USD service charges</p>
+<a href="#main">Back to the difference ↑</a>
 <p class="note">Evidence text SHA-256<br><code>{{ part.digest }}</code></p>
 <ol>{% for row in part.rows %}<li>Row {{ row.number }} · {{ row.line }} · {{ row.date }}<br>{{ row.provider }} · USD {{ row.amount }}</li>{% endfor %}</ol>
 </details>
@@ -109,4 +121,5 @@ for(const field of document.querySelectorAll('.picker input')){
 {% endif %}
 {% endif %}
 </article>
+{% include "evidence_jump.html" with jump_nonce=nonce %}
 {% endblock %}

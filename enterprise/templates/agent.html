@@ -149,9 +149,9 @@
       <script nonce="{{ nonce }}">{% include "agent.js" %}</script>
     {% endwith %}
   {% else %}
-    <h1>How much work will fit?</h1>
-    <p class="lead">See how many more tasks fit your agent’s credit allowance.</p>
-    <p>Use the credit allowance from one contract and the completed tasks and credits from its log. Saved bills and the <a href="/budget/">budget monitor</a> stay separate.</p>
+    <h1>How many tasks will fit?</h1>
+    <p class="lead">Estimate how far your agent credits will go.</p>
+    <p>Use one contract and its activity log. Saved bills and the <a href="/budget/">budget monitor</a> stay separate.</p>
     <div class="actions"><a class="primary" href="/capacity/?example=aster">Try Aster Studio</a>
       {% if owner %}<a href="#capacity-inputs">Enter a workload</a>{% else %}<span>Ask the owner to save a plan here.</span>{% endif %}
     </div>
@@ -162,15 +162,15 @@
     <form id="capacity-inputs" method="post" action="/capacity/">
       {% csrf_token %}<input type="hidden" name="token" value="{{ token }}">
       <h2>Enter one workload</h2>
-      <p>Use fictional data only. Enter references and totals, without uploading source files. A saved plan is visible to this workspace until replaced or deleted with billing data.</p>
+      <p>Fictional totals and references only. No file upload. Members can see saved plans until replaced or deleted.</p>
       <div class="capacity-fields">
         {% for field in form %}
           {% if field.name == 'pool' %}
             <div class="full"><h3>From the provider contract</h3>
-              <p>Use one dedicated pool of usage credits. Keep monetary balances, tokens and requests separate. Leave the rate blank for tiered pricing or unknown terms.</p></div>
+              <p>Use one credit pool. Exclude cash, tokens and requests. Leave tiered or unknown rates blank.</p></div>
           {% elif field.name == 'through' %}
             <div class="full"><h3>From the activity log</h3>
-              <p>Match the same pool and dates in the provider usage report and task log. Include credits spent on failed attempts and retries. Count each completed task once.</p></div>
+              <p>Match the pool and dates. Include credits used by failures and retries. Count completed tasks once.</p></div>
           {% endif %}
           {% if field.name == 'matched' %}<div class="full"><label class="check">{{ field }}<span>{{ field.label }}</span></label>{{ field.errors }}</div>
           {% else %}<div>{{ field.label_tag }}{{ field }}{{ field.errors }}</div>{% endif %}

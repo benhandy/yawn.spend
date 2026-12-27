@@ -104,7 +104,8 @@ def show(request, member, pk=None, *, error="", status=200):
                 latest = watch.read(member, history_limit=1)
                 live = ingest.read(member, now=now)
                 if latest["version"] == budget["version"] and live["version"] == source["version"]:
-                    context["close_exception"] = close_review.exception(member, latest, live, now)
+                    context["settlement"] = close_review.overview(member, latest, live, now)
+                    context["close_exception"] = context["settlement"].get("label")
                 else:
                     context["close_exception"] = "Recheck the bill"
         if context["day"]["can_try"]:
@@ -147,10 +148,18 @@ def show(request, member, pk=None, *, error="", status=200):
         token=_issue(request, member, "preview", str(uuid4())) if owner else "",
         imports=imports,
     )
+    # Keep the independent statement workflow one disclosure away only when
+    # nothing waiting for action would be pushed out of sight.
+    context["separate_bills"] = bool(context.get("day") and not (
+        paused or context.get("cloud_review") or context["review_due"] or
+        context["pending_count"] or context["source_checks"] or error or
+        any(job.state in jobs.ACTIVE or job.state in ("held", "failed", "duplicate") for job in imports)
+    ))
+    context["jump_nonce"] = context["preflight_nonce"] or (secrets.token_urlsafe(24) if context.get("day") else None)
     ops.audit(member, "review.read")
     response = render(request, "workspace.html", context, status=status)
-    if context["preflight_nonce"]:
-        response.progress_nonce = context["preflight_nonce"]
+    if context["jump_nonce"]:
+        response.progress_nonce = context["jump_nonce"]
     return response
 
 
@@ -189,9 +198,17 @@ def brief(request, pk=None, printable=False):
                 raise store.Conflict
     except store.Conflict:
         return render(request, "changed.html", _context(member, []), status=409)
-    result = finance.review(*(row.data for row in selected), include_match=printable)
+    result = finance.review(*(row.data for row in selected), include_match=True)
     dates = "-".join(row.data["start"] for row in selected)
     body = render_brief(selected, result)
+    # The engine supplies a match only for a unique source row on each side.
+    # Keep the private alias and workspace out of both handoff formats.
+    if match := result.get("match"):
+        currency = selected[-1].data["currency"]
+        body += "\nProvider 1 · matched days only\n"
+        for index, row in enumerate(match["rows"], 1):
+            body += f"Export {index} · {row['date']} · row {row['number']} · {currency} {row['amount']}\n"
+        body += f"Change on these two dates · {currency} {match['change']}\n"
     ops.audit(member, "brief.exported")
     if printable:
         # Use the same resolved revision set and export permission as the text file.
@@ -211,18 +228,22 @@ def brief(request, pk=None, printable=False):
 def delete(request):
     member = _owner(request)
     if request.method == "GET":
-        context = _context(member, store.history(member))
-        context.update(token=_issue(request, member, "delete", member.workspace.pilot.get("version", 0)), recurring=True)
+        with transaction.atomic():
+            member.workspace = store._workspace(member, write=True)
+            context = _context(member, store.history(member))
+            reviewed = retention.closure_state(member.workspace)
+            context.update(token=_issue(request, member, "delete", reviewed), recurring=True,
+                           inventory=retention.inventory(member.workspace))
         return render(request, "delete.html", context)
-    if request.POST.get("confirm") != "yes":
+    if request.POST.getlist("confirm") != ["yes"]:
         return show(request, member, error="Deletion was not confirmed.", status=422)
     try:
-        generation, version = _read(request, member, "delete")
-        if type(version) is not int:
+        generation, reviewed = _read(request, member, "delete")
+        if not isinstance(reviewed, str) or len(request.POST.getlist("token")) != 1:
             raise store.Conflict
-        retention.erase(member, generation, pilot_version=version)
+        retention.erase(member, generation, reviewed=reviewed)
     except store.Conflict:
-        return render(request, "changed.html", _context(member, []), status=409)
+        return render(request, "changed.html", dict(_context(member, []), expired_delete=True), status=409)
     except (DatabaseError, RuntimeError, sqlite3.Error, OSError):
         ops.observe("purge_failed")
         try:

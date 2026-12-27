@@ -10,6 +10,10 @@
   {% elif investigations and not pending_count %}
     <p class="tools"><a href="#followups">All bill follow-ups reviewed · See outcomes ↓</a></p>
   {% endif %}
+  {% if separate_bills %}
+    <details class="bill-drawer" id="statements">
+      <summary>{% if history %}Compare saved bills · {{ history|length }}{% elif owner %}Review a separate bill{% else %}No saved bills yet{% endif %}</summary>
+  {% endif %}
   <div id="finding" tabindex="-1" class="spread {% if result %}review{% else %}welcome{% endif %}">
     <div>
       {% if review_due %}<p class="notice"><a href="/governance/">Retention review due →</a></p>{% endif %}
@@ -62,7 +66,7 @@
         {% if day %}<h2>Review a bill</h2>{% else %}<h1>Start with one export.</h1>{% endif %}
         {% include "first.html" %}
       {% else %}
-        <h1>No saved periods yet.</h1>
+        {% if day %}<h2>Separate bill reviews</h2>{% else %}<h1>No saved periods yet.</h1>{% endif %}
         <p class="lead">Ask your workspace owner to save the first export. Then return here to review charges{% if not export_blocked %} and download a brief{% endif %}.</p>
       {% endif %}
     </div>
@@ -130,4 +134,6 @@
       {% endif %}
     </div>
   {% endif %}
+  {% if separate_bills %}</details>{% endif %}
+{% if jump_nonce %}{% include "evidence_jump.html" %}{% endif %}
 {% endblock %}

@@ -66,6 +66,13 @@ module.exports = async function closeQuarter(p,{base,press,open,view,action,unti
       await view(p,'close');
       await p.goto(base+'/');
       await view(p,'history');
+      const facts=p.locator('.day-facts');
+      assert.match(await facts.innerText(), /198,400[\s\S]+196,000/);
+      await facts.locator('[href$="#bill-lines"]').press('Enter');
+      await p.waitForSelector('#bill-lines:visible');
+      await p.locator('.difference summary').press('Enter');
+      assert.match(await p.locator('.difference').innerText(), /Recorded 7,000 · billed 9,400[\s\S]+Row 29 · L27 · Harbor · USD 9400/);
+      await p.goto(base+'/');
     }
   }
 };

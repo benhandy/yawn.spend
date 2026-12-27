@@ -36,6 +36,16 @@ class Overview(Rehearsal):
         file = SimpleUploadedFile("daily.csv", "\n".join(lines).encode())
         return (client or self.client).post("/budget/", self.form | dict(daily=file) | changes)
 
+    def test_old_confirmation_cannot_clear_a_new_budget_without_a_saved_bill(self):
+        from . import retention
+        retention.initialize()
+        before = self.client.get("/delete/").context["token"]
+        self.assertEqual(self.submit().status_code, 302)
+        response = self.client.post("/delete/", {"token": before, "confirm": "yes"})
+        self.assertContains(response, "Review the data again", status_code=409)
+        self.assertEqual(len(watch.read(self.seat)["rows"]), 14)
+        self.assertContains(self.client.get("/delete/"), "14 accepted days in this cycle")
+
     def test_initial_import_is_atomic_and_not_a_bill(self):
         for options in [dict(complete=""), dict(agree=""), dict(scope="Wrong"),
                         dict(kind="credits"), dict(count=15), dict(end=str(self.start))]:
@@ -58,6 +68,21 @@ class Overview(Rehearsal):
         for value in ("$87,500", "$92,500", "$215,500", "$5,781.25"):
             self.assertContains(page, value)
         self.assertNotContains(page, 'id="route-daily"')
+
+    def test_references_use_the_same_snapshot_and_the_projected_excess_is_labelled(self):
+        self.assertEqual(self.submit().status_code, 302)
+        for client in (self.client, self.reader):
+            page = client.get("/")
+            snapshot = page.context["day"]
+            self.assertEqual(snapshot["recorded"], "$87,500")
+            self.assertContains(page, "Forecast for ")
+            self.assertContains(page, "Projected over budget.")
+            self.assertContains(page, "Estimated close <span>[3]</span>")
+            self.assertContains(page, "14 accepted UTC days")
+            self.assertContains(page, "14 complete UTC days")
+            self.assertContains(page, 'id="outlook-proof"', count=1)
+            self.assertContains(page, f"revision {snapshot['version']}.")
+        self.assertNotContains(self.other.get("/"), "14 accepted UTC days")
 
     def test_owner_isolation_and_read_only_scenarios(self):
         self.assertEqual(self.submit(self.reader).status_code, 403)

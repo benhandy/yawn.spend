@@ -57,6 +57,31 @@ class Close(Rehearsal):
     def bind(self, **kw):
         return self.client.post(URL, dict(token=self.token()) | self.payload | kw)
 
+    def test_day_citations_are_scope_bound_and_withdrawn_after_revision(self):
+        self.assertEqual(self.bind().status_code, 302)
+        for client in (self.client, self.read):
+            screen = client.get("/")
+            citation = screen.context["settlement"]["url"]
+            self.assertContains(screen, citation + "#bill-lines")
+            self.assertEqual(client.get(citation).status_code, 200)
+            self.assertEqual(client.get(citation + "&evidence=stale").status_code, 409)
+            self.assertEqual(screen.context["settlement"], {"url": citation,
+                "label": "USD +2,400 unexplained", "billed": "182,400",
+                "recorded": "180,000", "count": 1, "day": "2025-04-04"})
+            page = client.get(URL)
+            for phrase in ("Recorded 45,000 · billed 47,400", "All providers · M123 · M3 · USD 45000",
+                           "These rows cannot tell us which provider accounts for the difference.",
+                           "S123 · Row 5 · S3 · Pine · USD 47400", 'id="bill-lines"', 'id="usage-lines"'):
+                self.assertContains(page, phrase)
+        report = self.client.post(URL, dict(action="export", token=self.token()))
+        self.assertContains(report, "Recorded USD 45000 · billed USD 47400")
+        self.assertContains(report, "Usage combines all providers.")
+        self.change("import", dict(rows=ROWS[:3]+[[ROWS[-1][0], "47400"]], corrected=True))
+        self.assertEqual(self.read.get("/").context["settlement"], {"label": "Recheck the bill"})
+        self.assertNotContains(self.read.get(URL), "S123 · Row 5")
+        self.assertNotContains(self.read.get(citation), "S123", status_code=409)
+        self.assertNotContains(self.signed_in(self.b).get(citation), "M123", status_code=409)
+
     def test_portfolio_shows_only_a_current_billed_difference(self):
         self.assertEqual(self.bind().status_code, 302)
         for client in (self.client, self.read):

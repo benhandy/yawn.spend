@@ -124,7 +124,8 @@ def enterprise_sample():
                        '<details class="all-days"><summary>Compare all 28 days</summary>'
                        + charges.replace('class="peak"', 'class="highlight"') + '</details>')
 
-        anchor = ' id="provider-12"' if name == 'South' else ''
+        # Some browsers cannot reveal a fragment inside closed details without JS.
+        anchor = ' id="provider-12" open' if name == 'South' else ''
         rows.append(f"""<details{anchor}><summary><span>{name}</span>
             <span><span class="sr">February </span>{money(driver["before"])}</span>
             <span><span class="sr">March </span>{money(driver["after"])}</span>
