@@ -155,10 +155,11 @@ def show(request, member, pk=None, *, error="", status=200):
         context["pending_count"] or context["source_checks"] or error or
         any(job.state in jobs.ACTIVE or job.state in ("held", "failed", "duplicate") for job in imports)
     ))
+    context["jump_nonce"] = context["preflight_nonce"] or (secrets.token_urlsafe(24) if context.get("day") else None)
     ops.audit(member, "review.read")
     response = render(request, "workspace.html", context, status=status)
-    if context["preflight_nonce"]:
-        response.progress_nonce = context["preflight_nonce"]
+    if context["jump_nonce"]:
+        response.progress_nonce = context["jump_nonce"]
     return response
 
 

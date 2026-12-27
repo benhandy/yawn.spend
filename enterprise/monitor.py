@@ -1,6 +1,7 @@
 """One owner-managed watch per workspace. Every write and export binds to a review."""
 from datetime import date, datetime, timedelta
 from hashlib import sha256
+from secrets import token_urlsafe
 from shlex import quote
 
 from django.conf import settings
@@ -286,4 +287,14 @@ def budget(request):
             context["window"] = intervention.window(state, now.date(), context["response"])
         context["chart"] = watch_report.plot(policy, state["rows"], state["result"])
         context["show_target"] = daily_review.available_target(policy, state["rows"], state["result"], now.date())
-    return render(request, "budget.html", context, status=status)
+    # Keep holds, pending receipts, corrections and source failures in view.
+    context["routine_inbox"] = bool(
+        source.get("kind") == "inbox" and source["connected"] and source.get("success")
+        and source.get("status") == "accepted" and not source["pending"]
+        and coverage["current"] and not (feed["exception"] or source.get("paused")
+        or policy["paused"] or warning or context.get("error"))
+    )
+    context["jump_nonce"] = token_urlsafe(24)
+    response = render(request, "budget.html", context, status=status)
+    response.progress_nonce = context["jump_nonce"]
+    return response

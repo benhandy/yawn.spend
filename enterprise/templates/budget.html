@@ -182,8 +182,18 @@
 {% elif state.due %}<button name="action" value="run">Check now</button><button name="action" value="pause">Pause</button>{% endif %}</form>{% endif %}
 <p class="note">Leave the local worker running. <a href="/budget/">Refresh to see new checks.</a> No messages leave this workspace.</p>
 </div></details>
-{% if state.native %}<section id="source">{% include "native_lines.html" with report=cost_report %}</section>
-{% elif not policy.synthetic %}{% if practice %}{% include "budget_practice.html" %}{% else %}{% include "budget_source.html" %}{% endif %}{% endif %}
+{% if state.native %}
+  <section id="source">{% include "native_lines.html" with report=cost_report %}</section>
+{% elif not policy.synthetic %}
+  {% if practice %}
+    {% include "budget_practice.html" %}
+  {% elif routine_inbox %}
+    <details class="source-controls"><summary>Scheduled export · {{ feed.label }}</summary>
+    {% include "budget_source.html" %}</details>
+  {% else %}
+    {% include "budget_source.html" %}
+  {% endif %}
+{% endif %}
 {% include "budget_evidence.html" %}
 {% if can_plan or policy.plans %}{% include "budget_plans.html" %}{% endif %}
 </div></div>
@@ -192,4 +202,5 @@
 {% include "budget_history.html" %}
 {% if policy %}<nav class="links" aria-label="Billing reviews"><a href="/budget/full/">Monthly review →</a><a href="/budget/providers/">Provider review →</a>{% if not policy or state.native %}<a href="/budget/invoice/">AWS invoice →</a>{% endif %}</nav>{% endif %}
 </article>
+{% if jump_nonce %}{% include "evidence_jump.html" %}{% endif %}
 {% endblock %}

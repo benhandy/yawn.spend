@@ -162,6 +162,16 @@ async function view(p, label) {
     await until(p,/87,100/);
     await p.goto(base+'/');
     await view(p,'return');
+    const evidence = p.locator('.day-facts summary');
+    await evidence.first().press('Enter');
+    assert.match(await p.innerText('.day-rows'), /4,100/);
+    await evidence.first().press('Enter');
+    await p.locator('.decision-delta summary').press('Enter');
+    assert.match(await p.innerText('.decision-delta'), /4,500 → 4,100/);
+    await p.locator('.projections a').first().press('Enter');
+    await p.waitForSelector('#outlook-proof:visible');
+    assert.match(await p.innerText('#outlook-proof'), /264,500[\s\S]+215,100/);
+    await p.goto(base+'/');
     await keyboard(p,p.locator('form[action="/logout/"] button').first());
     await p.goto(base+'/login/');
     await keyboard(p,p.getByText('Recover access'));

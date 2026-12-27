@@ -6,7 +6,7 @@
   <p>Saved reviews remain available. Check with the local operator before trying again.</p>
 </section>
 {% else %}
-<form id="upload" action="/preview/" method="post" enctype="multipart/form-data">
+<form id="upload" tabindex="-1" action="/preview/" method="post" enctype="multipart/form-data">
   {% csrf_token %}
   <input type="hidden" name="token" value="{{ token }}">
   <h2><label for="file">{% if history %}Add or correct a period{% else %}Bill or daily usage{% endif %}</label></h2>
