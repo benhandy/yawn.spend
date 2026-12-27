@@ -7,7 +7,7 @@
 <div class="spread team">
   <div>
     <h2>{{ user.username }}</h2>
-    <p>Owner · <a href="/password/">Change password and sign out other sessions</a></p>
+    <p>Owner · {% if managed %}<a href="/account/">Manage sessions</a>{% else %}<a href="/password/">Change password and sign out other sessions</a>{% endif %}</p>
     {% for member in reviewers %}
       <details>
         <summary>{{ member.user.username }} · Reviewer</summary>

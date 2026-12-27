@@ -14,9 +14,11 @@
       {% csrf_token %}
       <input type="hidden" name="token" value="{{ token }}">
       <h2>{{ periods }} saved period{{ periods|pluralize }}</h2>
-      <label>Current password<input type="password" name="password" required autocomplete="current-password"></label>
+      {% include "managed_verify.html" with purpose="delete" %}
+      {% if not managed or verified_for == "delete" %}
       <label class="check"><input type="checkbox" name="confirm" value="yes" required><span>Delete {{ business }} for everyone. I understand this cannot be undone.</span></label>
       <div class="actions"><button class="primary">Delete workspace</button><a href="/">Cancel</a></div>
+      {% endif %}
     </form>
   {% else %}
     <div class="actions"><a href="/workspace/close/">Review workspace again</a><a href="/choose/">View workspaces</a></div>

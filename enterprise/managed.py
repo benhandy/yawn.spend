@@ -1,0 +1,185 @@
+"""Local OIDC relying party. Pin the issuer, callback, key, algorithm and test directory."""
+from datetime import timedelta
+from http.client import HTTPConnection, HTTPException
+import json
+import secrets
+import time
+from urllib.parse import urlencode
+
+from cryptography.hazmat.primitives.serialization import load_pem_public_key
+from django.conf import settings
+from django.contrib.auth import login
+from django.core.exceptions import PermissionDenied
+from django.db import IntegrityError, transaction
+from django.shortcuts import redirect, render
+from django.urls import path, re_path
+from django.utils import timezone
+from django.views.decorators.http import require_GET
+import jwt
+
+from . import issuer
+from .shared import registration_available
+
+BACKEND = "enterprise.managed.SessionOnly"
+TARGETS = {"sessions": "/account/", "close": "/closure/", "delete": "/workspace/close/"}
+
+
+def configure(config):
+    directory, _, origin, callback = issuer.configuration()
+    config.OIDC_KEY = load_pem_public_key((directory / "public.pem").read_bytes())
+    config.OIDC_ISSUER = origin
+    config.OIDC_CALLBACK = callback
+    config.MANAGED_IDENTITY = True
+    config.SESSION_COOKIE_NAME = "yawn_stage"
+    config.SESSION_COOKIE_SAMESITE = "Lax"  # Top-level GET from localhost to 127.0.0.1.
+    config.AUTHENTICATION_BACKENDS = [BACKEND]
+    config.SECURE_REFERRER_POLICY = "no-referrer"
+    config.TEMPLATES[0]["OPTIONS"]["context_processors"] = [
+        *config.TEMPLATES[0]["OPTIONS"]["context_processors"], "enterprise.managed.context"]
+
+
+class SessionOnly:
+    def authenticate(self, request, **kwargs):
+        return None
+
+    def get_user(self, user_id):
+        from django.contrib.auth.models import User
+        user = User.objects.filter(pk=user_id, is_active=True, managedidentity__issuer=settings.OIDC_ISSUER).first()
+        return user if user and not user.has_usable_password() else None
+
+
+def context(request):
+    proof = request.session.get("proof", {})
+    fresh = (proof.get("until", 0) > time.time() and proof.get("workspace") == request.session.get("workspace"))
+    return {"managed": True, "verified_for": proof.get("intent") if fresh else None}
+
+
+def confirmed(request, user, intent):
+    if not getattr(settings, "MANAGED_IDENTITY", False):
+        return user.check_password(request.POST.get("password", ""))
+    verified = context(request)["verified_for"]
+    request.session.pop("proof", None)
+    return verified == intent and user.pk == request.user.pk
+
+
+@require_GET
+def landing(request, intent="login", error=None):
+    if request.user.is_authenticated and not error:
+        return redirect("/choose/")
+    return render(request, "managed.html", {"intent": intent, "error": error, "policy": settings.ENROLLMENT},
+                  status=400 if error else 200)
+
+
+@require_GET
+def start(request, intent):
+    if intent in TARGETS:
+        if not request.user.is_authenticated:
+            return redirect("/login/")
+    elif intent not in ("login", "signup") or request.user.is_authenticated:
+        raise PermissionDenied
+    if request.build_absolute_uri("/oidc/callback/") != settings.OIDC_CALLBACK:
+        raise PermissionDenied
+    flow = dict(intent=intent, state=secrets.token_urlsafe(32), nonce=secrets.token_urlsafe(32),
+                verifier=secrets.token_urlsafe(32), until=time.time() + 300, user=request.user.pk,
+                workspace=request.session.get("workspace"))
+    request.session.pop("proof", None)
+    request.session["oidc"] = flow
+    return redirect(settings.OIDC_ISSUER + "/authorize?" + urlencode(dict(
+        response_type="code", client_id=issuer.CLIENT, redirect_uri=settings.OIDC_CALLBACK,
+        scope="openid email", state=flow["state"], nonce=flow["nonce"], prompt="login",
+        code_challenge_method="S256", code_challenge=issuer.challenge(flow["verifier"]))))
+
+
+def exchange(code, verifier):
+    # Direct loopback transport. Never follow redirects, proxies or hosts from callbacks.
+    host = settings.OIDC_ISSUER.removeprefix("http://")
+    connection = HTTPConnection("127.0.0.1", int(host.split(":")[1]), timeout=3)
+    try:
+        connection.request("POST", "/token", urlencode(dict(
+            client_id=issuer.CLIENT, grant_type="authorization_code", code=code,
+            redirect_uri=settings.OIDC_CALLBACK, code_verifier=verifier,
+        )), {"Host": host, "Content-Type": "application/x-www-form-urlencoded"})
+        response = connection.getresponse()
+        body = response.read(16385)
+        if response.status != 200 or len(body) > 16384 or response.headers.get_content_type() != "application/json":
+            raise ValueError
+        return json.loads(body)["id_token"]
+    finally:
+        connection.close()
+
+
+def claims(token, nonce, *, require_mfa=False):
+    if not isinstance(token, str) or len(token) > 8192:
+        raise ValueError
+    data = jwt.decode(token, settings.OIDC_KEY, algorithms=["RS256"], issuer=settings.OIDC_ISSUER,
+                      audience=issuer.CLIENT, options={"strict_aud": True, "require": [
+                          "iss", "sub", "aud", "iat", "exp", "nonce", "email", "email_verified", "amr"]})
+    if (data["nonce"] != nonce or data.get("azp", issuer.CLIENT) != issuer.CLIENT
+            or type(data["iat"]) is not int or type(data["exp"]) is not int
+            or not 0 < data["exp"] - data["iat"] <= 300
+            or data["email_verified"] is not True or data["email"] != issuer.DIRECTORY[data["sub"]]
+            or not isinstance(data["amr"], list) or not all(isinstance(v, str) for v in data["amr"])
+            or (require_mfa and "mfa" not in data["amr"])):
+        raise ValueError
+    return data
+
+
+@transaction.atomic
+def account(data, intent):
+    from django.contrib.auth.models import User
+    from .accounts import _pending, _taken
+    from .models import ManagedIdentity
+
+    binding = dict(issuer=data["iss"], subject=data["sub"])
+    address = data["email"]
+    user = User.objects.select_for_update(of=("self",)).filter(managedidentity__issuer=binding["issuer"],
+                                                  managedidentity__subject=binding["subject"]).first()
+    if user:
+        if not user.is_active or user.has_usable_password() or user.username != address or user.email != address:
+            raise PermissionDenied
+        return user, False
+    if (intent != "signup" or settings.ENROLLMENT not in ("open", "invited")
+            or not registration_available() or _taken(address)
+            or (settings.ENROLLMENT == "invited" and not _pending().select_for_update().filter(email=address).exists())):
+        raise PermissionDenied
+    user = User.objects.create_user(username=address, email=address)
+    ManagedIdentity.objects.create(user=user, **binding)
+    return user, True
+
+
+@require_GET
+def callback(request):
+    flow = request.session.pop("oidc", None)
+    args = request.GET
+    if (not flow or flow["until"] <= time.time() or request.user.pk != flow["user"]
+            or request.session.get("workspace") != flow["workspace"] or "error" in args
+            or args.getlist("state") != [flow["state"]] or args.getlist("iss") != [settings.OIDC_ISSUER]
+            or len(args.getlist("code")) != 1 or not issuer.OPAQUE.fullmatch(args["code"])):
+        return landing(request, error="This sign-in request expired or changed. Please start again.")
+    intent = flow["intent"]
+    try:
+        data = claims(exchange(args["code"], flow["verifier"]), flow["nonce"],
+                      require_mfa=getattr(settings, "OIDC_REQUIRE_MFA", False))
+        user, created = account(data, intent)
+    except (OSError, HTTPException):
+        return landing(request, error="The identity provider is unavailable. Try again when it returns.")
+    except (KeyError, TypeError, ValueError, OverflowError, jwt.InvalidTokenError, IntegrityError, PermissionDenied):
+        return landing(request, error="We couldn’t verify an active account. If you’re new, create a free account.")
+    if intent in TARGETS:
+        if user.pk != flow["user"]:
+            return landing(request, error="Verify with the same address you signed in with.")
+        request.session.cycle_key()
+        request.session["proof"] = dict(intent=intent, workspace=flow["workspace"], until=time.time() + 120)
+        return redirect(TARGETS[intent])
+    if intent == "signup" and not created:
+        return landing(request, error="This address already has an account. Sign in to reopen your workspaces.")
+    login(request, user, backend=BACKEND)
+    request.session.set_expiry(timezone.now() + timedelta(seconds=settings.SESSION_COOKIE_AGE))
+    return redirect("/choose/")
+
+
+urlpatterns = [
+    path("login/", landing), path("signup/", landing, {"intent": "signup"}),
+    path("oidc/start/<str:intent>/", start), path("oidc/callback/", callback),
+    re_path(r"^(?:reset|verify|mail|password)/.*$", landing, {"intent": "recovery"}),
+]

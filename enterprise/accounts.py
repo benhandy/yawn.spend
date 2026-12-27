@@ -22,6 +22,7 @@ from django.views.decorators.http import require_GET, require_http_methods
 
 from .entitlements import owner_limit, seat_limit
 from .shared import registration_available
+from .managed import confirmed
 from .models import Audit, Invitation, Membership, Workspace
 
 
@@ -366,14 +367,16 @@ def account(request):
                 return redirect("/account/")
         elif action == "revoke":
             password = request.POST.get("password", "")
-            if user.check_password(password):
+            if confirmed(request, user, "sessions"):
                 # A fresh encoded password invalidates the old Django session hashes.
-                user.set_password(password)
+                user.set_password(None if getattr(settings, "MANAGED_IDENTITY", False) else password)
                 user.save(update_fields=["password"])
                 update_session_auth_hash(request, user)
                 messages.success(request, "Other sessions will be signed out on their next request.")
                 return redirect("/account/")
-            error = "Enter your current password to sign out other sessions."
+            error = ("Verify your identity again to sign out other sessions."
+                     if getattr(settings, "MANAGED_IDENTITY", False)
+                     else "Enter your current password to sign out other sessions.")
         else:
             raise PermissionDenied
     return _address_page(request, "account_settings.html", {"form": form, "error": error},

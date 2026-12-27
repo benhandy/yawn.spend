@@ -20,6 +20,7 @@ from pilot import store
 from pilot.views import _issue, _owner, _read
 from . import ops, retention
 from .accounts import _identifier, retired_username
+from .managed import confirmed
 from .entitlements import seat_limit
 from .models import Invitation, Membership, Workspace
 
@@ -144,10 +145,10 @@ def close_workspace(request):
         if not state:
             raise store.Conflict
         if (request.POST.getlist("confirm") != ["yes"]
-                or not request.user.check_password(request.POST.get("password", ""))):
+                or not confirmed(request, request.user, "delete")):
             return render(request, "workspace_close.html", {
                 **context, "token": request.POST["token"], "periods": len(store.history(owner)),
-                "error": "Confirm deletion and enter your current password.",
+                "error": "Confirm deletion and verify your identity.",
             }, status=422)
         retention.erase(owner, generation, closing=state)
     except store.Conflict:
@@ -181,8 +182,8 @@ def closure(request):
         if owns:
             raise PermissionDenied
         if (request.POST.getlist("confirm") != ["yes"]
-                or not user.check_password(request.POST.get("password", ""))):
-            context["error"] = "Confirm closure and enter your current password."
+                or not confirmed(request, user, "close")):
+            context["error"] = "Confirm closure and verify your identity."
             return render(request, "governance.html", context, status=422)
         for seat in seats:
             ops.audit(seat, "account.closed")
