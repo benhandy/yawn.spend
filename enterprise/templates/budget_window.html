@@ -1,12 +1,12 @@
 {% load ledger %}
 <details class="review-window">
-  <summary>{% if window.overdue %}Review now · start date passed{% elif response.due %}Start today{% else %}Latest start · {{ response.deadline|billing_date|date:"j M" }}{% endif %}
+  <summary>{% if window.overdue %}Review now · start date passed{% elif response.due %}Start today{% else %}Latest review start · {{ response.deadline|billing_date|date:"j M" }}{% endif %}
     <span>{% if window.shift %}{{ window.shift }} day{{ window.shift|pluralize }} {% if window.change < 0 %}earlier{% else %}later{% endif %} than before{% elif response.lead_days %}{{ response.lead_days }}-day response window{% else %}No time reserved{% endif %}</span>
   </summary>
   <ol aria-label="Review dates in UTC">
     <li><time datetime="{{ today }}">{{ today|billing_date|date:"j M" }}</time> Today · {{ result.remaining }} left</li>
     <li><time datetime="{{ response.deadline }}">{{ response.deadline|billing_date|date:"j M" }}</time> Planned review start</li>
-    <li><time datetime="{{ response.crossing }}">{{ response.crossing|billing_date|date:"j M" }}</time> First projected crossing{% if result.crossing == result.outlook_crossing %} · both estimates{% elif result.crossing == response.crossing %} · recent pace{% else %} · {{ decision.label }}{% endif %}</li>
+    <li><time datetime="{{ response.crossing }}">{{ response.crossing|billing_date|date:"j M" }}</time> First projected crossing{% if batch and not decision.distinct %} at the {{ pace_days }}-day pace{% elif result.crossing == result.outlook_crossing %} · outlook and recent pace{% elif result.crossing == response.crossing %} · recent pace{% else %} · {{ decision.label }}{% endif %}</li>
   </ol>
   {% if window.before %}<p>Previous start date · {{ window.before|billing_date|date:"j M" }}{% if not window.shift %} · unchanged{% endif %}.</p>{% endif %}
   {% if window.overdue %}<p>The planned response window has already started. Check current charges now.</p>{% endif %}

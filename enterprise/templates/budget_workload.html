@@ -1,0 +1,56 @@
+{% load ledger %}
+<details class="batch"{% if editing_work %} open{% endif %}>
+<summary>{% if state.work %}Workload · {{ state.work.reference }}{% else %}Compare a one-time job or rerun{% endif %}</summary>
+<section id="workload" tabindex="-1" aria-label="Workload comparison">
+{% if editing_work and error %}<p class="notice">{{ error }}</p>{% endif %}
+{% if state.work %}
+<p>Owner assumption · {{ state.work.as_of }} UTC<br>
+The owner attributes {% if policy.kind == "USD" %}${% endif %}{{ state.work.amount|amount }} of {% if policy.kind == "USD" %}${% endif %}{{ state.work.recorded|amount }}{% if policy.kind == "credits" %} credits{% endif %} on {{ state.work.day|billing_date|date:"j M" }} to {{ state.work.reference }}.
+{% if state.work.line %}Accepted row {{ state.work.line }} · {{ state.work.ref }}.{% endif %}</p>
+{% if batch %}
+<p>{% if state.work.next %}If the same job runs once more on {{ state.work.next }}{% else %}If the job stays finished{% endif %}, the cycle could close at <strong>{{ batch.close }} · {{ batch.impact }}</strong>.</p>
+<p>Current outlook · {{ batch.outlook }}. Recorded usage and warnings stay unchanged.</p>
+<details><summary>How this estimate works</summary>
+<p>Keep all {{ result.used }} recorded. Daily totals alone cannot identify the job. For future pace only, take {{ batch.portion }} out of the last {{ batch.window }} days and divide the rest by {{ batch.window }}.</p>
+<p>About {{ batch.pace }} a day for {{ batch.days }} days{% if state.work.next %}, plus {{ batch.portion }} once on {{ state.work.next }}{% endif %}. Scheduled minimums add {{ batch.floor_lift }} above this path. Calculations use unrounded amounts.</p>
+<p>Recheck after the next complete day. This comparison ends by {{ batch.expires }} UTC or sooner if the evidence changes.</p>
+<a href="#daily">Inspect daily totals ↓</a></details>
+{% else %}<p>{{ state.work.hold|default:"Comparison unavailable. Check the latest recorded days and budget status." }}</p>{% endif %}
+{% endif %}
+{% if batch_days %}
+{% if state.work %}<details{% if editing_work %} open{% endif %}><summary>Change this assumption</summary>{% endif %}
+<p>Compare one documented charge with the current outlook. Unsure what it covers? Skip this step.</p>
+<form method="post" action="#workload">{% include "budget_token.html" %}
+<label for="job-ref">Fictional job reference</label>
+<input id="job-ref" name="reference" maxlength="60" placeholder="December migration" value="{% if editing_work %}{{ request.POST.reference }}{% else %}{{ state.work.reference }}{% endif %}" required>
+{% if state.native %}
+<label for="job-line">Accepted charge · USD</label>
+<select id="job-line" name="line" required><option value="">Choose a source row</option>
+{% for c in batch_lines %}<option value="{{ c.line }}">{{ c.day }} · {{ c.amount }} · row {{ c.line }} · {{ c.ref }}</option>{% endfor %}</select>
+<p class="note">Only complete, cent-exact lines from the last seven days. Confirm the job separately.</p>
+{% else %}
+<label for="job-day">Recorded day · {{ policy.kind }}</label>
+<select id="job-day" name="day" required><option value="">Choose a daily total</option>
+{% for day,value in batch_days %}<option value="{{ day }}"{% if editing_work and request.POST.day == day or not editing_work and state.work.day == day %} selected{% endif %}>{{ day }} · {{ value|amount }}</option>{% endfor %}</select>
+<label for="job-amount">This job’s share · {{ policy.kind }}</label>
+<input id="job-amount" name="amount" inputmode="decimal" maxlength="19" required value="{% if editing_work %}{{ request.POST.amount }}{% else %}{{ state.work.amount }}{% endif %}">
+{% endif %}
+<label for="job-status">Will this job run again?</label>
+<select id="job-status" name="status" required>
+<option value="">I’m not sure · skip the comparison</option>
+<option value="finished"{% if editing_work and request.POST.status == "finished" %} selected{% endif %}>Finished for this cycle</option>
+<option value="recurring"{% if editing_work and request.POST.status == "recurring" %} selected{% endif %}>One more run at the same cost</option></select>
+<label for="job-next">Next run · UTC, leave blank if finished</label>
+<input type="date" id="job-next" name="next" min="{{ today }}" max="{{ policy.end }}">
+{% if state.work %}<label class="check"><input type="checkbox" name="replace" value="yes" required>Replace the prior assumption. Its history stays available.</label>{% endif %}
+<label class="check"><input type="checkbox" name="confirm" value="yes" required>I checked this job against the charge. Share this assumption with my workspace.</label>
+<button class="primary" name="action" value="workload">Compare with my outlook</button>
+</form>
+{% if state.work %}</details>{% endif %}
+{% endif %}
+{% if owner and state.work %}<details><summary>Remove this assumption</summary>
+<form method="post" action="#workload">{% include "budget_token.html" %}
+<label class="check"><input type="checkbox" name="confirm" value="yes" required>Stop using this assumption. Keep the history.</label>
+<button name="action" value="withdraw">Remove assumption</button></form></details>{% endif %}
+<a class="return-summary" href="#budget-summary">Back to budget ↑</a>
+</section></details>

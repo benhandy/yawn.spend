@@ -184,3 +184,25 @@ class Lifecycle(Rehearsal):
         self.assertFalse(watch.read(self.a)["history"])
         with self.assertRaises(ValueError):
             self.change(state, "run")
+
+    def test_workload_close_uses_first_saved_assumption_even_after_withdrawal(self):
+        from .issued import describe
+        state = self.start(False)
+        rows = sample_rows(self.policy, self.now.date())
+        active = self.change(state, "import", {"rows": rows})
+        marked = self.change(active, "workload", dict(reference="Batch A", day=rows[-1][0],
+            status="finished", amount="3500", confirm=True))
+        withdrawn = self.change(marked, "withdraw", dict(confirm=True))
+        self.now += timedelta(days=16)
+        final = sample_rows(self.policy, self.now.date())
+        self.change(withdrawn, "import", {"rows": final})
+        state = watch.read(self.a, include_issued=True)
+        self.assertEqual(state["issued"]["assumption"]["version"], marked["version"])
+        text = str(describe(state["issued"]))
+        self.assertIn("Conditional close $207,500, absolute error $40,000", text)
+        self.assertNotIn("what_if", state)
+        final[-1][1] = "6000"
+        self.change(state, "import", dict(rows=final, corrected=True))
+        text = str(describe(watch.read(self.a, include_issued=True)["issued"]))
+        self.assertIn("Conditional close $207,500, absolute error $39,000", text)
+        self.assertIn("Conditional close $207,500, absolute error $40,000", text)

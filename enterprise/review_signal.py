@@ -45,6 +45,8 @@ def changes(history, owner):
         labels = []
         if action == "ack":
             labels.append("Owner acknowledged the warning")
+        elif action in {"workload", "withdraw"}:
+            labels.append("Workload assumption saved" if action == "workload" else "Workload assumption removed")
         elif action == "note":
             labels.append("Decision updated")
         elif action in {"pause", "resume"}:

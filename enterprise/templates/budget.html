@@ -14,6 +14,10 @@
 <div><h1>Budget monitoring</h1>
 <p class="lead">Track one USD account or credit pool. Warnings flag possible overruns. They can’t stop spending.</p>
 {% if owner %}
+{% if batch_practice %}<form method="post" class="start">{% include "budget_token.html" %}
+<h2>Will a $60,000 job run again?</h2>
+<p>Start a fictional $310,000 budget with 14 days of usage. The owner reports that a model evaluation ended yesterday. Compare that assumption with another run.</p>
+<button class="primary" name="action" value="batch-example">Try the batch example →</button></form>{% endif %}
 <div class="tools">
 <a class="setup-link" href="#terms">Set a budget ↓</a>
 <a href="/budget/native/">Track one service with CUR or FOCUS →</a>
@@ -43,7 +47,7 @@
   <h1>{{ decision.title }}</h1>
   <div class="forecast-basis">
     <a href="#calculation">
-      <span>{{ decision.label }} <strong>{{ decision.selected }}</strong></span>
+      <span>{% if batch and not decision.distinct %}At the {{ pace_days }}-day pace{% else %}{{ decision.label }}{% endif %} <strong>{{ decision.selected }}</strong></span>
       {% if decision.distinct %}<span>Recent {{ pace_days }}-day average <strong>{{ decision.recent }}</strong></span>{% endif %}
       <small>{% if decision.distinct %}Why they differ{% else %}How this works{% endif %} [3]</small>
     </a>
@@ -52,7 +56,12 @@
     {% if followup_due and state.note %}<p class="now"><a href="#decision"><strong>{% if state.followup == today %}Today{% else %}Follow-up overdue{% endif %}</strong> · {{ state.note|truncatechars:90 }}</a></p>{% endif %}
     {% if decision.schedule %}<p><a href="#plans">{% if upcoming|length == 1 %}{{ upcoming.0|billing_date|date:"j M" }} minimum{% else %}Planned minimums{% endif %} · {{ result.plan_minimum }}</a> raise{% if upcoming|length == 1 %}s{% endif %} the forecast by {{ result.plan_lift }}.</p>{% endif %}
     {% if decision.state == "sensitive" or decision.state == "edge" or decision.state == "shortfall" %}<p>{{ forecast_evidence.detail }}</p>
-    {% else %}<p>{{ decision.why }}</p>{% endif %}
+    {% elif not batch or decision.distinct %}<p>{{ decision.why }}</p>{% endif %}
+    {% if batch %}
+      <p class="batch-impact"><a href="#workload">{% if state.work.next %}If {{ state.work.reference }} runs once more{% else %}If {{ state.work.reference }} is finished{% endif %} · <strong>{{ batch.impact }}</strong></a></p>
+      <p>Check for late charges and further runs. Recheck after {{ today|billing_date|date:"j M" }} closes UTC.</p>
+    {% elif state.work.hold %}<p><a href="#workload">Workload comparison on hold ↓</a></p>
+    {% elif batch_days and result.status == "projected" %}<p><a href="#workload">Was this a one-time job? ↓</a></p>{% endif %}
     {% if window %}{% include "budget_window.html" %}{% endif %}
     {% if guidance %}{% include "budget_signal.html" %}{% endif %}
   </div>
@@ -112,6 +121,7 @@
 </div>
 {% if not state.note %}<p class="note">No decision recorded this cycle.</p>
 {% include "budget_decision.html" %}{% endif %}
+{% if batch_days or state.work %}{% include "budget_workload.html" %}{% endif %}
 {% include "budget_options.html" %}
 {% if previous_close %}
 <p class="note prior">Last cycle · {{ previous_close.result.used }} · {{ previous_close.result.headline }} <a href="#revision-{{ previous_close.version }}">Reopen previous close · revision {{ previous_close.version }} ↓</a></p>

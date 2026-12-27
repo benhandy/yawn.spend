@@ -5,7 +5,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from pilot import store
-from . import commitments, freshness, issued, ops, watch_math
+from . import commitments, freshness, issued, ops, watch_math, workload
 from .models import BudgetWatch, BudgetEvent, Membership, UsageSource
 
 from .watch_priority import transition as _transition
@@ -87,6 +87,8 @@ def _check(seat, schedule, old, policy, rows, action, now, corrected=False, prov
             state["manual_accepted"] = "" if provenance else now.isoformat()
         if provenance:
             state["provenance"] = provenance
+        if old.get("work"):
+            workload.update(state, old["work"], now.date(), corrected)
         _record(seat, action, now, state)
     elif action == "run":
         ops.audit(seat, "budget.unchanged")
@@ -147,6 +149,29 @@ def change(seat, version, action, payload, *, now=None, provenance=None):
         corrected = old["rows"] != rows[:len(old["rows"])]
         if corrected and payload.get("corrected") is not True:
             raise ValueError("Prior usage changed. Check the source and confirm the correction.")
+    elif action in ("workload", "withdraw"):
+        # An annotation cannot advance checks, reopen or acknowledge a warning,
+        # or change the marks against which the next escalation is measured.
+        state = dict(event.snapshot, notice="", delivery="")
+        if action == "withdraw":
+            if not state.pop("work", None) or payload.get("confirm") is not True:
+                raise ValueError("Confirm removal of this workload assumption.")
+            state.pop("what_if", None)
+        else:
+            from . import ingest
+            source = ingest.read(seat, now=now)
+            live = read(seat, history_limit=1)
+            if (ops.paused() or source["warning"] or not freshness.describe(live, source, now)["current"]
+                    or not schedule.checked or schedule.checked.date() != now.date()):
+                raise ValueError("Refresh the source and monitoring check before comparing workloads.")
+            report = None
+            if old.get("native"):
+                from .native_review import prior_report
+                report = prior_report(workspace)
+            item = workload.capture(old, payload, now.date(), report)
+            workload.update(state, item, now.date())
+        _record(seat, action, now, state)
+        return read(seat)
     elif action in ("pause", "resume"):
         policy["paused"] = action == "pause"
     elif action in ("ack", "note", "archive"):

@@ -383,6 +383,7 @@ body:has(dialog[open]) { overflow:hidden }
 .daily-monitor .checkpoint #decision-form[open] { padding-bottom:18px }
 .daily-monitor button.secondary { background:none; color:var(--ink); padding-inline:0; text-decoration:underline; text-underline-offset:4px }
 .daily-monitor .return-summary { display:none }
+.daily-monitor #workload:target > .return-summary,
 .daily-monitor #plans:target > .return-summary, .daily-monitor .revision:target > .return-summary, .daily-monitor #daily:target .return-summary, .daily-monitor :target + .return-summary {
   display:inline-flex; align-items:center; min-height:44px; font-size:14px
 }
@@ -433,3 +434,10 @@ body:has(dialog[open]) { overflow:hidden }
 .daily-monitor .signal a, .daily-monitor .milestones a { display:inline-block; padding-block:.45em; font-size:.94rem }
 .daily-monitor .milestones { list-style:none; padding:0; font-variant-numeric:tabular-nums }
 .daily-monitor .milestones li { border-bottom:1px solid #bdbbb5 }
+
+.daily-monitor .batch-impact { border-inline-start:2px solid; padding-inline-start:.8em }
+.daily-monitor .batch { overflow-wrap:anywhere }
+.daily-monitor .batch form { display:grid; grid-template-columns:minmax(0,1fr); gap:.55rem; margin-block:1rem }
+.daily-monitor .batch form :is(input:not([type=checkbox]),select) { width:100%; min-width:0; font-size:1rem }
+.daily-monitor .batch form label { margin-top:.35rem }
+.daily-monitor .batch form button { justify-self:start; white-space:normal }

@@ -14,7 +14,7 @@ from django.views.decorators.http import require_http_methods
 
 from pilot import store
 from pilot.views import _context, _issue, _read
-from . import outbox, review_signal
+from . import outbox, review_signal, workload
 from . import forecast_evidence, freshness, governance, ingest, intervention, issued, ops, pace_review, review_context, watch, watch_delay, watch_input, watch_report
 from .models import Workspace
 
@@ -82,6 +82,12 @@ def mutation(request, state, action, today, context):
         return action, dict(day=data.get("day"), amount=data.get("amount"), type=data.get("type"),
                             label=data.get("label", "").strip(), confirm=data.get("plan_confirm") == "yes",
                             replace=data.get("replace") == "yes")
+    if action in ("workload", "withdraw"):
+        context["editing_work"] = True
+        return action, dict(reference=data.get("reference", "").strip(), status=data.get("status"),
+                            day=data.get("day"), amount=data.get("amount"), next=data.get("next", ""),
+                            line=data.get("line"), confirm=data.get("confirm") == "yes",
+                            replace=data.get("replace") == "yes")
     if action == "import":
         if ops.paused():
             raise ValueError("Imports are temporarily paused.")
@@ -121,6 +127,8 @@ def budget(request):
                    form=watch_input.Policy(initial=policy), can_export=governance.may_export(seat))
     if getattr(settings, "DEMO_MODE", False):
         from . import demo
+        if request.GET.get("batch") == "1" and not policy and demo.aster_budget(seat):
+            context["batch_practice"] = True
         if demo.cedar(seat):
             prior = demo.practice_terms(now.date(), True)
             current = demo.practice_terms(now.date(), False)
@@ -155,6 +163,9 @@ def budget(request):
             if (any(len(v) != 1 for _, v in request.POST.lists()) or
                     _read(request, seat, "budget")[1] != version):
                 raise store.Conflict
+            if action == "batch-example" and context.get("batch_practice"):
+                demo.batch_example(seat, state, now)
+                return redirect("/budget/")
             if action and action.startswith("source-"):
                 ingest.change(seat, state["version"], source["version"], action[7:], request.POST)
                 return redirect("/budget/#source")
@@ -178,6 +189,8 @@ def budget(request):
                 command, payload = mutation(request, state, action, now.date(), context)
                 watch.change(seat, state["version"], command, payload)
                 messages.success(request, "Budget review updated." if action != "run" else "Check completed.")
+                if action in ("workload", "withdraw"):
+                    return redirect("/budget/#budget-summary")
                 return redirect("/budget/#plans" if action in ("plan", "unplan") else "/budget/")
         except store.Conflict:
             context["error"] = "This review changed or expired. Check the latest figures and try again."
@@ -207,6 +220,11 @@ def budget(request):
         context["can_plan"] = (context["owner"] and not warning and not policy["paused"]
                                and not ops.paused() and earliest <= policy["end"])
         context["variance"] = watch_report.variance(state)
+        if not warning and coverage["current"] and workload.current(policy, state["rows"], state["result"], now.date()):
+            context["batch"] = state.get("what_if")
+            if context["owner"] and not ops.paused():
+                context["batch_days"] = list(reversed(state["rows"][-7:]))
+                context["batch_lines"] = workload.native_choices(context.get("cost_report"), state["rows"])
         if not warning:
             context["forecast_evidence"] = forecast_evidence.describe(state, coverage)
             context["decision"] = context["forecast_evidence"].get("decision")

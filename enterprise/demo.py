@@ -129,6 +129,8 @@ def enter(request):
     if request.user.is_authenticated or len(request.POST.getlist("seat")) != 1:
         raise PermissionDenied
     choices = {} if study() else {"cedar-monthly": "cedar-owner", "cedar-read-monthly": "cedar-reviewer"}
+    if not study() and request.POST["seat"] == "aster-budget":
+        choices["aster-budget"] = "aster-owner"
     monthly = choices.get(request.POST["seat"])
     profile = _directory().get(monthly or request.POST["seat"])
     if not profile:
@@ -138,6 +140,8 @@ def enter(request):
                                           user=user, role=profile["role"]).exists():
         login(request, user)
         request.session["workspace"] = profile["workspace"]
+        if monthly == "aster-owner":
+            return redirect("/budget/?batch=1")
         if monthly:
             return redirect("/budget/full/")
         if request.POST["seat"].startswith("cedar-"):
@@ -174,6 +178,30 @@ def practice(request, held):
         total[2] = str(Decimal(total[2]) + Decimal("0.01"))
     writer.writerow(total)
     return response
+
+
+def aster_budget(member):
+    require_demo()
+    profile = _directory().get("aster-owner", {})
+    return not study() and member.workspace_id == profile.get("workspace") and member.pk == profile.get("seat")
+
+
+@transaction.atomic
+def batch_example(member, state, now):
+    """An explicit, disposable rehearsal. Never replace an existing budget."""
+    from . import ops, watch
+    if not aster_budget(member) or state["policy"] or ops.paused():
+        raise PermissionDenied
+    start = now.date() - timedelta(days=14)
+    policy = dict(scope="Aster / compute", kind="USD", limit="310000", rate="", interval=60,
+                  start=str(start), end=str(now.date()+timedelta(days=9)), threshold=90,
+                  freshness=0, paused=False, synthetic=False, batch_example=True)
+    saved = watch.change(member, state["version"], "save", policy, now=now)
+    rows = [[str(start+timedelta(days=i)), "70000" if i == 13 else "10000"] for i in range(14)]
+    saved = watch.change(member, saved["version"], "import", dict(rows=rows), now=now)
+    watch.change(member, saved["version"], "workload",
+                 dict(reference="Model evaluation", status="finished", confirm=True,
+                      day=rows[-1][0], amount="60000"), now=now)
 
 
 def cedar(member):

@@ -83,6 +83,8 @@ def brief(state, coverage=None):
              f"{policy['scope']} · {policy['start']} to {policy['end']} UTC",
              f"Approved {policy['limit']} {policy['kind']} · warning at {policy['threshold']}%",
              "Source · " + ("simulated daily feed" if policy.get("synthetic") else
+                           "fictional batch example" if policy.get("batch_example") else
+                           "accepted native cost export" if state.get("native") else
                            "scheduled " + provenance["kind"] if provenance else "owner-confirmed daily CSV"),
              "Responsible · workspace owner", "", *overview, result["detail"], action]
     if policy.get("plans"):
@@ -92,14 +94,30 @@ def brief(state, coverage=None):
             status = "Covered" if state["rows"] and day <= state["rows"][-1][0] else "Scheduled"
             lines.append(f"{day} · {item['type']} · {item['label']} · {item['amount']} {policy['kind']} · {status}")
         if result.get("planned"):
-            lines.append(f"Daily minimums total {result['plan_minimum']}. Only the selected outlook uses them.")
+            lines.append(f"Daily minimums total {result['plan_minimum']}. They apply to the selected outlook and any workload comparison.")
         else:
             lines.append("No scheduled adjustment applied.")
     example = review_signal.sensitivity(state, coverage)
-    if example:
+    if example and not state.get("work"):
         lines += ["", f"What if {example['day']} ({example['peak']}) does not repeat?",
                   f"Using the other six days’ average for {example['days']} days gives an estimated "
                   f"{example['close']} at close. All recorded charges remain. The warning still applies."]
+    if state.get("work"):
+        job = state["work"]
+        lines += ["", f"Owner assumption · {job['reference']} · {job['status']} {job['next']}",
+                  f"Confirmed {job['as_of']} · revision {job['revision']} · {job['day']} · "
+                  f"{job['amount']} of {job['recorded']} {policy['kind']}"]
+        if job.get("digest"):
+            lines.append(f"Source row {job['line']} · {job['ref']} · SHA-256 {job['digest']}")
+        if state.get("what_if") and coverage and coverage.get("current"):
+            batch = state["what_if"]
+            lines += [f"Conditional close · {batch['close']} · {batch['impact']} · current outlook {batch['outlook']}",
+                      f"Approximate future pace {batch['pace']} × {batch['days']} days plus any stated rerun and "
+                      f"{batch['floor_lift']} above that path for scheduled minimums.",
+                      f"Calculated before rounding. Comparison expires by {batch['expires']} UTC.",
+                      "Recorded usage and warning decisions are unchanged. A rerun or late charges can change the outcome."]
+        else:
+            lines.append(job.get("hold", "Workload comparison unavailable."))
     if state.get("priority"):
         lines += [state["priority"] + " · " + state["rationale"],
                   "Acknowledged · " + ("yes" if state.get("acknowledged") else "no")]
@@ -186,6 +204,10 @@ def brief(state, coverage=None):
         prev = item["result"]
         lines.append(f"{item['at']} · {item['action']} · {prev['headline']}"
                       + (f" Recent pace · {prev['projected']}" if prev.get("projected") else ""))
+        if item["action"] == "workload" and item.get("work"):
+            job = item["work"]
+            lines.append(f"Owner assumption · {job['reference']} · {job['status']} {job['next']} · "
+                         f"conditional close then {item.get('what_if', {}).get('close', 'withheld')}")
         if item.get("note") and item["action"] == "note":
             lines.append(stage(item) + " · " + item["note"])
     lines += ["", "The recent pace comparison extends up to seven recent complete days at their average pace.",
