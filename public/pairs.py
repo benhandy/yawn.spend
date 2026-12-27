@@ -55,7 +55,19 @@ def comparison_brief(before, after, result):
         prefix = f"Provider {i}   "
         text = text.replace("\n" + prefix, f"\n{CODES[driver['provider']]} · {prefix}")
     match = result["match"]
-    return ("Aster Studio · Fictional review\n" + text +
+    dates = [_day(row["date"]) for row in match["rows"]]
+    driver = result["drivers"][0]
+    code = CODES[driver["provider"]]
+    verb = "fell" if driver["change"].startswith("-") else "rose"
+    amount = _money(abs(Decimal(driver["change"])))
+    change = _money(result["change"], signed=True)
+    summary = (f"Aster Studio · Fictional review · USD {change}\n"
+               f"{_day(before['start'])} – {_day(before['end'])} vs "
+               f"{_day(after['start'])} – {_day(after['end'])} 2026\n\n"
+               f"{code} {verb} ${amount}. The other providers partly offset the change.\n"
+               f"Request {code}’s usage and unit rates for {dates[0]} and {dates[1]}. "
+               "The cause remains unconfirmed.")
+    return (summary + "\n\nSource records\n" + text +
             f"\nProvider 1 · Row {match['rows'][0]['number']} in both exports\n"
             + result["next_step"].replace(match["provider"], "Provider 1") + "\n")
 
@@ -143,7 +155,7 @@ def narrative(key, before, after, result):
     chapters = [
         (f"Spending {direction}", result["change"], periods, [before["total"], after["total"]],
          "South accounts for the drop." if lower else "South accounts for the increase.",
-         "A lower bill alone can’t prove savings." if lower else "The bills show where the change occurred. The cause is still open."),
+         "A lower bill alone can’t prove savings." if lower else "Check usage and rates before attributing the increase."),
         (f"South {movement}", lead["change"],
          [d["provider"] for d in result["drivers"]], [d["change"] for d in result["drivers"]],
          "North and Harbor offset part of the drop." if lower else "North and Harbor offset part of the increase.",
@@ -186,7 +198,7 @@ def narrative(key, before, after, result):
 <div class="turn">
 <button class="back" aria-label="Previous finding" hidden>←</button>
 <button class="forward primary" hidden>See provider →</button>
-<a class="source-link" href="#south-{key}" aria-label="Row 50 [3] · South on {dates[0]} and {dates[1]}">Source [3]</a>
+<a class="source-link" href="#south-{key}" aria-label="Source [3] · Row 50 · South on {dates[0]} and {dates[1]}">Source [3]</a>
 <a class="report-link" href="#report" aria-label="Finance brief">Brief ↓</a>
 </div></div>
 <div class="ledger" id="ledger-{key}">

@@ -93,7 +93,7 @@
     if (brief) {
       select(brief[1], Number(brief[2]) - 1);
       showChapter('');
-      root.querySelector('#prepare details').open = true;
+      root.querySelector('#prepare details').open = false;
       reveal(document.getElementById('report'));
       return;
     }
