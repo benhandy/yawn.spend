@@ -19,6 +19,9 @@ def render():
     files = contents("https://demo.studio.test")
     html = files["review.html"].decode()
     article = html[html.index('<article class="review">'):html.index('<section id="more">')] + "</article>"
+    # In HTML an adjacent cell closes its predecessor. Keep every value and
+    # heading while avoiding thousands of redundant bytes in the offline file.
+    article = article.replace("</td><td>", "<td>")
     for name in ("aster-enterprise.txt", "aster-return.txt"):
         article = article.replace(f'download href="/{name}"',
                                   f'download="{name}" href="data:text/plain;base64,{encode(files[name])}"')
