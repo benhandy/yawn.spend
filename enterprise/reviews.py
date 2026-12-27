@@ -102,8 +102,18 @@ def show(request, member, pk=None, *, error="", status=200):
         with transaction.atomic():
             workspace = store._workspace(member)
             context["cloud_review"] = (CostReview.objects.filter(watch_id=workspace.pk)
-                                       .only("pk", "month", "provider", "revision")
+                                       .only("pk", "month", "provider", "revision", "summary", "invoice")
                                        .order_by("-month", "-pk").first())
+            monthly = context["cloud_review"]
+            if monthly and monthly.invoice:
+                from .full_history import compare_invoice
+                try:
+                    gap = compare_invoice(monthly.summary, monthly.invoice)
+                except ValueError:
+                    context["invoice_hold"] = True
+                else:
+                    if gap != "0":
+                        context["invoice_gap"] = gap
     context.update(
         spotlight=followup.spotlight(items) if landing else None,
         pending_count=sum(not item["closed"] for item in items),

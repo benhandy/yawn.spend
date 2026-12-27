@@ -59,7 +59,7 @@
           <p>{{ budget_stage }} · {{ budget_note|truncatechars:100 }}</p>
           {% if day.since %}
             <p>Since the decision · {{ day.since.summary }} {% if day.since.switched %}Forecast method changed. {% endif %}{{ day.since.outlook }}</p>
-          {% endif %}
+          {% else %}<p>Check the saved decision before comparing changes.</p>{% endif %}
         </div>
       {% elif d and not day.batch and d.state != "split" %}
         <p class="day-task">{{ r.action }}</p>
@@ -86,7 +86,7 @@
   <nav class="day-nav" aria-label="Separate reviews">
     <span>Separate from saved bills.</span>
     {% if history %}<a href="#finding">Saved bills · {{ history|length }} ↓</a>{% endif %}
-    {% if cloud_review %}<a href="/budget/full/">{{ cloud_review.provider }} · {{ cloud_review.month|date:"M Y" }} →</a>{% endif %}
+    {% if cloud_review %}<a href="/budget/full/?review={{ cloud_review.pk }}">{{ cloud_review.provider }} · {{ cloud_review.month|date:"M Y" }}{% if invoice_gap %} · Invoice gap{% elif invoice_hold %} · Check invoice{% endif %} →</a>{% endif %}
     {% if owner and not paused %}<a href="#{% if not history and cloud_review %}finding{% else %}upload{% endif %}">Review a bill ↓</a>{% endif %}
     <a href="/budget/#history-watch">Budget history →</a>
   </nav>

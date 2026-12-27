@@ -35,8 +35,8 @@
 
   // Only one physical line per row. Do not repair malformed quotes or
   // interpret regional number separators as decimal or grouping marks.
-  function columns(line) {
-    if (line.length>510) throw Error();
+  function columns(line,max=510) {
+    if (line.length>max) throw Error();
     const fields=[];
     let start=0;
     while (start<=line.length) {
@@ -64,13 +64,16 @@
   }
 
   async function inspect(file) {
+    if (/\.(gz|zip)$/i.test(file.name) || (file.size > limit && /\.csv$/i.test(file.name)))
+      return {kind:'delivery',title:'Check the original delivery',
+        detail:'Use the monthly review for a supported AWS or Azure delivery. Keep every part together. Other statement files must fit the 1 MB limit.'};
     if (file.size > limit) return {kind:'limit',title:'File exceeds 1 MB',detail:'Request a smaller complete export.'};
     if (/\.xlsx$/i.test(file.name)) return {...fallback,title:'Workbook needs the full preview',
       detail:'Use a single values-only sheet named Charges, Daily charges or Sheet1. Include one header row and no formulas. The isolated reader will check the workbook.'};
     if (!/\.csv$/i.test(file.name)) return fallback;
     const text = new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer());
     const lines = text.replace(/(?:\r\n|\r|\n)$/,'').split(/\r\n|\r|\n/,rules.rows+4);
-    const source = columns(lines.shift());
+    const source = columns(lines.shift(),16384);
     if(source.join(',')==='date,scope,unit,amount'){
       const first=columns(lines[0]||'');
       if(file.size>65536 || lines.length>366 || !lines.length || first.length!==4 ||
@@ -208,7 +211,7 @@
     label.textContent='Browser check only · Nothing submitted yet.';
     note.replaceChildren(title,detail,label);
     note.dataset.kind=result.kind;
-    if(['daily','month','daily-help'].includes(result.kind)){
+    if(['daily','month','daily-help','delivery'].includes(result.kind)){
       const route=result.kind==='month'?month:result.kind==='daily'?daily:null;
       byId('preview-time').hidden=true;
       preview.hidden=true;
@@ -222,8 +225,8 @@
         }
         route.hidden=false;
       }else{
-        action.href=result.kind==='month'?'/budget/full/':'/budget/';
-        action.textContent=result.kind==='month'?'Open monthly review →':'Review in Budget →';
+        action.href=result.kind==='delivery'||result.kind==='month'?'/budget/full/':'/budget/';
+        action.textContent=result.kind==='delivery'||result.kind==='month'?'Open monthly review →':'Review in Budget →';
         preview.before(action);
       }
       return;

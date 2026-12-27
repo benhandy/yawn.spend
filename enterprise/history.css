@@ -357,3 +357,5 @@ main :is(.primary, .pair-switch a[aria-current]):focus-visible { outline-color:v
 .daily-fields > :first-child { grid-column:1/-1 }
 .daily-fields input,.daily-fields select { min-width:0; max-width:100% }
 @media(max-width:520px) { .daily-fields { grid-template-columns:minmax(0,1fr) } }
+.other-watch { margin-top:12px; padding:10px 0; border-block:1px solid var(--line); font-size:14px; overflow-wrap:anywhere }
+.other-watch a { display:flex; min-height:44px; align-items:center }
