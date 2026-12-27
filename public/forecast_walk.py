@@ -38,9 +38,11 @@ def review(cutoff, threshold, daily):
             first.setdefault("Workspace", i)
         if i == cutoff:
             comparison = explain(old | dict(rows=rows), dict(status="current", cutoff=rows[-1][0]))
-            snapshot = dict(comparison, used=result["used"], priority=old["priority"],
+            snapshot = dict(used=result["used"], priority=old["priority"],
                             recorded=daily[:i], through=i, threshold=threshold,
-                            signals=list(first), rationale=old["rationale"])
+                            signals=list(first), rationale=old["rationale"],
+                            sheet=comparison["sheet"], outlook=comparison["outlook"],
+                            message=comparison["message"], method=comparison["method"])
             sheet = Fraction(total * len(daily), i)
             outlook = Fraction(result["outlook_exact"])
     crossing = next((i for i, value in enumerate(accumulate(daily)) if value > LIMIT), None)
