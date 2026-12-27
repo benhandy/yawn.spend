@@ -158,7 +158,7 @@ async function view(p, label) {
     await (await open(p,'#source [name=corrected]')).check();
     await open(p,'#source-review');
     await view(p,'correction');
-    await press(p,action('source-accept'));
+    await keyboard(p,p.locator(action('source-accept')));
     await until(p,/87,100/);
     await p.goto(base+'/');
     await view(p,'return');
@@ -179,7 +179,7 @@ async function view(p, label) {
     const r = await page(390);
     await register(r,'reviewer@orbit.test');
     await view(r,'join');
-    await press(r,action('join'));
+    await keyboard(r,r.locator(action('join')));
     await r.goto(base+'/budget/');
     assert.match(await text(r),/87,100/);
     assert.equal(await r.locator('#copies, #source button, #note').count(),0);
@@ -196,7 +196,7 @@ async function view(p, label) {
     await p.goto(base+'/choose/');
     assert.match(await text(p),/USD \+2,400 unexplained/);
     await view(p,'portfolio');
-    await press(p,action('service'));
+    await keyboard(p,p.locator(action('service')));
     assert.match(await text(p),/2,400 unexplained/);
     await p.goto(base+'/choose/');
     await press(p,'form:has-text("Orbit Research") '+action('open'));
