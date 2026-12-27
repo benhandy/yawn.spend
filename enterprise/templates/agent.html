@@ -51,7 +51,7 @@
               <strong class="capacity-result"><span data-value="balance">{{ s.balance }}</span> credits <span data-value="direction">{{ s.direction }}</span></strong>
               <p class="timing">First day over · <span data-value="first_over">{{ s.first_over }}</span></p>
               <p>{% if inputs.price %}Estimated overage · USD <span data-value="cost">{{ s.cost }}</span><br>
-                <span class="note"><span data-value="excess_exact">{{ s.excess_exact }}</span> excess credits × USD {{ inputs.price }} if allowed</span>{% else %}Overage cost unknown · no rate supplied{% endif %}</p>
+                <span class="note">If permitted at USD {{ inputs.price }} per excess credit.</span>{% else %}Overage cost unknown · no rate supplied{% endif %}</p>
             </div>
             <details id="cycle-table">
               <summary>Compare with log pace</summary>
@@ -99,37 +99,37 @@
             {% endif %}
             <details>
               <summary>Check this assumption</summary>
-              <p>This example changes only future use. The saved plan uses the logged mix. The estimate rounds to two decimal places.</p>
-              <p>Exact balance · <span data-value="stress_balance">{{ pressure.stress_balance }}</span> credits <span data-value="stress_direction">{{ pressure.stress_direction }}</span>.</p>
-              <p>{{ r.used }} credits used + (<span data-value="future_exact">{{ s.future_exact }}</span> projected credits × 1.25) = <span data-value="stress_total">{{ pressure.stress_total }}</span> credits at close.</p>
-              <p>{{ r.remaining }} credits left ÷ {{ stress.unit }} per task, rounded down. Fractions use a slash.</p>
+              <p>Only future tasks change. The saved plan keeps the logged task mix.</p>
+              <p>Projected total · <span data-value="stress_total">{{ pressure.stress_total }}</span> credits</p>
+              <p>Exact balance · <span data-value="stress_balance">{{ pressure.stress_balance }}</span> credits <span data-value="stress_direction">{{ pressure.stress_direction }}</span></p>
             </details>
           </details>
           <details>
             <summary>Evidence and assumptions</summary>
-            <p>Average daily use · {{ r.credits_day }} credits</p>
             <p>{{ inputs.source }} · {% if example %}Fictional records, separate from the bill.{% else %}Entered by the owner. Source files aren’t attached.{% endif %}</p>
-            <p>One dedicated pool, {{ r.elapsed }} complete UTC day{{ r.elapsed|pluralize }}. These estimates assume the same task mix, model and retry rate. Recheck the log if any change.</p>
-            <p class="note">Figures above may round to two decimal places. Exact calculations below use a slash for fractions.</p>
             <dl class="capacity-math" id="capacity-proof" tabindex="-1">
-              <dt>[1] Credits per task</dt>
-              <dd>{{ r.used }} ÷ {{ r.completed }} = {{ r.unit_exact }}</dd>
-              <dt>Whole tasks still covered</dt>
-              <dd>{{ r.remaining }} remaining credits ÷ {{ r.unit_exact }} per task, rounded down to {{ r.tasks_left }}.</dd>
-              <dt>Daily tasks at <span data-value="growth">{{ s.growth }}</span></dt>
-              <dd>{{ r.completed }} ÷ {{ r.elapsed }} days = {{ r.pace_exact }} a day<br>
-                {{ r.pace_exact }} × <span data-value="factor">{{ s.factor }}</span> = <span data-value="pace_exact">{{ s.pace_exact }}</span> a day</dd>
-              <dt>Credits for the next {{ r.days_left }} day{{ r.days_left|pluralize }}</dt>
-              <dd><span data-value="pace_exact">{{ s.pace_exact }}</span> tasks/day × {{ r.days_left }} × {{ r.unit_exact }} credits/task = <span data-value="future_exact">{{ s.future_exact }}</span></dd>
-              <dt>Total credits at cycle end</dt>
-              <dd>{{ r.used }} + <span data-value="future_exact">{{ s.future_exact }}</span> = <span data-value="total_exact">{{ s.total_exact }}</span></dd>
-              <dt>Balance at cycle end</dt>
-              <dd data-value="balance_math">{{ s.balance_math }}</dd>
-              <dt>First day above the allowance</dt>
+              <dt>[1] Logged workload · {{ r.elapsed }} complete UTC day{{ r.elapsed|pluralize }}</dt>
+              <dd>{{ r.completed }} tasks used {{ r.used }} credits in one dedicated pool.</dd>
+              <dt>Remaining capacity</dt>
+              <dd>{{ r.tasks_left }} whole tasks at {{ r.unit_exact }} credits per task, assuming the same mix, model and retry rate.</dd>
+              <dt>Tasks per day</dt>
+              <dd>Logged · {{ r.pace_exact }}<br>Planned · <span data-value="pace_exact">{{ s.pace_exact }}</span> (<span data-value="growth">{{ s.growth }}</span>)</dd>
+              <dt>Projected credit use</dt>
+              <dd>Next {{ r.days_left }} day{{ r.days_left|pluralize }} · <span data-value="future_exact">{{ s.future_exact }}</span><br>
+                Full cycle · <span data-value="total_exact">{{ s.total_exact }}</span></dd>
+              <dt>Allowance at this pace</dt>
               <dd><span data-value="daily_exact">{{ s.daily_exact }}</span> credits per day. <span data-value="timing">{{ s.timing }}</span></dd>
               <dt>Estimated cycle overage</dt>
-              <dd>{% if inputs.price %}<span data-value="excess_exact">{{ s.excess_exact }}</span> excess credits × USD {{ inputs.price }} = USD <span data-value="charge_exact">{{ s.charge_exact }}</span>{% else %}Supply a flat USD rate per excess credit to estimate cost.{% endif %}</dd>
+              <dd>{% if inputs.price %}USD <span data-value="charge_exact">{{ s.charge_exact }}</span> if allowed{% else %}Supply a flat USD rate per excess credit to estimate cost.{% endif %}</dd>
             </dl>
+            <p class="note">Summary figures may round to two decimals. Exact figures here may include fractions.</p>
+            {% if not demo_url %}
+            <details>
+              <summary>Check the exact balance{% if inputs.price %} and rate{% endif %}</summary>
+              <p data-value="balance_math">{{ s.balance_math }}</p>
+              {% if inputs.price %}<p><span data-value="excess_exact">{{ s.excess_exact }}</span> excess credits × USD {{ inputs.price }} per credit if allowed.</p>{% endif %}
+            </details>
+            {% endif %}
             <a class="trace" href="#capacity-summary">Back to capacity ↑</a>
             <p>No provider is connected. Check whether excess use is allowed. Fixed fees, tax, tiered prices, token limits, request rates and concurrency are outside this estimate.</p>
             {% if log %}
