@@ -63,6 +63,37 @@
     return fields;
   }
 
+  function checkDaily(file,lines) {
+    const hold=detail=>({kind:'daily-help',title:'Check the daily export',detail});
+    if(file.size>65536 || lines.length>366 || !lines.length)
+      return hold('Use 1 to 366 complete days and at most 64 KiB. Open Budget for the daily format.');
+    let first, expected;
+    for(const [i,line] of lines.entries()){
+      let row;
+      try{ row=columns(line); }catch{ return hold('Check CSV quoting on row '+(i+2)+'.'); }
+      const [day,scope,unit,value]=row;
+      const where='Row '+(i+2)+' · ';
+      if(row.length!==4)return hold(where+'Include date, scope, unit and amount.');
+      if(!i){
+        first=row;
+        if(!['USD','credits'].includes(unit) || !scope.trim() || scope.length>72)
+          return hold(where+'Use one account reference and the unit USD or credits.');
+        expected=new Date(day+'T00:00:00Z');
+        if(!/^\d{4}-\d\d-\d\d$/.test(day) || !Number.isFinite(expected.getTime()))
+          return hold(where+'Use the first UTC date in YYYY-MM-DD format.');
+      }
+      if(scope!==first[1] || unit!==first[2])
+        return hold(where+'Different account or unit. Export one account in one unit.');
+      const next=expected.toISOString().slice(0,10);
+      if(day!==next)return hold(where+'Expected '+next+'. Check the source for a gap or duplicate. Never fill a missing day with zero.');
+      const valid=unit==='USD'?/^\d{1,12}(?:\.\d{1,2})?$/:/^\d{1,12}(?:\.\d{1,6})?$/;
+      if(!valid.test(value))return hold(where+'Check the original '+unit+' amount. Use unsigned decimals with up to '+(unit==='USD'?2:6)+' places.');
+      expected.setUTCDate(expected.getUTCDate()+1);
+    }
+    return {kind:'daily',title:'Daily usage',first,
+      detail:lines.length+' UTC '+(lines.length===1?'date':'dates')+' listed. Confirm coverage before using these totals for a budget.'};
+  }
+
   async function inspect(file) {
     if (/\.(gz|zip)$/i.test(file.name) || (file.size > limit && /\.csv$/i.test(file.name)))
       return {kind:'delivery',title:'Check the original delivery',
@@ -74,14 +105,7 @@
     const text = new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer());
     const lines = text.replace(/(?:\r\n|\r|\n)$/,'').split(/\r\n|\r|\n/,rules.rows+4);
     const source = columns(lines.shift(),16384);
-    if(source.join(',')==='date,scope,unit,amount'){
-      const first=columns(lines[0]||'');
-      if(file.size>65536 || lines.length>366 || !lines.length || first.length!==4 ||
-          !['USD','credits'].includes(first[2]) || !/^\d{4}-\d\d-\d\d$/.test(first[0]))
-        return {kind:'daily-help',title:'Check the daily export',detail:'Use one USD account or credit pool, up to 366 days and 64 KiB. Open Budget for the daily format.'};
-      return {kind:'daily',title:'Daily usage',first,
-        detail:'These totals cover one account. Use them to monitor a budget, separately from provider bills.'};
-    }
+    if(source.join(',')==='date,scope,unit,amount')return checkDaily(file,lines);
     const fields=new Set(source.map(x=>x.toLowerCase()));
     const azure=['invoiceid','billingaccountid','costinbillingcurrency','metercategory'].every(x=>fields.has(x));
     const aws=['bill/InvoiceId','lineItem/UnblendedCost','lineItem/ProductCode'].every(x=>source.includes(x));
