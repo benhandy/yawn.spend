@@ -224,7 +224,7 @@ def choose(request):
         )
         if created:
             _record(member, "reviewer.joined")
-    elif action == "open" or "bill" in request.POST:
+    elif action in ("open", "service") or "bill" in request.POST:
         member = get_object_or_404(memberships, pk=_identifier(request, "membership"))
         if "bill" in request.POST:
             from .portfolio import bill_target
@@ -255,7 +255,7 @@ def choose(request):
         response.progress_nonce = nonce
         return response
     request.session["workspace"] = member.workspace_id
-    return redirect("/")
+    return redirect("/budget/close/" if action == "service" else "/")
 
 
 def _identifier(request, field):

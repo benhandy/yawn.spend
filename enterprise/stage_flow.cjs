@@ -169,7 +169,11 @@ async function view(p, label) {
     await create(p,'Orbit Production');
     await require('./stage_cycles.cjs')(p,{base,press,open,view,action,until,deliver});
     await p.goto(base+'/choose/');
+    assert.match(await text(p),/USD \+2,400 unexplained/);
     await view(p,'portfolio');
+    await press(p,action('service'));
+    assert.match(await text(p),/2,400 unexplained/);
+    await p.goto(base+'/choose/');
     await press(p,'form:has-text("Orbit Research") '+action('open'));
     if (demo) return;
     await until(p,/Warning copies · On/);
