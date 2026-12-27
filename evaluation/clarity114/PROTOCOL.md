@@ -25,3 +25,25 @@ Control counts include all rendered descendants, even in collapsed components wh
 8. Revoke access, delete data and restore offline with deletion replay. No access, pending delivery or data may return.
 
 Rehearse 2 and 5–8 with the existing stage verifier plus the financial fixtures. Report split simulations separately. Use new independent scenarios for final critique. No target for human understanding, financial advantage or production readiness can be certified using scripted runs.
+
+## Replay
+
+After a clean seed with `bash scripts/stage.sh`, run `node evaluation/clarity114/check.cjs` from the repository root with Playwright, its Chromium and axe-core installed as in CI. Use only the local fixture identity. The script follows the actual protected page, opens the example and cited charge by keyboard, signs in, inspects both Orbit workspaces and downloads a synthetic brief. It assumes the seeded Research cycle is still current. Run on seed day, without modifying these workspaces. For repeatable fresh cycles, fault injection, independent businesses, transfer, recovery and deletion, stop the demo and use `bash scripts/stage.sh verify` plus the enterprise PostgreSQL suite. Never erase existing local state to refresh a fixture.
+
+Wait for fonts, take the initial main text before opening details and report script times in milliseconds. Use the same machine, date, viewport and browser for a matched comparison. Timings include script and navigation overhead. They measure availability to automation, not comprehension. The Tab array omits programmatic focus steps. Use the separate end-to-end keyboard check to evaluate every focus stop.
+
+### Observations
+
+| 1440 × 900 state | Initial words before → after | Change in the task |
+| --- | --- | --- |
+| Home | 61 → 61 | Protected |
+| Sample | 235 → 243 | Skip directly to the selected pair of charges by keyboard |
+| Signup · login | 52 → 39 · 48 → 35 | Explain the test identity at the decision |
+| Workspace choice | 89 → 84 | Start another business on request |
+| Research | 247 → 118 | One activation for accepted days, balance, assumptions or revised estimate |
+| Budget | 329 → 287 | Routine reads fold away, exceptions stay open |
+| Production | 490 → 92 | Both sides of a discrepancy visible immediately |
+| Bill check | 157 → 145 | One disclosure shows both original amounts for a day, previously two lists plus locating the rows |
+| Agent capacity | 191 → 150 | Keep the estimate conditional and rates available |
+
+The eight fixed journeys combine browser and integration evidence, some split across tests. Keep the failed pre-fix review in the report. Do not report a participant success rate. There is no matched baseline for reading time, unnecessary steps or nonessential instructions alone.
