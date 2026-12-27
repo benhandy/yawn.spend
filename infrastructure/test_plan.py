@@ -30,3 +30,14 @@ class Release(unittest.TestCase):
             (root / "publisher.key").write_text("fictional")
             with self.assertRaises(ValueError):
                 assets(root)
+
+
+class Budget(unittest.TestCase):
+    def test_six_estimates_with_separate_redundancy_and_identity_costs(self):
+        from .economics import costs
+        rows = list(costs())
+        self.assertEqual([row[1] for row in rows], [0, 2, 10, 100, 1000, 10000])
+        self.assertEqual([row[-1] for row in rows], [0, 62, 137, 209, 452, 2195])
+        for row in rows:
+            self.assertEqual(sum(row[4:-1]), row[-1])
+        self.assertEqual(rows[-1][-4], 300)
