@@ -33,7 +33,11 @@
       {% elif day.closed and close_exception %}
         <h1 class="day-message">{{ close_exception }}</h1>
         {% if settlement.count %}
+        {% if dispute %}
+        {% include "dispute.html" with row=dispute.row pair=dispute.pair native=dispute.native citation=3 single=True %}
+        {% else %}
         <p class="day-reason">{{ settlement.count }} day{{ settlement.count|pluralize }} to check{% if settlement.day %} · {{ settlement.day|billing_date|date:"j M Y" }}{% endif %}.</p>
+        {% endif %}
         <p>Check rates and charges with the issuer before approval.</p>
         {% else %}<p class="day-reason">The earlier comparison no longer applies. Check the current sources.</p>{% endif %}
         {% if day.observed_excess %}<p><strong>Recorded usage is {{ day.observed_excess }} over budget.</strong></p>{% endif %}
@@ -86,7 +90,7 @@
       {% endif %}
       <div class="actions">
         {% if day.closed and close_exception %}
-        <a class="primary day-action" href="{{ settlement.url|default:'/budget/close/' }}">Check against bill →</a>
+        <a class="primary day-action" href="{{ settlement.url|default:'/budget/close/' }}{% if settlement.count %}#close-result{% endif %}">Check against bill →</a>
         <a href="/budget/#daily">Daily evidence</a>
         {% else %}
         <a class="primary day-action" href="/budget/#{{ day.anchor }}">{{ day.label }} →</a>
