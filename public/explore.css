@@ -1,4 +1,5 @@
 .review { margin-top: clamp(16px, 3vw, 52px) }
+#skip-evidence:focus { position: fixed; z-index: 5; top: 8px; left: 8px; padding: 12px; color: #111 }
 .review [hidden] { display: none !important }
 .review button { cursor: pointer; border: none; font-weight: 520 }
 .review :is(.tools,.compare,.byline,#choices) { display: flex; flex-wrap: wrap; align-items: center }

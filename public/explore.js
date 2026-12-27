@@ -61,6 +61,7 @@
       button.setAttribute('aria-pressed', String(button.dataset.show === active.dataset.pair));
     }
     showStep(active,step);
+    document.getElementById('skip-evidence').href = '#south-' + active.dataset.pair;
     const team = document.getElementById('continue-team');
     if (team) team.search = '?pair=' + active.dataset.pair;
     document.getElementById('position').textContent = active.dataset.position;
