@@ -173,7 +173,7 @@ def budget(request):
     if state.get("native"):
         from .native_review import prior_report
         context["cost_report"] = prior_report(seat.workspace)
-    if source.get("path"):
+    if source.get("history"):
         context["exceptions"] = freshness.file_exceptions(source["history"])
         context["publish_path"] = quote(source["path"])
     if source.get("pending"):
@@ -200,7 +200,11 @@ def budget(request):
                 demo.batch_example(seat, state, now)
                 return redirect("/budget/")
             if action and action.startswith("source-"):
-                ingest.change(seat, state["version"], source["version"], action[7:], request.POST)
+                result = ingest.change(seat, state["version"], source["version"], action[7:], request.POST)
+                if action == "source-key":
+                    return HttpResponse(result["key"] + "\n", content_type="application/octet-stream",
+                        headers={"Content-Disposition": 'attachment; filename="publisher.key"',
+                                 "Cache-Control": "private, no-store"})
                 return redirect("/budget/#source")
             if action == "ack" and warning:
                 raise ValueError("Resolve the check or source issue before acknowledging.")

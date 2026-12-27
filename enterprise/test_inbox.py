@@ -1,0 +1,213 @@
+"""Fictional publisher, scheduled checks and one-time owner key download."""
+from concurrent.futures import ThreadPoolExecutor
+from datetime import timedelta
+from hashlib import sha256
+from threading import Barrier
+from unittest.mock import patch
+
+from cryptography.fernet import Fernet
+from django.contrib.auth.models import User
+from django.core.exceptions import PermissionDenied
+from django.db import connections, transaction
+
+from pilot import store
+from . import inbox, ingest, watch
+from .models import Membership, UsageSource
+from .test_ingest import CORRECTION, ONE, TWO, SourceFixture
+
+
+class Inbox(SourceFixture):
+    def setUp(self):
+        super().setUp()
+        self.enterContext(self.settings(STAGE_REHEARSAL=True, IMPORT_CIPHER=Fernet(Fernet.generate_key())))
+
+    def bind(self, automatic="yes"):
+        self.connect(kind="inbox", automatic=automatic)
+        self.key = self.change("key")["key"]
+
+    def send(self, raw, sequence=1):
+        return inbox.publish(self.key, raw, sequence, now=self.now)
+
+    def tick(self):
+        self.assertTrue(ingest.tick(self.a, now=self.now))
+
+    @transaction.atomic
+    def stored(self):
+        return UsageSource.objects.get(workspace=store._workspace(self.a))
+
+    def test_gaps_recovery_and_correction_preserve_original(self):
+        self.bind()
+        self.assertTrue(self.send(ONE))
+        sealed = self.stored()
+        self.assertNotIn(b"Northstar", bytes(sealed.envelope))
+        self.assertNotIn(self.key, str(self.source()))
+        self.assertEqual(sealed.publisher_hash, sha256(self.key.encode()).hexdigest())
+        self.assertFalse(watch.read(self.a)["rows"])
+        self.assertFalse(self.send(ONE))
+        with self.assertRaises(ValueError):
+            self.send(TWO, 2)
+        self.tick()
+        self.assertFalse(self.stored().envelope)
+        self.assertFalse(self.send(ONE))
+        self.assertEqual(watch.read(self.a)["result"]["used"], "$92,000")
+        self.send(TWO.replace(b"04-02", b"04-03"), 2)
+        self.tick()
+        self.assertIn("Expected 2026-04-02", self.source()["detail"])
+        self.assertEqual(self.source()["cursor"], "2026-04-01")
+        self.send(TWO, 3)
+        self.tick()
+        old = watch.read(self.a)
+        self.assertEqual(old["result"]["used"], "$182,000")
+        self.assertEqual(old["provenance"]["sequence"], 3)
+        self.assertEqual(old["provenance"]["digest"], sha256(TWO).hexdigest())
+        self.send(TWO, 4)
+        self.tick()
+        self.assertEqual(self.source()["status"], "duplicate")
+        self.send(CORRECTION, 5)
+        self.tick()
+        self.assertTrue(self.source()["corrected"])
+        with self.assertRaises(ValueError):
+            self.change("accept")
+        with self.assertRaises(ValueError):
+            self.send(TWO, 6)
+        self.assertEqual(watch.read(self.a)["version"], old["version"])
+        self.change("accept", corrected="yes")
+        final = watch.read(self.a)
+        self.assertEqual(final["result"]["used"], "$110,000")
+        self.assertFalse(final["provenance"]["automatic"])
+        self.assertEqual(final["history"][1]["provenance"], old["provenance"])
+        self.assertFalse(self.stored().envelope)
+
+    def test_bounds_order_pause_transfer_and_deletion(self):
+        with self.settings(STAGE_REHEARSAL=False), self.assertRaises(ValueError):
+            self.connect(kind="inbox")
+        with self.assertRaises(ValueError):
+            self.connect(kind="csv")
+        self.bind()
+        for raw, seq in [(b"", 1), (ONE[:-1], 1), (b"x" * 65536 + b"\n", 1), (ONE, 0), (ONE, 2**53)]:
+            with self.assertRaises(ValueError):
+                self.send(raw, seq)
+        self.send(ONE, 8)
+        self.tick()
+        for seq in (7, 8):
+            with self.assertRaises(ValueError):
+                self.send(TWO, seq)
+        with self.assertRaises(ValueError):
+            inbox.publish(self.key, TWO, 9, now=self.now - timedelta(seconds=1))
+        self.change("pause")
+        with self.assertRaises(PermissionDenied):
+            self.send(TWO, 9)
+        self.change("resume")
+        self.send(TWO, 9)
+        self.a.user.is_active = False
+        self.a.user.save()
+        with self.assertRaises(PermissionDenied):
+            self.tick()
+        with self.assertRaises(PermissionDenied):
+            self.send(TWO, 9)
+        self.a.user.is_active = True
+        self.a.user.save()
+        store.erase(self.a, 0)
+        with self.assertRaises(PermissionDenied):
+            self.send(TWO, 9)
+        self.assertFalse(ingest.tick(self.a, now=self.now))
+        self.assertFalse(watch.read(self.a)["rows"])
+
+    def test_tenant_binding(self):
+        self.bind()
+        self.send(ONE)
+        with transaction.atomic():
+            store._workspace(self.b)
+            self.assertFalse(UsageSource.objects.exists())
+
+    def test_review_access_and_one_time_rotation(self):
+        client = self.signed_in(self.a)
+        self.assertContains(client.get("/budget/"), "Create private inbox")
+        self.connect(kind="inbox")
+        page = client.get("/budget/")
+        form = {"action": "source-key", "token": page.context["token"]}
+        response = client.post("/budget/", form)
+        self.assertIn("no-store", response["Cache-Control"])
+        self.key = response.content.decode().strip()
+        self.assertNotContains(client.get("/budget/"), self.key)
+        self.assertEqual(client.post("/budget/", form).status_code, 409)
+        reviewer = Membership.objects.create(workspace=self.a.workspace, role="reviewer",
+                                              user=User.objects.create_user("Visitor"))
+        reader = self.signed_in(reviewer)
+        review = reader.get("/budget/")
+        self.assertNotContains(review, "publisher key")
+        self.assertEqual(reader.post("/budget/", dict(form, token=review.context["token"])).status_code, 403)
+        self.send(ONE)
+        with self.assertRaises(ValueError):
+            self.change("key")
+        fresh = self.change("key", rotate="yes")["key"]
+        self.assertFalse(self.stored().envelope)
+        with self.assertRaises(PermissionDenied):
+            self.send(TWO, 2)
+        self.key = fresh
+        self.send(TWO, 2)
+        self.change("disconnect")
+        with self.assertRaises(PermissionDenied):
+            self.send(TWO, 3)
+
+    def test_interruption_retry_and_quarantine(self):
+        self.bind()
+        with self.assertRaises(RuntimeError), transaction.atomic():
+            self.send(ONE)
+            raise RuntimeError("interrupted")
+        self.assertEqual(self.stored().sequence, 0)
+        self.send(ONE)
+        with self.assertRaises(RuntimeError), transaction.atomic():
+            self.tick()
+            raise RuntimeError("interrupted")
+        self.assertFalse(watch.read(self.a)["rows"])
+        self.assertTrue(self.stored().queued)
+        with patch("enterprise.inbox.load", side_effect=OSError):
+            for minutes in (1, 2, 4, 8):
+                self.tick()
+                self.now += timedelta(minutes=minutes)
+                self.assertEqual(self.source()["due"], self.now)
+            self.tick()
+        self.assertEqual(self.source()["detail"], inbox.QUARANTINE)
+        self.now += timedelta(hours=1)
+        self.tick()
+        self.assertFalse(watch.read(self.a)["rows"])
+        self.assertEqual(self.change("refresh")["status"], "accepted")
+
+    def test_object_substitution_and_expiry_while_paused(self):
+        self.bind(automatic="no")
+        self.send(ONE)
+        old = self.stored()
+        self.tick()
+        self.change("reject")
+        self.send(TWO, 2)
+        with transaction.atomic():
+            UsageSource.objects.filter(workspace=store._workspace(self.a, write=True)).update(envelope=old.envelope)
+        self.tick()
+        self.assertEqual(self.source()["detail"], inbox.QUARANTINE)
+        self.send(TWO, 3)
+        self.tick()
+        self.assertTrue(self.source()["pending"])
+        self.change("pause")
+        self.now += inbox.TTL
+        self.tick()
+        self.assertFalse(self.stored().envelope)
+        self.assertFalse(self.source()["pending"])
+        self.assertFalse(watch.read(self.a)["rows"])
+
+    def test_concurrent_publish_and_duplicate_worker(self):
+        self.bind()
+        start = Barrier(2)
+
+        def race(operation):
+            try:
+                start.wait(timeout=5)
+                return operation()
+            finally:
+                connections.close_all()
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            for action in [lambda: self.send(ONE), lambda: ingest.tick(self.a, now=self.now)]:
+                tasks = [pool.submit(race, action) for _ in range(2)]
+                self.assertEqual(sorted(task.result(timeout=15) for task in tasks), [False, True])
+        self.assertEqual(len(watch.read(self.a)["history"]), 2)
