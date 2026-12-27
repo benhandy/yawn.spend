@@ -267,3 +267,11 @@ class Inbox(SourceFixture):
             self.change("disconnect")
             with self.assertRaises(PermissionDenied):
                 poll(directory, self.key)
+
+    def test_running_relay_poll_and_backoff(self):
+        from .inbox_publish import follow
+        with patch("enterprise.inbox_publish.poll", side_effect=["waiting", OSError(), OSError(), "queued",
+                   PermissionDenied()]), patch("enterprise.inbox_publish.time.sleep") as sleep, patch("builtins.print"):
+            with self.assertRaises(PermissionDenied):
+                follow("synthetic", "synthetic")
+            self.assertEqual([call.args[0] for call in sleep.call_args_list], [60, 60, 120, 60])

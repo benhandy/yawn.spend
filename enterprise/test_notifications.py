@@ -100,3 +100,20 @@ class Receipts(SourceFixture):
             self.assertFalse(Invitation.objects.exists())
             self.assertEqual(invite("reviewer@orbit.test").status_code, 302)
             self.assertEqual(Invitation.objects.get().email, "reviewer@orbit.test")
+
+    def test_new_notice_replaces_failed_delivery_and_keeps_the_reason(self):
+        pause = settings.STATE / "mail.paused"
+        pause.touch()
+        copies.tick(self.a, now=self.now)
+        rows = [list(row) for row in self.warning["rows"]]
+        rows[-1][1] = "110000"
+        at = self.now + timedelta(seconds=5)
+        new = watch.change(self.a, self.warning["version"], "import",
+                           dict(rows=rows, corrected=True), now=at)
+        self.assertTrue(new["notice"])
+        self.assertEqual(self.box().pending, new["version"])
+        self.assertEqual(self.box().history[1]["status"], "Superseded by a newer warning")
+        pause.unlink()
+        self.assertTrue(copies.tick(self.a, now=at))
+        self.assertFalse(copies.tick(self.a, now=at + timedelta(minutes=2)))
+        self.assertEqual(self.box().history[0]["revision"], new["version"])
