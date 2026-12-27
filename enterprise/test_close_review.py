@@ -61,7 +61,11 @@ class Close(Rehearsal):
         self.assertEqual(self.bind().status_code, 302)
         for client in (self.client, self.read):
             screen = client.get("/")
-            self.assertEqual(screen.context["settlement"], {
+            citation = screen.context["settlement"]["url"]
+            self.assertContains(screen, citation + "#bill-lines")
+            self.assertEqual(client.get(citation).status_code, 200)
+            self.assertEqual(client.get(citation + "&evidence=stale").status_code, 409)
+            self.assertEqual(screen.context["settlement"], {"url": citation,
                 "label": "USD +2,400 unexplained", "billed": "182,400",
                 "recorded": "180,000", "count": 1, "day": "2025-04-04"})
             page = client.get(URL)
@@ -73,6 +77,8 @@ class Close(Rehearsal):
         self.change("import", dict(rows=ROWS[:3]+[[ROWS[-1][0], "47400"]], corrected=True))
         self.assertEqual(self.read.get("/").context["settlement"], {"label": "Recheck the bill"})
         self.assertNotContains(self.read.get(URL), "S123 · Row 5")
+        self.assertNotContains(self.read.get(citation), "S123", status_code=409)
+        self.assertNotContains(self.signed_in(self.b).get(citation), "M123", status_code=409)
 
     def test_portfolio_shows_only_a_current_billed_difference(self):
         self.assertEqual(self.bind().status_code, 302)

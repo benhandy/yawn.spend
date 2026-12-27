@@ -1,5 +1,6 @@
 """One current statement and one current closed monitor in a locked workspace."""
 import secrets
+from urllib.parse import urlencode
 
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
@@ -138,6 +139,11 @@ def _assessment(workspace, state, coverage, warning, revision):
     return hold, usage, report, detail, current, ready, mismatch
 
 
+def evidence_id(binding):
+    """A locator, never an access grant. A rebind changes the saved timestamp."""
+    return f"{binding['statement']}.{binding['usage']}.{binding['saved']}"
+
+
 def overview(seat, state, source, now):
     """Only a live, revision-bound comparison can identify a specific amount."""
     policy = state["policy"]
@@ -157,7 +163,8 @@ def overview(seat, state, source, now):
         return {}
     label = (f"USD {readable(signed(pair))} unexplained" if pair["difference"] != "0"
              else "Same total, different days")
-    return dict(label=label, billed=readable(pair["statement"]["total"]),
+    return dict(label=label, url="/budget/close/?" + urlencode({"evidence": evidence_id(revision.close_check)}),
+                billed=readable(pair["statement"]["total"]),
                 recorded=readable(pair["usage"]["total"]), count=len(changes),
                 day=changes[0]["date"] if len(changes) == 1 else "")
 
@@ -184,6 +191,10 @@ def review(request):
                                        end=policy["end"]).first() if policy else None
     hold, usage, report, detail, current, ready, mismatch = _assessment(workspace, state, coverage, warning, revision)
     binding = revision.close_check if revision else None
+    if "evidence" in request.GET and (
+        not current or request.GET.getlist("evidence") != [evidence_id(binding)]
+    ):
+        return render(request, "changed.html", {**_context(seat, []), "expired_close": True}, status=409)
     version = [seat.pk, state["version"], source["version"], revision.pk if revision else None,
                close_math.RULE, binding["saved"] if binding else None]
     forecasts = issued.describe(state.get("issued")) if not hold else {}

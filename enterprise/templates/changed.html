@@ -2,7 +2,12 @@
 {% block title %}Review unavailable{% endblock %}
 {% block content %}
 <p class="label">{{ business }}</p>
+{% if expired_close %}
+<h1>That bill check has changed.</h1>
+<p class="lead">Return to the workspace to check the latest evidence.</p>
+{% else %}
 <h1>Choose your periods again.</h1>
 <p class="lead">A period may have changed or the preview expired. For a comparison, choose two different periods with the earlier one first.</p>
+{% endif %}
 <a class="primary" href="/">Return to current reviews</a>
 {% endblock %}
