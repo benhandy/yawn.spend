@@ -16,7 +16,7 @@ from django.views.decorators.http import require_GET, require_http_methods
 from pilot import finance, store
 from pilot.report import render_brief
 from pilot.views import _context, _owner, _issue, _read, _revision_ids
-from . import followup, governance, jobs, ops, periods, preflight, retention
+from . import followup, governance, jobs, ops, periods, preflight, retention, weekday
 
 
 @login_required
@@ -148,6 +148,8 @@ def show(request, member, pk=None, *, error="", status=200):
         token=_issue(request, member, "preview", str(uuid4())) if owner else "",
         imports=imports,
     )
+    if len(data) == 2:
+        context["weekdays"] = weekday.subtotals(data, context["result"])
     # Keep the independent statement workflow one disclosure away only when
     # nothing waiting for action would be pushed out of sight.
     context["separate_bills"] = bool(context.get("day") and not (
@@ -209,6 +211,7 @@ def brief(request, pk=None, printable=False):
         for index, row in enumerate(match["rows"], 1):
             body += f"Export {index} · {row['date']} · row {row['number']} · {currency} {row['amount']}\n"
         body += f"Change on these two dates · {currency} {match['change']}\n"
+        body += weekday.brief(weekday.subtotals([r.data for r in selected], result), currency)
     ops.audit(member, "brief.exported")
     if printable:
         # Use the same resolved revision set and export permission as the text file.

@@ -12,5 +12,15 @@
       </tbody>
     </table></div>
     <p class="note">Same day of each billing cycle. Check usage and rates before assigning a cause.</p>
+    {% if weekdays %}
+    <details class="weekday-proof"><summary>Compare weekday totals</summary>
+      <p class="note">{{ result.match.provider }} · {{ periods.0.currency }} · Four of each weekday, already included in the bills. Row numbers refer to each export.</p>
+      {% for group in weekdays %}
+      <details><summary>{{ group.day }}s <strong>{{ group.change|amount }}</strong></summary>
+        <p>Earlier · {{ group.before|amount }} · rows {{ group.earlier }}<br>Later · {{ group.after|amount }} · rows {{ group.later }}</p>
+      </details>
+      {% endfor %}
+    </details>
+    {% endif %}
   </section>
 {% endif %}

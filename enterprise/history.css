@@ -442,3 +442,9 @@ main :is(.primary, .pair-switch a[aria-current]):focus-visible { outline-color:v
 .day-task .review-change[open] p { font-size:16px; color:inherit }
 .day-task .review-change summary:is(:hover,:focus-visible) { text-decoration:underline; text-underline-offset:3px }
 .day-book .actions:not(:has(a,button)) { display:none }
+
+.weekday-proof { margin-top:14px; font-variant-numeric:tabular-nums; overflow-wrap:anywhere }
+.weekday-proof summary { padding:11px 0; cursor:pointer; line-height:1.4 }
+.weekday-proof details { margin:0; padding:0; border-top:1px solid var(--line) }
+.weekday-proof summary strong { float:right; margin-left:8px }
+.weekday-proof summary::after { display:block; clear:both; content:"" }
