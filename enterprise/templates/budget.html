@@ -14,6 +14,10 @@
 <div><h1>Budget monitoring</h1>
 <p class="lead">Track one USD account or credit pool. Warnings flag possible overruns. They can’t stop spending.</p>
 {% if owner %}
+{% if batch_practice %}<form method="post" class="start">{% include "budget_token.html" %}
+<h2>Will a $60,000 job run again?</h2>
+<p>Start a fictional $310,000 budget with 14 days of usage. The owner reports that a model evaluation ended yesterday. Compare that assumption with another run.</p>
+<button class="primary" name="action" value="batch-example">Try the batch example →</button></form>{% endif %}
 <div class="tools">
 <a class="setup-link" href="#terms">Set a budget ↓</a>
 <a href="/budget/native/">Track one service with CUR or FOCUS →</a>

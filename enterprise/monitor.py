@@ -127,6 +127,8 @@ def budget(request):
                    form=watch_input.Policy(initial=policy), can_export=governance.may_export(seat))
     if getattr(settings, "DEMO_MODE", False):
         from . import demo
+        if request.GET.get("batch") == "1" and not policy and demo.aster_budget(seat):
+            context["batch_practice"] = True
         if demo.cedar(seat):
             prior = demo.practice_terms(now.date(), True)
             current = demo.practice_terms(now.date(), False)
@@ -161,6 +163,9 @@ def budget(request):
             if (any(len(v) != 1 for _, v in request.POST.lists()) or
                     _read(request, seat, "budget")[1] != version):
                 raise store.Conflict
+            if action == "batch-example" and context.get("batch_practice"):
+                demo.batch_example(seat, state, now)
+                return redirect("/budget/")
             if action and action.startswith("source-"):
                 ingest.change(seat, state["version"], source["version"], action[7:], request.POST)
                 return redirect("/budget/#source")

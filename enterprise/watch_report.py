@@ -83,6 +83,7 @@ def brief(state, coverage=None):
              f"{policy['scope']} · {policy['start']} to {policy['end']} UTC",
              f"Approved {policy['limit']} {policy['kind']} · warning at {policy['threshold']}%",
              "Source · " + ("simulated daily feed" if policy.get("synthetic") else
+                           "fictional batch example" if policy.get("batch_example") else
                            "accepted native cost export" if state.get("native") else
                            "scheduled " + provenance["kind"] if provenance else "owner-confirmed daily CSV"),
              "Responsible · workspace owner", "", *overview, result["detail"], action]
