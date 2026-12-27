@@ -143,7 +143,7 @@ def boundary(get_response):
             return HttpResponse(status=400)
         response = get_response(request)
         response["Cache-Control"] = "no-store"
-        response["Referrer-Policy"] = "no-referrer"
+        response["Referrer-Policy"] = "same-origin"
         response["Content-Security-Policy"] = (
             "default-src 'self'; script-src 'none'; object-src 'none'; base-uri 'none'; "
             f"frame-ancestors 'none'; form-action 'self' {settings.CALLBACK}"

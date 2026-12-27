@@ -33,7 +33,7 @@ def configure(config):
     config.SESSION_COOKIE_NAME = "yawn_stage"
     config.SESSION_COOKIE_SAMESITE = "Lax"  # Top-level GET from localhost to 127.0.0.1.
     config.AUTHENTICATION_BACKENDS = [BACKEND]
-    config.SECURE_REFERRER_POLICY = "no-referrer"
+    config.SECURE_REFERRER_POLICY = "same-origin"
     config.TEMPLATES[0]["OPTIONS"]["context_processors"] = [
         *config.TEMPLATES[0]["OPTIONS"]["context_processors"], "enterprise.managed.context"]
 
