@@ -39,7 +39,7 @@ if [[ $action = verify || ( $action = demo && ! -d private/stage/business ) ]]; 
 fi
 if [[ $action = verify ]]; then exec python -m enterprise.stage verify; fi
 export YAWN_WEB_PORT=8771
-python -m public.serve &
+python -m enterprise.stage_site &
 site=$!
 trap 'kill "$site" 2>/dev/null || true' EXIT
 echo 'Local preview at http://127.0.0.1:8770/ · fictional data only'
