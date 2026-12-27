@@ -31,6 +31,7 @@
   {% endif %}
   <p id="limits" class="note">Fictional files only · CSV or values-only XLSX · Up to 1 MB and 500 charges</p>
   {% if not history and not cloud_review %}
+  <div class="sample-start"><a href="/sample/previous.csv" download>Download a sample CSV ↓</a></div>
   <details class="note"><summary>Which columns do I need?</summary>
     <p>Bill · date, provider, amount, currency<br>Daily CSV · date, scope, unit, amount</p>
     <p>Daily CSV headings can be in any order. For example, Usage Date, Account ID, Currency and Cost. Use commas, tabs or semicolons and one row per UTC day for a budget. Keep the same account and unit throughout. Daily files can have up to 366 days and 64 KiB.</p>
@@ -50,9 +51,9 @@
   <p><a href="/budget/invoice/">Review an AWS invoice · JSON or PDF →</a></p>
 </div>
 <div class="guidance">
+  {% if not history and cloud_review %}<a href="/sample/previous.csv" download>Download a sample CSV ↓</a>{% endif %}
   <details>
     <summary>How to prepare a file</summary>
-    {% if not history %}<a href="/sample/previous.csv" download>Download a sample CSV ↓</a>{% endif %}
     {% if start_ticket %}<p class="note">For daily monitoring, choose a UTF-8 CSV up to 64 KiB with date,scope,unit,amount in that order. One row per complete UTC day, starting on the first day of the budget. Use USD or credits.</p>{% endif %}
     <p class="note">Use UTF-8 CSV or one Excel sheet named Charges. Include every completed day in one currency. Use short, nonpersonal provider names and major units such as dollars.</p>
     <code class="example">date,provider,amount,currency<br>2026-02-02,North,48.25,USD<br>,Total,48.25,USD</code>

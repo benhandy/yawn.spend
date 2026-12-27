@@ -401,3 +401,15 @@ main :is(.primary, .pair-switch a[aria-current]):focus-visible { outline-color:v
   .projections { margin:8px 0 }
   .projections a,.day-facts summary { padding-block:8px; font-size:15px }
 }
+
+.entry { max-width:29rem; margin:clamp(32px,10vh,116px) auto; text-align:center }
+.entry h1 { margin:20px auto; font-size:clamp(44px,6vw,76px); max-width:12ch; text-wrap:balance }
+.entry .lead { font-size:clamp(18px,2vw,22px); line-height:1.4; text-wrap:pretty; margin:0 auto; max-width:32ch }
+.entry .actions,.entry-links { display:flex; flex-wrap:wrap; gap:4px 24px; justify-content:center; margin-top:28px }
+.entry .actions a { justify-content:center; min-height:52px }
+.entry-links { border-top:1px solid var(--line); padding-top:16px }
+.entry-links a { font-size:15px; display:flex; align-items:center; min-height:44px }
+.entry .note { margin-top:12px }
+.workspaces .create-account { align-self:start }
+.workspaces .create-account summary { padding:12px 0; cursor:pointer }
+.sample-start a { font-size:15px; min-height:44px; display:inline-flex; align-items:center }

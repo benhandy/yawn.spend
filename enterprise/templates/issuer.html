@@ -24,11 +24,12 @@
     </form>
   {% else %}
     <div><p class="label">Fictional identities only</p><h1>Who’s signing in?</h1>
-      <p class="lead">Use new@studio.test for a fresh workspace. For the seeded demo, sign in as owner@orbit.test.</p>
-      <p>Use the same address each time you return. Each business decides who gets access.</p></div>
+      <p class="lead">Choose a test identity. Anyone on this computer can use these accounts.</p>
+    </div>
     <form method="post" action="/choose" class="sheet">
       {% csrf_token %}<input type="hidden" name="ticket" value="{{ ticket }}">
       {% for subject, email in directory.items %}
+        <p class="label">{% if email == "new@studio.test" %}Start fresh{% elif email == "reviewer@orbit.test" %}Reviewer example{% elif email == "owner@orbit.test" %}Owner example · Orbit{% else %}Separate business example{% endif %}</p>
         <div class="actions"><button name="subject" value="{{ subject }}">{{ email }} <span aria-hidden="true">→</span></button></div>
       {% endfor %}
       <div class="actions"><a href="{{ start }}">Cancel</a></div>

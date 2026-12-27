@@ -1,34 +1,31 @@
 {% extends "base.html" %}
-{% block title %}{% if intent == 'signup' %}Create a free account{% else %}Sign in{% endif %}{% endblock %}
+{% block title %}{% if intent == 'signup' %}Create a free account{% elif intent == 'recovery' %}Recover access{% else %}Sign in{% endif %}{% endblock %}
 {% block content %}
-<div class="spread welcome sign-in">
-  <div>
-    <p class="label">Local rehearsal · Fictional identities only</p>
+<section class="entry">
+  <p class="label">Local rehearsal · Fictional identities only</p>
+  {% if user.is_authenticated %}
+    <h1>Still signed in</h1><div class="actions"><a class="primary" href="/account/">Return to your account</a></div>
+  {% elif intent == "signup" and policy == "closed" %}
+    <h1>Registration is paused</h1><a href="/login/">Existing accounts can still sign in →</a>
+  {% else %}
     {% if intent == "signup" %}
       <h1>Create a free account</h1>
-      <p class="lead">Verify your test address, then create an empty workspace or accept an invitation.</p>
-      <div class="actions"><a href="/login/">Already have an account? Sign in →</a></div>
+      <p class="lead">{% if policy == "invited" %}New accounts need a current workspace invitation.{% else %}Choose a test address to start an empty workspace or join a team.{% endif %}</p>
     {% elif intent == "recovery" %}
       <h1>Recover access</h1>
-      <p class="lead">Choose your original address and verify it again in the simulated inbox. Your identity provider manages recovery.</p>
+      <p class="lead">Choose your original address and verify it again in the simulated inbox.</p>
     {% else %}
       <h1>Sign in</h1>
-      <p class="lead">Return to your workspaces with the address you used to join.</p>
-      {% if policy != "closed" %}<div class="actions"><a href="/signup/">Create a free account →</a></div>{% endif %}
+      <p class="lead">Choose a fictional address to return to your workspace.</p>
     {% endif %}
-  </div>
-  <section class="sheet">
-    {% if user.is_authenticated %}
-      <h2>Still signed in</h2><div class="actions"><a class="primary" href="/account/">Return to your account</a></div>
-    {% elif intent == "signup" and policy == "closed" %}
-      <h2>Registration is paused</h2><p>Existing accounts can still sign in.</p>
-    {% else %}
-      <h2>Verify your identity</h2>
-      {% if policy == "invited" and intent == "signup" %}<p>New accounts need a current workspace invitation.</p>{% endif %}
-      <p>Choose a fictional address on the next screen. No password or real email is needed.</p>
-      <div class="actions"><a class="primary" href="/oidc/start/{% if intent == 'signup' %}signup{% else %}login{% endif %}/">Continue with identity provider</a></div>
-      {% if intent == "login" %}<div class="actions"><a href="/reset/">Recover access</a></div>{% endif %}
-    {% endif %}
-  </section>
-</div>
+    <div class="actions"><a class="primary" href="/oidc/start/{% if intent == 'signup' %}signup{% else %}login{% endif %}/">Continue with identity provider <span aria-hidden="true">→</span></a></div>
+    <p class="note">No password or real email is needed.</p>
+    <div class="entry-links">
+      {% if intent == "login" %}
+        {% if policy != "closed" %}<a href="/signup/">Create a free account</a>{% endif %}
+        <a href="/reset/">Recover access</a>
+      {% else %}<a href="/login/">Back to sign in</a>{% endif %}
+    </div>
+  {% endif %}
+</section>
 {% endblock %}
