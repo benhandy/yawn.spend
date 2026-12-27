@@ -121,6 +121,8 @@ def exercise(root):
     run("--reset")
     with launch(root, offline) as url:
         sp.run(["node", "enterprise/daily_check.cjs", url], check=True, timeout=90)
+        sp.run(["node", str(Path("enterprise/orbit_check.cjs").resolve()), url], cwd=root, check=True,
+               env=dict(os.environ, YAWN_DISPOSABLE=str(root.resolve())), timeout=90)
     run("--reset")
     with launch(root, offline, "--study") as url:
         sp.run(["node", "research/prepare.cjs", url], check=True, timeout=60)

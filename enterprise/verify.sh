@@ -16,7 +16,7 @@ python -m public.rehearse
 bash enterprise/local.sh setup
 bash enterprise/runtime-smoke.sh
 python -m enterprise makemigrations --check --dry-run
-python -m enterprise test enterprise enterprise.capacity
+python -m enterprise test enterprise enterprise.capacity evaluation.intake110.recovery
 python -m enterprise worker &
 worker=$!
 python -m public.serve &
