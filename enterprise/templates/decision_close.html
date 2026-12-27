@@ -1,0 +1,16 @@
+{% if decision_close %}
+<section aria-labelledby="decision-title">
+<h2 id="decision-title">Last decision before close</h2>
+<p class="note">{{ decision_close.title }}</p>
+<p class="decision">“{{ decision_close.note }}”</p>
+<p>{{ decision_close.summary }}</p>
+{% if decision_close.rows %}
+<details><summary>Trace the decision to the bill</summary>
+{% for line in decision_close.detail %}<p>{{ line }}</p>{% endfor %}
+<dl>{% for label,value in decision_close.rows %}<dt>{{ label }}</dt><dd>{{ value }}</dd>{% endfor %}</dl>
+<p>{{ decision_close.boundary }}</p>
+</details>
+{% endif %}
+<p class="note">{{ decision_close.limit }}</p>
+</section>
+{% else %}<p class="note">No owner decision recorded before close within this cycle.</p>{% endif %}

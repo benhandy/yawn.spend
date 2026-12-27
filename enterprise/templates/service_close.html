@@ -44,6 +44,7 @@
 {% endif %}
 </div>
 <div>
+{% if pair %}{% include "decision_close.html" %}{% endif %}
 <h2>Forecast versus recorded usage</h2>
 {% if forecasts %}
 <p class="decision">{{ forecasts.blocks.0.0 }}</p><p>{{ forecasts.summary }}</p><p>Forecast error uses recorded daily totals. The bill difference is a separate check.</p>

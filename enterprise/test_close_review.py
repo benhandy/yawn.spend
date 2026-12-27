@@ -139,3 +139,45 @@ class Close(Rehearsal):
             self.assertContains(page, label)
         self.assertContains(self.client.post(URL, dict(action="export", token=self.token())),
                             "Days with differences · 2")
+
+    def test_preclose_note_survives_later_followups_but_not_archive(self):
+        self.change("archive", {})
+        self.now = self.now.replace(day=4)
+        self.change("save", POLICY)
+        self.change("import", dict(rows=ROWS[:3]))
+        self.change("note", dict(note="Old plan", decision="plan"))
+        self.change("note", dict(note="Paused <batch>", decision="reported"))
+        self.now = self.now.replace(day=5)
+        self.change("note", dict(note="Too late for this bill"))
+        self.change("import", dict(rows=ROWS))
+        for i in range(31):
+            self.change("note", dict(note=f"After close {i}"))
+        self.assertEqual(self.bind().status_code, 302)
+        view = self.read.get(URL)
+        for phrase in ("Paused &lt;batch&gt;", "Owner-reported action", "USD +2,400",
+                       "Statement S123", "USD 182,400", "cannot prove"):
+            self.assertContains(view, phrase)
+        for phrase in ("After close", "Old plan", "Too late for this bill", "Paused <batch>"):
+            self.assertNotContains(view, phrase)
+        self.assertNotContains(self.signed_in(self.b).get(URL), "Paused")
+        self.change("archive", {})
+        self.change("save", POLICY)
+        self.change("import", dict(rows=ROWS))
+        self.assertEqual(self.bind().status_code, 302)
+        self.assertNotContains(self.read.get(URL), "Paused")
+        self.assertContains(self.read.get(URL), "No owner decision recorded")
+
+    def test_note_before_first_outlook_cannot_borrow_a_later_one(self):
+        self.change("archive", {})
+        self.now = self.now.replace(day=4)
+        self.change("save", POLICY)
+        self.change("note", dict(note="Check capacity"))
+        self.change("import", dict(rows=ROWS[:3]))
+        self.now = self.now.replace(day=5)
+        self.change("import", dict(rows=ROWS))
+        self.assertEqual(self.bind().status_code, 302)
+        view = self.client.get(URL)
+        self.assertContains(view, "Check capacity")
+        self.assertContains(view, "No eligible outlook accompanied")
+        self.assertContains(view, "First forecast")
+        self.assertNotContains(view, "Trace the decision")

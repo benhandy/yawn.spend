@@ -61,13 +61,12 @@ def _timing(notice, rows, label="notice"):
     return f"First over on {crossing} · {timing}."
 
 
-def review(events, state, owner):
-    """Caller provides a membership-checked workspace queryset and its locked revision."""
-    if not state["policy"]:
-        return {}
+def cycle_history(events, state):
+    """Keep annotations separate from material forecasts within this archive boundary."""
     events = events.filter(pk__lte=state["version"])
     boundary = events.filter(action="archive").order_by("-pk").values_list("pk", flat=True).first()
-    cycle = events.filter(pk__gt=boundary or 0).exclude(action__in=("note", "ack", "workload", "withdraw")).order_by("pk")
+    events = events.filter(pk__gt=boundary or 0).order_by("pk")
+    cycle = events.exclude(action__in=("note", "ack", "workload", "withdraw"))
     closes = cycle.filter(snapshot__result__status="closed")
     closed = closes.first()
     if closed:
@@ -76,6 +75,14 @@ def review(events, state, owner):
     forecasts = cycle.filter(at__date__lte=state["policy"]["end"],
                              snapshot__result__status__in=("watch", "threshold", "projected"),
                              snapshot__result__has_key="outlook_exact").exclude(snapshot__result__outlook_exact="")
+    return events, closes, closed, forecasts
+
+
+def review(events, state, owner):
+    """Caller provides a membership-checked workspace queryset and its locked revision."""
+    if not state["policy"]:
+        return {}
+    events, closes, closed, forecasts = cycle_history(events, state)
     first = forecasts.first()
     if not first:
         return {}
@@ -97,7 +104,7 @@ def review(events, state, owner):
     if closed and state["result"]["status"] == "closed":
         # Score the first saved scenario even if an owner later withdrew it.
         # Keep these hypothetical results out of forecast and notice counts.
-        job = events.filter(pk__gt=boundary or 0, pk__lt=closed.pk, action="workload",
+        job = events.filter(pk__lt=closed.pk, action="workload",
                             snapshot__has_key="what_if").order_by("pk").first()
         if job:
             data = job.snapshot
