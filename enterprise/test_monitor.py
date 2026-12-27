@@ -368,3 +368,37 @@ class BudgetJourney(Rehearsal):
         self.assertEqual(self.submit_budget("save", self.reader, **terms).status_code, 403)
         self.assertEqual(self.submit_budget("save", **(terms | dict(export_time=""))).status_code, 302)
         self.assertNotIn("regular_read", self.current()["policy"])
+
+    def test_workload_review_is_separate_from_warnings_and_cannot_cross_workspaces(self):
+        from urllib.parse import urlencode
+        today = timezone.now().date()
+        self.assertEqual(self.submit_budget("example").status_code, 302)
+        before = self.current()["state"]
+        payload = dict(reference="Training batch", day=before["rows"][-1][0], amount="3500",
+                       confirm="yes", status="finished")
+        for name in ("workload", "withdraw"):
+            body = urlencode(dict(payload, action=name, token=self.current(self.reader)["token"]))
+            self.assertEqual(self.reader.post("/budget/", body,
+                             content_type="application/x-www-form-urlencoded").status_code, 403)
+        self.assertEqual(self.submit_budget("workload", **(payload | dict(amount="9001"))).status_code, 422)
+        token = self.current()["token"]
+        self.assertEqual(self.submit_budget("workload", **payload).status_code, 302)
+        after = self.current()["state"]
+        self.assertEqual(after["work"]["revision"], before["version"])
+        self.assertEqual(after["what_if"]["exact"], "207500")
+        self.assertFalse(after["notice"])
+        for key in ("policy", "result", "checked", "due", "original", "rows", "acknowledged",
+                    "outlook_mark", "pace_mark", "active", "review_open", "urgent_seen", "issued"):
+            self.assertEqual(before[key], after[key], key)
+        self.assertContains(self.reader.get("/budget/"), "Training batch")
+        self.assertNotContains(self.reader.get("/budget/"), "Remove assumption")
+        self.assertNotContains(self.west.get("/budget/"), "Training batch")
+        self.assertContains(self.submit_budget("export"), "Conditional close · $207,500")
+        self.assertEqual(self.submit_budget("workload", token=token, **payload).status_code, 409)
+        payload.update(status="recurring", next=str(today))
+        self.assertEqual(self.submit_budget("workload", **payload).status_code, 422)
+        self.assertEqual(self.submit_budget("workload", replace="yes", **payload).status_code, 302)
+        self.assertEqual(self.current()["state"]["what_if"]["exact"], "211000")
+        self.assertEqual(self.submit_budget("withdraw", confirm="yes").status_code, 302)
+        self.assertNotIn("work", self.current()["state"])
+        self.assertNotIn("what_if", self.current()["state"])
