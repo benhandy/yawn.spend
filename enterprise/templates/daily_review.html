@@ -25,7 +25,7 @@
         {% elif day.work.hold %}<p>Workload comparison on hold. {{ day.work.hold }}</p>
         {% elif d.state == "split" %}<p>{{ d.why }}</p>{% endif %}
         {% if day.response.deadline %}
-          <p class="day-date">{% if day.response.due %}Review now{% else %}Latest start {{ day.response.deadline|billing_date|date:"j M" }}{% endif %} · May go over {{ day.response.crossing|billing_date|date:"j M" }} UTC</p>
+          <p class="day-date">{% if day.response.due %}Review now{% else %}Start reviewing by {{ day.response.deadline|billing_date|date:"j M" }}{% endif %} · May go over {{ day.response.crossing|billing_date|date:"j M" }} UTC</p>
         {% endif %}
       {% elif day.current or day.closed %}
         <h1 class="day-message">{{ r.headline }}</h1>

@@ -72,6 +72,10 @@ class Overview(Rehearsal):
         response = compare(self.reader)
         self.assertContains(response, "$167,500")
         self.assertContains(response, "$188,500")
+        self.assertContains(response, "$8,000 a day")
+        for offset in (0, 7):
+            day = self.today + timedelta(days=offset)
+            self.assertContains(response, f"{day.day} {day:%b %Y} UTC")
         self.assertNotContains(response, "($0 over)")
         self.assertEqual(BudgetEvent.objects.count(), before)
         self.assertEqual(compare(self.other).status_code, 409)

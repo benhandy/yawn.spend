@@ -201,7 +201,7 @@ def budget(request):
                     raise ValueError("Refresh the monitoring check before comparing scenarios.")
                 target = request.POST.get("target")
                 context.update(alternative=watch_delay.compare(policy, state["rows"], now.date(), target),
-                               target=target)
+                               target=target, target_start=now.date(), later_start=now.date()+timedelta(days=7))
             else:
                 command, payload = mutation(request, state, action, now.date(), context)
                 watch.change(seat, state["version"], command, payload)
