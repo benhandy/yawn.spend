@@ -119,6 +119,9 @@ def exercise(root):
                    env=dict(os.environ, DELIVERY=delivery), check=True, timeout=120)
     assert "Different demo mode" in run("--study", fails=True)
     run("--reset")
+    with launch(root, offline) as url:
+        sp.run(["node", "enterprise/daily_check.cjs", url], check=True, timeout=90)
+    run("--reset")
     with launch(root, offline, "--study") as url:
         sp.run(["node", "research/prepare.cjs", url], check=True, timeout=60)
     assert "Different demo mode" in run(fails=True)
