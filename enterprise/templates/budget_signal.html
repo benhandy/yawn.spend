@@ -1,7 +1,8 @@
 {% load ledger %}
 <details class="review-window signal">
-  <summary>{% if state.priority == "Watch" %}Why watch?{% else %}Why review now?{% endif %}{% if owner %}<span>{% if state.notice %}Local notice recorded{% else %}No new notice{% endif %}</span>{% endif %}</summary>
-  <p>{{ state.rationale }}</p>
+  <summary>{% if state.priority == "Watch" %}Why watch?{% else %}Why review now?{% endif %}{% if owner %}<span>{% if state.notice %}Local notice recorded{% elif batch and state.priority == "Review now" %}Risk still open{% else %}No new notice{% endif %}</span>{% endif %}</summary>
+  <p>{% if batch and not decision.distinct and state.rationale == "Both the outlook and recent pace put the close at least 15% over budget." %}The outlook matches recent pace. At that rate, the cycle would end at least 15% over budget.{% else %}{{ state.rationale }}{% endif %}</p>
+  {% if batch %}<p>The workload assumption cannot dismiss a warning. The recorded total includes the whole charge.</p>{% endif %}
   {% if state.acknowledged %}<p>The owner acknowledged the warning. The risk remains open.</p>{% endif %}
   {% if guidance.spike and not state.work %}
   {% with peak=guidance.spike %}

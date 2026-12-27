@@ -47,7 +47,7 @@
   <h1>{{ decision.title }}</h1>
   <div class="forecast-basis">
     <a href="#calculation">
-      <span>{{ decision.label }} <strong>{{ decision.selected }}</strong></span>
+      <span>{% if batch and not decision.distinct %}At the {{ pace_days }}-day pace{% else %}{{ decision.label }}{% endif %} <strong>{{ decision.selected }}</strong></span>
       {% if decision.distinct %}<span>Recent {{ pace_days }}-day average <strong>{{ decision.recent }}</strong></span>{% endif %}
       <small>{% if decision.distinct %}Why they differ{% else %}How this works{% endif %} [3]</small>
     </a>
@@ -56,9 +56,10 @@
     {% if followup_due and state.note %}<p class="now"><a href="#decision"><strong>{% if state.followup == today %}Today{% else %}Follow-up overdue{% endif %}</strong> · {{ state.note|truncatechars:90 }}</a></p>{% endif %}
     {% if decision.schedule %}<p><a href="#plans">{% if upcoming|length == 1 %}{{ upcoming.0|billing_date|date:"j M" }} minimum{% else %}Planned minimums{% endif %} · {{ result.plan_minimum }}</a> raise{% if upcoming|length == 1 %}s{% endif %} the forecast by {{ result.plan_lift }}.</p>{% endif %}
     {% if decision.state == "sensitive" or decision.state == "edge" or decision.state == "shortfall" %}<p>{{ forecast_evidence.detail }}</p>
-    {% else %}<p>{{ decision.why }}</p>{% endif %}
+    {% elif not batch or decision.distinct %}<p>{{ decision.why }}</p>{% endif %}
     {% if batch %}
-      <p class="batch-impact"><a href="#workload">{% if state.work.next %}With one rerun{% else %}If the batch is finished{% endif %} · <strong>{{ batch.impact }}</strong></a></p>
+      <p class="batch-impact"><a href="#workload">{% if state.work.next %}If {{ state.work.reference }} runs once more{% else %}If {{ state.work.reference }} is finished{% endif %} · <strong>{{ batch.impact }}</strong></a></p>
+      <p>Check for late charges and further runs. Recheck after {{ today|billing_date|date:"j M" }} closes UTC.</p>
     {% elif state.work.hold %}<p><a href="#workload">Workload comparison on hold ↓</a></p>
     {% elif batch_days and result.status == "projected" %}<p><a href="#workload">Was this a one-time job? ↓</a></p>{% endif %}
     {% if window %}{% include "budget_window.html" %}{% endif %}
