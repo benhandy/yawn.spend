@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% if address %}Verify your address{% else %}Choose an identity{% endif %} · Local identity provider</title>
+  <link rel="stylesheet" href="/pilot.css">
+  <link rel="icon" href="/mark.svg">
+</head>
+<body>
+<header><span class="brand"><img src="/mark.svg" alt="" width="30"> yawn.spend</span><span class="label">Local identity provider</span></header>
+<main class="spread welcome">
+  {% if not ticket %}
+    <div><h1>This request has expired.</h1><p>Start again for a fresh verification link.</p></div>
+    <div class="actions"><a class="primary" href="{{ start }}">Return to sign in →</a></div>
+  {% elif address %}
+    <div><p class="label">Simulated inbox</p><h1>Verify your address</h1>
+      <p class="lead">Continue as {{ address }}.</p><p>This message stays on this computer. No email was sent.</p></div>
+    <form method="post" action="/verify" class="sheet">
+      {% csrf_token %}<input type="hidden" name="ticket" value="{{ ticket }}">
+      <h2>Share your verified address</h2>
+      <p>yawn.spend uses it to find your account and invitations. This link expires in three minutes.</p>
+      <div class="actions"><button class="primary">Verify and continue</button><a href="{{ start }}">Cancel</a></div>
+    </form>
+  {% else %}
+    <div><p class="label">Fictional identities only</p><h1>Who’s signing in?</h1>
+      <p class="lead">Choose a test address for yawn.spend.</p>
+      <p>Use the same address each time you return. Each business decides who gets access.</p></div>
+    <form method="post" action="/choose" class="sheet">
+      {% csrf_token %}<input type="hidden" name="ticket" value="{{ ticket }}">
+      {% for subject, email in directory.items %}
+        <div class="actions"><button name="subject" value="{{ subject }}">{{ email }} <span aria-hidden="true">→</span></button></div>
+      {% endfor %}
+      <div class="actions"><a href="{{ start }}">Cancel</a></div>
+    </form>
+  {% endif %}
+</main>
+</body>
+</html>
