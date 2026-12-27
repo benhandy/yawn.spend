@@ -126,7 +126,7 @@ class Stack:
 
 def main():
     cli = argparse.ArgumentParser(description=__doc__)
-    cli.add_argument("action", choices=("run", "publish", "verify"), nargs="?", default="run")
+    cli.add_argument("action", choices=("run", "publish", "verify", "demo"), nargs="?", default="run")
     cli.add_argument("args", nargs="*")
     opts = cli.parse_args()
     if os.getenv("YAWN_ENV", "local") != "local" or os.getenv("YAWN_RUNTIME", "stage-test") != "stage-test":
@@ -150,6 +150,7 @@ def main():
             cli.error("Check state exists. Inspect and move private/stage-check before retrying.")
         signal.signal(signal.SIGTERM, signal.default_int_handler)
         try:
+            fresh = not stack.db.exists()
             stack.initialize()
             for name in ("issuer", "worker", "web"):
                 stack.start(name)
@@ -158,6 +159,9 @@ def main():
                 from .stage_check import verify
                 verify(stack)
             else:
+                if opts.action == "demo" and fresh:
+                    from .stage_check import verify
+                    verify(stack, demo=True)
                 while True:
                     time.sleep(1)
                     stack.supervise()
