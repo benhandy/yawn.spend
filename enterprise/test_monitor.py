@@ -77,6 +77,9 @@ class BudgetJourney(Rehearsal):
         self.assertContains(self.submit_budget("compare", target="5000"), "$188,500")
         with patch("enterprise.monitor.health", return_value="Check missed"):
             held = self.east.get("/budget/")
+            self.assertContains(held, "Remaining at ")
+            self.assertNotContains(held, "Estimated close<strong>")
+            self.assertNotContains(held, 'href="#calculation">Estimated close')
             for guidance in ("Waiting seven days at", "Average absolute miss", "Stay at or below", "Review start ·"):
                 self.assertNotContains(held, guidance)
             self.assertEqual(self.submit_budget("compare", target="5000").status_code, 422)
@@ -214,6 +217,9 @@ class BudgetJourney(Rehearsal):
             self.assertContains(report, "Revised days · 1. New days · 0. Recorded · $87,500 → $79,501.")
         with patch("enterprise.monitor.health", return_value="Check missed"):
             held = self.east.get("/budget/")
+            self.assertContains(held, "Remaining at ")
+            self.assertNotContains(held, "Estimated close<strong>")
+            self.assertNotContains(held, 'href="#calculation">Estimated close')
             for guidance in ("Waiting seven days at", "Average absolute miss", "Stay at or below", "Review start ·"):
                 self.assertNotContains(held, guidance)
             self.assertNotContains(self.reader.get("/budget/"), "Since <a")

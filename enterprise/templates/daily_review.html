@@ -3,7 +3,7 @@
 <section class="cycle day" aria-label="Budget review">
   <div class="day-line">
     <strong>{% if p.synthetic %}Simulated feed · {% endif %}{{ p.scope }}</strong>
-    <span><time datetime="{{ p.start }}">{{ p.start|billing_date|date:"j M Y" }}</time> – <time datetime="{{ p.end }}">{{ p.end|billing_date|date:"j M Y" }}</time> UTC</span>
+    <span>From <time>{{ p.start }}</time> · cycle ends <time>{{ p.end }}</time> UTC</span>
     {% if owner and not paused %}<a href="#{% if not history and cloud_review %}finding{% else %}upload{% endif %}">Review a bill ↓</a>{% endif %}
   </div>
   <div class="day-answer">

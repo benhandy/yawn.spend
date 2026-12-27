@@ -74,8 +74,8 @@
 <p class="allowance">Budget · <a href="#balance">{{ policy.limit|amount }} {{ policy.kind }}</a> · <a href="#coverage">Check dates</a></p>
 <div class="facts">
   <a href="#daily">Recorded<strong>{{ result.used }}</strong><span class="ref">[1]</span></a>
-  <a href="#balance">Remaining<strong>{{ result.remaining }}</strong><span class="ref">[2]</span></a>
-  {% if result.outlook %}<a href="#calculation">Estimated close<strong>{{ result.outlook }}</strong><span class="ref">[3]</span>{% if decision.distinct %}<span class="selected-method">{{ decision.label }}</span>{% endif %}</a>{% endif %}
+  <a href="#balance">Remaining{% if historical and recorded_through %} at {{ recorded_through|billing_date|date:"j M" }}{% endif %}<strong>{{ result.remaining }}</strong><span class="ref">[2]</span></a>
+  {% if result.outlook and not historical %}<a href="#calculation">Estimated close<strong>{{ result.outlook }}</strong><span class="ref">[3]</span>{% if decision.distinct %}<span class="selected-method">{{ decision.label }}</span>{% endif %}</a>{% endif %}
 </div>
 {% endif %}
 <div id="decision" tabindex="-1">

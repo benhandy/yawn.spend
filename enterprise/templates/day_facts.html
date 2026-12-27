@@ -21,7 +21,7 @@
     </details>
     {% if d %}
     <details>
-      <summary>Estimated close <span>[3]</span><strong>{{ r.outlook }}</strong></summary>
+      <summary>Estimated close <span>[3]</span>{% if d.distinct %}<span class="basis-name">{{ d.label }}</span>{% endif %}<strong>{{ r.outlook }}</strong></summary>
       <div class="fact-detail" id="outlook-proof" tabindex="-1">
         <p><b>{{ d.label }} · {{ r.outlook }}</b><br>{{ r.reason }}</p>
         {% if d.distinct %}<p><b>Recent pace · {{ r.projected }}</b><br>{{ r.pace }} per day from the last {{ day.days }} days. Excludes planned minimums.</p>{% endif %}

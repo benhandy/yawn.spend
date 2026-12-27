@@ -448,3 +448,4 @@ main :is(.primary, .pair-switch a[aria-current]):focus-visible { outline-color:v
 .weekday-proof details { margin:0; padding:0; border-top:1px solid var(--line) }
 .weekday-proof summary strong { float:right; margin-left:8px }
 .weekday-proof summary::after { display:block; clear:both; content:"" }
+.day-facts summary .basis-name { text-decoration:none; font-size:14px; color:var(--muted) }
