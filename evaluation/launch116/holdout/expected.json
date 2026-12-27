@@ -1,0 +1,186 @@
+{
+  "rise": {
+    "before": "13531.14",
+    "after": "13624.09",
+    "change": "92.95",
+    "lead": "Pine",
+    "weekday": "Wednesday",
+    "groups": {
+      "Monday": {
+        "before": "634.86",
+        "after": "635.78",
+        "change": "0.92",
+        "rows": [
+          3,
+          24,
+          45,
+          66
+        ]
+      },
+      "Tuesday": {
+        "before": "638.02",
+        "after": "638.94",
+        "change": "0.92",
+        "rows": [
+          6,
+          27,
+          48,
+          69
+        ]
+      },
+      "Wednesday": {
+        "before": "641.18",
+        "after": "735.33",
+        "change": "94.15",
+        "rows": [
+          9,
+          30,
+          51,
+          72
+        ]
+      },
+      "Thursday": {
+        "before": "644.34",
+        "after": "645.26",
+        "change": "0.92",
+        "rows": [
+          12,
+          33,
+          54,
+          75
+        ]
+      },
+      "Friday": {
+        "before": "647.50",
+        "after": "648.42",
+        "change": "0.92",
+        "rows": [
+          15,
+          36,
+          57,
+          78
+        ]
+      },
+      "Saturday": {
+        "before": "650.66",
+        "after": "651.58",
+        "change": "0.92",
+        "rows": [
+          18,
+          39,
+          60,
+          81
+        ]
+      },
+      "Sunday": {
+        "before": "653.82",
+        "after": "654.74",
+        "change": "0.92",
+        "rows": [
+          21,
+          42,
+          63,
+          84
+        ]
+      }
+    },
+    "lead_change": "99.67",
+    "peak_row": 51
+  },
+  "fall": {
+    "before": "13531.14",
+    "after": "13481.05",
+    "change": "-50.09",
+    "lead": "Reed",
+    "weekday": "Saturday",
+    "groups": {
+      "Monday": {
+        "before": "633.18",
+        "after": "632.26",
+        "change": "-0.92",
+        "rows": [
+          2,
+          23,
+          44,
+          65
+        ]
+      },
+      "Tuesday": {
+        "before": "636.34",
+        "after": "635.42",
+        "change": "-0.92",
+        "rows": [
+          5,
+          26,
+          47,
+          68
+        ]
+      },
+      "Wednesday": {
+        "before": "639.50",
+        "after": "638.58",
+        "change": "-0.92",
+        "rows": [
+          8,
+          29,
+          50,
+          71
+        ]
+      },
+      "Thursday": {
+        "before": "642.66",
+        "after": "641.74",
+        "change": "-0.92",
+        "rows": [
+          11,
+          32,
+          53,
+          74
+        ]
+      },
+      "Friday": {
+        "before": "645.82",
+        "after": "644.90",
+        "change": "-0.92",
+        "rows": [
+          14,
+          35,
+          56,
+          77
+        ]
+      },
+      "Saturday": {
+        "before": "648.98",
+        "after": "597.69",
+        "change": "-51.29",
+        "rows": [
+          17,
+          38,
+          59,
+          80
+        ]
+      },
+      "Sunday": {
+        "before": "652.14",
+        "after": "651.22",
+        "change": "-0.92",
+        "rows": [
+          20,
+          41,
+          62,
+          83
+        ]
+      }
+    },
+    "lead_change": "-56.81",
+    "peak_row": 38
+  },
+  "flat": {
+    "before": "13531.14",
+    "after": "13531.14",
+    "change": "0.00",
+    "lead": null,
+    "weekday": null,
+    "groups": {}
+  }
+}
