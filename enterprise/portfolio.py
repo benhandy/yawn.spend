@@ -4,8 +4,10 @@ from fractions import Fraction
 
 from django.core.paginator import Paginator
 from django.db import transaction
+from django.http import Http404
 from django.utils import timezone
 
+from pilot import store
 from . import forecast_evidence, ingest, monitor, watch
 from .agent_math import number
 from .full_history import compare_invoice
@@ -13,12 +15,21 @@ from .models import CostReview, Membership, Workspace
 from .watch_math import _usd
 
 
-def _invoice(seat):
-    # The most recent independent monthly review may cover different services.
-    saved = (CostReview.objects.filter(watch_id=seat.workspace_id)
-             .only("provider", "month", "invoice", "summary").order_by("-month", "-pk").first())
-    if not saved:
-        return ""
+def _latest(seat):
+    # Bounded by supported providers, independent of the number of revisions.
+    return (CostReview.objects.filter(watch_id=seat.workspace_id).defer("pages")
+            .order_by("provider", "-month", "-pk").distinct("provider"))
+
+
+def bill_target(seat, key):
+    Workspace.objects.select_for_update().get(pk=seat.workspace_id)
+    store._workspace(seat)
+    if key not in _latest(seat).values_list("pk", flat=True):
+        raise Http404
+    return f"/budget/full/?review={key}"
+
+
+def _invoice(saved):
     prefix = f"{saved.provider} · {saved.month:%b %Y}"
     if not saved.invoice:
         return prefix + " · Invoice not linked"
@@ -93,7 +104,7 @@ def overview(memberships, page):
         policy = state["policy"]
         due = state.get("followup") if state.get("note") else ""
         late = bool(due and date.fromisoformat(due) <= now.date())
-        invoice = _invoice(seat)
+        invoice = [(review.pk, issue) for review in _latest(seat) if (issue := _invoice(review))]
         attention = rank <= 3 or late or bool(invoice)
         items.append(dict(pk=seat.pk, role=seat.role, workspace=seat.workspace,
                           workspace_id=seat.workspace_id, scope=policy.get("scope"), unit=policy.get("kind"),

@@ -33,7 +33,9 @@
           {% if item.detail %}<p>{{ item.detail }}</p>{% endif %}
           {% if item.end %}<p class="note">{% if item.through %}Through {{ item.through }}{% else %}No recorded days{% endif %} · Ends {{ item.end }} UTC</p>{% endif %}
           {% if item.due %}<p><strong>Follow-up due · {{ item.due }}</strong></p>{% endif %}
-          {% if item.invoice %}<p>Separate bill · {{ item.invoice }}</p>{% endif %}
+          {% for id, label in item.invoice %}
+            <button name="bill" value="{{ id }}">Latest bill · {{ label }} →</button>
+          {% endfor %}
         </div>
         {% endif %}
       </form>

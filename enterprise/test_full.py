@@ -143,3 +143,19 @@ class Full(Rehearsal):
             page = post(c, c.get(URL), "invoice", (ROOT/name).read_bytes(), provider=provider)
             self.assertContains(page, "0 USD difference")
             self.assertEqual(post(c, page, "match", confirm="yes").status_code, 302)
+
+    def test_switcher_shows_latest_per_provider_and_rejects_wrong_workspace_and_revision(self):
+        self.assertEqual(save(self.c, AWS).status_code, 302)
+        aws = self.c.get(URL).context["selected"]
+        self.assertEqual(save(self.c, AZ).status_code, 302)
+        azure = self.c.get(URL).context["selected"]
+        switch = self.c.get("/choose/")
+        self.assertContains(switch, "Invoice not linked", count=2)
+        self.assertContains(switch, "Latest bill · AWS")
+        self.assertContains(switch, "Latest bill · Azure")
+        request = dict(bill=aws.pk, membership=self.seat.pk)
+        self.assertRedirects(self.c.post("/choose/", request), URL+f"?review={aws.pk}")
+        other = self.owner("Another")
+        self.assertEqual(self.signed_in(other).post("/choose/", dict(request, membership=other.pk)).status_code, 404)
+        self.assertEqual(save(self.c, FIX, corrected="yes").status_code, 302)
+        self.assertEqual(self.c.post("/choose/", dict(request, bill=azure.pk)).status_code, 404)

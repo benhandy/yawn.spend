@@ -223,8 +223,13 @@ def choose(request):
         )
         if created:
             _record(member, "reviewer.joined")
-    elif action == "open":
+    elif action == "open" or "bill" in request.POST:
         member = get_object_or_404(memberships, pk=_identifier(request, "membership"))
+        if "bill" in request.POST:
+            from .portfolio import bill_target
+            target = bill_target(member, _identifier(request, "bill"))
+            request.session["workspace"] = member.workspace_id
+            return redirect(target)
     else:
         from .portfolio import overview
         accounts = overview(memberships, request.GET.get("page"))
