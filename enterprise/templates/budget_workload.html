@@ -11,7 +11,7 @@ The owner attributes {% if policy.kind == "USD" %}${% endif %}{{ state.work.amou
 <p>{% if state.work.next %}If the same job runs once more on {{ state.work.next }}{% else %}If the job stays finished{% endif %}, the cycle could close at <strong>{{ batch.close }} · {{ batch.impact }}</strong>.</p>
 <p>Current outlook · {{ batch.outlook }}. Recorded usage and warnings stay unchanged.</p>
 <details><summary>How this estimate works</summary>
-<p>Keep all {{ result.used }} recorded. Daily totals alone cannot identify the job. For future pace only, take {{ batch.portion }} out of the last {{ batch.window }} days and divide the rest by {{ batch.window }}.</p>
+<p>Keep all {{ result.used }} recorded. Daily totals alone cannot identify the job. The {{ batch.window }}-day pace excludes {{ batch.portion }} for this job only when projecting future use.</p>
 <p>About {{ batch.pace }} a day for {{ batch.days }} days{% if state.work.next %}, plus {{ batch.portion }} once on {{ state.work.next }}{% endif %}. Scheduled minimums add {{ batch.floor_lift }} above this path. Calculations use unrounded amounts.</p>
 <p>Recheck after the next complete day. This comparison ends by {{ batch.expires }} UTC or sooner if the evidence changes.</p>
 <a href="#daily">Inspect daily totals ↓</a></details>
