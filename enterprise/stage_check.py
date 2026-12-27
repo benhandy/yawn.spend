@@ -31,6 +31,28 @@ def migration_roundtrip(stack):
     event("migration_roundtrip", old_schema_refused=True)
 
 
+def lost_application(stack, snapshot):
+    """Exercise both archives with the disposable app and its socket path gone."""
+    if stack.env["YAWN_FRESH_CHECK"] != "1" or stack.children:
+        raise RuntimeError("Stopped verification cluster required")
+    env = {k: stack.env[k] for k in ("PATH", "YAWN_ARCHIVES", "YAWN_RECOVERY_KEYS",
+                                     "YAWN_CHECKPOINTS", "YAWN_RECEIPTS_FILE")}
+    targets = [stack.state / name for name in ("rotated", "new-key", "new-control")]
+    for target in targets:
+        target.mkdir(mode=0o700)
+    business = stack.state / "business"
+    unavailable = business.rename(stack.state / "unavailable")
+    try:
+        result = subprocess.run(module("cold_recovery", snapshot, "--rotate-to", *targets),
+                                env=env, check=True, capture_output=True, text=True, timeout=180)
+        evidence = json.loads(result.stdout)
+        if not evidence["rotated"] or business.exists():
+            raise RuntimeError("Rotation or application isolation failed")
+        return evidence
+    finally:
+        unavailable.rename(business)
+
+
 def verify(stack, *, demo=False):
     if not demo:
         duplicate = subprocess.run(module("runtime", "worker"), env=stack.env, timeout=12,
@@ -76,8 +98,7 @@ def verify(stack, *, demo=False):
                         unavailable(stack.app + "/budget/")
                     stack.shutdown()
                     if step == "deleted":
-                        result = stack.run(module("recovery", "verify", snapshot), stdout=subprocess.PIPE, text=True)
-                        evidence = json.loads(result.stdout)
+                        evidence = lost_application(stack, snapshot)
                         if not evidence["deletion_replay"] or evidence["promoted"] or evidence["matched_periods"] != 3:
                             raise RuntimeError("Recovery did not enforce deletion")
                         event("offline_restore", **evidence)

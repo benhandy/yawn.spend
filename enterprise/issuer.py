@@ -21,6 +21,8 @@ from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_GET, require_POST
 import jwt
 
+from . import oidc
+
 ROOT = Path(__file__).resolve().parent.parent
 CLIENT = "yawn-stage-test"
 DIRECTORY = {"person-001": "owner@orbit.test", "person-002": "reviewer@orbit.test",
@@ -44,10 +46,12 @@ def configuration():
 def prepare(directory):
     directory.mkdir(mode=0o700, exist_ok=True)
     key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
-    with (directory / "private.pem").open("xb") as file:
-        file.write(key.private_bytes(pem.Encoding.PEM, pem.PrivateFormat.PKCS8, pem.NoEncryption()))
-    with (directory / "public.pem").open("xb") as file:
-        file.write(key.public_key().public_bytes(pem.Encoding.PEM, pem.PublicFormat.SubjectPublicKeyInfo))
+    for name, value in (
+        ("private.pem", key.private_bytes(pem.Encoding.PEM, pem.PrivateFormat.PKCS8, pem.NoEncryption())),
+        ("public.pem", key.public_key().public_bytes(pem.Encoding.PEM, pem.PublicFormat.SubjectPublicKeyInfo)),
+    ):
+        with os.fdopen(os.open(directory / name, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "wb") as file:
+            file.write(value)
 
 
 def challenge(verifier):
@@ -91,7 +95,7 @@ def page(request, ticket=None, address=None):
 def authorize(request):
     args = request.GET
     required = dict(client_id=CLIENT, redirect_uri=settings.CALLBACK, response_type="code",
-                    scope="openid email", code_challenge_method="S256", prompt="login")
+                    scope="openid email", code_challenge_method="S256", prompt="login", max_age="0")
     if (any(args.getlist(k) != [v] for k, v in required.items())
             or any(len(args.getlist(k)) != 1 or not OPAQUE.fullmatch(args[k])
                    for k in ("state", "nonce", "code_challenge"))):
@@ -111,7 +115,7 @@ def choose(request):
 @require_POST
 def verify(request):
     data = tickets.take(request.POST.get("ticket"), "verify")
-    if not data or not (code := tickets.issue("code", data, ttl=60)):
+    if not data or not (code := tickets.issue("code", data | {"auth_time": int(time.time())}, ttl=60)):
         return page(request)
     return redirect(settings.CALLBACK + "?" + urlencode(dict(code=code, state=data["state"], iss=settings.ISSUER)))
 
@@ -131,9 +135,22 @@ def token(request):
         return JsonResponse({"error": "invalid_grant"}, status=400)
     now = int(time.time())
     claims = dict(iss=settings.ISSUER, sub=data["sub"], aud=CLIENT, nonce=data["nonce"], iat=now,
-                  exp=now + 120, email=DIRECTORY[data["sub"]], email_verified=True, amr=["test"])
-    return JsonResponse(dict(id_token=jwt.encode(claims, settings.SIGNING_KEY, algorithm="RS256"),
-                             token_type="Bearer", access_token=secrets.token_urlsafe(32), expires_in=120))
+                  exp=now + 120, auth_time=data["auth_time"], email=DIRECTORY[data["sub"]],
+                  email_verified=True, amr=["test"])
+    header = {"kid": oidc.key_id(settings.SIGNING_KEY.public_key())}
+    signed = jwt.encode(claims, settings.SIGNING_KEY, algorithm="RS256", headers=header)
+    return JsonResponse(dict(id_token=signed, token_type="Bearer",
+                             access_token=secrets.token_urlsafe(32), expires_in=120))
+
+
+@require_GET
+def discovery(request):
+    return JsonResponse(oidc.metadata(settings.ISSUER))
+
+
+@require_GET
+def jwks(request):
+    return JsonResponse({"keys": [oidc.jwk(key) for key in settings.PUBLIC_KEYS.values()]})
 
 
 def boundary(get_response):
@@ -157,6 +174,7 @@ def asset(request, file):
 
 
 urlpatterns = [
+    path(oidc.DISCOVERY[1:], discovery), path(oidc.KEYS[1:], jwks),
     path("health/", lambda request: HttpResponse("ready")),
     path("authorize", authorize), path("choose", choose), path("verify", verify), path("token", token),
     path("pilot.css", asset, {"file": "pilot/pilot.css"}),
@@ -177,10 +195,11 @@ def main():
         prepare(directory)
         return
     key = pem.load_pem_private_key((directory / "private.pem").read_bytes(), password=None)
-    if key.public_key() != pem.load_pem_public_key((directory / "public.pem").read_bytes()):
+    pins = oidc.public_keys(directory)
+    if key.public_key() != next(iter(pins.values())):
         raise ValueError("Issuer keys do not match")
     settings.configure(
-        SECRET_KEY=secrets.token_urlsafe(64), SIGNING_KEY=key, ISSUER=issuer, CALLBACK=callback,
+        SECRET_KEY=secrets.token_urlsafe(64), SIGNING_KEY=key, PUBLIC_KEYS=pins, ISSUER=issuer, CALLBACK=callback,
         ALLOWED_HOSTS=["localhost"], ROOT_URLCONF=__name__, CSRF_COOKIE_NAME="yawn_issuer_csrf",
         CSRF_COOKIE_HTTPONLY=True, DATA_UPLOAD_MAX_MEMORY_SIZE=4096, DATA_UPLOAD_MAX_NUMBER_FIELDS=16,
         TEMPLATES=[dict(BACKEND="django.template.backends.django.DjangoTemplates",
