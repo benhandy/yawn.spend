@@ -39,3 +39,45 @@ class StudyControls(unittest.TestCase):
             self.assertEqual(pretax+tax, total)
             base = json.loads(files["invoice.json"])["InvoiceSummaries"][0]["BaseCurrencyAmount"]
             self.assertEqual(Decimal(base["TotalAmount"]), total)
+
+
+class ReleaseBoundaries(unittest.TestCase):
+    def test_only_current_evidence_leaves_the_desk(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from evaluation.study116.build import envelopes
+        from evaluation.workbook82.forms import prepare
+
+        stages = {
+            "start": {"previous.csv", "cedar-1.csv"},
+            "close": {"current.xlsx"},
+            "return": {"next.csv"},
+            "budget": {"cedar-2.csv"},
+            "update": {"cedar-3.csv"},
+            "review": {"cedar-4.csv"},
+            "reissue": {"cedar-5.csv"},
+            "invoice": {"invoice.json", "cost.csv"},
+            "check": set(),
+        }
+        with TemporaryDirectory() as tmp:
+            packet = Path(tmp)
+            prepare(date(2026, 12, 24), packet)
+            for form in "ABCD":
+                (packet / form / "current.xlsx").write_bytes(b"placeholder")
+                (packet / form / "leaked-answer.txt").write_bytes(b"broken")
+                sets = dict(envelopes(packet, form))
+                self.assertEqual(sets.keys(), stages.keys())
+                for label, payload in sets.items():
+                    prompt = payload.pop("Read first.html").decode()
+                    self.assertEqual(set(payload), stages[label])
+                    self.assertNotRegex(prompt, r"(?i)<script|href=|src=|answer key|keys.json|facilitator")
+                    for name in set.union(*stages.values()) - stages[label]:
+                        self.assertNotIn(name, prompt)
+                    for name, data in payload.items():
+                        if label != "invoice":
+                            self.assertEqual(data, (packet / form / name).read_bytes())
+
+    def test_do_not_overwrite_a_session(self):
+        from evaluation.study116.build import build
+        with self.assertRaises(FileExistsError):
+            build(None, ROOT, None)

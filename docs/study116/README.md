@@ -23,3 +23,35 @@ The short exercise tests feasibility. Advance to considering the longer study on
 ## Custody
 
 Only fictional rehearsal is authorised. Never distribute the source tree, complete kit, facilitator view, key or future files to an operator. The facilitator controls release on a different device and gives only the individual extracted stage on a clean device. Keep the test arm off the repository and shared filesystem. Stop on a leak, unmatched date or unexpected real data. Before any human use require founder and custodian approval, reviewed notice, separate permissions for participation, observation and independent review, an approved retention window, withdrawal drill, accessible materials and a checked spreadsheet client. Keep any future records separate from this exercise and its code.
+
+## Run from the repository root
+
+Use Python with the project's pinned enterprise dependencies, Playwright Chromium with axe-core, and the same optional bundled spreadsheet runtime as [workbook81](../../evaluation/workbook81/README.md). This rebuilds the original template, verifies the independent panels, runs the saved-workbook recalculation and checks the application’s parsers without starting a database or server. Use only a fresh destination. The date is the UTC cutoff for the optional budget module.
+
+```sh
+export PATH="$PWD/.venv/bin:$PATH"
+out=$(mktemp -d)
+bash evaluation/study116/run.sh "$out/study" "$(date -u +%F)"
+node evaluation/study116/check.cjs "$out/study" "$out"
+(cd "$out/study" && shasum -a 256 -c checksums.txt)
+printf '%s\n' "$out/study/index.html"
+```
+
+Open the printed path offline. The index, checksum list, four answer pages, prior-only participant workbook and 36 ZIPs remain with the facilitator. Open the score sheet to print two A4 pages. All instructions run without scripts. No form collects personal details. The ZIPs are separated by stage, with no shared navigation, answer files or external dependencies. Separation requires a facilitator with a different device. It does not secure a shared directory. Checksums signal file changes and do not certify authorship.
+
+The builder uses a disposable, trusted source directory under control of the script. Do not substitute untrusted packets. Run the [matched preparation](../../research/README.md#round-82--use-a-different-form-with-each-method) only on an isolated, disposable local study workspace. It provides exactly the previous Aster and Cedar closes. Preserve the same decision note in each arm. The preloaded workspace removes credential creation and the first historical import from the timed task. The controller still locates and validates the initial close. Do not generalise this to setup from scratch. Require equivalent preparation time accounting before any later human session. Do not use a role switcher to enforce access. If isolated reviewer credentials are unavailable, give only a read-only exported brief and matching source copies to both checkers.
+
+For a no-dependency source check, run `python3 -m unittest evaluation.test_study116`. This exercises matching, control provenance, counterbalancing, the signed invoice arithmetic, release isolation and refusal to overwrite an existing destination. A complete replay requires the optional runtime. The earlier four-arm founder desk can train observers on timing conventions, but its times, thresholds and schedule cannot be used for this short exercise.
+
+## Interpretation of the synthetic rehearsal
+
+| Unit and denominator | Maintained spreadsheet | Application functions |
+| --- | --- | --- |
+| Aster, 8 changes across 4 forms | All provider movements and matched weekday subtotals agreed to cents. | All provider movements agreed to cents. The four first comparisons identified the peak source pair. The comparison function alone leaves the four-week subtotal to the operator. |
+| Cedar, 20 file states across 4 forms | Prior close, stale coverage, two accepted versions and a duplicate hold in each form. All 16 shared estimates agreed to cents. | Same states and estimates. This replay checked the calculation boundary, without approval or reviewer UI. |
+| Separate AWS account, 4 disputes | Independent raw sums check all four controls. There is no invoice tab. Time a competent query or manual calculation separately. | Four exact signed pretax differences. The summary cannot assign a discrepancy to a particular usage day. |
+| Verification, warnings and time | File evidence and earlier versions can support review. No independent checker, client-specific rendering measurement or timed task. | Parser checks cannot measure notification delivery, repeat notices, help, usability, operator time or correct handoff. |
+
+The result covers all four forms without skipped cases. These are related variants of the same template, two directions of correction and the same 30-day invoice usage file. They are not independent organisations. The measurements are deterministic agreement checks, without statistical precision beyond those records. Neither native desktop Excel nor a participant was involved. No speed, savings, adoption or general coverage estimate is justified. The workbook’s direct subtotal is a genuine advantage for this question. The two methods now receive the same optional row-check instruction. Whether it closes that gap remains unmeasured.
+
+Classify a missed warning when an eligible fresh projection above budget goes unreported. A false alarm includes calling the recorded threshold reached below 90% or issuing a current forecast from the delayed export. A repeated notice is another escalation for the same unchanged condition without new evidence. A revised estimate is a separate event. Issuance logs and a repeated delivery would be needed for a system-level rate. Keep those counts unknown in this rehearsal. Distinguish gate failures, assistance and recovery in the first-attempt record.
