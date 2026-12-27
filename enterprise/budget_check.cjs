@@ -12,7 +12,15 @@ assert(/^http:\/\/127\.0\.0\.1:\d+\/demo\/$/.test(url));
   p.on('pageerror', e => errors.push(e.message));
   await p.addInitScript({path:require.resolve('axe-core/axe.min.js')});
   async function inspect(name) {
-   await p.waitForLoadState('load');
+   // A download and a fragment link keep the current document. Chromium can
+   // clear its navigation lifecycle flags without ever firing another load.
+   if (name === 'outbox') {
+     await p.waitForFunction(() => document.readyState === 'complete');
+     await p.locator('#history-watch #local-outbox[open] > p').waitFor({state:'visible'});
+     assert.match(await p.innerText('#local-outbox'), /Workspace owner only · No email sent/);
+   } else {
+     await p.waitForLoadState('load');
+   }
    await p.locator('.monitor').waitFor();
    for (const width of [320,390,768,1280,1440,1920]) {
     await p.setViewportSize({width,height:width<500?844:960});
