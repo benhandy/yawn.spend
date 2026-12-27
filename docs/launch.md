@@ -4,6 +4,8 @@
 
 **Decision today — fictional data on a trusted machine only.** The public site is independently buildable. The app runs a real workflow against PostgreSQL. Its signup, mail, support, durability and network assumptions remain local. An offline preflight passing is no authorization to serve traffic.
 
+[Controlled local staging](controlled-stage.md) · [Release and approval gates](stage-release.md) · [Updated operating budget](stage-economics.md)
+
 ## The fourteen launch decisions
 
 1. **Publish today?** Hold. A static demo is closest. Verify the artifact at its approved origin with real response headers, DNS, HTTPS, media ranges, caching, privacy copy and a safe account destination. Never publish local login links or route to the rehearsal.
@@ -13,7 +15,7 @@
 5. **Multiple businesses?** Distinct memberships, PostgreSQL policies, serialised changes and concurrent processing are exercised locally. Shared internet traffic, availability and isolation in a managed database remain unproven.
 6. **Provision what?** A domain, DNS, static edge, private application and worker, PostgreSQL, protected backup and deletion storage, key service, identity, mail and operations. Keep staging isolated. No purchases for this rehearsal.
 7. **Provider?** Start with a static site, then a managed web and worker pair with managed PostgreSQL. Prefer DigitalOcean if the isolation and parser checks below pass. Compare Render and a VM below.
-8. **Budget?** Model USD 40/month for separate synthetic staging and USD 116/month for ten active accounts, plus unquoted services and labour. Reprice before approval.
+8. **Budget?** Model USD 62/month for separate synthetic staging and USD 137/month for ten active businesses, plus unquoted services and labour. Reprice before approval.
 9. **Accounts?** Owner-controlled registrar, hosting organization, identity tenant, mail sender with domain authentication, secret store, separate backup principal, monitoring, incident channel and support inbox. Use distinct environments and MFA.
 10. **Owner decisions?** Choose the launch audience, public name and region, vendor contracts, monthly ceiling, data categories and expiry, support owner, review budget and pilot partner. Approve each change in exposure separately.
 11. **Technical risks?** Shared sessions, usage limits, worker leases and separate receipts have been exercised on one machine only. Hosted identity, isolation under pooling, resource limits, regional failure, replay after recovery and abuse controls require proof.
@@ -59,6 +61,8 @@ From a clean checkout, install the pinned environment in [runtime](runtime.md). 
 5. **Rollback** pause writes and jobs, isolate the affected release, preserve audit records and revoke sessions. Roll back compatible binaries and assets. For data recovery restore privately with the correct keys, replay later corrections and erasures or reject stale copies, verify membership and totals, then independently approve reopening. Never blindly reverse a migration. Measure recovery time and lost work in staging before promising any objective.
 
 ## Free usage and economics
+
+This earlier preview-only sensitivity model is retained for comparison. Use the [current six-scenario model](stage-economics.md) for staging decisions.
 
 Target the finance lead and IT owner of a software business reconciling two or more providers and a pooled agent allowance. Deliver a source-backed explanation and a checkable next-period decision. The agent estimate is a scenario, never evidence for why a charge increased. Let free users complete that entire loop. Consider paid collaboration, larger verified workloads and assisted close later. Defer provider write access, payment processing, automated savings claims and enterprise packaging.
 
@@ -111,11 +115,11 @@ The table is a decision record. A passing local check cannot close a hosted gate
 | 1 Local demonstration | Fictional film, review and forecast | Refine with observed participants, quality target open | Authorize research | $0 incremental |
 | 2 Production-like local | PostgreSQL, WSGI, offline checks and restore | Rehearse target networking, service credentials and distributed state | Select region and vendors | $0 incremental |
 | 3 Hosted fictional demo | Static export only | Check CDN, rollback, DNS, TLS and account destination | Domain, static edge and publication approval | $0 within allowance plus domain and traffic |
-| 4 Invite beta | Local reviewer flow only | Connect managed identity and mail, test containment and restore | Approve synthetic cohort, hosting and on-call | $40 staging plus private service budget |
-| 5 Open free signup | Local enrollment modes and shared caps | Prove abuse controls, delivery and peak load | Terms, public intake approval and budget alerts | $116+ plus staging and identity |
-| 6 Real-data pilot | Practice files only | Rehearse partner format, support and erasure | Controller, legal, security, partner permission | $116+ plus reviews and staff |
-| 7 Paid pilot | Two-cycle rehearsal only | Verify first review, return, handoff and exit | Signed offer, support and billing approval | $156+ plus operations |
-| 8 Enterprise | Architectural groundwork | Independent assurance, regional failover, SSO and access reviews | Contracts, SLA, staffing and assurance budget | Custom quote, $1,375 scale model excludes assurance |
+| 4 Invite beta | Local reviewer flow only | Connect managed identity and mail, test containment and restore | Approve synthetic cohort, hosting and on-call | $62 staging plus private service budget |
+| 5 Open free signup | Local enrollment modes and shared caps | Prove abuse controls, delivery and peak load | Terms, public intake approval and budget alerts | $137+ plus staging and identity |
+| 6 Real-data pilot | Practice files only | Rehearse partner format, support and erasure | Controller, legal, security, partner permission | $137+ plus reviews and staff |
+| 7 Paid pilot | Three-cycle synthetic rehearsal | Verify first review, return, handoff and exit | Signed offer, support and billing approval | $199+ plus operations |
+| 8 Enterprise | Architectural groundwork | Independent assurance, regional failover, SSO and access reviews | Contracts, SLA, staffing and assurance budget | Custom quote, $2,195 scale model excludes assurance |
 
 A private partner can move from stage 4 to 6 after satisfying all relevant safety gates without opening public registration. Do not advance by score alone. Account closure retains an address fingerprint to prevent immediate reuse. Treat it as pseudonymous data. Review retention of that marker, audit history, file mail and restored identities before promising erasure.
 
