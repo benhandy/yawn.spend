@@ -107,6 +107,20 @@ def mutation(request, state, action, today, context):
     return action, {}
 
 
+@transaction.atomic
+def start_daily(request, seat, state, context, now):
+    """Accept the first CSV and its policy together, or keep the workspace unchanged."""
+    if state["policy"] or ops.paused():
+        raise ValueError("Start with an empty budget while imports are enabled.")
+    _, policy = mutation(request, state, "save", now.date(), context)
+    if (request.POST.get("complete") != "yes" or set(request.FILES) != {"daily"}
+            or len(request.FILES.getlist("daily")) != 1):
+        raise ValueError("Choose one daily CSV and confirm the full period through the last recorded day.")
+    rows = watch_input.snapshot(request.FILES["daily"], policy)
+    saved = watch.change(seat, state["version"], "save", policy, now=now)
+    watch.change(seat, saved["version"], "import", dict(rows=rows), now=now)
+
+
 @login_required
 @require_http_methods(["GET", "POST"])
 @transaction.atomic
@@ -163,6 +177,9 @@ def budget(request):
             if (any(len(v) != 1 for _, v in request.POST.lists()) or
                     _read(request, seat, "budget")[1] != version):
                 raise store.Conflict
+            if action == "start-daily":
+                start_daily(request, seat, state, context, now)
+                return redirect("/")
             if action == "batch-example" and context.get("batch_practice"):
                 demo.batch_example(seat, state, now)
                 return redirect("/budget/")
@@ -196,6 +213,8 @@ def budget(request):
             context["error"] = "This review changed or expired. Check the latest figures and try again."
             status = 409
         except ValueError as error:
+            if action == "start-daily" and not policy:
+                context["daily_retry"] = True
             context["error"] = str(error)
             status = 422
     if context["owner"]:

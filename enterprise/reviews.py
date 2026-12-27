@@ -85,6 +85,13 @@ def show(request, member, pk=None, *, error="", status=200):
     imports = jobs.recent(member) if owner else []
     paused = ops.paused()
     items = followup.records(history)
+    if owner and not paused:
+        from . import full_review, watch_input
+        context["month_ticket"] = _issue(request, member, full_review.PURPOSE,
+                                         [member.pk, "", None, None, None])
+        if not budget["policy"]:
+            context.update(start_form=watch_input.Policy(), start_ticket=_issue(
+                request, member, "budget", [member.pk, budget["version"], source["version"]]))
     if landing and budget["policy"]:
         context["day"] = daily_review.overview(budget, coverage, warning, context["feed"], now.date(), owner)
         if context["day"]["can_try"]:
