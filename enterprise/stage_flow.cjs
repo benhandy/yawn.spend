@@ -48,14 +48,25 @@ async function press(p, selector) {
   const item = await open(p, selector);
   await Promise.all([p.waitForNavigation(),item.click()]);
 }
+async function keyboard(p, locator) {
+  await locator.waitFor({state:'visible'});
+  for(let tab=0; tab<40; tab++) {
+    if(await locator.evaluate(el=>document.activeElement===el)) {
+      await Promise.all([p.waitForNavigation(),p.keyboard.press('Enter')]);
+      return;
+    }
+    await p.keyboard.press('Tab');
+  }
+  throw Error('Control was not in the keyboard order');
+}
 async function register(p, address, signup=true) {
   await p.goto(base+(signup?'/signup/':'/login/'));
   await view(p,signup?'signup':'login');
-  await p.getByText('Continue with identity provider').press('Enter');
+  await keyboard(p,p.getByText('Continue with identity provider'));
   await view(p,'identity');
-  await p.getByRole('button',{name:address,exact:true}).press('Enter');
+  await keyboard(p,p.getByRole('button',{name:address,exact:true}));
   await view(p,'verify');
-  await p.getByRole('button',{name:'Verify and continue'}).press('Enter');
+  await keyboard(p,p.getByRole('button',{name:'Verify and continue'}));
   await p.waitForURL(base+'/choose/');
 }
 async function create(p, name) {
@@ -151,6 +162,16 @@ async function view(p, label) {
     await until(p,/87,100/);
     await p.goto(base+'/');
     await view(p,'return');
+    await keyboard(p,p.locator('form[action="/logout/"] button').first());
+    await p.goto(base+'/login/');
+    await keyboard(p,p.getByText('Recover access'));
+    await view(p,'recovery');
+    await keyboard(p,p.getByText('Continue with identity provider'));
+    await keyboard(p,p.getByRole('button',{name:'owner@orbit.test',exact:true}));
+    await keyboard(p,p.getByRole('button',{name:'Verify and continue'}));
+    await keyboard(p,p.locator(action('open')));
+    assert.match(await text(p),/87,100/);
+    console.error('keyboard recovery reopened accepted evidence');
     await p.goto(base+'/team/');
     await p.selectOption('select[name=email]', 'reviewer@orbit.test');
     await view(p,'team');

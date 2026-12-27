@@ -1,6 +1,7 @@
 """Fault injection restricted to the local synthetic stage."""
 import json
 import subprocess
+import sys
 import time
 from urllib.error import HTTPError
 
@@ -15,6 +16,19 @@ def unavailable(url):
         if exc.code == 503:
             return
     raise RuntimeError("Readiness did not close")
+
+
+def migration_roundtrip(stack):
+    """Only the new, never-served verification cluster is eligible."""
+    if stack.env["YAWN_FRESH_CHECK"] != "1" or stack.children:
+        raise RuntimeError("Fresh check required")
+    stack.run([sys.executable, "-m", "enterprise", "migrate", "enterprise", "0015", "--noinput"],
+              stdout=subprocess.DEVNULL)
+    result = subprocess.run(module("runtime", "check"), env=stack.env, timeout=12, capture_output=True)
+    if result.returncode != 1 or b"runtime_refused" not in result.stdout:
+        raise RuntimeError("Service should refuse an older schema")
+    stack.initialize()
+    event("migration_roundtrip", old_schema_refused=True)
 
 
 def verify(stack, *, demo=False):

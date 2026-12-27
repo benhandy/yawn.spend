@@ -157,6 +157,9 @@ def main():
         try:
             fresh = not stack.db.exists()
             stack.initialize()
+            if opts.action == "verify":
+                from .stage_check import migration_roundtrip
+                migration_roundtrip(stack)
             for name in ("issuer", "worker", "web"):
                 stack.start(name)
             stack.ready()
