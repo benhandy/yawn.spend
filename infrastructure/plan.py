@@ -25,18 +25,25 @@ def assets(folder):
     return files
 
 
+def roles(target):
+    if target not in {"staging", "production"}:
+        raise ValueError("Explicit target required")
+    prefix = "spend_" + target
+    return {"web": prefix + "_runtime", "worker": prefix + "_runtime", "migration": prefix + "_migrate"}
+
+
 def plan(target, private_digest, files):
-    if target not in {"staging", "production"} or not DIGEST.fullmatch(private_digest):
-        raise ValueError("Explicit target and immutable image digest required")
+    principals = roles(target)
+    if not DIGEST.fullmatch(private_digest):
+        raise ValueError("Immutable image digest required")
     stage = target == "staging"
     prefix = "spend_" + target
-    runtime, migration = prefix + "_runtime", prefix + "_migrate"
     services = {}
     for component in ("web", "worker", "migration"):
         ddl = component == "migration"
         services[component] = dict(
             image=private_digest, replicas=1 if stage or component != "web" else 2,
-            execution="one-shot" if ddl else "supervised", role=migration if ddl else runtime,
+            execution="one-shot" if ddl else "supervised", role=principals[component],
             ingress="private gateway only" if component == "web" else "none",
             mounts=["database_ca", "migration_password"] if ddl else
                    ["database_ca", "runtime_password", "signing_key", "import_key", "receipt_service"],

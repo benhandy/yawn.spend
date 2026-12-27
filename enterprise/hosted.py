@@ -11,7 +11,7 @@ from .boundaries import hosted_options
 from .profile import application_settings
 
 
-def _read_mount(path, *, private):
+def read_mount(path, *, private):
     """Validate and read the same file descriptor. Reject aliases and special files."""
     if not path.is_absolute():
         raise ImproperlyConfigured("Absolute mount path required")
@@ -37,7 +37,7 @@ def _read_mount(path, *, private):
 
 
 def _secret(env, name):
-    value = _read_mount(Path(env.get(name, "")), private=True).removesuffix("\n")
+    value = read_mount(Path(env.get(name, "")), private=True).removesuffix("\n")
     if not value or not value.isprintable() or value != value.strip():
         raise ImproperlyConfigured(name)
     return value
@@ -89,7 +89,7 @@ def profile(env):
         raise ImproperlyConfigured("Expected database and dedicated runtime role")
     ca = Path(env.get("YAWN_DB_CA_FILE", ""))
     context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
-    trust = _read_mount(ca, private=False)
+    trust = read_mount(ca, private=False)
     if "PRIVATE KEY" in trust:
         raise ImproperlyConfigured("Unexpected key in database CA bundle")
     context.load_verify_locations(cadata=trust)
@@ -106,11 +106,15 @@ def profile(env):
 
 
 def preflight():
+    return deployment_checks(profile(os.environ))
+
+
+def deployment_checks(options):
     import django
     from django.conf import settings
     from django.core import checks
 
-    settings.configure(**profile(os.environ))
+    settings.configure(**options)
     django.setup()
     # Same deployment registry as "check --deploy". A domain owner must decide
     # whether every subdomain is HTTPS-only and whether to request preloading.

@@ -60,4 +60,6 @@ The profile expects a single HTTPS origin with a lowercase DNS name and no path 
 
 The [PostgreSQL TLS profile](https://www.postgresql.org/docs/current/libpq-ssl.html) requests `verify-full`. Offline checks parse the trust anchor. They cannot establish certificate validity against a live host, confirm database grants, test DNS, or verify a deployment. Authentication backends are empty and mail is disabled. Web and worker commands refuse this environment. Keep real secrets out of source, logs, evidence and rehearsal directories.
 
+For a review that also compares the static destination, web, worker and migration profiles against the inactive target, run the [operator preflight](stage-release.md#review-proposed-process-settings-offline). It adds a separate check for the import key and migration principal.
+
 Before hosting, replace local identity, mailbox, filesystem keys, process-local limits, worker lease and recovery storage with independently verified services or equivalents. Validate ingress, TLS, private networking, separate runtime and migration grants, key rotation, audited support access, durable recovery and redacted alerting. Require independent security and privacy review before customer intake.
