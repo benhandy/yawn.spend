@@ -3,7 +3,7 @@
 {% block title %}Spending · {{ business }}{% endblock %}
 {% block content %}
 <p class="label">{% if demo_url %}Fictional demo · {% endif %}{{ business }} · {% if owner %}Owner{% else %}Read-only reviewer{% endif %}</p>
-  {% include "budget_strip.html" %}
+  {% if day %}{% include "daily_review.html" %}{% elif not result %}{% include "budget_strip.html" %}{% endif %}
   {% if spotlight %}
     {% include "resume.html" %}
   {% elif investigations and not pending_count %}

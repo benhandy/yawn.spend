@@ -304,3 +304,47 @@ main :is(.primary, .pair-switch a[aria-current]):focus-visible { outline-color:v
 .sign-in h1 { margin-bottom:12px }
 .sign-in h1 + .actions { margin-top:0 }
 #profile .note { margin-top:6px }
+
+/* Today's contract and the independent statement review share no totals. */
+.cycle.day { display:block; border:0; padding:0; margin:12px 0 34px; font-size:16px }
+.day-line,.day-limit,.day-nav { display:flex; align-items:baseline; flex-wrap:wrap; gap:4px 18px }
+.day-line,.day-limit { justify-content:space-between }
+.day-line,.day-nav { border-block:1px solid var(--line); padding:10px 0 }
+.day-line span,.day-limit span,.day-date,.day-facts span,.day-nav span { color:var(--muted); font-size:14px }
+.day-answer { display:grid; grid-template-columns:1fr 1fr; gap:6%; padding-block:clamp(24px,4vw,58px) }
+.day-answer > * { min-width:0 }
+.day-answer h1 { margin:10px 0; max-width:none; font-size:clamp(40px,4.4vw,72px); letter-spacing:-.065em; line-height:1.02 }
+.day-answer .day-message { font-size:clamp(34px,3.7vw,52px) }
+.day-answer p { margin:8px 0 0; line-height:1.4; text-wrap:pretty }
+.day-answer .day-kicker { margin:0; font-size:18px; letter-spacing:-.035em; font-weight:550 }
+.day-answer .day-reason { font-size:clamp(17px,1.45vw,22px); line-height:1.3; letter-spacing:-.035em }
+.day-answer .day-date { margin-top:16px }
+.day-answer .day-job { margin-top:20px; padding-left:14px; border-left:2px solid }
+.day-facts { margin-block:12px 18px; border-block:1px solid var(--line) }
+.day-facts a { display:flex; gap:5px; padding-block:8px; text-decoration:none }
+.day-facts a+a { border-top:1px solid var(--line) }
+.day-facts a span { font-size:12px; text-decoration:underline }
+.day-facts strong { margin-left:auto; font-size:clamp(20px,1.85vw,30px); letter-spacing:-.045em; line-height:1.2; text-align:right }
+.day-facts a:hover strong { text-decoration:underline; text-decoration-thickness:1px }
+.day-nav { padding:4px 0; font-size:14px; gap:0 22px; border-top-color:var(--ink) }
+.day-nav span { margin-right:auto }
+.day-nav a { align-items:center }
+.day-task p+p,.day-try p { color:var(--muted); font-size:14px }
+.day-try summary,.day-answer summary { cursor:pointer; padding-block:13px; font-size:15px }
+.day-try form > div { display:flex; flex-wrap:wrap; gap:10px; align-items:center }
+.day-try input { flex:1; min-width:110px; width:100%; margin:0 }
+.day-try button { min-height:44px; text-decoration:underline; text-underline-offset:4px }
+.day-book .actions { margin-top:16px; gap:0 18px }
+.day-book .actions a { align-items:center }
+.day ~ .review h1 { font-size:clamp(30px,2.7vw,42px) }
+@media(max-width:850px) {
+  main:has(.cycle.day) { margin-top:16px }
+  .cycle.day { margin-top:8px }
+  .day-answer { grid-template-columns:minmax(0,1fr); gap:20px; padding-block:18px }
+  .day-answer h1 { font-size:clamp(35px,9.9vw,56px); margin-block:6px }
+  .day-answer .day-job,.day-answer .day-date { margin-top:10px }
+  .day-line span,.day-limit span,.day-answer .day-date { font-size:13px }
+  .day-facts { margin-block:8px 12px }
+  .day-facts a { padding-block:5px; font-size:15px }
+  .day-nav span { flex-basis:100%; padding-top:9px }
+}

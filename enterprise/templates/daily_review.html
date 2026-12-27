@@ -1,0 +1,91 @@
+{% load ledger %}
+{% with r=day.result p=budget_scope d=day.decision c=day.coverage %}
+<section class="cycle day" aria-label="Budget review">
+  <div class="day-line">
+    <strong>{% if p.synthetic %}Simulated feed · {% endif %}{{ p.scope }}</strong>
+    <span>From <time>{{ p.start }}</time> · cycle ends <time>{{ p.end }}</time> UTC</span>
+  </div>
+  <div class="day-answer">
+    <div>
+      {% if d %}
+        <p class="day-kicker">{% if day.priority %}{{ day.priority }} · {% endif %}{{ d.title }}</p>
+        <h1>{{ d.selected }}</h1>
+        {% if d.distinct %}
+          <p class="day-reason">{{ d.label }} · {{ r.outlook }} at close<br>Recent {{ day.days }}-day pace · <strong>{{ d.recent }}</strong></p>
+        {% else %}
+          <p class="day-reason">{{ r.pace }} a day over the last {{ day.days }} days.</p>
+        {% endif %}
+        {% if r.exhausted %}<p><strong>Budget exhausted.</strong></p>{% elif r.reached %}<p><strong>{{ p.threshold }}% threshold reached.</strong></p>{% endif %}
+        {% if d.schedule %}<p>{{ d.schedule }}</p>{% endif %}
+        {% if d.state == "edge" or d.state == "sensitive" or d.state == "shortfall" %}<p>{{ day.detail }}</p>{% endif %}
+        {% if day.batch %}
+          <p class="day-job">If {{ day.work.reference }} {% if day.work.next %}runs once more{% else %}is finished{% endif %} · <strong>{{ day.batch.impact }}</strong><br>Owner assumption. Check for late charges and further runs.</p>
+        {% elif day.work.hold %}<p>Workload comparison on hold. {{ day.work.hold }}</p>
+        {% elif d.state == "split" %}<p>{{ d.why }}</p>{% endif %}
+        {% if day.response.deadline %}
+          <p class="day-date">{% if day.response.due %}Review now{% else %}Start review by {{ day.response.deadline|billing_date|date:"j M" }}{% endif %} · May go over {{ day.response.crossing|billing_date|date:"j M" }} UTC</p>
+        {% endif %}
+      {% elif day.current or day.closed %}
+        <h1 class="day-message">{{ r.headline }}</h1>
+        <p class="day-reason">{{ r.action }}</p>
+      {% else %}
+        <h1 class="day-message">{{ c.label }}</h1>
+        <p class="day-reason">{{ day.warning|default:c.action }}</p>
+        {% if r.crossing and r.exhausted %}<p><strong>Already {{ r.actual_excess }} over on the last accepted figures.</strong></p>
+        {% elif r.reached %}<p>{{ p.threshold }}% threshold reached on the last accepted figures.</p>{% endif %}
+        {% if budget_notice and r.used %}<details><summary>Last review · historical only</summary><p>{{ budget_notice }}</p></details>{% endif %}
+      {% endif %}
+    </div>
+    <div class="day-book">
+      <div class="day-limit"><strong>Budget · {{ p.limit|amount }} {{ p.kind }}</strong>
+        <span>{% if day.current or day.closed %}Through {{ c.cutoff }} UTC{% else %}{{ c.detail }}{% endif %}</span>
+      </div>
+      {% if r.used %}
+        <div class="day-facts">
+          <a href="/budget/#daily">Recorded <span>[1]</span><strong>{{ r.used }}</strong></a>
+          {% if day.current or day.closed %}
+            <a href="/budget/#balance">Remaining <span>[2]</span><strong>{{ r.remaining }}</strong></a>
+            {% if d %}<a href="/budget/#calculation">Estimated close <span>[3]</span><strong>{{ r.outlook }}</strong></a>{% endif %}
+          {% endif %}
+        </div>
+      {% endif %}
+      {% if feed %}<p>Scheduled export · {{ feed.label }}</p>{% endif %}
+      {% if budget_note %}
+        <div class="day-task">
+          {% if budget_followup %}<strong>Budget follow-up {% if budget_due %}due{% else %}planned{% endif %} · {{ budget_followup }} UTC</strong>{% endif %}
+          <p>{{ budget_stage }} · {{ budget_note|truncatechars:100 }}</p>
+          {% if day.since %}
+            <p>Since the decision · {{ day.since.summary }} {% if day.since.switched %}Forecast method changed. {% endif %}{{ day.since.outlook }}</p>
+          {% endif %}
+        </div>
+      {% elif d and not day.batch and d.state != "split" %}
+        <p class="day-task">{{ r.action }}</p>
+      {% endif %}
+      <div class="actions">
+        <a class="primary day-action" href="/budget/#{{ day.anchor }}">{{ day.label }} →</a>
+        {% if day.since.changes and day.anchor != "comparison" %}<a href="/budget/#comparison">Check changes</a>
+        {% elif day.closed and p.kind == "USD" and not p.synthetic %}<a href="/budget/close/">Check against bill</a>
+        {% elif d and day.anchor != "calculation" %}<a href="/budget/#calculation">How it works</a>{% endif %}
+      </div>
+      {% if day.can_try %}
+      <details class="day-try"><summary>Try a lower daily spend</summary>
+        <form action="/budget/#timing" method="post">
+          {% include "budget_token.html" with token=scenario_token %}
+          <label for="day-target">Daily target below {{ r.pace }} · USD</label>
+          <div><input id="day-target" name="target" required inputmode="decimal" maxlength="15">
+          <button name="action" value="compare">Compare timing →</button></div>
+          <p>Starting now vs waiting seven days. No limits will change.</p>
+        </form>
+      </details>
+      {% endif %}
+    </div>
+  </div>
+  <nav class="day-nav" aria-label="Separate reviews">
+    <span>Separate from saved bills.</span>
+    {% if history %}<a href="#finding">Saved bills · {{ history|length }} ↓</a>{% endif %}
+    {% if cloud_review %}<a href="/budget/full/">{{ cloud_review.provider }} · {{ cloud_review.month|date:"M Y" }} →</a>{% endif %}
+    {% if owner and not paused %}<a href="#{% if not history and cloud_review %}finding{% else %}upload{% endif %}">Review a bill ↓</a>{% endif %}
+    <a href="/budget/#history-watch">Budget history →</a>
+  </nav>
+</section>
+{% endwith %}
