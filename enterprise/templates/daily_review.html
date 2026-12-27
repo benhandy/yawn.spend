@@ -3,7 +3,7 @@
 <section class="cycle day" aria-label="Budget review">
   <div class="day-line">
     <strong>{% if p.synthetic %}Simulated feed · {% endif %}{{ p.scope }}</strong>
-    <span>From <time>{{ p.start }}</time> · cycle ends <time>{{ p.end }}</time> UTC</span>
+    <span><time datetime="{{ p.start }}">{{ p.start|billing_date|date:"j M Y" }}</time> – <time datetime="{{ p.end }}">{{ p.end|billing_date|date:"j M Y" }}</time> UTC</span>
     {% if owner and not paused %}<a href="#{% if not history and cloud_review %}finding{% else %}upload{% endif %}">Review a bill ↓</a>{% endif %}
   </div>
   <div class="day-answer">
@@ -27,8 +27,9 @@
           <p class="day-job">If {{ day.work.reference }} {% if day.work.next %}runs once more{% else %}is finished{% endif %} · <strong>{{ day.batch.impact }}</strong><br>Owner assumption. Check for late charges and further runs.</p>
         {% elif day.work.hold %}<p>Workload comparison on hold. {{ day.work.hold }}</p>
         {% elif d.state == "split" %}<p>{{ d.why }}</p>{% endif %}
+        {% if d.distinct and d.state == "over" and not day.batch and not d.schedule %}<p class="day-reason">{% if d.label == "Trend" %}Will the increase last?{% else %}{{ d.why }}{% endif %}</p>{% endif %}
         {% if day.response.deadline %}
-          <p class="day-date">{% if day.response.due %}Review now{% else %}Start reviewing by {{ day.response.deadline|billing_date|date:"j M" }}{% endif %} · May go over {{ day.response.crossing|billing_date|date:"j M" }} UTC</p>
+          <p class="day-date">{% if day.response.due %}Review now{% else %}Start by {{ day.response.deadline|billing_date|date:"j M" }}{% endif %} · May go over {{ day.response.crossing|billing_date|date:"j M" }} UTC</p>
         {% endif %}
       {% elif day.closed and close_exception %}
         <h1 class="day-message">{{ close_exception }}</h1>
@@ -72,8 +73,15 @@
           {% if budget_followup %}<strong>Budget follow-up {% if budget_due %}due{% else %}planned{% endif %} · {{ budget_followup }} UTC</strong>{% endif %}
           <p>{{ budget_stage }} · {{ budget_note|truncatechars:100 }}</p>
           {% if day.since %}
-            <details class="decision-delta">
+            {% if day.anchor == "comparison" %}
+            <p class="since-summary">{{ day.since.movement|default:day.since.summary }}{% if day.since.switched %} Forecast method changed.{% endif %}</p>
+            {% endif %}
+            <details class="decision-delta{% if day.anchor == 'comparison' %} review-change{% endif %}">
+              {% if day.anchor == "comparison" %}
+              <summary>Check changes <span>[4]</span></summary>
+              {% else %}
               <summary>{{ day.since.movement|default:"No daily totals changed." }} {% if day.since.switched %}Forecast method changed.{% endif %} <span>[4]</span></summary>
+              {% endif %}
               <p>Since the decision · {{ day.since.summary }}</p>
               {% if day.since.changes|length == 1 %}
                 {% for date, before, after in day.since.changes %}
@@ -82,6 +90,7 @@
               {% endif %}
               {% if day.since.outlook %}<p>{{ day.since.outlook }}</p>{% endif %}
               {% if day.since.switched %}<p>{{ day.since.explanation|default:"The estimates use different assumptions." }} A forecast change is not an extra charge.</p>{% endif %}
+              {% if day.anchor == "comparison" %}<p><a href="/budget/#comparison">Compare revisions →</a></p>{% endif %}
             </details>
           {% else %}<p>Check the saved decision before comparing changes.</p>{% endif %}
         </div>
@@ -93,10 +102,10 @@
         <a class="primary day-action" href="{{ settlement.url|default:'/budget/close/' }}{% if settlement.count %}#close-result{% endif %}">Check against bill →</a>
         <a href="/budget/#daily">Daily evidence</a>
         {% else %}
-        <a class="primary day-action" href="/budget/#{{ day.anchor }}">{{ day.label }} →</a>
+        {% if day.anchor != "comparison" or not budget_note %}<a class="primary day-action" href="/budget/#{{ day.anchor }}">{{ day.label }} →</a>{% endif %}
         {% if day.since.changes and day.anchor != "comparison" %}<a href="/budget/#comparison">Check changes</a>
         {% elif day.closed and p.kind == "USD" and not p.synthetic %}<a href="/budget/close/">Check against bill</a>
-        {% elif d and day.anchor != "calculation" %}<a href="/budget/#calculation">Full forecast</a>{% endif %}
+        {% elif d and day.anchor != "calculation" and day.anchor != "comparison" %}<a href="/budget/#calculation">Full forecast</a>{% endif %}
         {% endif %}
       </div>
       {% if feed %}

@@ -434,3 +434,11 @@ main :is(.primary, .pair-switch a[aria-current]):focus-visible { outline-color:v
 .day .difference .ref { font-size:13px; text-decoration:underline }
 .day .difference p { margin:0 0 12px; font-size:15px }
 .day .difference .note { color:var(--muted) }
+.day-task .review-change { margin:14px 0 0; padding:0; border:0 }
+.day-task .review-change summary { display:inline-flex; gap:10px; align-items:center; cursor:pointer; min-height:44px; font-size:16px; font-weight:550; letter-spacing:-.02em; padding:10px 18px; background:var(--ink,#151515); color:var(--paper,#f7f6f2); border:1px solid; border-radius:6px }
+.day-task .review-change summary::-webkit-details-marker { display:none }
+.day-task .review-change summary::after { content:"↓" }
+.day-task .review-change[open] summary::after { content:"↑" }
+.day-task .review-change[open] p { font-size:16px; color:inherit }
+.day-task .review-change summary:is(:hover,:focus-visible) { text-decoration:underline; text-underline-offset:3px }
+.day-book .actions:not(:has(a,button)) { display:none }

@@ -6,8 +6,8 @@
 <article class="monitor service">
 <p class="label">{{ business }} · Fictional data only</p>
 <nav class="links" aria-label="Billing reviews"><a href="/budget/">← Budget</a><a href="/">Spending</a></nav>
-{% if report %}<p class="account-line">{{ report.provider }} · {{ report.service }}<br>{{ policy.start }} – {{ policy.end }} UTC</p>
-{% elif policy %}<p class="account-line">{{ policy.scope }} · {{ policy.start }} – {{ policy.end }} UTC</p>{% endif %}
+{% if report %}<p class="account-line">{{ report.provider }} · {{ report.service }}<br>{{ policy.start|billing_date|date:"j M Y" }} – {{ policy.end|billing_date|date:"j M Y" }}&nbsp;UTC</p>
+{% elif policy %}<p class="account-line">{{ policy.scope }} · {{ policy.start|billing_date|date:"j M Y" }} – {{ policy.end|billing_date|date:"j M Y" }}&nbsp;UTC</p>{% endif %}
 {% if hold %}
 <h1>Check the evidence first.</h1><p class="lead">{{ hold }}</p>
 {% if not bill %}<p><a href="/budget/invoice/">Have an AWS invoice summary? Check the monthly totals →</a></p>{% endif %}
