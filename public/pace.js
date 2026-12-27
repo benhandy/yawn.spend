@@ -11,18 +11,23 @@
     const date = model.start + ' April';
     const crossing = model.over ? 'First over on ' + model.over + ' April.' : 'Within allowance.';
     const result = model.finish + ' credits by 30 April. ' + crossing;
-    const delay = wait.value === '0' ? '' :
-      '$' + model.extra + ' extra vs. starting at ' + target.value + ' a day on 15 April.';
+    const delay = model.extra === '0.00' ? '' :
+      '$' + model.extra + ' more than starting on 15 April.';
     let action;
     if (model.feasible) {
-      action = 'Stay at or below ' + model.safe + ' credits a day from ' + date + ' to fit.';
+      action = 'To stay within plan, use up to ' + model.safe + ' credits a day from ' + date + '.';
     } else if (model.safe) {
-      action = 'Fitting would take ' + model.safe + ' credits a day or less, below the assumed minimum of 360. Try 360 a day by 19 April instead.';
+      action = 'Only ' + model.safe + ' credits a day fit. Switch to the assumed minimum of 360 by 19 April.';
     } else {
-      action = 'The allowance would already be exceeded. Try 360 a day by 19 April.';
+      action = 'This starts too late. Reduce to 360 credits a day by 19 April.';
     }
 
     part('value').textContent = target.value;
+    target.setAttribute('aria-valuetext', target.value + ' credits per day');
+    for (const button of root.querySelectorAll('[data-rate]')) {
+      const selected = button.dataset.rate === target.value && (button.dataset.wait || '0') === wait.value;
+      button.setAttribute('aria-pressed', String(selected));
+    }
     part('date').textContent = date;
     wait.setAttribute('aria-valuetext', date);
     const baseline = root.querySelector('.pace-base');
@@ -34,7 +39,8 @@
     part('key-base').hidden = target.value === '520';
     part('path').setAttribute('points', model.path);
     part('cost').textContent = '$' + model.cost;
-    part('outcome').textContent = result;
+    part('outcome').textContent = crossing;
+    part('total').textContent = 'Selected plan · ' + model.finish + ' credits by 30 April.';
     part('extra').textContent = delay;
     part('action').textContent = action;
     root.dataset.brief = [

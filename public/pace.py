@@ -42,10 +42,25 @@ def render():
     daily = ", ".join(p["daily"] for p in observed)
     return f"""<section id="forecast" class="pace" aria-labelledby="pace-heading" data-cases="{data}">
 <div>
-<p class="label">Separate fictional credit plan · 15 April 2025</p>
-<h2 id="pace-heading">Will the allowance last?</h2>
-<p>At {base['pace']} credits a day, usage would first exceed the allowance on
-<strong>{base['crossing'].day} April</strong>. Try 400 a day, then see what a week’s delay costs.</p>
+<p class="label">Separate credit plan · 15 April 2025 · USD</p>
+<h2 id="pace-heading">Estimated April overage</h2>
+<div role="status" aria-atomic="true">
+<strong id="pace-cost">${base['projected']}</strong>
+<p id="pace-outcome">First over on {base['crossing'].day} April.</p>
+<p class="note" id="pace-extra"></p>
+<p class="note" id="pace-action">Limit usage to {base['safe']} credits a day from 15 April to stay within plan.</p>
+</div></div>
+<div hidden id="pace-controls">
+<label for="pace-target">Credits per day <strong id="pace-value">520</strong></label>
+<input type="range" id="pace-target" min="360" max="520" step="20" value="520">
+<label for="pace-wait">Start date <strong id="pace-date">15 April</strong></label>
+<input type="range" id="pace-wait" min="0" max="15" value="0" aria-valuetext="15 April">
+<div class="presets">
+<button type="button" data-rate="400">400 on 15 Apr</button>
+<button type="button" data-wait="7" data-rate="400">400 on 22 Apr</button>
+<button type="button" data-rate="520">Keep 520</button>
+</div>
+</div>
 <figure>
 <figcaption>{base['used']} credits used through 14 April · {base['remaining']} left</figcaption>
 <div class="pace-plot">
@@ -59,36 +74,12 @@ def render():
 <div class="pace-axis"><span>1 Apr</span><span>14 Apr</span><span>30 Apr</span></div>
 <div class="pace-key"><span>Observed</span><span>Projected</span><span id="pace-key-base" hidden>Unchanged pace</span></div>
 </figure>
-</div>
-<div>
-<div hidden id="pace-controls">
-<label for="pace-target">Credits per day <strong id="pace-value">520</strong></label>
-<input type="range" id="pace-target" min="360" max="520" step="20" value="520">
-<label for="pace-wait">Start on <strong id="pace-date">15 April</strong></label>
-<input type="range" id="pace-wait" min="0" max="15" value="0" aria-valuetext="15 April">
-<div class="presets">
-<button type="button" data-rate="400">400 today</button>
-<button type="button" data-wait="7" data-rate="400">400 in a week</button>
-<button type="button" data-rate="520">Keep 520</button>
-</div></div>
-<div role="status" aria-atomic="true">
-<span>Estimated April overage · USD</span>
-<strong id="pace-cost">${base['projected']}</strong>
-<p id="pace-outcome">{base['baseline']} credits by 30 April. First over on {base['crossing'].day} April.</p>
-<p class="note" id="pace-extra"></p>
-<p class="note" id="pace-action">Stay at or below {base['safe']} credits a day from 15 April to fit.</p>
-</div>
-</div>
 <details>
-<summary>Check the usage and assumptions</summary>
-<p>Daily credits, 1–14 April in order<br>{daily}.</p>
-<p>The last seven complete days average {base['pace']} credits. The partial day on
-15 April is excluded. At that pace through 30 April, {base['baseline']} credits
-would cost ${base['projected']} above the allowance at ${base['price']} per excess credit.</p>
-<p>Usage continues at {base['pace']} a day until the selected date.
-If essential work needs at least {base['floor']} a day, the last day to switch
-and still fit is {base['deadline'].day} April. Daily limits round down to hundredths.</p>
-<p>This simulation excludes subscription costs. It changes no provider settings
-and shares no credits or charges with the billing review or agent capacity example.</p>
+<summary>Usage and terms</summary>
+<p id="pace-total">Selected plan · {base['baseline']} credits by 30 April.</p>
+<p>Daily credits, 1–14 April<br>{daily}.</p>
+<p>The plan assumes {base['pace']} credits a day until the selected date, based on the last seven complete days.</p>
+<p>Excess credits cost ${base['price']} each. With a minimum of {base['floor']} credits a day for essential work, the last day to cut back is {base['deadline'].day} April. Daily limits round down to hundredths.</p>
+<p>Separate simulation. Excludes subscription costs and changes no provider settings.</p>
 </details>
 </section>"""
