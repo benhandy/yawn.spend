@@ -23,6 +23,8 @@ const out = process.env.REVIEW_SHOTS;
     for (const width of [1440,390,320,768,1280,1920]) {
       await p.setViewportSize({width,height:width < 500 ? 844 : 960});
       const capture = async (name, selector) => {
+        // The active demonstration should show decisions, never worked arithmetic.
+        assert.doesNotMatch(await p.innerText(selector), /[×÷]|\d[.,\d]*\s*[-+*/]\s*\$?\d[.,\d]*\s*=/, name);
         if (out && [1440,390].includes(width)) await p.locator(selector).screenshot({path:out+'/'+name+width+'.png'});
       };
       const start = Date.now();
@@ -121,6 +123,8 @@ const out = process.env.REVIEW_SHOTS;
       await p.locator('#save').click();
       const billOnly = fs.readFileSync(await (await comparison).path(),'utf8');
       assert.equal(billOnly,await p.textContent('#copy'));
+      assert.match(billOnly,/A01 fell \$23,000.*[\s\S]+17 Mar and 14 Apr[\s\S]+Source records[\s\S]+Export 2 · source rows/);
+      assert.equal(billOnly.trim(),(await p.locator('.pair:visible').getAttribute('data-brief')).trim());
       assert.match(billOnly,/-21000.00/);
       assert.doesNotMatch(billOnly,/Separate scenarios|50.40|2,400/);
       await p.locator('#include-plans').press('Enter');
@@ -235,6 +239,11 @@ const out = process.env.REVIEW_SHOTS;
       await active.locator('.forward').tap();
       assert.equal(new URL(touch.url()).hash,'#report-'+key+'-3');
       assert(await touch.locator('#report').isVisible());
+      assert(!await touch.locator('#copy pre').isVisible());
+      assert.match(await touch.innerText('#copy'), /usage and unit rates/);
+      await touch.locator('#copy summary').tap();
+      assert.match(await touch.innerText('#copy pre'),/row 86[\s\S]+Export 2 · source rows/);
+      await touch.locator('#copy summary').tap();
       const expected = key === '23' ? '1 South (A01) · 2 Harbor (A03) · 3 North (A02)'
                                     : '1 South (A01) · 2 North (A02) · 3 Harbor (A03)';
       assert.equal(await touch.innerText('#brief-map'),expected);
