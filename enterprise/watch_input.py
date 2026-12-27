@@ -2,12 +2,12 @@
 import csv
 from datetime import date, timedelta
 from decimal import Decimal
-from io import StringIO
 import re
 
 from django import forms
 
 from .agent import day, quantity
+from .daily_columns import records
 
 
 class Policy(forms.Form):
@@ -72,13 +72,11 @@ def sample_rows(policy, today):
             for i in range(min(30, (today - start).days))]
 
 
-def snapshot(upload, policy):
+def snapshot(upload, policy, *, canonical=False):
     if not upload or not upload.name.lower().endswith(".csv") or upload.size > 65536:
         raise ValueError("Choose a UTF-8 CSV of at most 64 KiB.")
     try:
-        reader = csv.reader(StringIO(upload.read().decode("utf-8-sig"), newline=""), strict=True)
-        if next(reader, []) != ["date", "scope", "unit", "amount"]:
-            raise ValueError("Use exactly these columns in order — date,scope,unit,amount.")
+        reader = records(upload.read().decode("utf-8-sig"), canonical=canonical)
         rows = []
         for i, record in enumerate(reader, 2):
             if len(record) != 4 or i > 367:

@@ -127,6 +127,8 @@ def brief(state, coverage=None):
         for key in ("checked", "success", "accepted", "evaluated"):
             if coverage[key]:
                 lines.append(f"Local {key} · {coverage[key]}")
+    if state.get("file_digest"):
+        lines.append("Owner-confirmed CSV · SHA-256 " + state["file_digest"])
     if provenance:
         lines.extend(f"Source {key} · {value}" for key, value in sorted(provenance.items()))
     plan = intervention.describe(policy, result, date.fromisoformat(state["checked"][:10]))

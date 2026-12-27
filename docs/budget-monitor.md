@@ -161,3 +161,22 @@ Check the last **accepted** day against yesterday. A successful read alone canno
 ## Check the recorded close
 
 From a completed imported USD cycle, choose **Check against bill**. [Compare a separate service statement](service-close.md), trace daily differences and share a revision-bound brief. A forecast can be accurate even when the statement differs.
+
+## Keep one file per UTC day
+
+For a local, fictional, single-account budget, open Spending → Schedule updates. Choose **One CSV per day · watched folder**. Confirm the delivery contract. Choose whether new days can be accepted automatically. Keep the launcher and exporter running. There is no provider connection. This reads files from a private directory on the same host as the worker.
+
+Start with the first day of the approved cycle. For example, save the following with a final newline as `2026-04-01.csv`, changing the date, scope, unit and amount to match your fictional export.
+
+```
+date,scope,unit,amount
+2026-04-01,Cedar / compute,USD,320.00
+```
+
+Use the command under **Where to publish**. The last argument is the exact private folder, not the path of a shared download directory. An exporter may call this command after each completed UTC day. The publisher copies by atomic rename. Keep every day in place, one row per file, up to 2 KiB each and 366 files per cycle. Never edit in place. One producer per folder. Keep the directory free of unrelated files. The source owner is responsible for removing the original files after disconnection or deletion.
+
+The worker validates a continuous sequence. It rereads the bounded set to find changed dates. A missing file holds later days. Supply the missing day and wait for the next check or choose Read file now. Complete earlier coverage must remain present. Duplicate deliveries add nothing. Changed accepted values always require a separate review, even with automatic acceptance enabled. Approval rechecks the selected version, the evidence and the manifest. The fingerprint covers sorted pairs of file names and individual SHA-256 digests serialized as compact JSON. Modification time does not establish settlement or freshness. Start a separate budget and source after reviewing the close. No automatic rollover, background provider download or live notification is implied.
+
+## Manual exports
+
+A manual daily CSV may have reordered headings, UTF-8 BOM, commas, semicolons or tabs. Use exactly four unambiguous fields. Daily Date aliases are date, usage date, day or billing date. Scope aliases are scope, account, account id or project. Choose unit or currency, then amount, cost, usage, spend or daily total. Spaces can be underscores. The owner must confirm that these are complete daily totals in USD or credits for the stated scope. Do not pass individual charges as daily totals. A file fingerprint accompanies new accepted manual revisions. Scheduled CSV sources retain their original exact headings. Unrelated invoice and provider schemas stay on their own review paths.

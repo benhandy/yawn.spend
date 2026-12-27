@@ -50,6 +50,10 @@ class Overview(Rehearsal):
         self.assertFalse(CostReview.objects.exists())
         page = self.client.get("/")
         self.assertFalse(page.context["history"])
+        state = watch.read(self.seat)
+        self.assertRegex(state["file_digest"], "^[0-9a-f]{64}$")
+        self.assertContains(self.client.get("/budget/"), state["file_digest"])
+        self.assertNotIn("provenance", state)
         self.assertEqual(page.context["day"]["decision"]["selected"], "$35,500 over")
         for value in ("$87,500", "$92,500", "$215,500", "$5,781.25"):
             self.assertContains(page, value)

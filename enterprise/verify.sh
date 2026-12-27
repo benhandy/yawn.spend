@@ -2,6 +2,9 @@
 # Run in a clean disposable checkout, using the pinned release dependencies.
 set -euo pipefail
 python -m unittest discover -s evaluation
+python -m evaluation.intake110.score main
+python -m evaluation.intake110.score holdout
+python -m evaluation.intake110.browser
 python -m evaluation.score_blind discovery
 python -m evaluation.score_blind holdout
 python -m evaluation.score_blind discovery --study provider_study

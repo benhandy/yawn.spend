@@ -12,7 +12,7 @@ from django.views.decorators.http import require_http_methods
 from evidence.ingest import money, display
 from pilot import store
 from pilot.views import _context, _issue, _read
-from . import close_math, governance, ingest, issued, monitor, native_cost, ops, watch
+from . import close_math, decision_close, governance, ingest, issued, monitor, native_cost, ops, watch
 from .models import BudgetEvent, Revision, Workspace
 
 
@@ -46,7 +46,7 @@ def daily_changes(pair, report):
     return changes
 
 
-def brief(record, revision, forecasts, report=None):
+def brief(record, revision, forecasts, report=None, decision=None):
     pair = record["pair"]
     usage = pair["usage"]
     lines = ["yawn.spend / Service close · Fictional data", record["rule"], record["saved"],
@@ -58,6 +58,7 @@ def brief(record, revision, forecasts, report=None):
              "Arithmetic agreement only. Verify source documents independently.",
              "Service charges only. Excludes tax, credits, prior balances and payments.",
              "No proof of authenticity, settlement, cause or savings.", ""]
+    lines.extend([*decision_close.brief(decision), ""])
     changes = daily_changes(pair, report)
     lines.append(f"Days with differences · {len(changes)}")
     for change in changes:
@@ -150,6 +151,8 @@ def review(request):
             mismatch = str(exc)
             current = False
     forecasts = issued.describe(state.get("issued")) if not hold else {}
+    decision = decision_close.review(BudgetEvent.objects.filter(workspace=workspace), state, report,
+                                     statement=binding["pair"]) if current else None
     error = ""
     if request.method == "POST":
         try:
@@ -165,7 +168,7 @@ def review(request):
                 if not current:
                     raise store.Conflict
                 ops.audit(seat, "close.export")
-                return HttpResponse(brief(binding, revision, forecasts, report), content_type="text/plain; charset=utf-8",
+                return HttpResponse(brief(binding, revision, forecasts, report, decision), content_type="text/plain; charset=utf-8",
                                     headers={"Content-Disposition": 'attachment; filename="service-close.txt"'})
             if action != "bind" or request.POST.get("confirm") != "yes" or ops.paused():
                 raise ValueError("Confirm independent documents and check that imports are enabled.")
@@ -205,7 +208,7 @@ def review(request):
                    sources=[k for k, available in (("usage", report), ("statement", detail)) if not available])
     if current:
         pair = binding["pair"]
-        context.update(record=binding, pair=pair, delta=readable(signed(pair)),
+        context.update(record=binding, pair=pair, decision_close=decision, delta=readable(signed(pair)),
                        recorded=readable(pair["usage"]["total"]), billed=readable(pair["statement"]["total"]),
                        changes=daily_changes(pair, report), parts=[pair["usage"], pair["statement"]])
     response = render(request, "service_close.html", context, status=422 if error else 200)

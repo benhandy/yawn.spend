@@ -33,7 +33,7 @@
   {% if not history and not cloud_review %}
   <details class="note"><summary>Which columns do I need?</summary>
     <p>Bill · date, provider, amount, currency<br>Daily CSV · date, scope, unit, amount</p>
-    <p>Use one row per UTC day for a budget. Keep the same account and unit throughout. Daily files can have up to 366 days and 64 KiB.</p>
+    <p>Daily CSV headings can be in any order. For example, Usage Date, Account ID, Currency and Cost. Use commas, tabs or semicolons and one row per UTC day for a budget. Keep the same account and unit throughout. Daily files can have up to 366 days and 64 KiB.</p>
   </details>
   {% endif %}
   <input id="file" type="file" name="file" required accept=".csv,.xlsx" aria-describedby="limits">

@@ -1,6 +1,7 @@
 """Local exporter handoff. Only the scheduled reader can accept financial evidence."""
 import argparse
 from contextlib import contextmanager
+from datetime import date
 import os
 from pathlib import Path
 import re
@@ -10,6 +11,16 @@ import stat
 FILES = {"csv": "usage.csv", "json": "costs.json"}
 LIMIT = 65536
 ROOT = Path(__file__).resolve().parent.parent / "private"
+
+
+def day_name(name):
+    if not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}\.csv", name):
+        return False
+    try:
+        date.fromisoformat(name[:10])
+    except ValueError:
+        return False
+    return True
 
 
 @contextmanager
@@ -45,14 +56,18 @@ def read_finished(path):
 
 def publish(export, target):
     """Copy once from a finished local export. Never append or create a connection."""
+    if day_name(export.name) and re.fullmatch("[a-f0-9]{32}", target.name):
+        target = target / export.name
     root = target.parent.parent
     identity = target.parent.name
     if (root not in (ROOT / "enterprise/sources", ROOT / "team-demo/sources")
-            or not re.fullmatch("[a-f0-9]{32}", identity) or target.name not in FILES.values()
+            or not re.fullmatch("[a-f0-9]{32}", identity) or not (target.name in FILES.values() or day_name(target.name))
             or export.suffix.lower() != target.suffix or root.resolve() != root):
         raise ValueError
     with folder(root) as parent, folder(identity, parent=parent) as dest:
         data = read_finished(export)
+        if day_name(target.name) and len(data) > 2048:
+            raise ValueError
         if target.suffix == ".csv" and not data.endswith(b"\n"):
             raise ValueError
         try:
@@ -79,7 +94,7 @@ def publish(export, target):
 def main():
     parser = argparse.ArgumentParser(description="Publish a finished fictional export to a local source.")
     parser.add_argument("export", type=Path)
-    parser.add_argument("target", type=Path, help="Exact absolute file path shown in Budget")
+    parser.add_argument("target", type=Path, help="Exact absolute file or day folder shown in Budget")
     args = parser.parse_args()
     try:
         publish(args.export, args.target)

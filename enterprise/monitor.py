@@ -1,5 +1,6 @@
 """One owner-managed watch per workspace. Every write and export binds to a review."""
 from datetime import date, datetime, timedelta
+from hashlib import sha256
 from shlex import quote
 
 from django.conf import settings
@@ -59,7 +60,20 @@ def signals(state, source, now, owner):
     exception = status not in ("current", "closed") or bool(warning)
     feed = dict(exception=exception, label=coverage["label"], action=action, target=target,
                 cutoff=coverage["cutoff"], lag=coverage["lag"], due=source.get("due"))
+    accepted = date.fromisoformat(coverage["cutoff"]) if coverage["cutoff"] else None
+    policy = state["policy"]
+    if not accepted or accepted < date.fromisoformat(policy["end"]):
+        feed["next_day"] = str(accepted + timedelta(days=1)) if accepted else policy["start"]
+    feed.update(checked=source.get("checked"), accepted=coverage["accepted"],
+                folder=source.get("kind") == "days")
     return coverage, warning, feed
+
+
+def _manual_file(upload, policy):
+    # A manual fingerprint is never authorization to write over a watched source.
+    rows = watch_input.snapshot(upload, policy)
+    upload.seek(0)
+    return dict(rows=rows, file_digest=sha256(upload.read()).hexdigest())
 
 
 def mutation(request, state, action, today, context):
@@ -93,8 +107,7 @@ def mutation(request, state, action, today, context):
             raise ValueError("Imports are temporarily paused.")
         if data.get("complete") != "yes" or len(request.FILES.getlist("daily")) != 1:
             raise ValueError("Choose one CSV and confirm complete daily coverage.")
-        rows = watch_input.snapshot(request.FILES["daily"], policy)
-        return action, dict(rows=rows, corrected=data.get("corrected") == "yes")
+        return action, dict(_manual_file(request.FILES["daily"], policy), corrected=data.get("corrected") == "yes")
     if action == "note":
         note = data.get("note", "").strip()
         if not note or len(note) > 300 or not note.isprintable():
@@ -116,9 +129,9 @@ def start_daily(request, seat, state, context, now):
     if (request.POST.get("complete") != "yes" or set(request.FILES) != {"daily"}
             or len(request.FILES.getlist("daily")) != 1):
         raise ValueError("Choose one daily CSV and confirm the full period through the last recorded day.")
-    rows = watch_input.snapshot(request.FILES["daily"], policy)
+    evidence = _manual_file(request.FILES["daily"], policy)
     saved = watch.change(seat, state["version"], "save", policy, now=now)
-    watch.change(seat, saved["version"], "import", dict(rows=rows), now=now)
+    watch.change(seat, saved["version"], "import", evidence, now=now)
 
 
 @login_required

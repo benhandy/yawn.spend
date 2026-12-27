@@ -31,3 +31,13 @@ Store normalized lines, source references, text digests, UTC check time, rule an
 Migration 0012 adds a nullable JSON column under the existing forced workspace policy. Stop all writers and take an encrypted checkpoint before migrating. Run normal migrations and restart only together with compatible code. Recovery inventory includes non-null checks. Rehearse recovery against the matching schema and replay deletion receipts before allowing access. Rolling back the column destroys checks. Prefer a forward fix or restore a verified matching code/database pair offline with deletion replay and financial verification. Do not resume an earlier snapshot with unreviewed differences.
 
 Run `python -m evaluation.close92.verify`, `python -m enterprise test enterprise.test_close_review` in the PostgreSQL test environment, and `python3 scripts/check_demo.py` for a disposable browser journey and restart. See [acceptance evidence](../evaluation/close92/README.md).
+
+## What did we know when we made the decision?
+
+On a saved service check or a matched monthly AWS invoice, open **Trace the decision to the bill**. The same figures travel with an authorized text download. The last owner note during the cycle and before the first close sets the decision date. An update after the final UTC day cannot replace it, even when the final import arrived late. The original stage, note, follow-up date and revision remain visible.
+
+Only a previously issued, eligible outlook with the same accepted rows, terms and result as the note qualifies. The first or last outlook of the cycle may be different. An archive starts a fresh history. A later forecast cannot fill a missing one. Native source changes that conflict with the original billing identity block this comparison. Standalone monthly observations without an accepted daily budget history stay separate.
+
+The fictional AWS regression starts with a $240,000 outlook. Revising an observed day adds $100. Later days came in $200 below projection, so recorded usage is $239,900. The $2,500 pretax gap and $19,392 tax bring the invoice to $261,792. The gap may include other services or adjustments. Verify those against itemized charges before drawing conclusions. Neither the note nor the invoice establishes that an action occurred, saved money or settled a balance.
+
+Run `python -m enterprise test enterprise.test_close_review enterprise.test_issued enterprise.test_invoice` in the disposable PostgreSQL environment.

@@ -35,7 +35,7 @@
 
   // Only one physical line per row. Do not repair malformed quotes or
   // interpret regional number separators as decimal or grouping marks.
-  function columns(line,max=510) {
+  function columns(line,max=510,separator=',') {
     if (line.length>max) throw Error();
     const fields=[];
     let start=0;
@@ -51,9 +51,9 @@
         if (end===line.length) throw Error();
         fields.push(line.slice(start+1,end).replace(/""/g,'"'));
         end++;
-        if (end<line.length && line[end]!==',') throw Error();
+        if (end<line.length && line[end]!==separator) throw Error();
       } else {
-        while (end<line.length && line[end]!==',') end++;
+        while (end<line.length && line[end]!==separator) end++;
         const value=line.slice(start,end);
         if (value.includes('"')) throw Error();
         fields.push(value);
@@ -63,14 +63,15 @@
     return fields;
   }
 
-  function checkDaily(file,lines) {
+  function checkDaily(file,lines,delimiter,order,names) {
     const hold=detail=>({kind:'daily-help',title:'Check the daily export',detail});
     if(file.size>65536 || lines.length>366 || !lines.length)
       return hold('Use 1 to 366 complete days and at most 64 KiB. Open Budget for the daily format.');
     let first, expected;
     for(const [i,line] of lines.entries()){
       let row;
-      try{ row=columns(line); }catch{ return hold('Check CSV quoting on row '+(i+2)+'.'); }
+      try{ row=columns(line,510,delimiter); }catch{ return hold('Check CSV quoting on row '+(i+2)+'.'); }
+      if(row.length===4)row=order.map(index=>row[index]);
       const [day,scope,unit,value]=row;
       const where='Row '+(i+2)+' · ';
       if(row.length!==4)return hold(where+'Include date, scope, unit and amount.');
@@ -91,7 +92,7 @@
       expected.setUTCDate(expected.getUTCDate()+1);
     }
     return {kind:'daily',title:'Daily usage',first,
-      detail:lines.length+' UTC '+(lines.length===1?'date':'dates')+' listed. Confirm coverage before using these totals for a budget.'};
+      detail:'Date, account, unit and amount from '+names.join(' · ')+'. '+lines.length+' UTC '+(lines.length===1?'date':'dates')+' listed. Confirm coverage before using these totals for a budget.'};
   }
 
   async function inspect(file) {
@@ -104,8 +105,17 @@
     if (!/\.csv$/i.test(file.name)) return fallback;
     const text = new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer());
     const lines = text.replace(/(?:\r\n|\r|\n)$/,'').split(/\r\n|\r|\n/,rules.rows+4);
-    const source = columns(lines.shift(),16384);
-    if(source.join(',')==='date,scope,unit,amount')return checkDaily(file,lines);
+    const header=lines.shift();
+    for(const delimiter of [',',';','\t']){
+      let fields;
+      try{fields=columns(header,510,delimiter)}catch{continue}
+      if(fields.length!==4 || fields.some(h=>!/^[A-Za-z_ ]{1,64}$/.test(h)))continue;
+      const keys=fields.map(h=>h.trim().toLowerCase().replaceAll('_',' '));
+      const order=Object.values(rules.daily).map(words=>keys.findIndex(key=>words.includes(key)));
+      if(order.every(i=>i>=0)&&new Set(order).size===4)
+        return checkDaily(file,lines,delimiter,order,order.map(i=>fields[i]));
+    }
+    const source = columns(header,16384);
     const fields=new Set(source.map(x=>x.toLowerCase()));
     const azure=['invoiceid','billingaccountid','costinbillingcurrency','metercategory'].every(x=>fields.has(x));
     const aws=['bill/InvoiceId','lineItem/UnblendedCost','lineItem/ProductCode'].every(x=>source.includes(x));

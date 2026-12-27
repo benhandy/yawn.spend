@@ -58,7 +58,7 @@ def overview(state, coverage, warning, feed, today, owner):
     prior = None
     if current and len(rows) >= 14:
         prior = show(sum(accepted[-14:-7]) / 7)
-    return dict(observed_excess=show(-balance) if balance < 0 else "", exhausted=balance == 0,
+    return dict(native=state.get("native"), observed_excess=show(-balance) if balance < 0 else "", exhausted=balance == 0,
                 prior=prior, recorded=show(sum(accepted)) if accepted else "", result=result, coverage=coverage, warning=warning, current=current, closed=closed,
                 response=response, decision=decision, detail=facts.get("detail"), since=since,
                 batch=batch, work=state.get("work"), priority=state.get("priority"),
