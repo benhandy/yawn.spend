@@ -339,8 +339,9 @@ def team(request):
             from pilot import store
             from .models import DeliveryBox, UsageSource
             current = store._workspace(owner, write=True)
-            DeliveryBox.objects.filter(watch_id=current.pk).delete()
-            if UsageSource.objects.filter(workspace=current).delete()[0]:
+            deliveries = DeliveryBox.objects.filter(watch_id=current.pk).delete()[0]
+            disconnected = UsageSource.objects.filter(workspace=current).delete()[0]
+            if disconnected:
                 _record(owner, "source.disconnected")
             owner.role = "reviewer"
             owner.save(update_fields=["role"])
@@ -349,7 +350,10 @@ def team(request):
             workspace.generation += 1
             workspace.save(update_fields=["generation"])
             _record(owner, "ownership.transferred")
-            messages.success(request, "Ownership transferred. You now have read-only access.")
+            notice = "Ownership transferred. You now have read-only access."
+            if disconnected or deliveries:
+                notice += " Ask the new owner to reconnect scheduled imports and alert delivery."
+            messages.success(request, notice)
             return redirect("/")
         else:
             raise PermissionDenied
