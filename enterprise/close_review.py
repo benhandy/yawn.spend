@@ -64,6 +64,8 @@ def brief(record, revision, forecasts, report=None, decision=None):
     lines.extend([*decision_close.brief(decision), ""])
     changes = daily_changes(pair, report)
     lines.append(f"Days with differences · {len(changes)}")
+    if changes and not report:
+        lines.append("Usage combines all providers. These rows cannot tell us which provider accounts for the difference.")
     for change in changes:
         lines.append("Recorded USD {cost} · billed USD {charge}".format(**change))
         lines.append("{date} · USD {difference} · usage row {usage} · statement rows {statement}".format(**change))

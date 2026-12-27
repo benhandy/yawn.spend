@@ -69,11 +69,13 @@ class Close(Rehearsal):
                 "label": "USD +2,400 unexplained", "billed": "182,400",
                 "recorded": "180,000", "count": 1, "day": "2025-04-04"})
             page = client.get(URL)
-            for phrase in ("Recorded 45,000 · billed 47,400", "M123 · M3 · USD 45000",
+            for phrase in ("Recorded 45,000 · billed 47,400", "All providers · M123 · M3 · USD 45000",
+                           "These rows cannot tell us which provider accounts for the difference.",
                            "S123 · Row 5 · S3 · Pine · USD 47400", 'id="bill-lines"', 'id="usage-lines"'):
                 self.assertContains(page, phrase)
         report = self.client.post(URL, dict(action="export", token=self.token()))
         self.assertContains(report, "Recorded USD 45000 · billed USD 47400")
+        self.assertContains(report, "Usage combines all providers.")
         self.change("import", dict(rows=ROWS[:3]+[[ROWS[-1][0], "47400"]], corrected=True))
         self.assertEqual(self.read.get("/").context["settlement"], {"label": "Recheck the bill"})
         self.assertNotContains(self.read.get(URL), "S123 · Row 5")
