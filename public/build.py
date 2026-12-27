@@ -5,10 +5,12 @@ import re
 from decimal import Decimal
 from html import escape
 from pathlib import Path
-from shutil import copyfile
+from shutil import rmtree
+from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 
 from public import pace, pairs, warning
+from public.surface import BRIEFS, Links, checked_source, validate
 from enterprise.agent_math import ASTER, aster_rows, calculate
 from pilot.finance import parse, review
 
@@ -33,11 +35,11 @@ FILM = {"film.css", "film.js"} | {
 }
 STYLES = ("pace.css", "explore.css", "warning.css")
 SCRIPTS = ("review.js", "pace.js", "warning.js", "explore.js", "brief.js")
-ALLOW = set(STYLES + SCRIPTS) | FILM | set(ASSETS) | {name + ".html" for name in PAGES} | {"site.css", "aster.txt", "aster-enterprise.txt", "aster-return.txt"}
+ALLOW = set(STYLES + SCRIPTS) | FILM | set(ASSETS) | {name + ".html" for name in PAGES} | {"site.css"} | BRIEFS
 
 
 def sample():
-    periods = [parse((ROOT / f"examples/pilot/aster.{ext}").read_bytes(), ext)
+    periods = [parse(checked_source(ROOT / f"examples/pilot/aster.{ext}").read_bytes(), ext)
                for ext in ("csv", "xlsx")]
     result = review(*periods)
     # The film shows these coordinates together. An unchanged net movement
@@ -70,7 +72,7 @@ def sample():
 def enterprise_sample():
     """Verify every narrated figure against fixed, local fiction before publishing."""
     folder = ROOT / "examples/enterprise-v1"
-    periods = [parse((folder / name).read_bytes(), name.split(".")[1])
+    periods = [parse(checked_source(folder / name).read_bytes(), name.split(".")[1])
                for name in ("previous.csv", "current.xlsx")]
     result = review(*periods, include_match=True)
     if ([(p["start"], p["end"], p["total"]) for p in periods] != [
@@ -151,7 +153,7 @@ def projections():
 def followup():
     """Keep the narrative tied to the financial engine and the two original exports."""
     folder = ROOT / "examples/enterprise-v1"
-    periods = [parse((folder / name).read_bytes(), name.split(".")[1])
+    periods = [parse(checked_source(folder / name).read_bytes(), name.split(".")[1])
                for name in ("current.xlsx", "next.csv")]
     result = review(*periods, include_match=True)
     last = periods[-1]
@@ -190,10 +192,18 @@ def destinations():
     return app, site
 
 
+def asset_paths():
+    files = {a: WEB / a for a in ASSETS}
+    files.update({name: HERE / name for name in FILM})
+    files.update({asset: HERE / asset for asset in STYLES + SCRIPTS})
+    files["site.css"] = HERE / "site.css"
+    return files
+
+
 def render(app, site, *, team=False):
     original, brief = sample()
     rows, log, current, story, checks = enterprise_sample()
-    base = (HOME / "index.html").read_text(encoding="utf-8")
+    base = checked_source(HOME / "index.html").read_text(encoding="utf-8")
     intro = base.split("<main>")[1].split('<section id="example"')[0]
     # Preserve the offline hero, including its interaction layers and two-link header.
     # Only the authenticated destination and its supported task differ on the public site.
@@ -203,11 +213,8 @@ def render(app, site, *, team=False):
     intro = intro.replace("Or enter a total to check it against your budget.",
                           "Trace each change back to the original charges.")
     hero = (header + '\n  <main id="content" tabindex="-1">' + intro).replace('href="/workspace"', login)
-    frame = (HERE / "frame.html").read_text(encoding="utf-8")
-    files = {a: WEB / a for a in ASSETS}
-    files.update({name: HERE / name for name in FILM})
-    files.update({asset: HERE / asset for asset in STYLES + SCRIPTS})
-    files["site.css"] = HERE / "site.css"
+    frame = checked_source(HERE / "frame.html").read_text(encoding="utf-8")
+    files = asset_paths()
     table, later = followup()
     generated = {"aster.txt": brief, "aster-enterprise.txt": current, "aster-return.txt": later}
     pages = PAGES
@@ -216,7 +223,7 @@ def render(app, site, *, team=False):
         pages = DEMO_PAGES
     for name, (title, description) in pages.items():
         source = "demo-trust" if app is None and name == "trust" else name
-        body = (HERE / (source + ".html")).read_text(encoding="utf-8")
+        body = checked_source(HERE / (source + ".html")).read_text(encoding="utf-8")
         html = frame.replace("@title", title).replace("@description", description)
         if name == "index":
             html = html[:html.index("<header>")] + hero + html[html.index("@content"):]
@@ -245,7 +252,7 @@ def render(app, site, *, team=False):
                     start = ('<p>Open the selected bills in the local team demo. Choose an owner or reviewer.</p>'
                              '<a id="continue-team" class="primary" href="@app/demo/?pair=12">Continue with Aster →</a>')
                 else:
-                    start = (HERE / "start.html").read_text(encoding="utf-8")
+                    start = checked_source(HERE / "start.html").read_text(encoding="utf-8")
                 html = html.replace("@start", start)
             html = html.replace("@app/", app + "/")
         if site and app:
@@ -269,18 +276,50 @@ def build(*, team_port=None):
         from .demo import package
         return package(site)
     files, generated = render(app, site, team=team_port is not None)
-    if OUTPUT.is_symlink():
-        raise ValueError("Build destination must be a real directory")
-    OUTPUT.mkdir(parents=True, exist_ok=True)
-    for path in OUTPUT.rglob("*"):
-        if path.is_symlink() or (path.relative_to(OUTPUT).as_posix() not in ALLOW | {"home"}):
-            raise ValueError("Unexpected public file. Choose an empty reports/site directory.")
-    (OUTPUT / "home").mkdir(exist_ok=True)
-    for name, source in files.items():
-        copyfile(source, OUTPUT / name)
-    for name, content in generated.items():
-        (OUTPUT / name).write_text(content, encoding="utf-8")
+    if files != asset_paths() or set(generated) != ALLOW - files.keys():
+        raise ValueError("Unexpected public inventory")
+    pages = {}
+    for name in PAGES:
+        path = "/" if name == "index" else f"/{name}.html"
+        pages[path] = Links()
+        pages[path].feed(generated[name + ".html"])
+    start = "/signup/" if team_port is None else "/demo/?pair=12"
+    validate(pages, files, site, (app + "/login/", app + start))
+    assets = {name: checked_source(path).read_bytes() for name, path in files.items()}
+    _replace(assets | {name: text.encode() for name, text in generated.items()})
     return OUTPUT
+
+
+def _replace(items):
+    """Stage the entire checked tree on the same volume before moving the previous build."""
+    if OUTPUT.parent.is_symlink() or OUTPUT.is_symlink() or (OUTPUT.exists() and not OUTPUT.is_dir()):
+        raise ValueError("Build destination must be a real directory")
+    OUTPUT.parent.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(dir=OUTPUT.parent) as temp:
+        stage = Path(temp) / "site"
+        (stage / "home").mkdir(parents=True)
+        for name, data in items.items():
+            (stage / name).write_bytes(data)
+        # Keep the last good tree outside automatic staging cleanup, even if
+        # the filesystem fails a second time during rollback.
+        previous = OUTPUT.with_name("." + OUTPUT.name + "-previous")
+        if previous.exists() or previous.is_symlink():
+            raise ValueError(f"Inspect the previous build at {previous} before rebuilding")
+        if not OUTPUT.exists():
+            stage.rename(OUTPUT)
+            return
+        for path in OUTPUT.rglob("*"):
+            name = path.relative_to(OUTPUT).as_posix()
+            allowed = path.is_dir() if name == "home" else name in ALLOW and path.is_file()
+            if path.is_symlink() or not allowed:
+                raise ValueError("Unexpected public file. Choose an empty reports/site directory.")
+        OUTPUT.rename(previous)
+        try:
+            stage.rename(OUTPUT)
+        except BaseException:
+            previous.rename(OUTPUT)
+            raise
+        rmtree(previous)
 
 
 if __name__ == "__main__":

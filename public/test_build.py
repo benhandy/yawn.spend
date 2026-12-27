@@ -44,6 +44,54 @@ class Release(TestCase):
                 self.assertNotRegex(html, r"localhost|127\.0\.0\.1|@app|type=.file")
             self.assertIn('href="https://app.studio.test/signup/"', (site / "review.html").read_text())
 
+    @mock.patch.dict(os.environ, YAWN_SITE_PROFILE="release", YAWN_APP_ORIGIN="https://app.studio.test",
+                     YAWN_SITE_ORIGIN="https://studio.test")
+    def test_only_reviewed_links_controls_and_sources_reach_the_paired_build(self):
+        files, generated = build.render(*build.destinations())
+        with TemporaryDirectory() as temp, mock.patch.object(build, "OUTPUT", Path(temp)/"site"):
+            for bad in ('<form></form>', '<input type="file">', '<textarea></textarea>', '<script>go()</script>',
+                        '<script src="https://app.studio.test/login/"></script>',
+                        '<a href="https://app.studio.test/preview/">Preview</a>',
+                        '<a href="https://app.studio.test/login/?extra">Sign in</a>',
+                        '<a href="/guide.html#unknown">Help</a>'):
+                changed = generated | {"review.html": generated["review.html"] + bad}
+                with self.subTest(bad=bad), mock.patch.object(build, "render", return_value=(files, changed)):
+                    self.assertRaises(ValueError, build.build)
+                    self.assertFalse(build.OUTPUT.exists())
+            for paths in (files | {"unexpected.svg": files["mark.svg"]}, files | {"mark.svg": Path(__file__)}):
+                with mock.patch.object(build, "render", return_value=(paths, generated)):
+                    self.assertRaises(ValueError, build.build)
+                    self.assertFalse(build.OUTPUT.exists())
+
+    def test_reject_symlinked_file_and_ancestor_even_if_the_target_is_approved(self):
+        with TemporaryDirectory(dir=build.ROOT) as folder:
+            target = Path(folder) / "mark.svg"
+            target.symlink_to(build.WEB / "mark.svg")
+            self.assertRaises(ValueError, build.checked_source, target)
+            alias = Path(folder) / "alias"
+            alias.symlink_to(build.WEB, target_is_directory=True)
+            self.assertRaises(ValueError, build.checked_source, alias / "mark.svg")
+
+    def test_interrupted_staging_or_replacement_preserves_the_previous_build(self):
+        with TemporaryDirectory() as temp, mock.patch.object(build, "OUTPUT", Path(temp)/"site"):
+            site = build.build()
+            original = {name: (site / name).read_bytes() for name in build.ALLOW}
+            rename = Path.rename
+
+            def interrupted(path, destination):
+                if path.name == "site" and destination == site:
+                    raise OSError("interrupted")
+                return rename(path, destination)
+
+            for fault in (mock.patch.object(Path, "write_bytes", side_effect=OSError("interrupted")),
+                          mock.patch.object(Path, "rename", interrupted)):
+                with fault:
+                    self.assertRaises(OSError, build.build)
+                self.assertEqual({name: (site / name).read_bytes() for name in build.ALLOW}, original)
+            (site / "notes.txt").write_text("keep")
+            self.assertRaises(ValueError, build.build)
+            self.assertEqual((site / "notes.txt").read_text(), "keep")
+
     @mock.patch.dict(os.environ, YAWN_SITE_PROFILE="release", YAWN_SITE_ORIGIN="https://studio.test")
     def test_no_implicit_fallback(self):
         for bad in ("", "https://studio.test", "http://app.test", "https://a.test/", "https://127.0.0.1",

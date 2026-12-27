@@ -8,6 +8,8 @@ from types import SimpleNamespace
 from pilot import finance
 from pilot.report import render_brief
 
+from .surface import checked_source
+
 ROOT = Path(__file__).resolve().parents[1] / "examples/enterprise-v1"
 BILLS = (
     ("previous.csv", date(2026, 2, 1), "248000.00"),
@@ -17,7 +19,7 @@ BILLS = (
 
 
 def _load(filename, start, total):
-    bill = finance.parse((ROOT / filename).read_bytes(), filename.split(".")[1])
+    bill = finance.parse(checked_source(ROOT / filename).read_bytes(), filename.split(".")[1])
     if (bill["currency"] != "USD" or not bill["checked"] or bill["control"] != 86
             or bill["total"] != total or len(bill["rows"]) != 84):
         raise ValueError("Check Aster Studio’s 84 charges and printed control.")
@@ -223,7 +225,7 @@ def render():
 def hold():
     """Advance only if the same importer holds a bad copy and accepts the original."""
     _load(*BILLS[-1])
-    raw = (ROOT / BILLS[-1][0]).read_bytes()
+    raw = checked_source(ROOT / BILLS[-1][0]).read_bytes()
     changed = raw.replace(b",Total,291000.00,USD", b",Total,291000.01,USD")
     try:
         finance.parse(changed, "csv")
