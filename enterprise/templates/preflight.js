@@ -184,6 +184,7 @@
   async function check() {
     const file=input.files[0];
     original=fresh=selected=null;
+    byId('preview-time').hidden=false;
     preview.hidden=false;
     for(const form of [daily,month])if(form){ form.hidden=true; form.reset(); }
     pair.hidden=true;
@@ -209,6 +210,7 @@
     note.dataset.kind=result.kind;
     if(['daily','month','daily-help'].includes(result.kind)){
       const route=result.kind==='month'?month:result.kind==='daily'?daily:null;
+      byId('preview-time').hidden=true;
       preview.hidden=true;
       if(route && 'FormDataEvent' in window){
         selected=file;

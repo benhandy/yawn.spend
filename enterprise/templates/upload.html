@@ -9,7 +9,7 @@
 <form id="upload" action="/preview/" method="post" enctype="multipart/form-data">
   {% csrf_token %}
   <input type="hidden" name="token" value="{{ token }}">
-  <h2><label for="file">{% if history %}Add or correct a period{% else %}Billing export{% endif %}</label></h2>
+  <h2><label for="file">{% if history %}Add or correct a period{% else %}Bill or daily usage{% endif %}</label></h2>
   {% if source_checks %}
     <aside class="source-return" aria-label="Matching charges">
       <strong>Heard back from billing?</strong>
@@ -29,12 +29,12 @@
       <div class="actions"><a href="/demo/held.csv" download>Mismatched CSV ↓</a><a href="/demo/corrected.csv" download>Corrected CSV ↓</a></div>
     </aside>
   {% endif %}
-  <p id="limits" class="note">Fictional data only · CSV or values-only XLSX · Up to 1 MB and 500 charges</p>
+  <p id="limits" class="note">Fictional files only · CSV or values-only XLSX · Up to 1 MB and 500 charges</p>
   <input id="file" type="file" name="file" required accept=".csv,.xlsx" aria-describedby="limits">
   {% if preflight_nonce %}<div id="precheck" data-rules="{{ preflight_rules }}" data-days="{{ comparison_days|default:'' }}" data-unit="{{ history.0.data.currency }}" role="status" aria-live="polite" aria-atomic="true"></div>{% endif %}
-  <div class="actions"><button class="primary">Preview export <span aria-hidden="true">→</span></button><span class="note">15 minutes to confirm</span></div>
+  <div class="actions"><button class="primary">Preview export <span aria-hidden="true">→</span></button><span id="preview-time" class="note">15 minutes to confirm</span></div>
   {% if not history and not cloud_review %}
-    <p class="note first-privacy">We discard the file. Saved charges and row references stay on this computer for workspace members until replaced or deleted.</p>
+    <p class="note first-privacy">The file is discarded. Saved evidence stays on this computer for workspace members until replaced or deleted.</p>
   {% endif %}
 </form>
 {% if preflight_nonce %}{% include "preflight.html" %}{% endif %}
@@ -46,6 +46,8 @@
 <div class="guidance">
   <details>
     <summary>How to prepare a file</summary>
+    {% if not history %}<a href="/sample/previous.csv" download>Download a sample CSV ↓</a>{% endif %}
+    {% if start_ticket %}<p class="note">For daily monitoring, choose a UTF-8 CSV up to 64 KiB with date,scope,unit,amount in that order. One row per complete UTC day, starting on the first day of the budget. Use USD or credits.</p>{% endif %}
     <p class="note">Use UTF-8 CSV or one Excel sheet named Charges. Include every completed day in one currency. Use short, nonpersonal provider names and major units such as dollars.</p>
     <code class="example">date,provider,amount,currency<br>2026-02-02,North,48.25,USD<br>,Total,48.25,USD</code>
     <p class="note">Only enter zero for confirmed zero spend. Exclude formulas, payments, credits, taxes and subtotals. Keep the final Total row if the export supplies one. To compare, keep the same accounts, filters, aliases and number of days.</p>
