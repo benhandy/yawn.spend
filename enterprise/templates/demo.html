@@ -50,6 +50,26 @@
         </div>
       </section>
       {% endif %}
+      {% if has_orbit %}
+      <section class="sheet" aria-labelledby="orbit">
+        <h2 id="orbit">Orbit</h2>
+        <p>Find the budget at risk and the report running late. The reviewer sees two of three accounts.</p>
+        <div class="actions">
+          <button name="seat" value="orbit-owner">Check three accounts →</button>
+          <button name="seat" value="orbit-reviewer">Review two accounts</button>
+        </div>
+      </section>
+      {% endif %}
+      {% if has_juniper %}
+      <section class="sheet" aria-labelledby="juniper">
+        <h2 id="juniper">Juniper</h2>
+        <p>Trace an April spending decision to the AWS invoice. Separate late corrections from tax.</p>
+        <div class="actions">
+          <button name="seat" value="juniper-owner">Check a past decision →</button>
+          <button name="seat" value="juniper-reviewer">Read the invoice check</button>
+        </div>
+      </section>
+      {% endif %}
       {% if not study %}<section class="sheet" aria-labelledby="birch">
         <h2 id="birch">Birch Works</h2>
         <p>Compare charges in EUR in a separate workspace.</p>

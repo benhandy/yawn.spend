@@ -450,3 +450,9 @@ body:has(dialog[open]) { overflow:hidden }
   .daily-monitor .monitor-head > a { white-space:nowrap }
   .daily-monitor .monitor-answer .facts { gap:8px 5px }
 }
+.monitor .decision-check { padding-bottom:26px; margin-bottom:26px; border-bottom:1px solid var(--line) }
+.monitor .decision-check .decision { margin:16px 0 8px; font-size:17px }
+.monitor .decision-check .close-summary { font-size:clamp(22px,2.2vw,30px); line-height:1.2; letter-spacing:-.04em }
+.monitor .decision-check dl { margin:6px 0 20px; font-size:clamp(15px,1.12vw,17px); line-height:1.35 }
+.monitor .decision-check dl :is(dt,dd):nth-last-child(-n+2) { border-top:1px solid var(--ink); padding-top:10px }
+.monitor .split:has(.decision-check) .invoice-arithmetic { margin-top:32px; padding-top:22px; border-top:1px solid var(--line) }

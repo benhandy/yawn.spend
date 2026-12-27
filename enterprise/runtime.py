@@ -39,7 +39,14 @@ def local(action):
     elif mode != "single":
         raise ValueError("Unknown runtime")
     django.setup()
-    from . import health, jobs, retention
+    from . import health, jobs, readiness, retention
+
+    if action == "diagnose":
+        checks = readiness.diagnose()
+        event("local_diagnostics", checks=checks, hosting_enabled=False)
+        return 0 if all(checks.values()) else 1
+    if not all(readiness.isolation().values()):
+        raise RuntimeError("Unexpected database privileges or policy inventory")
 
     call_command("check", fail_level="WARNING", stdout=StringIO(), stderr=StringIO())
     executor = MigrationExecutor(connection)
@@ -69,7 +76,7 @@ def local(action):
 def main():
     os.umask(0o077)
     cli = argparse.ArgumentParser(description=__doc__)
-    cli.add_argument("action", choices=("web", "worker", "check", "preflight"))
+    cli.add_argument("action", choices=("web", "worker", "check", "diagnose", "preflight"))
     action = cli.parse_args().action
     env = os.getenv("YAWN_ENV", "local")
     try:
@@ -77,7 +84,7 @@ def main():
             from .hosted import preflight
             event("offline_checks_passed", warnings=preflight(), hosting_enabled=False)
         elif action != "preflight" and env == "local":
-            local(action)
+            return local(action) or 0
         else:
             raise ValueError("Unsupported environment")
     except Exception as exc:

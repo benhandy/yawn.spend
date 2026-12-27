@@ -46,6 +46,72 @@ def _directory():
     return directory["seats"]
 
 
+def _april_close(owner):
+    """Replay a decision from original fictional cost rows, then a corrected close."""
+    from datetime import datetime, timezone
+    from . import invoice_review, native_review, parser, watch
+    from .models import BudgetWatch
+
+    folder = settings.ROOT / "evaluation" / "invoice94" / "example"
+    raw = (folder / "cost.csv").read_bytes()
+    issue = datetime(2025, 4, 9, tzinfo=timezone.utc)
+    now = datetime.now(timezone.utc)
+    interim = b"\n".join(raw.splitlines()[:9]) + b"\n"
+    changed = raw.replace(b",8000,", b",8100,", 1)
+    final = b",7800,".join(changed.rsplit(b",8000,", 1))
+    for at, data in ((issue, interim), (now, final)):
+        state = watch.read(owner)
+        report = parser.cost(data)
+        change = native_review.inspect(report, state, native_review.prior_report(owner.workspace), at.date())
+        native_review.accept(owner, state, report, dict(complete="yes", limit="250000",
+                             corrected="yes" if change.get("correction") else ""), at)
+        if at == issue:
+            watch.change(owner, watch.read(owner)["version"], "note",
+                         dict(note="Move optional batch work to next month.", decision="plan"), now=at)
+    owner.workspace = store._workspace(owner, write=True)
+    doc = parser.invoice((folder / "invoice.json").read_bytes(), "json")
+    event, warning = invoice_review.source(owner, watch.read(owner), now)
+    row = invoice_review.candidate(doc, event, warning, None, [], now)
+    invoice_review.persist(owner, BudgetWatch.objects.get(workspace=owner.workspace), [], None, row,
+                           dict(confirm="yes"), now)
+
+
+def _orbit(seats):
+    """Fresh local demo only. No invitation or membership on existing businesses."""
+    from django.utils import timezone
+    from . import watch, watch_input
+
+    now = timezone.now()
+    users = {}
+    for role in ("owner", "reviewer"):
+        address = f"{role}@orbit.test"
+        password = secrets.token_urlsafe(24)
+        users[role] = User.objects.create_user(address, address, password)
+        seats[f"orbit-{role}"] = dict(address=address, password=password, role=role)
+    for name, scope, limit, length, kind in (
+        ("Orbit Production", "Inference", "180000", 14, "USD"),
+        ("Orbit Research", "Training", "240000", 12, "USD"),
+        ("Orbit Operations", "Assistants", "400000", 14, "credits"),
+    ):
+        workspace = Workspace.objects.create(name=name)
+        for role, user in users.items():
+            if kind == "credits" and role == "reviewer":
+                continue
+            member = Membership.objects.create(user=user, workspace=workspace, role=role)
+            if role == "owner":
+                owner = member
+            if "seat" not in seats[f"orbit-{role}"]:
+                seats[f"orbit-{role}"].update(seat=member.pk, workspace=workspace.pk)
+        policy = watch_input.sample_policy(now.date()) | dict(scope=scope, kind=kind, limit=limit,
+                                                             interval=60, synthetic=False)
+        saved = watch.change(owner, 0, "save", policy, now=now)
+        rows = watch_input.sample_rows(policy, now.date())[:length]
+        accepted = watch.change(owner, saved["version"], "import", dict(rows=rows), now=now)
+        if scope == "Inference":
+            watch.change(owner, accepted["version"], "note", dict(note="Review the overnight batch.",
+                         followup=now.date().isoformat()), now=now)
+
+
 @transaction.atomic
 def prepare():
     """Provision once, before serving. Missing seats or bills never trigger a refill."""
@@ -64,7 +130,10 @@ def prepare():
         ("aster", "Aster Studio", "enterprise-v1", BILLS),
         ("birch", "Birch Works", "pilot", ("birch.csv", "birch.xlsx")),
         ("cedar", "Cedar Research", "", ()),
+        ("juniper", "Juniper", "", ()),
     ):
+        if slug == "juniper" and (study() or not (settings.ROOT / "evaluation/invoice94/example").is_dir()):
+            continue
         if study():
             if slug == "birch":
                 continue
@@ -79,6 +148,8 @@ def prepare():
                 owner = member
             seats[f"{slug}-{role}"] = dict(address=address, password=password, seat=member.pk,
                                           workspace=workspace.pk, role=role)
+        if slug == "juniper":
+            _april_close(owner)
         # Only bundled, scope-matched fixtures are confirmed automatically.
         # Use the same isolated parser, hold checks, row policies and audit as uploads.
         for filename in files:
@@ -90,6 +161,8 @@ def prepare():
                 raise RuntimeError("Could not verify a fictional bill. Check parser prerequisites.")
             jobs.accept(owner, job.pk)
 
+    if not study():
+        _orbit(seats)
     with NamedTemporaryFile(mode="w", dir=settings.STATE, delete=False) as temporary:
         json.dump(dict(lineage=retention.lineage(), seats=seats), temporary)
     os.replace(temporary.name, path)
@@ -119,7 +192,10 @@ def _selected_bills(request, member, pair):
 def choose(request):
     require_demo()
     pair = None if study() else request.GET.get("pair")
-    return render(request, "demo.html", {"study": study(), "has_cedar": "cedar-owner" in _directory(),
+    seats = _directory()
+    return render(request, "demo.html", {"study": study(), "has_cedar": "cedar-owner" in seats,
+                                         "has_juniper": not study() and "juniper-owner" in seats,
+                                         "has_orbit": not study() and "orbit-owner" in seats,
                                          "pair": pair, "pair_label": PAIRS.get(pair)})
 
 
@@ -142,6 +218,10 @@ def enter(request):
                                           user=user, role=profile["role"]).exists():
         login(request, user)
         request.session["workspace"] = profile["workspace"]
+        if identity.startswith("juniper-"):
+            return redirect("/budget/invoice/")
+        if identity.startswith("orbit-"):
+            return redirect("/choose/")
         if monthly == "aster-owner":
             return redirect("/budget/?batch=1")
         if monthly:

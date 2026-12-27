@@ -118,3 +118,5 @@ The table is a decision record. A passing local check cannot close a hosted gate
 | 8 Enterprise | Architectural groundwork | Independent assurance, regional failover, SSO and access reviews | Contracts, SLA, staffing and assurance budget | Custom quote, $1,375 scale model excludes assurance |
 
 A private partner can move from stage 4 to 6 after satisfying all relevant safety gates without opening public registration. Do not advance by score alone. Account closure retains an address fingerprint to prevent immediate reuse. Treat it as pseudonymous data. Review retention of that marker, audit history, file mail and restored identities before promising erasure.
+
+See [recurring operations](recurring-operations.md) for account scope, worker diagnostics, policy checks and rollback.

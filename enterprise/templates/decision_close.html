@@ -1,14 +1,14 @@
 {% if decision_close %}
-<section aria-labelledby="decision-title">
+<section class="decision-check" aria-labelledby="decision-title">
 <h2 id="decision-title">Last decision before close</h2>
 <p class="note">{{ decision_close.title }}</p>
 <p class="decision">“{{ decision_close.note }}”</p>
-<p>{{ decision_close.summary }}</p>
+<p class="close-summary">{{ decision_close.summary }}</p>
 {% if decision_close.rows %}
 <details><summary>Trace the decision to the bill</summary>
-{% for line in decision_close.detail %}<p>{{ line }}</p>{% endfor %}
 <dl>{% for label,value in decision_close.rows %}<dt>{{ label }}</dt><dd>{{ value }}</dd>{% endfor %}</dl>
 <p>{{ decision_close.boundary }}</p>
+{% for line in decision_close.detail %}<p class="note">{{ line }}</p>{% endfor %}
 </details>
 {% endif %}
 <p class="note">{{ decision_close.limit }}</p>

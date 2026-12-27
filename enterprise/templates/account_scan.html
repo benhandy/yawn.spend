@@ -1,0 +1,49 @@
+<nav class="account-scan" aria-label="Check other pages" data-key="{{ scan }}" data-last="{{ batch.paginator.num_pages }}" data-current="{{ batch.number }}">
+  <p role="status">Only this page has been checked. Review the other pages too.</p>
+  <div class="actions"></div>
+  <button type="button" hidden>Check more pages →</button>
+</nav>
+<script nonce="{{ scan_nonce }}">
+(() => {
+  const nav = document.querySelector('.account-scan');
+  const {key, last, current} = nav.dataset;
+  const button = nav.querySelector('button');
+  const status = nav.querySelector('[role=status]');
+  let next = 1;
+  let flagged = false;
+  async function check() {
+    button.hidden = true;
+    // Keep locks short and page requests serial. The server returns counts only.
+    for (let n = 0; next <= Number(last) && n < 4; next++) {
+      if (next === Number(current)) continue;
+      n++;
+      status.textContent = 'Checking page ' + next + ' of ' + last + '…';
+      try {
+        const url = '?page=' + next;
+        const response = await fetch(url, {headers:{'X-Portfolio-Scan':key}, cache:'no-store', redirect:'error'});
+        if (!response.ok) throw new Error();
+        const {page, attention} = await response.json();
+        if (page !== next || !Number.isInteger(attention)) throw new Error();
+        if (attention) {
+          flagged = true;
+          const link = document.createElement('a');
+          link.href = url;
+          link.textContent = 'Page ' + page + ' · Needs review · ' + attention + ' →';
+          nav.querySelector('.actions').append(link);
+        }
+      } catch {
+        status.textContent = 'Other pages could not be checked. Reload before relying on this review.';
+        return;
+      }
+    }
+    if (next <= Number(last)) {
+      status.textContent = 'More accounts remain unchecked.';
+      button.hidden = false;
+    } else {
+      status.textContent = flagged ? 'Other pages need review.' : 'No further issues found on the other pages.';
+    }
+  }
+  button.addEventListener('click', check);
+  check();
+})();
+</script>
