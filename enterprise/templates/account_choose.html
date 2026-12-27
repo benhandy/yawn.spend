@@ -9,6 +9,7 @@
     <p class="lead">Needs review · {{ attention }} of {{ memberships|length }}{% if batch.has_other_pages %} on this page{% endif %}.</p>
     <p class="note">Each account has its own dates, units and budget. Figures stay separate.</p>
     {% endif %}
+    {% if scan %}{% include "account_scan.html" %}{% endif %}
     {% for invitation in invitations %}
       <form method="post" class="sheet">
         {% csrf_token %}

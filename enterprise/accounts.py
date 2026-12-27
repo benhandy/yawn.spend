@@ -233,7 +233,26 @@ def choose(request):
     else:
         from .portfolio import overview
         accounts = overview(memberships, request.GET.get("page"))
-        return render(request, "account_choose.html", dict(accounts, form=form, invitations=invitations))
+        batch = accounts["batch"]
+        scan = request.headers.get("X-Portfolio-Scan")
+        if scan is not None:
+            if request.method != "GET":
+                raise PermissionDenied
+            try:
+                identity = signing.loads(scan, salt="account-scan", max_age=300)
+            except signing.BadSignature:
+                raise PermissionDenied from None
+            if identity != [user.pk, batch.paginator.count] or len(batch) != len(accounts["memberships"]):
+                raise PermissionDenied
+            return JsonResponse(dict(page=batch.number, attention=accounts.get("attention", 0)))
+        nonce = None
+        if batch.has_other_pages():
+            nonce = secrets.token_urlsafe(24)
+            accounts.update(scan=signing.dumps([user.pk, batch.paginator.count], salt="account-scan"),
+                            scan_nonce=nonce)
+        response = render(request, "account_choose.html", dict(accounts, form=form, invitations=invitations))
+        response.progress_nonce = nonce
+        return response
     request.session["workspace"] = member.workspace_id
     return redirect("/")
 

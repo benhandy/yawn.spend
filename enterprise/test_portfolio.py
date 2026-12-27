@@ -58,3 +58,22 @@ class AccountList(Rehearsal):
         client = self.signed_in(a)
         self.assertEqual(len(client.get("/choose/").context["memberships"]), 24)
         self.assertContains(client.get("/choose/?page=2"), "Open W23")
+
+    def test_other_page_flags_without_disclosing_billing_data(self):
+        a, b = self.owner("First"), self.owner("Second")
+        for i in range(23):
+            Membership.objects.create(user=a.user, workspace=Workspace.objects.create(name=f"W{i}"),
+                                      role="reviewer")
+        last = self.owner("Last")
+        access = Membership.objects.create(user=a.user, workspace=last.workspace, role="reviewer")
+        self.seed(last, "Unseen", missing=2)
+        client = self.signed_in(a)
+        page = client.get("/choose/")
+        self.assertNotContains(page, "Unseen")
+        self.assertContains(page, "Check other pages")
+        request = dict(HTTP_X_PORTFOLIO_SCAN=page.context["scan"])
+        url = "/choose/?page=2"
+        self.assertEqual(client.get(url, **request).json(), dict(page=2, attention=1))
+        self.assertEqual(self.signed_in(b).get(url, **request).status_code, 403)
+        access.delete()
+        self.assertEqual(client.get(url, **request).status_code, 403)
