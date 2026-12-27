@@ -48,14 +48,18 @@ def custody():
     state = settings.STATE.resolve()
     if not any(name in os.environ for name in CUSTODY):
         return state.parent / "recovery", state, state.parent / "recovery-control"
+    return private_roots([os.environ.get(name, "") for name in CUSTODY], [state])
+
+
+def private_roots(folders, exclude):
     paths = []
-    for name in CUSTODY:
-        path = Path(os.environ.get(name, ""))
+    for folder in folders:
+        path = Path(folder)
         require(path.is_absolute() and path.is_dir() and not path.is_symlink()
                 and path.stat().st_uid == os.getuid() and not path.stat().st_mode & 0o077,
                 "Configure three absolute private custody directories")
         resolved = path.resolve()
-        for other in [state, *paths]:
+        for other in [*exclude, *paths]:
             require(not resolved.is_relative_to(other) and not other.is_relative_to(resolved),
                     "Keep custody directories separate from each other and application state")
         paths.append(resolved)
@@ -219,6 +223,17 @@ def target(root):
         connection.settings_dict["HOST"] = original
 
 
+def materials(reference):
+    """Read only bounded, private, single-link regular files."""
+    paths = (key_path(), vault() / f"{UUID(str(reference))}.backup", custody()[2] / "current")
+    for path, limit in zip(paths, (128, 2 * LIMIT, LIMIT)):
+        info = path.lstat()
+        require(not path.is_symlink() and path.is_file() and info.st_nlink == 1
+                and info.st_uid == os.getuid() and not info.st_mode & 0o077
+                and 0 < info.st_size <= limit, "Private recovery material required")
+    return tuple(path.read_bytes() for path in paths)
+
+
 def verify(reference, inspect=None):
     """Prove recovery in quarantine. No promotion or replacement of the source."""
     from django.contrib.auth.models import User
@@ -227,14 +242,11 @@ def verify(reference, inspect=None):
     from .models import Invitation, Membership
 
     started = monotonic()
-    path = vault() / f"{UUID(str(reference))}.backup"
-    require(path.stat().st_size <= 2 * LIMIT, "Archive too large")
-    cipher = Fernet(key_path().read_bytes())
-    header, data = cipher.decrypt(path.read_bytes()).split(b"\n", 1)
+    original = materials(reference)
+    key, sealed, sealed_control = original
+    cipher = Fernet(key)
+    header, data = cipher.decrypt(sealed).split(b"\n", 1)
     meta = json.loads(header)
-    control = custody()[2] / "current"
-    require(not control.is_symlink(), "Private recovery checkpoint required")
-    sealed_control = control.read_bytes()
     expected = json.loads(cipher.decrypt(sealed_control))
     require(meta["version"] == 1 and meta["reference"] == str(reference)
             and meta["lineage"] == expected["lineage"], "Archive identity mismatch")
@@ -251,14 +263,9 @@ def verify(reference, inspect=None):
             Membership.objects.filter(role="reviewer").delete()
             require(not Session.objects.exists() and not Invitation.objects.exists(),
                     "Transient access records present")
-            # A dedicated temporary role-free inspection is unnecessary. Count
-            # the excluded job table via the isolated cluster's local operator.
-            count = pg(root, "psql", "-XAt", "-d", "spend", "-c",
-                       "SELECT (SELECT count(*) FROM enterprise_importjob) + "
-                       "(SELECT count(*) FROM enterprise_usagesource) + "
-                       "(SELECT count(*) FROM enterprise_managedidentity) + "
-                       "(SELECT count(*) FROM enterprise_deliverybox) + "
-                       "(SELECT count(*) FROM enterprise_inboxobject)")
+            # Check every excluded table as the disposable operator, outside RLS.
+            counts = " + ".join(f"(SELECT count(*) FROM {table})" for table in EXCLUDED)
+            count = pg(root, "psql", "-XAt", "-d", "spend", "-c", "SELECT " + counts)
             require(count.strip() == b"0", "Transient imports present")
             require(all(readiness.isolation().values()), "Unexpected restored role or row policy inventory")
             # Activate only internal owner rows with unusable passwords during
@@ -287,8 +294,7 @@ def verify(reference, inspect=None):
         require(current == expected["receipts"] and source.execute(
             "SELECT lineage FROM origin").fetchall() == [(expected["lineage"],)],
             "Deletion ledger changed during verification")
-    require(control.read_bytes() == sealed_control,
-            "Checkpoint changed during verification")
+    require(materials(reference) == original, "Checkpoint changed during verification")
     freshness(meta["started"], expected["captured"], time())
     return dict(checkpoint_age_seconds=round(checkpoint_age, 3), restore_seconds=round(elapsed, 3), snapshot_age_seconds=round(age, 3),
                 deletion_replay=blocked, promoted=False,
