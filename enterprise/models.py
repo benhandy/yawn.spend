@@ -149,3 +149,13 @@ class CostReview(models.Model):
         constraints = [
             models.UniqueConstraint(fields=["watch", "provider", "month", "revision"], name="cost_review_revision")
         ]
+
+
+class ManagedIdentity(models.Model):
+    """Immutable login binding. A verified address alone never links an existing account."""
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    issuer = models.CharField(max_length=255)
+    subject = models.CharField(max_length=255)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["issuer", "subject"], name="one_identity")]
