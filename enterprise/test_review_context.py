@@ -73,6 +73,27 @@ class Context(TestCase):
                         dict(policy=dict(self.p, scope="Other")), dict(rows=[["01","10"],["01","1"]])):
             self.assertIsNone(since_decision(state | changes))
 
+    def test_same_pace_explanation_requires_matching_days_and_complete_estimates(self):
+        from .review_context import since_decision
+        days = [[f"2028-03-{i:02}", "4500" if i <= 7 else "8000"] for i in range(1, 15)]
+        old = dict(through="2028-03-14", pace="$8,000", method="Steady week · v1",
+                   projected="$215,500", outlook="$215,500")
+        note = dict(action="note", version=4, policy=self.p, at="2028-03-15T05:00:00+00:00",
+                    rows=days, note="Check", result=old)
+        current = dict(old, method="Trend · v1", projected="$215,100", outlook="$264,500")
+        state = dict(note, history=[note], result=current, rows=[["2028-03-01", "4100"]] + days[1:])
+
+        def compare(current=True, **edits):
+            fresh = dict(current=current, cutoff="2028-03-14")
+            return since_decision(state | edits, fresh)["explanation"]
+
+        self.assertIn("from $215,500 to $215,100", compare())
+        self.assertFalse(compare(False))
+        self.assertFalse(compare(rows=days))
+        self.assertFalse(compare(rows=state["rows"][:-1] + [["2028-03-14", "7999.99"]]))
+        self.assertFalse(compare(result=dict(current, method="Scheduled · Trend · v1")))
+        self.assertFalse(compare(result=dict(current, projected="")))
+
     def test_saved_outlooks_are_distinct_from_charges_and_need_both_cutoffs(self):
         from .review_context import since_decision
         note = dict(action="note", note="Check", policy=self.p, version=4, at="2028-03-04T21:00:00+00:00",

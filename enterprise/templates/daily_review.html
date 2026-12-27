@@ -77,7 +77,7 @@
                 {% endfor %}
               {% endif %}
               {% if day.since.outlook %}<p>{{ day.since.outlook }}</p>{% endif %}
-              {% if day.since.switched %}<p>The estimates use different assumptions. A forecast change is not an extra charge.</p>{% endif %}
+              {% if day.since.switched %}<p>{{ day.since.explanation|default:"The estimates use different assumptions." }} A forecast change is not an extra charge.</p>{% endif %}
             </details>
           {% else %}<p>Check the saved decision before comparing changes.</p>{% endif %}
         </div>

@@ -137,7 +137,7 @@
 <details><summary>Changes since the decision</summary>
 <p id="comparison" tabindex="-1">{{ since.summary }}</p>
 <a class="return-summary" href="#decision">Back to the decision ↑</a>
-{% if since.outlook %}<p>{{ since.outlook }} These are estimates. This change does not establish savings.</p>{% endif %}
+{% if since.outlook %}<p>{{ since.outlook }} {{ since.explanation }} These are estimates. This change does not establish savings.</p>{% endif %}
 {% if since.changes %}
 <table class="day-changes"><caption>{{ policy.kind }} · changes since the owner note</caption>
 <thead><tr><th scope="col">UTC day</th><th scope="col">At decision</th><th scope="col">Now</th></tr></thead>

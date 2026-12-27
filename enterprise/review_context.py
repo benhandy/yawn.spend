@@ -117,6 +117,23 @@ def _saved_outlooks(event, state, coverage):
     return f"Estimated close · {old['outlook']} ({old['method']}) → {new['outlook']} ({new['method']})."
 
 
+def _trend_change(old, new, before, after):
+    """Explain a changed fit only when the seven-day alternative is directly comparable."""
+    if (old["method"] != "Steady week · v1" or new["method"] != "Trend · v1"
+            or len(before) < 8 or list(before) != list(after)
+            or not new.get("pace") or not new.get("projected")
+            or old.get("pace") != new["pace"] or old.get("projected") != old["outlook"]):
+        return ""
+    dates = list(before)[-14:]
+    revised = [d for d in dates if Fraction(before[d]) != Fraction(after[d])]
+    if not revised or any(day in dates[-7:] for day in revised):
+        return ""
+    return (f"After the correction, the last {len(dates)} days fit a trend. "
+            f"The last seven days still average {new['pace']} a day. "
+            f"At that pace the estimate went from {old['projected']} to {new['projected']}. "
+            "Check whether the change will last.")
+
+
 def since_decision(state, coverage=None):
     """Compare accepted days to the latest owner note, never to a login or another cycle."""
     if not state.get("note") or not state.get("policy"):
@@ -148,5 +165,6 @@ def since_decision(state, coverage=None):
                         date=event.get("at", "")[:10], outlook=outlook, changes=changes,
                         movement=_movement(before, after, state["policy"]["kind"]) if changed or added else "",
                         previous=old["outlook"] if outlook else "",
+                        explanation=_trend_change(old, new, before, after) if outlook else "",
                         switched=bool(outlook and old["method"] != new["method"]))
     return None

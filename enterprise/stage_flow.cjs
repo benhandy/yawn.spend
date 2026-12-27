@@ -168,6 +168,7 @@ async function view(p, label) {
     await evidence.first().press('Enter');
     await p.locator('.decision-delta summary').press('Enter');
     assert.match(await p.innerText('.decision-delta'), /4,500 → 4,100/);
+    assert.match(await p.innerText('.decision-delta'), /14 days fit a trend[\s\S]+8,000 a day[\s\S]+215,500 to .215,100/);
     await p.locator('.projections a').first().press('Enter');
     await p.waitForSelector('#outlook-proof:visible');
     assert.match(await p.innerText('#outlook-proof'), /264,500[\s\S]+215,100/);
