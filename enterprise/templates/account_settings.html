@@ -19,11 +19,13 @@
 <div class="spread records">
   <section class="sheet">
     <h2>Other sessions</h2>
-    <p>Other sessions end on their next request. Recovery links expire. This browser stays signed in.</p>
+    <p>Other sessions end on their next request. {% if not managed %}Recovery links expire. {% endif %} This browser stays signed in.</p>
     <form method="post" id="revoke">
       {% csrf_token %}
-      <label>Current password<input name="password" type="password" required autocomplete="current-password"></label>
-      <div class="actions"><button name="action" value="revoke">Sign out other sessions</button><a href="/password/">Change password</a></div>
+      {% include "managed_verify.html" with purpose="sessions" %}
+      {% if not managed or verified_for == "sessions" %}
+      <div class="actions"><button name="action" value="revoke">Sign out other sessions</button>{% if not managed %}<a href="/password/">Change password</a>{% endif %}</div>
+      {% endif %}
     </form>
   </section>
   <section class="sheet">

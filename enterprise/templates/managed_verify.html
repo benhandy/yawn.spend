@@ -1,0 +1,10 @@
+{% if managed %}
+  {% if verified_for == purpose %}
+    <p role="status">Identity verified for two minutes. Confirm below to finish.</p>
+  {% else %}
+    <p>Verify as {{ user.username }} before you confirm this change.</p>
+    <div class="actions"><a class="primary" href="/oidc/start/{{ purpose }}/">Verify your identity →</a></div>
+  {% endif %}
+{% else %}
+  <label>Current password<input name="password" type="password" required autocomplete="current-password"></label>
+{% endif %}

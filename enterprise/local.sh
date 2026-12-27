@@ -3,6 +3,10 @@
 set -eu
 umask 077
 state=private/enterprise
+if [ "${YAWN_RUNTIME:-}" = stage-test ]; then
+  state=private/stage/business
+  if [ "${YAWN_FRESH_CHECK:-}" = 1 ]; then state=private/stage-check/business; fi
+fi
 mkdir -p "$state/mail"
 if [ ! -f "$state/socket" ]; then
   mktemp -d /tmp/yawn.XXXXXXXX > "$state/socket"

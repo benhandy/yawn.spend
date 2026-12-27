@@ -4,7 +4,13 @@ from django.urls import path
 
 from . import health, urls
 
+identity = []
+if getattr(settings, "MANAGED_IDENTITY", False):
+    from . import managed
+    identity = managed.urlpatterns
+
 urlpatterns = [
+    *identity,
     path("health/live/", health.live),
     path("health/ready/", health.ready),
     path("login/", LoginView.as_view(template_name="login.html", redirect_authenticated_user=True,

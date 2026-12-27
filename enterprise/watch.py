@@ -48,7 +48,9 @@ def read(seat, *, history_limit=30, include_issued=False):
 
 
 def _record(seat, action, now, snapshot):
-    BudgetEvent.objects.create(workspace_id=seat.workspace_id, action=action, at=now, snapshot=snapshot)
+    from . import notifications
+    event = BudgetEvent.objects.create(workspace_id=seat.workspace_id, action=action, at=now, snapshot=snapshot)
+    notifications.issue(seat, event)
     ops.audit(seat, "budget." + action)
     if snapshot["notice"]:
         ops.audit(seat, "budget.notice")

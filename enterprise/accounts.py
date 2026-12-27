@@ -22,6 +22,7 @@ from django.views.decorators.http import require_GET, require_http_methods
 
 from .entitlements import owner_limit, seat_limit
 from .shared import registration_available
+from .managed import confirmed
 from .models import Audit, Invitation, Membership, Workspace
 
 
@@ -287,6 +288,12 @@ def team(request):
     owner = get_object_or_404(members, user=request.user, role="owner", user__is_active=True)
     pending = _pending().filter(workspace=workspace)
     form = Address(request.POST if action == "invite" else None)
+    if getattr(settings, "MANAGED_IDENTITY", False):
+        from .issuer import DIRECTORY
+        choices = [item for item in DIRECTORY.values() if item != request.user.email]
+        form.fields["email"] = forms.ChoiceField(
+            label="Fictional reviewer", choices=[("", "Choose an identity")] + [(a, a) for a in choices],
+            help_text="Only these local identities can verify an invitation.")
     if request.method == "POST":
         if _identifier(request, "workspace") != workspace.pk:
             raise PermissionDenied
@@ -324,8 +331,10 @@ def team(request):
                 return redirect("/team/")
             # A former owner's local file must never feed the new owner's budget.
             from pilot import store
-            from .models import UsageSource
-            if UsageSource.objects.filter(workspace=store._workspace(owner, write=True)).delete()[0]:
+            from .models import DeliveryBox, UsageSource
+            current = store._workspace(owner, write=True)
+            DeliveryBox.objects.filter(watch_id=current.pk).delete()
+            if UsageSource.objects.filter(workspace=current).delete()[0]:
                 _record(owner, "source.disconnected")
             owner.role = "reviewer"
             owner.save(update_fields=["role"])
@@ -366,14 +375,16 @@ def account(request):
                 return redirect("/account/")
         elif action == "revoke":
             password = request.POST.get("password", "")
-            if user.check_password(password):
+            if confirmed(request, user, "sessions"):
                 # A fresh encoded password invalidates the old Django session hashes.
-                user.set_password(password)
+                user.set_password(None if getattr(settings, "MANAGED_IDENTITY", False) else password)
                 user.save(update_fields=["password"])
                 update_session_auth_hash(request, user)
                 messages.success(request, "Other sessions will be signed out on their next request.")
                 return redirect("/account/")
-            error = "Enter your current password to sign out other sessions."
+            error = ("Verify your identity again to sign out other sessions."
+                     if getattr(settings, "MANAGED_IDENTITY", False)
+                     else "Enter your current password to sign out other sessions.")
         else:
             raise PermissionDenied
     return _address_page(request, "account_settings.html", {"form": form, "error": error},

@@ -19,9 +19,11 @@
         <p>Your reviewer seats and current invitations will be removed. Other sessions lose access on their next request. We remove your name and email from the account. A fingerprint reserves the address. Activity history, billing data, local mail, backups and downloads remain.</p>
         <form id="closure" method="post">
           {% csrf_token %}
-          <label>Current password<input type="password" name="password" required autocomplete="current-password"></label>
+          {% include "managed_verify.html" with purpose="close" %}
+          {% if not managed or verified_for == "close" %}
           <label class="check"><input type="checkbox" name="confirm" value="yes" required>Close my account across every workspace. I understand I cannot reopen it here.</label>
           <div class="actions"><button class="primary">Close local account</button></div>
+          {% endif %}
         </form>
       {% endif %}
     </div>

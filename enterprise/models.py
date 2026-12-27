@@ -116,12 +116,12 @@ class BudgetEvent(models.Model):
 
 
 class UsageSource(models.Model):
-    """One approved local source for the current cycle, retired on disconnect."""
+    """One approved source for the current cycle, retired on disconnect."""
     workspace = models.OneToOneField(Workspace, primary_key=True, on_delete=models.CASCADE)
     identity = models.UUIDField(default=uuid.uuid4, unique=True)
     seat_id = models.PositiveBigIntegerField()
     scope = models.JSONField()
-    kind = models.CharField(max_length=4)
+    kind = models.CharField(max_length=5)
     automatic = models.BooleanField(default=False)
     paused = models.BooleanField(default=False)
     version = models.PositiveBigIntegerField()
@@ -132,6 +132,10 @@ class UsageSource(models.Model):
     cursor = models.CharField(max_length=10, blank=True)
     pending = models.JSONField(default=list)
     history = models.JSONField(default=list)
+    sequence = models.PositiveBigIntegerField(default=0)
+    received = models.DateTimeField(null=True)
+    digest = models.CharField(max_length=64, blank=True)
+    queued = models.BooleanField(default=False)
 
 
 class CostReview(models.Model):
@@ -149,3 +153,34 @@ class CostReview(models.Model):
         constraints = [
             models.UniqueConstraint(fields=["watch", "provider", "month", "revision"], name="cost_review_revision")
         ]
+
+
+class ManagedIdentity(models.Model):
+    """Immutable login binding. A verified address alone never links an existing account."""
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    issuer = models.CharField(max_length=255)
+    subject = models.CharField(max_length=255)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["issuer", "subject"], name="one_identity")]
+
+
+class DeliveryBox(models.Model):
+    """One recipient and one pending exception per monitored business."""
+    watch = models.OneToOneField(BudgetWatch, db_column="workspace_id", on_delete=models.CASCADE, primary_key=True)
+    seat_id = models.PositiveBigIntegerField()
+    enabled = models.BooleanField(default=False)
+    pending = models.PositiveBigIntegerField(null=True)
+    due = models.DateTimeField(null=True)
+    failures = models.PositiveSmallIntegerField(default=0)
+    history = models.JSONField(default=list)
+    version = models.UUIDField(default=uuid.uuid4)
+
+
+class InboxObject(models.Model):
+    """The proposal, encrypted object and capability verifier are owner-only."""
+    source = models.OneToOneField(UsageSource, db_column="workspace_id", primary_key=True,
+                                  related_name="payload", on_delete=models.CASCADE)
+    publisher_hash = models.CharField(max_length=64, blank=True)
+    envelope = models.BinaryField(default=bytes)
+    pending = models.JSONField(default=list)
