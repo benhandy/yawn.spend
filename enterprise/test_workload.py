@@ -64,3 +64,27 @@ class Batch(TestCase):
         state["native"] = "digest"
         workload.update(state, state["work"], self.today)
         self.assertNotIn("what_if", state)
+
+    def test_switching_sources_retires_an_assumption_even_with_identical_amounts(self):
+        state = dict(policy=self.policy, rows=self.rows, result=watch_math.evaluate(
+            self.policy, self.rows, self.today), version=3, provenance=dict(kind="csv", source="one"))
+        item = workload.capture(state, self.item | dict(confirm=True), self.today)
+        workload.update(state, item, self.today)
+        self.assertTrue(state["what_if"])
+        for source in ({"kind": "csv", "source": "two"}, None):
+            state["provenance"] = source
+            workload.update(state, item, self.today)
+            self.assertIn("hold", state["work"])
+            self.assertNotIn("what_if", state)
+
+    def test_correction_is_sticky_and_elapsed_runs_do_not_move_forward(self):
+        state = dict(policy=self.policy, rows=self.rows, result=watch_math.evaluate(
+            self.policy, self.rows, self.today), version=3)
+        item = workload.capture(state, self.item | dict(confirm=True), self.today)
+        workload.update(state, item, self.today, corrected=True)
+        workload.update(state, state["work"], self.today)
+        self.assertNotIn("what_if", state)
+        rerun = item | dict(status="recurring", next=str(self.today))
+        self.rows.append([str(self.today), "10"])
+        workload.update(state, rerun, self.today + timedelta(days=1))
+        self.assertIn("expected date", state["work"]["hold"])

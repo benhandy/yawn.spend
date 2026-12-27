@@ -116,6 +116,17 @@ def native_choices(report, rows):
     return choices
 
 
+def _source(state):
+    if state.get("native"):
+        return "native:" + state["native"]
+    if state["policy"].get("synthetic"):
+        return "simulated"
+    if state.get("provenance"):
+        origin = state["provenance"]
+        return f"feed:{origin['kind']}:{origin['source']}"
+    return "manual"
+
+
 def capture(state, payload, today, report=None):
     policy, rows = state["policy"], state["rows"]
     if not current(policy, rows, state["result"], today):
@@ -128,7 +139,7 @@ def capture(state, payload, today, report=None):
     if not isinstance(label, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9 ./_-]{0,59}", label):
         raise ValueError("Use a short fictional batch reference without secrets.")
     item = dict(status=payload.get("status"), reference=label, as_of=str(today),
-                next=payload.get("next", ""), basis="owner", revision=state["version"])
+                next=payload.get("next", ""), basis="owner", source=_source(state), revision=state["version"])
     if state.get("native"):
         if not report or report["digest"] != state["native"] or report["rows"] != rows:
             raise ValueError("Reopen the accepted cost export.")
@@ -150,7 +161,7 @@ def update(state, item, today, corrected=False):
     policy, rows, result = state["policy"], state["rows"], state["result"]
     if item.get("hold"):
         return
-    if corrected or (item.get("digest") and item["digest"] != state.get("native")):
+    if corrected or item.get("source") != _source(state):
         reason = "The source changed. Check the charge again."
     elif item["day"] not in dict(rows[-7:]):
         reason = "This charge has left the recent pace. The comparison ended."
