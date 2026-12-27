@@ -54,7 +54,7 @@ def _record(seat, action, now, snapshot):
         ops.audit(seat, "budget.notice")
 
 
-def _check(seat, schedule, old, policy, rows, action, now, corrected=False, provenance=None, native=None):
+def _check(seat, schedule, old, policy, rows, action, now, corrected=False, provenance=None, native=None, file_digest=None):
     synthetic = policy.get("synthetic", False)
     if synthetic is True:
         if policy["scope"] != "Northstar / production" or policy["kind"] != "USD":
@@ -85,6 +85,10 @@ def _check(seat, schedule, old, policy, rows, action, now, corrected=False, prov
             state["manual_accepted"] = old.get("manual_accepted", "")
         else:
             state["manual_accepted"] = "" if provenance else now.isoformat()
+        if action != "import":
+            file_digest = old.get("file_digest")
+        if file_digest:
+            state["file_digest"] = file_digest
         if provenance:
             state["provenance"] = provenance
         if old.get("work"):
@@ -215,7 +219,7 @@ def change(seat, version, action, payload, *, now=None, provenance=None):
     if action in ("pause", "resume", "save"):
         UsageSource.objects.filter(workspace=workspace, paused=False).update(
             due=None if policy["paused"] else now)
-    _check(seat, schedule, old, policy, rows, action, now, corrected, provenance, native)
+    _check(seat, schedule, old, policy, rows, action, now, corrected, provenance, native, payload.get("file_digest") if action == "import" else None)
     return read(seat)
 
 
