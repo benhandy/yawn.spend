@@ -107,6 +107,14 @@ class Rehearsal(unittest.TestCase):
             sleep(0.1)
         self.fail(f"Readiness never returned {status}")
 
+    def diagnostic(self, running):
+        result = subprocess.run([*COMMAND, "diagnose"], env=dict(os.environ, YAWN_WEB_PORT=str(self.port)),
+                                capture_output=True, check=False, timeout=10)
+        self.assertEqual(result.returncode, 0 if running else 1)
+        self.assertEqual(json.loads(result.stdout), dict(event="local_diagnostics", hosting_enabled=False,
+                         checks=dict(runtime_role=True, row_policies=True, worker=running, migrations=True,
+                                     deletion_ledger=True, imports_enabled=True)))
+
     def test_worker_dependency(self):
         with socket.socket() as sock:
             sock.bind(("127.0.0.1", 0))
@@ -119,6 +127,7 @@ class Rehearsal(unittest.TestCase):
         self.assertEqual(self.get("/login/")[0], 200)
         worker = self.process("worker")
         self.wait_for(200)
+        self.diagnostic(True)
         # A blocked worker retains its lock but stops advancing its heartbeat.
         worker.send_signal(signal.SIGSTOP)
         try:
@@ -131,4 +140,5 @@ class Rehearsal(unittest.TestCase):
         worker.terminate()
         worker.wait(timeout=5)
         self.wait_for(503)
+        self.diagnostic(False)
         self.assertEqual(self.get("/health/live/")[0], 200)
