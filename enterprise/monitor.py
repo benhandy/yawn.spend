@@ -227,6 +227,9 @@ def budget(request):
                 return redirect("/budget/#plans" if action in ("plan", "unplan") else "/budget/")
         except store.Conflict:
             context["error"] = "This review changed or expired. Check the latest figures and try again."
+            if action == "source-refresh" and source["connected"]:
+                context["error"] = "This review changed or expired. No new read was requested. Check the current source before reading again."
+                context["check_source"] = True
             status = 409
         except ValueError as error:
             if action == "start-daily" and not policy:
