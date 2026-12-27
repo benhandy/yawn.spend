@@ -195,7 +195,7 @@ def batch_example(member, state, now):
     start = now.date() - timedelta(days=14)
     policy = dict(scope="Aster / compute", kind="USD", limit="310000", rate="", interval=60,
                   start=str(start), end=str(now.date()+timedelta(days=9)), threshold=90,
-                  freshness=0, paused=False, batch_example=True)
+                  freshness=0, paused=False, synthetic=False, batch_example=True)
     saved = watch.change(member, state["version"], "save", policy, now=now)
     rows = [[str(start+timedelta(days=i)), "70000" if i == 13 else "10000"] for i in range(14)]
     saved = watch.change(member, saved["version"], "import", dict(rows=rows), now=now)
