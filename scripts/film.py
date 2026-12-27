@@ -10,6 +10,8 @@ from fontTools.ttLib import TTFont
 from imageio_ffmpeg import get_ffmpeg_exe
 from PIL import Image, ImageDraw, ImageFont
 
+from public.build import enterprise_sample
+
 ROOT = Path(__file__).resolve().parents[1]
 source = Path(sys.argv[1])
 variant = sys.argv[2]
@@ -18,6 +20,14 @@ assert variant in ('mobile', 'desktop')
 out = source.parent
 scene = json.loads((source / variant / 'scene.json').read_text())
 brief = (source / 'brief.txt').read_text()
+# The public handoff uses stable example codes. Never attribute them to a
+# private export. Fail the edit if its source, date pair or wording changes.
+sample = enterprise_sample()[2].split('\n\nSource records')[0]
+finding = 'A01 rose $78,000.'
+request = 'Request A01’s usage and unit rates for 17 Feb and 17 Mar.'
+caveat = 'The cause remains unconfirmed.'
+assert finding in sample and request + ' ' + caveat in sample
+
 assert all(term in brief for term in ('248000.00', '312000.00', '+64000.00', '+78000.00'))
 for export in ('1', '2'):
     reference = next(row for row in brief.splitlines() if f'Export {export} · source rows ' in row)
@@ -30,13 +40,13 @@ DURATION = 58
 # A single timeline for both cuts. The vertical bar is a deliberate phone line break.
 titles = [
     (0, '01  /  March', 'Check March’s bill|before approval.'),
-    (4, '01  /  March', 'Check the accounts,|then save the bill.'),
+    (4, '01  /  March', 'Confirm the accounts|before saving.'),
     (8, '02  /  Review', 'Aster spent $64,000 more|than in February.'),
     (12, '02  /  Review', 'Only South went up.|North and Harbor fell.'),
     (17, '03  /  Trace', 'Trace South’s charges|back to both files.'),
     (20, '03  /  Trace', 'South’s largest increase|was on 17 March.'),
     (24, '03  /  Trace', 'Ask South for that day’s|usage and rates.'),
-    (28, '04  /  Brief', 'Download the brief|for Finance.'),
+    (28, '04  /  Brief', 'The sample brief shows|what to request.'),
     (32, '05  /  April', 'Now check April’s separate|agent allowance.'),
     (35, '05  /  April', 'Can the team run|900 tasks a day?'),
     (39, '05  /  April', 'Test that pace for|the last 12 days.'),
@@ -176,16 +186,26 @@ def masthead():
 
 
 def preview(image, t):
-    if t < 4:
-        place(image, 'second', 'headline', 'status', width=694 if mobile else 1360)
-        return
-    # Both versions are from the same workbook, before and after confirmation.
-    name = 'second' if t < 5.7 else 'secondConfirmed'
-    target = place(image, name, 'form', 'save', width=694 if mobile else 1250)
-    if t < 6:
-        pointer(image, target('scope'), t-5.7)
-    else:
+    # The owner has reviewed the account declaration off camera. Show the
+    # actual Save control only after confirmation and keep the total visible.
+    width = 694 if mobile else 1220
+    place(image, 'second', 'headline', 'status', width=width, y=233 if mobile else 201)
+    if t >= 4:
+        target = place(image, 'secondConfirmed', 'actions', 'save',
+                       y=618 if mobile else 599, width=width)
         pointer(image, target('save', .87), t-7.68)
+
+
+def sample_brief(image):
+    left = 45 if mobile else 148
+    text(image, (left, 237), 'Sample brief   /   South (A01)', 36 if mobile else 43, 520)
+    text(image, (left, 365), finding, 72 if mobile else 102, 630)
+    lines = (['Request A01’s usage and unit', 'rates for 17 Feb and 17 Mar.']
+             if mobile else [request])
+    assert ' '.join(lines) == request
+    for i, words in enumerate(lines):
+        text(image, (left, 523 + i*65), words, 43 if mobile else 44, 510)
+    text(image, (left, 716 if mobile else 650), caveat, 38 if mobile else 42, 480, fill='#494944')
 
 
 def comparison(image, t):
@@ -201,13 +221,15 @@ def comparison(image, t):
     elif t < 20:
         target = place(image, 'comparison', 'contribution', 'trace', width=width)
         pointer(image, target('trace', .86), t-19.76)
-    elif t < 28:
+    elif t < 26.5:
         target = place(image, 'matched', 'matched', 'pair', width=width)
         x, y = target('pair', 0, 1)
         stroke(image, y-3, (t-21)/.54, x, W-2*x)
+    elif t < 28:
+        target = place(image, 'comparison', 'actions', 'actions', width=width)
+        pointer(image, target('brief', .88), t-27.72)
     elif t < 32:
-        target = place(image, 'comparison', 'actions', 'key', width=width)
-        pointer(image, target('brief', .88), t-31.6)
+        sample_brief(image)
     else:
         target = place(image, 'comparison', 'keyLine', 'capacityLink', width=width)
         pointer(image, target('capacityLink', .87), t-34.72)
