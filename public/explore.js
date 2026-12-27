@@ -79,7 +79,9 @@
       target = evidence.querySelector('summary');
     } else target.tabIndex = -1;
     target.focus({preventScroll:true});
-    target.scrollIntoView({block:'start'});
+    // The first provider needs the column dates above it, including at large text sizes.
+    const context = evidence?.id.startsWith('provider-') ? evidence.closest('.ledger') : target;
+    context.scrollIntoView({block:'start'});
   }
   function restore() {
     const hash = location.hash === "#warning-split" ? "#warning" : location.hash;

@@ -1,15 +1,15 @@
 """A closed, static Cloudflare Pages candidate. No account origin or API."""
-from html.parser import HTMLParser
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import re
 
-from .build import ALLOW, PAGES, ROOT, render
+from .build import ALLOW, PAGES, ROOT, asset_paths, render
+from .surface import Links, checked_source, validate
 
 OUTPUT = ROOT / "reports/demo"
 DEMO_PAGES = PAGES | {
     "trust": ("Trust and privacy", "How the fictional example works and what its figures can establish."),
-    "access": ("Workspace access", "Explore the three-bill review without signing in."),
+    "access": ("Workspace access", "Explore three fictional bills or try the owner and reviewer roles locally."),
 }
 FILES = ALLOW | {"access.html", "robots.txt", "sitemap.xml", "_headers"}
 HEADERS = {
@@ -31,9 +31,10 @@ def standalone(name, html, site):
     html = html.replace('class="primary" href="@app/login/"', 'class="primary" href="/review"')
     html = html.replace('href="@app/login/"', 'href="/access"')
     if name == "review":
-        html = html.replace("@start", '<p>Check two redacted exports against the file guide with Finance and IT. Keep them offline. Private intake is closed.</p>'
-                            '<div class="actions"><a class="primary" href="/guide#formats">File guide →</a>'
-                            '<a href="/trust">Data handling</a></div>')
+        html = html.replace("@start", '<p>Practice an import as the owner. Then switch to a read-only reviewer '
+                            'and check the figures against the brief. The local demo uses fictional bills.</p>'
+                            '<div class="actions"><a class="primary" href="/access#local">Run the local demo →</a>'
+                            '<a href="/guide#formats">File guide</a><a href="/trust">Data handling</a></div>')
     if name == "pilot":
         html = html.replace(
             "this local preview", "this demonstration").replace(
@@ -51,23 +52,6 @@ def standalone(name, html, site):
     return html.replace("</head>", meta + "\n</head>")
 
 
-class Links(HTMLParser):
-    def __init__(self):
-        super().__init__()
-        self.links = []
-        self.ids = set()
-
-    def handle_starttag(self, tag, attrs):
-        values = dict(attrs)
-        if tag in ("form", "iframe", "object", "embed") or (tag == "input" and values.get("type") != "range"):
-            raise ValueError("Demo must not collect information")
-        if "id" in values:
-            self.ids.add(values["id"])
-        for key in ("src", "href", "action", "poster"):
-            if key in values and values.get("rel") != "canonical":
-                self.links.append((tag, values[key]))
-
-
 def contents(site):
     files, generated = render(None, site)
     pages = {}
@@ -77,26 +61,16 @@ def contents(site):
             raise ValueError("Private destination in demo")
         page = pages[route(name)] = Links()
         page.feed(html)
-    for path, page in pages.items():
-        for tag, url in page.links:
-            if tag == "a" and url == "https://github.com/benhandy/yawn.spend":
-                continue
-            target, _, anchor = url.partition("#")
-            target = target or path
-            if target in pages and (not anchor or anchor in pages[target].ids):
-                continue
-            if target.startswith("/") and not anchor and target[1:] in set(files) | {"aster.txt", "aster-enterprise.txt", "aster-return.txt"}:
-                continue
-            raise ValueError(f"Unexpected link on {path}: {url}")
+    validate(pages, files, site)
     urls = "".join(f"<url><loc>{site}{path}</loc></url>\n" for path in pages if path not in ("/404", "/access"))
     generated.update({
         "_headers": "/*\n" + "".join(f"  {key}: {value}\n" for key, value in HEADERS.items()),
         "robots.txt": f"User-agent: *\nAllow: /\nSitemap: {site}/sitemap.xml\n",
         "sitemap.xml": f'<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n{urls}</urlset>\n',
     })
-    if set(files) | set(generated) != FILES or any(p.is_symlink() for p in files.values()):
+    if files != asset_paths() or set(generated) != FILES - files.keys():
         raise ValueError("Unexpected demo inventory")
-    return {n: p.read_bytes() for n, p in files.items()} | {n: s.encode() for n, s in generated.items()}
+    return {n: checked_source(p).read_bytes() for n, p in files.items()} | {n: s.encode() for n, s in generated.items()}
 
 
 def verify(root, site):

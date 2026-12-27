@@ -1,8 +1,19 @@
 <article>
 <h1>Workspace access</h1>
-<p>Private accounts aren’t open yet. Explore three fictional bills without signing in. This site doesn’t accept files.</p>
+<p>Explore three fictional bills here, or try the owner and reviewer roles on your computer. This site has no sign-in and accepts no files.</p>
 <div class="actions"><a class="primary" href="/review.html">Start with Aster Studio →</a><a href="/#example">Watch the walkthrough</a></div>
-<section><h2>What can I check?</h2>
-<div><p>Find the provider behind a $64,000 increase. Trace a charge to its original row. Then open the next bill to see how much of the increase persisted.</p>
-<p>Planning more agent work? <a href="/review.html#capacity">Test a workload</a> against a separate credit allowance.</p></div></section>
+<section><h2>What changed?</h2>
+<div><p>Aster’s March bill rose by $64,000. Check South’s biggest daily change on <a href="/review.html#south-12">row 50 of both bills</a>. Then <a href="/review.html#next">open the next bill</a> to see how much of the increase lasted.</p>
+<p>For a smaller example, <a href="/original.html">follow an $80 increase</a> across two five-day bills.</p></div></section>
+<section id="local" tabindex="-1"><h2>Run a local workspace</h2>
+<div><p>Try a practice import as Aster’s owner. Sign out, choose the reviewer and check the same figures. Use fictional files only. Anyone on this computer can choose either role.</p>
+<p><a href="https://github.com/benhandy/yawn.spend">Get the project on GitHub ↗</a> and open its folder in a terminal. Start the demo with Python 3.11–3.14 on a supported Mac or Linux computer.</p>
+<pre tabindex="0" aria-label="Start the team demo">python3 demo.py</pre>
+<p>The first launch downloads dependencies. Later launches work offline. Changes stay on this computer. Press Ctrl+C in the terminal to stop.</p>
+<details><summary>Which computers can run it?</summary>
+<p>The team demo needs a Mac with Apple silicon or x86-64 Linux with the required sandbox tools. Allow about 1 GB of free space. See the project’s setup guide for details.</p>
+<p>On Windows, Intel Macs or other computers with Python 3.10 or later, open the read-only tour from the project folder. It needs no extra packages.</p>
+<p>Windows<br><code>py demo.py --tour</code></p>
+<p>macOS or Linux<br><code>python3 demo.py --tour</code></p>
+</details></div></section>
 </article>

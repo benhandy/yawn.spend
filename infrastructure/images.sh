@@ -4,7 +4,7 @@ set -euo pipefail
 root=$(mktemp -d)
 trap 'rm -rf -- "$root"' EXIT
 mkdir "$root/src"
-git archive HEAD -- infrastructure/Dockerfile '*.py' enterprise pilot public web examples LICENSE |
+git archive HEAD -- infrastructure/Dockerfile infrastructure/operator.example '*.py' enterprise pilot public web examples LICENSE |
   tar -x -C "$root/src"
 # Keep the context limited to tracked application code and public fixtures.
 docker build -q --target rehearsal -f "$root/src/infrastructure/Dockerfile" --iidfile "$root/image.id" "$root/src"

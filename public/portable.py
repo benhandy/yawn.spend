@@ -3,7 +3,8 @@ from base64 import b64encode
 from hashlib import sha256
 
 from .build import ROOT, SCRIPTS, STYLES
-from .demo import Links, contents
+from .demo import contents
+from .surface import Links
 
 
 def encode(data):
@@ -41,7 +42,7 @@ def render():
 <main>{article}</main>
 {''.join('<script>' + code + '</script>' for code in scripts)}
 </body></html>"""
-    audit = Links()
+    audit = Links(portable=True)
     audit.feed(page)
     for _, link in audit.links:
         if not (link.startswith("data:") or (link.startswith("#") and link[1:] in audit.ids)):

@@ -19,6 +19,7 @@ article:not(.review) details + p { margin-top:16px }
 article:not(.review) p + .primary { margin-top:4px }
 article:not(.review) summary { padding-block:14px }
 article:not(.review) :target { scroll-margin-top:24px }
+article:not(.review) section p a { text-decoration:underline; text-underline-offset:.2em; padding:0 }
 article section { align-items: start; border-top: 1px solid #bbbcb5; margin-top: 56px; padding-top: 36px; grid-template-columns: 42% 54%; gap: 4% }
 article h2 { font-size: clamp(29px,3vw,44px); margin-top: 0 }
 article section p { margin-top: 0; max-width: 32em }

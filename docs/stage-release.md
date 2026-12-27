@@ -13,6 +13,26 @@
 | Hosted check | `YAWN_ENV=hosted-check python -m enterprise.runtime preflight` with private file references in infrastructure/preview.env.example | Validates Django deployment checks, HTTPS origin and TLS trust configuration offline. No hosted listener, credentials, live IdP, DNS or connection proof. |
 | Staging and production plans | Separate immutable image and site manifests, secret namespaces, job roles and capacity | Both targets are inactive. Runtime rejects these environments. No default keys, automatic infrastructure changes or deployment job. |
 
+### Review proposed process settings offline
+
+Use the [pinned local interpreter](runtime.md) and synthetic material only. Run the first command for a complete rehearsal. It creates disposable files, exercises both target names and checks the refusal cases. The second command reviews one operator-supplied JSON file.
+
+```sh
+python -m unittest -v enterprise.runtime_verification.Configuration infrastructure.test_plan
+python -m infrastructure.preflight staging /absolute/path/to/operator.json
+```
+
+Copy [the JSON example](../infrastructure/operator.example) outside the checkout. Substitute absolute paths to four private synthetic secrets and a public CA file following the [mount rules](runtime.md#check-a-future-configuration-offline). Generate the import key with the existing `Fernet.generate_key()` helper. Keep directories under trusted control. The unmodified example deliberately points to absent mounts. A single offline reviewer can inspect all references. Never mount the combined file or migration password into a service.
+
+| Refused check | What to correct |
+| --- | --- |
+| `process_fields` | Supply exactly the listed sections and strings. Remove duplicate keys, fixture flags, inline secrets, extra public build inputs and credentials outside their intended process. |
+| `roles_and_destinations` | Match the public sign-in destination to the web origin. Keep web and worker settings identical and use one database and CA for the migration. Match the inactive plan’s `spend_staging_runtime` and `spend_staging_migrate` principals. The production target requires the corresponding `spend_production_*` names. |
+| `credentials_and_trust` | Use distinct HTTPS site and app origins, a separate database DNS name, readable PEM trust and independent signing, import, runtime and migration values. Check the import key format and permissions. |
+| `django_deployment` | Resolve all deployment findings other than the two documented HSTS decisions. |
+
+Exit 1 reports the failed group without echoing input values. Exit 0 retains `hosting_enabled=false` and the HSTS warning IDs. This reviews only the supplied settings and files for **one** target. It cannot compare custody across environments, inspect actual service mounts or grants, prove issuer or receipt service behavior, validate a live certificate or establish network isolation. Keep these as independent approval gates.
+
 ### Build and activate only after separate approval
 
 1. Run `bash infrastructure/images.sh` on the approved clean commit with Docker, Compose and the release toolchain. It builds a Python digest-pinned private check image with hash-locked wheels, tests it without a network, and emits a separate scratch static build from a tracked allowlist. `python -m infrastructure.plan staging sha256:<64-hex-image-ID> /path/to/static` binds the digest to a checksum per asset and lists outstanding controls. Repeat for production. CI prints manifest hashes. Its image IDs and test origins are rehearsal inputs. The compose file is an offline validation target. No signing or registry publication performed.

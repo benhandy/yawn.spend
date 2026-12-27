@@ -61,6 +61,7 @@
 .review .proof-links h3 { margin:0 auto 0 0; font-size:20px; font-weight:550; letter-spacing:-.04em }
 .review .pair .ledger { font-size:clamp(14px,1.2vw,17px); margin-top:18px }
 .review .pair .ledger table { max-width:760px; margin-inline:auto }
+.review .pair .checks table { margin-left:0; font-size:1em }
 @media(max-width:800px) {
   .review .story { --inset:clamp(14px,4vw,28px) }
   .review .scene { display:block; padding:4px 0 18px }

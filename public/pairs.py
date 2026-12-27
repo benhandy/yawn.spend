@@ -8,6 +8,8 @@ from types import SimpleNamespace
 from pilot import finance
 from pilot.report import render_brief
 
+from .surface import checked_source
+
 ROOT = Path(__file__).resolve().parents[1] / "examples/enterprise-v1"
 BILLS = (
     ("previous.csv", date(2026, 2, 1), "248000.00"),
@@ -17,7 +19,7 @@ BILLS = (
 
 
 def _load(filename, start, total):
-    bill = finance.parse((ROOT / filename).read_bytes(), filename.split(".")[1])
+    bill = finance.parse(checked_source(ROOT / filename).read_bytes(), filename.split(".")[1])
     if (bill["currency"] != "USD" or not bill["checked"] or bill["control"] != 86
             or bill["total"] != total or len(bill["rows"]) != 84):
         raise ValueError("Check Aster Studio’s 84 charges and printed control.")
@@ -39,10 +41,15 @@ def stable_key(drivers):
         f"Provider {i} = {CODES[d['provider']]}" for i, d in enumerate(drivers, 1))
 
 
+def fictional_brief(revisions, result):
+    """Public fixtures have known scope. No customer confirmed it."""
+    return render_brief(revisions, result).replace(
+        "Scope confirmed by the uploader.", "Same accounts and providers in both fictional exports.")
+
+
 def comparison_brief(before, after, result):
     revisions = [SimpleNamespace(data=bill, version=1) for bill in (before, after)]
-    text = render_brief(revisions, result).replace(
-        "Scope confirmed by the uploader.", "Same accounts and providers in both fictional exports.")
+    text = fictional_brief(revisions, result)
     text = text.replace("Aliases are omitted.", "Aliases are omitted.\n" + stable_key(result["drivers"]))
     match = result["match"]
     return ("Aster Studio · Fictional review\n" + text +
@@ -64,6 +71,25 @@ def _table(title, rows):
             '<th scope="col">Dates</th><th scope="col">Row</th><th scope="col">Earlier</th>'
             '<th scope="col">Later</th><th scope="col">Change</th></tr></thead>'
             f'<tbody>{"".join(rows)}</tbody></table>')
+
+
+def checks(key, before, after, result):
+    """Print the control and an independent tally beside one another."""
+    rows = []
+    for bill in (before, after):
+        total = sum(Decimal(r["amount"]) for r in bill["rows"])
+        if len(bill["rows"]) != 84 or bill["control"] != 86 or total != Decimal(bill["total"]):
+            raise ValueError("Recheck Aster’s printed total and charge count.")
+        rows.append(f'<tr><th scope="row">{_day(bill["start"])} – {_day(bill["end"])} · {bill["format"]}</th>'
+                    f'<td>{_money(total)}</td><td>{_money(bill["total"])}</td></tr>')
+    order = " · ".join(f"{i} {d['provider']}" for i, d in enumerate(result["drivers"], 1))
+    return f"""<details class="checks" id="checks-{key}"><summary>Source files &amp; checks</summary>
+<table><caption>Each file has 84 charges matching its printed total on row 86.</caption>
+<thead><tr><th scope="col">2026 · USD</th><th scope="col">Rows 2–85</th><th scope="col">Row 86</th></tr></thead>
+<tbody>{"".join(rows)}</tbody></table>
+<p class="note">Both exports cover the same accounts for 28 days. Matching totals don’t authenticate a bill.
+The exports contain no budget.</p>
+<p class="key">Brief key · {order}</p></details>"""
 
 
 def _provider(before, after, driver, match, key):
@@ -106,7 +132,9 @@ def narrative(key, before, after, result):
     offset = sum(Decimal(d["change"]) for d in result["drivers"][1:])
     movement = "fell" if lead["change"].startswith("-") else "rose"
     magnitude = _money(str(abs(Decimal(lead["change"]))))
-    offset_text = "added" if offset > 0 else "offset"
+    offset_text = "rose" if offset > 0 else "fell"
+    other_days = Decimal(lead["change"]) - Decimal(match["change"])
+    other_movement = "less" if other_days < 0 else "more"
     def contribution(row):
         action = "fell" if row["change"].startswith("-") else "rose"
         return f'{row["provider"]} {action} by ${_money(str(abs(Decimal(row["change"]))))}'
@@ -115,11 +143,12 @@ def narrative(key, before, after, result):
     limit = "A lower bill alone can’t prove savings." if direction == "fell" else "The bills don’t explain why."
     chapters = [
         (f"Spending {direction}", result["change"], periods, [before["total"], after["total"]],
-         f"South {movement} by ${magnitude}. North and Harbor {offset_text} ${_money(str(abs(offset)))}.", limit),
+         f"South {movement} by ${magnitude}. North and Harbor {offset_text} by ${_money(abs(offset))} combined.", limit),
         (f"South {movement}", lead["change"], periods, [lead["before"], lead["after"]],
-         ". ".join(map(contribution, result["drivers"][1:])) + ".", "Check usage and rates to understand why."),
+         ". ".join(map(contribution, result["drivers"][1:])) + ".", "Which day changed most for South?"),
         ("South’s biggest daily change", match["change"], dates, [r["amount"] for r in match["rows"]],
-         f"Compare usage and rates on {dates[0]} and {dates[1]}.", "The bills alone can’t explain why."),
+         f"Across the other 27 days, South charged ${_money(abs(other_days))} {other_movement} in total.",
+         f"Ask for usage and unit rates on {dates[0]} and {dates[1]} to check why."),
     ]
     scenes = []
     for index, (label, change, labels, values, fact, caveat) in enumerate(chapters):
@@ -153,7 +182,7 @@ def narrative(key, before, after, result):
 <div class="turn">
 <button class="back" aria-label="Previous finding" hidden>←</button>
 <button class="forward primary" hidden>See provider →</button>
-<a class="source-link" href="#south-{key}" aria-label="Evidence [3] from row 50 of both exports">Evidence [3]</a>
+<a class="source-link" href="#south-{key}" aria-label="Row 50 [3] in both exports">Row 50 [3]</a>
 <a class="report-link" href="#report" aria-label="Finance brief">Brief ↓</a>
 </div></div>
 <div class="ledger" id="ledger-{key}">
@@ -175,7 +204,6 @@ def _section(key, before, after):
         first = "1–28 Feb"
     if changes != expected or match["provider"] != "South" or match["rows"][0]["number"] != 50:
         raise ValueError("Recheck the Aster comparison before publishing.")
-    order = " · ".join(f"{i} {d['provider']}" for i, d in enumerate(drivers, 1))
     total = _money(before["total"])
     ledger = "".join(_provider(before, after, d, match, key) for d in drivers)
     brief = escape(comparison_brief(before, after, result))
@@ -185,12 +213,7 @@ def _section(key, before, after):
 {ledger}
 <div class="line"><strong>Total</strong><strong>{_money(before["total"])}</strong>
 <strong>{_money(after["total"])}</strong><strong>{_money(result["change"], signed=True)}</strong></div>
-<details class="checks" id="checks-{key}"><summary>Source files &amp; checks</summary>
-<p class="note">{_day(before["start"])}–{_day(before["end"])} {before["format"]} →
-{_day(after["start"])}–{_day(after["end"])} {after["format"]} · 2026.
-Both exports have 84 charges matching the printed total on row 86.</p>
-@scope
-<p class="key">Brief key · {order}</p></details>
+{checks(key, before, after, result)}
 </div></section>"""
 
 
@@ -202,7 +225,7 @@ def render():
 def hold():
     """Advance only if the same importer holds a bad copy and accepts the original."""
     _load(*BILLS[-1])
-    raw = (ROOT / BILLS[-1][0]).read_bytes()
+    raw = checked_source(ROOT / BILLS[-1][0]).read_bytes()
     changed = raw.replace(b",Total,291000.00,USD", b",Total,291000.01,USD")
     try:
         finance.parse(changed, "csv")
