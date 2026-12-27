@@ -204,3 +204,42 @@ class Close(Rehearsal):
         self.assertContains(view, "Check delivery")
         self.assertContains(view, "No outlook compared")
         self.assertNotContains(view, "Outlook at decision")
+
+    def test_three_cycles_preserve_the_original_decision_and_rebind_only_after_review(self):
+        self.change("archive", {})
+        previous = ""
+        for month in (5, 6, 7):
+            stamp = f"2025-{month:02d}"
+            label = f"Decision for {stamp}"
+            self.now = self.now.replace(month=month, day=4)
+            self.change("save", POLICY | dict(start=stamp+"-01", end=stamp+"-04"))
+            rows = [[f"{stamp}-0{i}", "45000"] for i in range(1, 5)]
+            issued = self.change("import", dict(rows=rows[:3]))
+            self.change("note", dict(note=label, decision="plan"))
+            self.now = self.now.replace(day=5)
+            self.change("import", dict(rows=rows))
+            raw = "date,provider,amount,currency\n" + "".join(
+                f"{day},Pine,{47400 if i == 3 else value},USD\n" for i, (day, value) in enumerate(rows))
+            self.a.workspace.refresh_from_db()
+            revision = store.save(self.a, self.a.workspace.generation,
+                                  finance.parse((raw+",Total,182400,USD\n").encode(), "csv"))
+            def evidence(kind, last):
+                return proof(kind, last).replace("2025-04", stamp).replace("123", str(120+month))
+            fields = dict(bill=revision.pk, usage=evidence("usage", None), statement=evidence("statement", "47400"))
+            self.assertEqual(self.bind(**fields).status_code, 302)
+            first = self.read.get(URL)
+            self.assertContains(first, "USD +2,400")
+            self.assertContains(first, label)
+            if previous:
+                self.assertNotContains(first, previous)
+            stale = self.token()
+            self.change("import", dict(rows=rows[:3]+[[rows[3][0], "47400"]], corrected=True))
+            self.assertEqual(self.client.post(URL, dict(action="export", token=stale)).status_code, 409)
+            fields["usage"] = evidence("usage", "47400")
+            self.assertEqual(self.bind(**fields).status_code, 302)
+            corrected = self.read.get(URL)
+            for phrase in (label, f"revision {issued['version']}", "$2,400 above", "totals agree", "cannot prove"):
+                self.assertContains(corrected, phrase)
+            self.change("archive", {})
+            previous = label
+        self.assertEqual(len(store.history(self.a)), 4)
