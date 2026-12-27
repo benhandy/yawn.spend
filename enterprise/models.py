@@ -116,12 +116,12 @@ class BudgetEvent(models.Model):
 
 
 class UsageSource(models.Model):
-    """One approved local source for the current cycle, retired on disconnect."""
+    """One approved source for the current cycle, retired on disconnect."""
     workspace = models.OneToOneField(Workspace, primary_key=True, on_delete=models.CASCADE)
     identity = models.UUIDField(default=uuid.uuid4, unique=True)
     seat_id = models.PositiveBigIntegerField()
     scope = models.JSONField()
-    kind = models.CharField(max_length=4)
+    kind = models.CharField(max_length=5)
     automatic = models.BooleanField(default=False)
     paused = models.BooleanField(default=False)
     version = models.PositiveBigIntegerField()
@@ -132,6 +132,13 @@ class UsageSource(models.Model):
     cursor = models.CharField(max_length=10, blank=True)
     pending = models.JSONField(default=list)
     history = models.JSONField(default=list)
+    # A single encrypted, bounded handoff shares this row's forced RLS and lifetime.
+    publisher_hash = models.CharField(max_length=64, blank=True)
+    sequence = models.PositiveBigIntegerField(default=0)
+    received = models.DateTimeField(null=True)
+    digest = models.CharField(max_length=64, blank=True)
+    envelope = models.BinaryField(default=bytes)
+    queued = models.BooleanField(default=False)
 
 
 class CostReview(models.Model):
