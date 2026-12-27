@@ -113,7 +113,7 @@ def batch_example():
 <p class="label">Aster · Compute · Separate USD budget · 1–24 June 2026</p>
 <div class="batch-grid">
 <div><h2>Will the job run again?</h2>
-<p>Aster spent <strong>{result['used']}</strong> of $310,000 through 14 June. The last week puts the closing estimate at {result['outlook']}.</p>
+<p>Aster spent <strong>{result['used']}</strong> of $310,000 through 14 June. At the past week’s pace, the estimate is {result['outlook']}.</p>
 <p>One day cost $70,000. The owner attributes $60,000 to a model evaluation. Check for late charges and retries before acting.</p></div>
 <div>
 <div role="group" aria-label="Owner assumption" id="batch-options" hidden>
