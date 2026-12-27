@@ -38,56 +38,55 @@ def render():
 <div id="watch-result" role="status" aria-atomic="true">
 <div data-snapshot="0" hidden>
 <div><h2>{first['projected']} projected</h2>
-<p>The first seven days cost $4,500 each. If that pace holds, April stays within budget.</p></div>
-<div><p class="label">8 April · On track</p><p>{first['used']} spent through 7 April.
-{first['remaining']} left for 23 days.</p><p class="note">Simulated import · 7 complete days. Repeated files add no charges. Corrections wait for owner review. Check 11 April after three higher days.</p></div>
+<p>On track if this pace holds.</p></div>
+<div><p class="label">8 April · First review</p>
+<p>{first['used']} spent through 7 April. No change needed yet.</p></div>
 </div>
 <div data-snapshot="split" hidden>
 <div><h2>{call['title']}</h2>
 <p class="case-line">Last 3 days <strong>{call['selected']}</strong></p>
-<p class="case-line">Last 7 days <strong>{call['recent']}</strong></p>
-<details><summary>Check the estimates</summary>
-<p>1–7 April · $4,500 a day. 8–10 April · $8,000 a day.</p>
-<p>{split['used']} recorded + 20 days at $8,000 = {split['outlook']}.</p>
-<p>{split['used']} recorded + 20 days at {split['pace']} = {split['projected']}.</p>
-<p>Both use the same charges. Neither guarantees a result.</p></details></div>
+<p class="case-line">Last 7 days <strong>{call['recent']}</strong></p></div>
 <div><p class="label">11 April · {split['used']} recorded</p>
-<p>Will the last three days repeat?</p>
-<p>At $8,000 a day, spending would cross the budget on 26 April. The seven-day average still includes four cheaper days.</p>
-<p class="note">Check upcoming work with IT. Choose 15 April to see which pace continued.</p></div></div>
+<p>Check whether the higher charges will continue. The weekly average still includes four cheaper days.</p></div>
+</div>
 <div data-snapshot="1">
 <div><h2>Projected overage · {surge['excess']}</h2>
-<p>Four more days at $8,000 put both estimates over budget. At that pace, spending crosses the budget on
-<strong>26 April</strong> and reaches {surge['projected']} by month end.</p>
-<p class="note">Daily charges rose from $4,500 on 1–7 April to $8,000 on 8–14 April.
-Check usage and rates before assigning a cause.</p>
-<p class="note">All {len(surge['scenarios'])} scenarios exceed budget · {surge['lower']} to {surge['upper']}. A bigger shift can take April outside this range.</p></div>
-<div><p class="label">15 April · Simulated warning to the owner</p>
-<p>{surge['used']} spent through 14 April. The remaining {surge['remaining']} allows
-{surge['sustainable']} a day for 16 days.</p>
+<p>At this pace, spending would exceed budget on <strong>26 April</strong> and reach {surge['projected']} by month end.</p>
+<p class="note">All {len(surge['scenarios'])} scenarios exceed budget. Check what changed on 8 April.</p></div>
+<div><p class="label">15 April · Owner review</p>
+<p>Can IT defer enough work to reach $5,000 a day?</p>
 <div class="watch-options" role="group" aria-label="Model a daily target of 5,000 dollars" hidden>
-<button data-delay="0">Try $5,000 a day</button><button data-delay="7">Wait a week</button></div>
-<p data-impact="0" hidden>Starting 15 April would bring the projection to <strong>{choices['now']}</strong>.
-See 22 April for the follow-up.</p>
-<p data-impact="7" hidden>Seven more days at $8,000 before switching to $5,000 would mean
-<strong>{choices['later']}</strong> at close. That’s {choices['difference']} more than acting now and {choices['over']} over budget.</p>
+<button data-delay="0">Start 15 Apr</button><button data-delay="7">Start 22 Apr</button></div>
+<p data-impact="0" hidden><strong>{choices['now']} projected</strong> at $5,000 a day from 15 April.</p>
+<p data-impact="7" hidden><strong>{choices['later']} projected</strong> if the change waits until 22 April. That’s {choices['difference']} more than starting on 15 April and {choices['over']} over budget.</p>
 </div></div>
 <div data-snapshot="2" hidden>
 <div><h2>{later['projected']} projected</h2>
-<p>In this follow-up, the owner acted on 15 April and asked IT to defer optional work. The following seven days came in at $5,000 each.</p></div>
-<div><p class="label">22 April · Back within budget at this pace</p>
-<p>{later['used']} spent through 21 April. {later['remaining']} left for nine days.</p>
-<p class="note">The forecast assumes $5,000 a day continues. Check the close before drawing conclusions.</p></div>
+<p>Back within budget if the latest pace holds.</p></div>
+<div><p class="label">22 April · {later['used']} recorded</p>
+<p>The owner asked IT to defer optional work. Check whether the lower charges persist.</p></div>
 </div>
 <div data-snapshot="3" hidden>
 <div><h2>{close['used']} at close</h2>
-<p>April finished {close['remaining']} under budget. The lower charges don’t establish why spending changed or prove savings.</p></div>
-<div><p class="label">1 May · All 30 days recorded</p>
-<p>On 15 April we projected {surge['projected']}. The 22 April estimate of {later['projected']} matched the close. April ended below even the lowest 15 April scenario of {surge['lower']}.</p>
-<p class="note">Seven days at $4,500, seven at $8,000 and sixteen at $5,000.</p></div>
-</div></div>
-<p class="note">Simulated dates · Complete UTC days · Estimates assume the selected pace continues.
-No messages sent or provider settings changed.</p>
+<p>April finished {close['remaining']} under budget.</p></div>
+<div><p class="label">1 May · 30 complete days</p>
+<p>The 22 April forecast matched the close. Lower charges alone don’t prove savings.</p></div>
+</div>
+<details><summary>Recorded charges and assumptions</summary>
+<p data-basis="0" hidden>1–7 April · $4,500 a day. The forecast holds that pace through 30 April.</p>
+<div data-basis="split" hidden>
+<p>{split['used']} recorded through 10 April. Spending rose from $4,500 to $8,000 a day on 8 April.</p>
+<p>20 days remain. The three-day pace suggests {split['outlook']} at close. The seven-day average of {split['pace']} suggests {split['projected']}.</p></div>
+<div data-basis="1">
+<p>{surge['used']} recorded through 14 April. Daily charges rose from $4,500 on 1–7 April to $8,000 on 8–14 April.</p>
+<p>At most {surge['sustainable']} a day fits the remaining budget. Waiting assumes another week at $8,000 a day before switching to $5,000.</p>
+<p>Scenarios range from {surge['lower']} to {surge['upper']}. Actual spend may fall outside this range.</p></div>
+<p data-basis="2" hidden>Daily charges fell to $5,000 on 15 April and held through 21 April. The forecast assumes another nine days at that pace.</p>
+<div data-basis="3" hidden>
+<p>Daily charges · 1–7 April $4,500 · 8–14 April $8,000 · 15–30 April $5,000.</p>
+<p>15 April forecast · {surge['projected']}. Recorded spend fell below the lowest scenario of {surge['lower']}.</p></div>
+</details></div>
+<p class="note">Simulation · Complete UTC days only. No alerts sent or limits changed.</p>
 </section>""" + batch_example()
 
 
@@ -112,22 +111,22 @@ def batch_example():
     return f"""<section id="batch" aria-label="Fictional workload comparison">
 <p class="label">Aster · Compute · Separate USD budget · 1–24 June 2026</p>
 <div class="batch-grid">
-<div><h2>Will the job run again?</h2>
-<p>Aster spent <strong>{result['used']}</strong> of $310,000 through 14 June. At the past week’s pace, the estimate is {result['outlook']}.</p>
-<p>One day cost $70,000. The owner attributes $60,000 to a model evaluation. Check for late charges and retries before acting.</p></div>
+<div><h2>Can we afford a rerun?</h2>
+<p>{result['used']} spent through 14 June · $310,000 budget · {result['outlook']} projected at last week’s pace.</p>
+<p class="note">The owner attributes $60,000 to one model evaluation. Check for retries first.</p></div>
 <div>
 <div role="group" aria-label="Owner assumption" id="batch-options" hidden>
 <button data-repeat="0">Finished</button><button data-repeat="1">One more run</button>
 </div>
 <div role="status" aria-atomic="true">
-<div data-job="0"><p class="label">If the job is finished</p><strong>{done['impact']}</strong>
-<p>{done['close']} at close. The other work continues at {done['pace']} a day.</p></div>
-<div data-job="1"><p class="label">If it runs once more on 21 June</p><strong>{replay['impact']}</strong>
-<p>{replay['close']} at close. One more run adds {replay['portion']}.</p></div>
+<div data-job="0"><strong>{done['impact']}</strong>
+<p>{done['close']} projected without a rerun.</p></div>
+<div data-job="1"><strong>{replay['impact']}</strong>
+<p>{replay['close']} projected with a rerun on 21 June.</p></div>
 </div>
-<details><summary>Check the figures</summary>
-<p>1–13 June · $10,000 each day. 14 June · $70,000. Total · {result['used']}.</p>
-<p>The last seven days cost $130,000. Extending that average for ten days adds about $185,714.29.</p>
-<p>Excluding the job from future pace leaves $70,000 ÷ 7 = $10,000 per day. Ten days add $100,000 before any rerun. All recorded spending stays in both estimates.</p></details>
+<details><summary>Workload assumptions</summary>
+<p>Daily charges · 1–13 June $10,000 · 14 June $70,000.</p>
+<p>The last week cost $130,000. That pace projects $185,714.29 more by 24 June.</p>
+<p>Both alternatives keep every recorded charge and assume {done['pace']} a day for other work. A rerun would cost {replay['portion']}.</p></details>
 </div></div>
-<p class="note">The original warning stays open. Both outcomes depend on the owner’s assumption.</p></section>"""
+<p class="note">The original warning stays open. Both plans depend on the owner’s estimate.</p></section>"""
