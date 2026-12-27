@@ -97,6 +97,13 @@ async function check(url, capture = async () => {}) {
     assert.match(await p.innerText('main'), /\$86,800/);
     await go('/budget/#source');
     assert.equal(await p.locator('#source-path,[value=source-refresh],[value=source-accept]').count(),0);
+    await p.context().clearCookies();
+    await go('/demo/');
+    await press('juniper-reviewer');
+    await p.getByText('Trace the decision to the bill').click();
+    const bridge = await p.locator('.decision-check').innerText();
+    for(const phrase of ['$240,000','+$100','−$200','$239,900','USD +2,500','USD 19,392','USD 261,792','cannot prove'])
+      assert.ok(bridge.includes(phrase),phrase);
     console.log('Owner, missing day, automatic recovery, held correction and scoped reviewer passed.');
   } finally {
     await b.close();

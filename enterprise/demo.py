@@ -219,7 +219,7 @@ def enter(request):
         login(request, user)
         request.session["workspace"] = profile["workspace"]
         if identity.startswith("juniper-"):
-            return redirect("/budget/invoice/#decision-title")
+            return redirect("/budget/invoice/")
         if identity.startswith("orbit-"):
             return redirect("/choose/")
         if monthly == "aster-owner":
