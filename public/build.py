@@ -9,7 +9,7 @@ from shutil import rmtree
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 
-from public import pace, pairs, warning
+from public import orbit, pace, pairs, warning
 from public.surface import BRIEFS, Links, checked_source, validate
 from enterprise.agent_math import ASTER, aster_rows, calculate
 from pilot.finance import parse, review
@@ -24,7 +24,7 @@ ASSETS = ("inter.woff2", "mark.svg", "home/home.css", "home/interior.webp",
 PAGES = {
     "404": ("Page unavailable", "Return to the fictional billing review."),
     "index": ("AI Spend Intelligence", "Compare two AI bills and trace the biggest change to the rows behind it."),
-    "review": ("Northstar and Aster Studio · Sample review", "Compare three fictional AI bills, forecast an overage and see how much agent work fits."),
+    "review": ("Sample review", "Trace a change across Aster Studio’s AI bills, check Orbit’s statement against usage and test Northstar’s budget."),
     "original": ("Aster Studio · Archive", "Original five-day fictional billing example."),
     "guide": ("How it works", "Prepare daily AI charges for review and learn when to pause a comparison."),
     "trust": ("Trust and privacy", "What the local workspace stores, who can see it and how to erase billing records."),
@@ -235,7 +235,7 @@ def render(app, site, *, team=False):
             html = html.replace('id="experiment"', f'id="experiment" data-projections="{projections()}"')
             html = html.replace("@pairs", pairs.render()).replace("@hold", pairs.hold())
             html = html.replace("@checks", checks)
-            html = html.replace("@warning", warning.render())
+            html = html.replace("@warning", warning.render()).replace("@orbit", orbit.render())
             html = html.replace("@forecast", pace.render()).replace("@brief", escape(current))
             styles = "".join(f'<link rel="stylesheet" href="/{path}">' for path in STYLES)
             scripts = "".join(f'<script defer src="/{path}"></script>' for path in SCRIPTS)

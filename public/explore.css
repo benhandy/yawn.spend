@@ -5,7 +5,7 @@
 .review :is(.tools,.compare,.byline,#choices) { display: flex; flex-wrap: wrap; align-items: center }
 .review :is(section,summary,.tools,.byline) { scroll-margin-top: 20px }
 .review .ledger summary { scroll-margin-top: 76px }
-.review :is(#forecast,#capacity,#warning) { scroll-margin-top: 94px }
+.review :is(#forecast,#capacity,#warning,#orbit) { scroll-margin-top: 94px }
 .review .byline { min-height: 46px; justify-content: space-between; border-top: 1px solid #bbbcb5 }
 .byline .label { max-width: none }
 #restart { background: none; font-size: 14px; padding: 12px 0 }
@@ -16,7 +16,7 @@
 .review .tools { gap: 0 clamp(15px, 3vw, 48px); margin-top: 26px }
 .review .tools a::after { content: " ↓" / "" }
 .review .tools a[aria-expanded=true]::after { content: " ↑" / "" }
-.review .tools + section, .review :is(#forecast,#capacity,#report) { margin-top: 20px }
+.review :is(#orbit,#forecast,#capacity,#report) { margin-top: 20px }
 #choices { gap: 3px }
 /* Reserve the controls' footprint until deferred scripts bind the comparison. */
 @media (scripting: enabled) {
@@ -94,6 +94,10 @@
 .review .questions a { display: inline-block }
 .review .checks summary, .review .questions summary { color: #53534f }
 .review .tools .label { margin-right: auto }
+#orbit h2 { font-size:clamp(26px,2.6vw,38px); margin-bottom:12px; text-wrap:balance }
+#orbit p { margin-bottom:14px }
+#orbit .label { margin-bottom:8px }
+#orbit details p { font-size:16px }
 .review .ledger, .review .pair > div { min-width: 0 }
 @media (max-width: 800px) {
   .review .questions { display: block }

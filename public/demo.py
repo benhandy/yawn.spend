@@ -35,11 +35,6 @@ def standalone(name, html, site):
                             'and check the figures against the brief. The local demo uses fictional bills.</p>'
                             '<div class="actions"><a class="primary" href="/access#local">Run the local demo →</a>'
                             '<a href="/guide#formats">File guide</a><a href="/trust">Data handling</a></div>')
-    if name == "pilot":
-        html = html.replace(
-            "this local preview", "this demonstration").replace(
-            "To rehearse a return visit, sign in locally as an owner, open Pilot and choose the fictional feed "
-            "in an empty workspace.", "Open the third bill to rehearse the return visit.")
     # This target serves HTML on extensionless paths.
     html = re.sub(r'href="/([a-z]+)\.html', r'href="/\1', html)
     html = html.replace('content="/home/interior.webp"', f'content="{site}/home/interior.webp"')
