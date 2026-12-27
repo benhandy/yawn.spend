@@ -1,3 +1,4 @@
+{% include "route_upload.html" %}
 <form id="pair-check" action="/preview/" method="post" enctype="multipart/form-data" hidden>
   {% csrf_token %}
   <input type="hidden" name="token" value="{{ token }}">

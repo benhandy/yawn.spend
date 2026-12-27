@@ -348,3 +348,12 @@ main :is(.primary, .pair-switch a[aria-current]):focus-visible { outline-color:v
   .day-facts a { padding-block:5px; font-size:15px }
   .day-nav span { flex-basis:100%; padding-top:9px }
 }
+#route-month[hidden], #route-daily[hidden], #upload button[hidden] { display:none }
+#route-month,#route-daily { margin-block:12px 20px }
+#route-daily details { margin-block:16px }
+#route-daily .check { align-items:start; margin:14px 0 }
+#route-daily button { margin-top:12px }
+.daily-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 16px }
+.daily-fields > :first-child { grid-column:1/-1 }
+.daily-fields input,.daily-fields select { min-width:0; max-width:100% }
+@media(max-width:520px) { .daily-fields { grid-template-columns:minmax(0,1fr) } }

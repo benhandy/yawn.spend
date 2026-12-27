@@ -1,0 +1,30 @@
+{% if month_ticket %}
+<form action="/budget/full/" method="post" enctype="multipart/form-data" id="route-month" hidden>
+  {% include "budget_token.html" with token=month_ticket %}
+  <button class="primary" name="action" value="preview">Preview full month →</button>
+  <p class="note">For a split delivery or a matching invoice, <a href="/budget/full/">open the full review</a>.</p>
+</form>
+{% endif %}
+{% if start_ticket %}
+<form action="/budget/" method="post" enctype="multipart/form-data" id="route-daily" hidden>
+  {% include "budget_token.html" with token=start_ticket %}
+  <h2>Set the budget for these days</h2>
+  <p class="note">Check the account, unit and first day from your file. Enter the approved limit and the last day of your billing cycle.</p>
+  <div class="daily-fields">
+    {% for field in start_form %}{% if field.name == "scope" or field.name == "kind" or field.name == "start" or field.name == "limit" or field.name == "end" %}
+    <div>{{ field.label_tag }}{{ field }}</div>{% endif %}{% endfor %}
+  </div>
+  <details>
+    <summary>Warning at 90% · adjust settings</summary>
+    <p class="note">Hourly checks, three days to respond. Missing days stop current projections. Files are added manually until a source is scheduled.</p>
+    {% for field in start_form %}{% if field.name == "rate" or field.name == "threshold" or field.name == "lead_days" or field.name == "interval" or field.name == "freshness" %}
+    {{ field.label_tag }}{{ field }}
+    {% if field.help_text %}<p class="note" id="{{ field.auto_id }}_helptext">{{ field.help_text }}</p>{% endif %}
+    {% endif %}{% endfor %}
+  </details>
+  <label class="check">{{ start_form.agree }}{{ start_form.agree.label }}</label>
+  <label class="check"><input type="checkbox" name="complete" required value="yes">I verified all complete UTC days, the scope and units.</label>
+  <p class="note">Members can see the saved budget, daily totals and revisions. The file is discarded. No provider limits change.</p>
+  <button class="primary" name="action" value="start-daily">Save budget and usage →</button>
+</form>
+{% endif %}

@@ -71,6 +71,20 @@
     const text = new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer());
     const lines = text.replace(/(?:\r\n|\r|\n)$/,'').split(/\r\n|\r|\n/,rules.rows+4);
     const source = columns(lines.shift());
+    if(source.join(',')==='date,scope,unit,amount'){
+      const first=columns(lines[0]||'');
+      if(file.size>65536 || lines.length>366 || !lines.length || first.length!==4 ||
+          !['USD','credits'].includes(first[2]) || !/^\d{4}-\d\d-\d\d$/.test(first[0]))
+        return {kind:'daily-help',title:'Check the daily export',detail:'Use one USD account or credit pool, up to 366 days and 64 KiB. Open Budget for the daily format.'};
+      return {kind:'daily',title:'Daily usage',first,
+        detail:'These totals cover one account. Use them to monitor a budget, separately from provider bills.'};
+    }
+    const fields=new Set(source.map(x=>x.toLowerCase()));
+    const azure=['invoiceid','billingaccountid','costinbillingcurrency','metercategory'].every(x=>fields.has(x));
+    const aws=['bill/InvoiceId','lineItem/UnblendedCost','lineItem/ProductCode'].every(x=>source.includes(x));
+    if(azure || aws)
+      return {kind:'month',title:(azure?'Azure':'AWS')+' cost export',
+        detail:'Preview one closed USD month. The review checks account boundaries and separates direct AI charges from other services.'};
     if(source.join(',')==='source,document,account,scope,start,end,currency,basis,date,provider,line,amount')
       return {kind:'preview',title:'Service statement',detail:'Preview will check every line and the printed USD Total. Keep the independent cost export in Budget.'};
     if(source.includes('lineItem/UnblendedCost') || source.includes('BilledCost'))
@@ -155,10 +169,23 @@
   const preview=byId('upload').querySelector('button');
   const action=document.createElement('a');
   action.className='primary';
-  let original, fresh;
+  // Keep the selected file in this page until the owner chooses a specific review.
+  const daily=byId('route-daily'), month=byId('route-month');
+  let original, fresh, selected;
+  for(const [form,key] of [[daily,'daily'],[month,'source']]){
+    if(!form)continue;
+    form.addEventListener('submit',event=>{
+      if(form.hidden || !selected || input.files[0]!==selected)event.preventDefault();
+    });
+    form.addEventListener('formdata',event=>{
+      if(!form.hidden && selected && input.files[0]===selected)event.formData.set(key,selected);
+    });
+  }
   async function check() {
     const file=input.files[0];
-    original=fresh=null;
+    original=fresh=selected=null;
+    preview.hidden=false;
+    for(const form of [daily,month])if(form){ form.hidden=true; form.reset(); }
     pair.hidden=true;
     pair.reset();
     submit.disabled=true;
@@ -180,6 +207,25 @@
     label.textContent='Browser check only · Nothing submitted yet.';
     note.replaceChildren(title,detail,label);
     note.dataset.kind=result.kind;
+    if(['daily','month','daily-help'].includes(result.kind)){
+      const route=result.kind==='month'?month:result.kind==='daily'?daily:null;
+      preview.hidden=true;
+      if(route && 'FormDataEvent' in window){
+        selected=file;
+        if(route===daily){
+          const [start,scope,unit]=result.first;
+          daily.elements.start.value=start;
+          daily.elements.scope.value=scope;
+          daily.elements.kind.value=unit;
+        }
+        route.hidden=false;
+      }else{
+        action.href=result.kind==='month'?'/budget/full/':'/budget/';
+        action.textContent=result.kind==='month'?'Open monthly review →':'Review in Budget →';
+        preview.before(action);
+      }
+      return;
+    }
     if(result.kind==='cost'){
       action.href='/budget/native/';
       action.textContent='Review in Budget →';
@@ -201,6 +247,9 @@
       pair.elements.source_bytes.value=String(file.size);
     }
   }
+  byId('upload').addEventListener('submit',event=>{
+    if(preview.hidden)event.preventDefault();
+  });
   input.addEventListener('change',check);
   // The file field can be interactive while the rest of the page is arriving.
   if (input.files.length) check();
