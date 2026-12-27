@@ -69,17 +69,12 @@ def load(source, now):
     return raw, utc(source.received).isoformat()
 
 
-@transaction.atomic
-def publish(token, raw, sequence, *, now=None):
-    """Return False for an idempotent retry. Never overwrite unprocessed work."""
+def _authorized(token):
     from . import ingest
 
     match = re.fullmatch(r"([1-9][0-9]{0,18})\.[A-Za-z0-9_-]{43}", token)
     if not enabled() or not match or int(match[1]) >= 2**63:
         raise PermissionDenied
-    if (not isinstance(raw, bytes) or not 0 < len(raw) <= LIMIT or not raw.endswith(b"\n")
-            or type(sequence) is not int or not 0 < sequence < 2**53):
-        raise ValueError("Use a finished CSV and a positive publication sequence.")
     seat = Membership.objects.filter(pk=match[1], role="owner", user__is_active=True).first()
     if not seat:
         raise PermissionDenied
@@ -88,6 +83,27 @@ def publish(token, raw, sequence, *, now=None):
     if (not source or not secrets.compare_digest(source.payload.publisher_hash, sha256(token.encode()).hexdigest())
             or not ingest._enabled(source, seat, watch.read(seat, history_limit=1)["policy"])):
         raise PermissionDenied
+    return seat, source
+
+
+@transaction.atomic
+def next_sequence(token):
+    """Poll the committed high-water mark. Never expose a charge to the exporter."""
+    _, source = _authorized(token)
+    if (source.queued or source.payload.pending) and not expired(source, utc(timezone.now())):
+        return None
+    return source.sequence + 1
+
+
+@transaction.atomic
+def publish(token, raw, sequence, *, now=None):
+    """Return False for an idempotent retry. Never overwrite unprocessed work."""
+    from . import ingest
+
+    if (not isinstance(raw, bytes) or not 0 < len(raw) <= LIMIT or not raw.endswith(b"\n")
+            or type(sequence) is not int or not 0 < sequence < 2**53):
+        raise ValueError("Use a finished CSV and a positive publication sequence.")
+    seat, source = _authorized(token)
     digest = sha256(raw).hexdigest()
     if sequence == source.sequence and digest == source.digest:
         return False

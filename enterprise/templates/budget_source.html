@@ -26,6 +26,10 @@ Last read {{ source.checked|date:"Y-m-d H:i"|default:"pending" }} · Last match 
 <button name="action" value="source-key">{% if source.keyed %}Replace publisher key{% else %}Download publisher key{% endif %}</button></form>
 {% endif %}
 <p>Store the key privately, outside the checkout. After downloading, reload this page. The key allows delivery only to this inbox. Disconnect to revoke it.</p>
+<details><summary>Pick up new exports automatically</summary>
+<p>Use one private directory per inbox. Publish each complete snapshot by atomic rename, starting with <code>{{ source.sequence|add:"1" }}.csv</code>. Leave this command running. It checks every minute and waits for any missing file or pending review.</p>
+<pre>bash scripts/stage.sh follow /path/to/exports &lt; publisher.key</pre></details>
+<p>Or deliver one file</p>
 <pre>bash scripts/stage.sh publish daily.csv {{ source.sequence|add:"1" }} &lt; publisher.key</pre>
 <p>Run in the local staging environment. Increase the number for each new export. Retry an interrupted delivery with the same bytes and number. Wait for processing or review before sending another.</p>
 <p>Start at {{ policy.start }} and include every complete UTC day in order. UTF-8 CSV, final newline, 64 KiB maximum.</p>

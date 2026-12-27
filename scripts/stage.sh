@@ -4,8 +4,8 @@ set -euo pipefail
 umask 077
 cd "$(dirname "$0")/.."
 case "${1:-demo}" in
-  demo|run|verify|publish) action=${1:-demo} ;;
-  *) echo "Use demo, run, verify or publish." >&2; exit 2 ;;
+  demo|run|verify|publish|follow) action=${1:-demo} ;;
+  *) echo "Use demo, run, verify, follow or publish." >&2; exit 2 ;;
 esac
 if [[ ${YAWN_ENV:-local} != local || ${YAWN_RUNTIME:-stage-test} != stage-test || -n ${YAWN_SITE_ORIGIN:-} || -n ${YAWN_APP_ORIGIN:-} || ${YAWN_SITE_PROFILE:-local} != local ]]; then
   echo "Only a local rehearsal is allowed." >&2; exit 2
@@ -28,7 +28,7 @@ if [[ ! -f "$prefix/installed" || $(cat "$prefix/installed") != "$stamp" ]]; the
   python -m pip check
   echo "$stamp" > "$prefix/installed"
 fi
-if [[ $action = publish ]]; then exec python -m enterprise.stage "$@"; fi
+if [[ $action = publish || $action = follow ]]; then exec python -m enterprise.stage "$@"; fi
 if [[ $action = verify || ( $action = demo && ! -d private/stage/business ) ]]; then
   export NODE_PATH="$prefix/node_modules"
   if [[ ! -f "$prefix/browser-1.62.1" ]]; then

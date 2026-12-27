@@ -37,15 +37,15 @@ def folder(name, *, parent=None, create=False):
         os.close(fd)
 
 
-def read_finished(path):
-    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+def read_finished(path, *, directory=None):
+    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=directory)
     try:
         before = os.fstat(fd)
         if not stat.S_ISREG(before.st_mode) or not 0 < before.st_size <= LIMIT:
             raise ValueError
         with os.fdopen(fd, "rb", closefd=False) as stream:
             data = stream.read(LIMIT + 1)
-        after = path.stat(follow_symlinks=False)
+        after = os.stat(path, dir_fd=directory, follow_symlinks=False)
         if (len(data) != before.st_size or not os.path.samestat(before, after)
                 or before.st_ctime_ns != after.st_ctime_ns or before.st_mtime_ns != after.st_mtime_ns):
             raise OSError

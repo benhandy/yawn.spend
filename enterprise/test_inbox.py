@@ -241,3 +241,29 @@ class Inbox(SourceFixture):
             self.assertFalse(InboxObject.objects.exists())
         self.assertEqual(ingest.read(reviewer)["status"], "review")
         self.assertEqual(ingest.read(reviewer)["pending"], [])
+
+    def test_exporter_restarts_from_database_cursor_and_never_skips_a_gap(self):
+        from django.conf import settings
+        from .inbox_publish import poll
+        self.bind(automatic="no")
+        directory = settings.STATE / "exporter"
+        directory.mkdir(mode=0o700)
+        (directory / "2.csv").write_bytes(TWO)
+        partial = directory / "partial"
+        partial.write_bytes(ONE)
+        with patch("enterprise.ingest.timezone.now", return_value=self.now), patch("enterprise.retention.check"):
+            self.assertEqual(poll(directory, self.key), "waiting")
+            (directory / "1.csv").symlink_to(partial)
+            with self.assertRaises(OSError):
+                poll(directory, self.key)
+            partial.replace(directory / "1.csv")
+            self.assertEqual(poll(directory, self.key), "queued")
+            self.tick()
+            self.assertEqual(poll(directory, self.key), "review")
+            self.change("accept")
+            self.assertEqual(poll(directory, self.key), "queued")
+            self.tick()
+            self.assertEqual(self.source()["sequence"], 2)
+            self.change("disconnect")
+            with self.assertRaises(PermissionDenied):
+                poll(directory, self.key)
