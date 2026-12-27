@@ -72,7 +72,10 @@ assert(/^\d+$/.test(process.argv[2]));
     await p.waitForSelector('#next table');
     await p.goto(origin+'/access');
     await p.locator('[href="/review#orbit"]').press('Enter');
+    // The semantic fallback is visible before deferred scripts initialise.
+    await p.waitForURL(origin+'/review#orbit');
     await p.waitForSelector('#orbit:visible');
+    await p.waitForSelector('#orbit:focus');
     assert.equal(await p.evaluate(()=>document.activeElement.id),'orbit');
     await p.locator('#orbit summary').first().press('Enter');
     await p.locator('#orbit summary').last().press('Enter');
