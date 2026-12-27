@@ -9,7 +9,7 @@ from .surface import Links, checked_source, validate
 OUTPUT = ROOT / "reports/demo"
 DEMO_PAGES = PAGES | {
     "trust": ("Trust and privacy", "How the fictional example works and what its figures can establish."),
-    "access": ("Workspace access", "Explore the three-bill review without signing in."),
+    "access": ("Workspace access", "Explore three fictional bills or try the owner and reviewer roles locally."),
 }
 FILES = ALLOW | {"access.html", "robots.txt", "sitemap.xml", "_headers"}
 HEADERS = {
@@ -31,9 +31,10 @@ def standalone(name, html, site):
     html = html.replace('class="primary" href="@app/login/"', 'class="primary" href="/review"')
     html = html.replace('href="@app/login/"', 'href="/access"')
     if name == "review":
-        html = html.replace("@start", '<p>Check two redacted exports against the file guide with Finance and IT. Keep them offline. Private intake is closed.</p>'
-                            '<div class="actions"><a class="primary" href="/guide#formats">File guide →</a>'
-                            '<a href="/trust">Data handling</a></div>')
+        html = html.replace("@start", '<p>Practice an import as the owner. Then switch to a read-only reviewer '
+                            'and check the figures against the brief. The local demo uses fictional bills.</p>'
+                            '<div class="actions"><a class="primary" href="/access#local">Run the local demo →</a>'
+                            '<a href="/guide#formats">File guide</a><a href="/trust">Data handling</a></div>')
     if name == "pilot":
         html = html.replace(
             "this local preview", "this demonstration").replace(
