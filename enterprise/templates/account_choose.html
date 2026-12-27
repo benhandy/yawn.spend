@@ -5,6 +5,10 @@
   <div>
     <p class="label recipient">{{ user.first_name|default:user.username }}</p>
     <h1>{% if memberships or invitations %}Your workspaces{% else %}Set up your workspace{% endif %}</h1>
+    {% if memberships|length > 1 or batch.has_other_pages %}
+    <p class="lead">Needs review · {{ attention }} of {{ memberships|length }}{% if batch.has_other_pages %} on this page{% endif %}.</p>
+    <p class="note">Each account has its own dates, units and budget. Figures stay separate.</p>
+    {% endif %}
     {% for invitation in invitations %}
       <form method="post" class="sheet">
         {% csrf_token %}
@@ -19,11 +23,27 @@
         {% csrf_token %}
         <input type="hidden" name="membership" value="{{ item.pk }}">
         <p class="label">{{ item.role|capfirst }} · Workspace {{ item.workspace_id }}</p>
+        {% if item.scope or item.invoice or memberships|length > 1 %}
+        <div class="account-signal">
+          {% if item.scope %}<p>{{ item.scope }} · {{ item.unit }}{% if item.simulated %} · Simulated{% endif %}</p>{% endif %}
+          <h2>{{ item.label }}</h2>
+          {% if item.detail %}<p>{{ item.detail }}</p>{% endif %}
+          {% if item.end %}<p class="note">{% if item.through %}Through {{ item.through }}{% else %}No recorded days{% endif %} · Ends {{ item.end }} UTC</p>{% endif %}
+          {% if item.due %}<p><strong>Follow-up due · {{ item.due }}</strong></p>{% endif %}
+          {% if item.invoice %}<p>Separate bill · {{ item.invoice }}</p>{% endif %}
+        </div>
+        {% endif %}
         <button {% if memberships|length == 1 and not invitations %}class="primary" {% endif %}name="action" value="open">Open {{ item.workspace.name }} →</button>
       </form>
     {% empty %}
       {% if not invitations %}<p class="lead">Start with a fictional business name. You can preview a bill or explore an example before saving anything.</p>{% endif %}
     {% endfor %}
+    {% if batch.has_other_pages %}
+    <nav class="actions" aria-label="More workspaces">
+      {% if batch.has_previous %}<a href="?page={{ batch.previous_page_number }}">← Previous</a>{% endif %}
+      <span>Page {{ batch.number }} of {{ batch.paginator.num_pages }}</span>
+      {% if batch.has_next %}<a href="?page={{ batch.next_page_number }}">Next →</a>{% endif %}
+    </nav>{% endif %}
   </div>
   <form class="sheet" method="post">
     {% csrf_token %}

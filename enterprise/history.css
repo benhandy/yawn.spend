@@ -359,3 +359,7 @@ main :is(.primary, .pair-switch a[aria-current]):focus-visible { outline-color:v
 @media(max-width:520px) { .daily-fields { grid-template-columns:minmax(0,1fr) } }
 .other-watch { margin-top:12px; padding:10px 0; border-block:1px solid var(--line); font-size:14px; overflow-wrap:anywhere }
 .other-watch a { display:flex; min-height:44px; align-items:center }
+
+.workspaces .account-signal { margin:12px 0; overflow-wrap:anywhere }
+.workspaces .account-signal h2 { font-size:clamp(24px,3vw,38px); line-height:1.1; letter-spacing:-.055em; margin:8px 0 }
+.workspaces .account-signal p { margin:5px 0; font-variant-numeric:tabular-nums }

@@ -226,9 +226,9 @@ def choose(request):
     elif action == "open":
         member = get_object_or_404(memberships, pk=_identifier(request, "membership"))
     else:
-        return render(request, "account_choose.html", {
-            "form": form, "memberships": memberships, "invitations": invitations,
-        })
+        from .portfolio import overview
+        accounts = overview(memberships, request.GET.get("page"))
+        return render(request, "account_choose.html", dict(accounts, form=form, invitations=invitations))
     request.session["workspace"] = member.workspace_id
     return redirect("/")
 
