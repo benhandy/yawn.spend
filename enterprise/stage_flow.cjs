@@ -51,10 +51,11 @@ async function press(p, selector) {
 async function register(p, address, signup=true) {
   await p.goto(base+(signup?'/signup/':'/login/'));
   await view(p,signup?'signup':'login');
-  await p.getByText('Continue with identity provider').click();
-  await p.getByRole('button',{name:address,exact:true}).click();
+  await p.getByText('Continue with identity provider').press('Enter');
+  await view(p,'identity');
+  await p.getByRole('button',{name:address,exact:true}).press('Enter');
   await view(p,'verify');
-  await p.getByRole('button',{name:'Verify and continue'}).click();
+  await p.getByRole('button',{name:'Verify and continue'}).press('Enter');
   await p.waitForURL(base+'/choose/');
 }
 async function create(p, name) {
@@ -133,6 +134,7 @@ async function view(p, label) {
     await until(p,/87,500/);
     await view(p,'warning');
     await (await open(p,'#note')).fill('Check batch volume before the next run.');
+    await view(p,'decision');
     await press(p,action('note'));
     await open(p,'#copies ol');
     const receipts = () => p.locator('#copies li').filter({hasText:'Local copy saved'}).allTextContents();
@@ -151,9 +153,11 @@ async function view(p, label) {
     await view(p,'return');
     await p.goto(base+'/team/');
     await p.selectOption('select[name=email]', 'reviewer@orbit.test');
+    await view(p,'team');
     await press(p,action('invite'));
     const r = await page(390);
     await register(r,'reviewer@orbit.test');
+    await view(r,'join');
     await press(r,action('join'));
     await r.goto(base+'/budget/');
     assert.match(await text(r),/87,100/);
@@ -192,6 +196,7 @@ async function view(p, label) {
     assert.doesNotMatch(await text(r),/87,100/);
     await p.goto(base+'/delete/');
     await p.check('[name=confirm]');
+    await view(p,'delete');
     await press(p,'form[action="/delete/"] button');
     await fault('deleted');
     deliver(csv(days),5,1);

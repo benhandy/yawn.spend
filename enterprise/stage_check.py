@@ -54,11 +54,17 @@ def verify(stack, *, demo=False):
                                                  text=True).stdout.strip()
                         else:
                             stack.run(module("recovery", "checkpoint"))
+                    if step == "recover":
+                        # A queued upload is durable even when PostgreSQL itself
+                        # stops while the web process is serving requests.
+                        stack.database_stop()
+                        unavailable(stack.app + "/health/ready/")
+                        unavailable(stack.app + "/budget/")
                     stack.shutdown()
                     if step == "deleted":
                         result = stack.run(module("recovery", "verify", snapshot), stdout=subprocess.PIPE, text=True)
                         evidence = json.loads(result.stdout)
-                        if not evidence["deletion_replay"] or evidence["promoted"]:
+                        if not evidence["deletion_replay"] or evidence["promoted"] or evidence["matched_periods"] != 3:
                             raise RuntimeError("Recovery did not enforce deletion")
                         event("offline_restore", **evidence)
                     stack.initialize()

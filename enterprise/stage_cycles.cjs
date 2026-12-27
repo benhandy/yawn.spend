@@ -43,6 +43,7 @@ module.exports = async function closeQuarter(p,{base,press,open,view,action,unti
     await press(p,'#upload button');
     await p.waitForSelector('#import-result',{timeout:30000});
     await p.check('form[action="/save/"] [name=scope]');
+    await view(p,"statement");
     await press(p,'form[action="/save/"] button.primary');
     await p.goto(base+'/budget/close/');
     await p.selectOption('select[name=bill]',{index:1});
