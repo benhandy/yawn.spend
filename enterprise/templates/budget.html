@@ -6,7 +6,7 @@
 <article class="monitor daily-monitor">
 <div class="monitor-head">
 <p class="label">{{ business }} · {% if owner %}Owner{% else %}Read-only{% endif %} · Fictional{% if policy.synthetic %}<br>Simulated feed · Rolling practice cycle, separate from saved bills and the April demo{% endif %}</p>
-<nav class="links" aria-label="Billing reviews"><a href="/budget/full/">Monthly review →</a><a href="/budget/providers/">Provider review →</a>{% if not policy or state.native %}<a href="/budget/invoice/">AWS invoice →</a>{% endif %}</nav>
+{% if not policy %}<nav class="links" aria-label="Billing reviews"><a href="/budget/full/">Monthly review →</a><a href="/budget/providers/">Provider review →</a>{% if not policy or state.native %}<a href="/budget/invoice/">AWS invoice →</a>{% endif %}</nav>{% else %}<a href="/">← Overview</a>{% endif %}
 </div>
 {% if warning %}<p class="notice" role="alert">{% if coverage.label %}<strong>{{ coverage.label }}</strong> · {% endif %}{{ warning }}</p>{% endif %}
 {% if not policy %}
@@ -32,7 +32,7 @@
 <button name="action" value="example">Start simulated feed →</button></form>{% endif %}
 {% else %}<p>Ask the owner to start a cycle. You can inspect the evidence here once it’s ready.</p>{% endif %}
 </div>
-{% if owner %}<div><h2 id="terms" tabindex="-1">{% if practice %}Check the $180,000 budget{% else %}Set a budget{% endif %}</h2><p>After saving, upload a daily export or schedule a local file. Use a separate workspace for each account.</p>{% include "budget_policy.html" %}</div>{% endif %}
+{% if owner %}<div><h2 id="terms" tabindex="-1">{% if practice %}Check the $180,000 budget{% else %}Set a budget{% endif %}</h2><p>{% if daily_retry %}Check the file and the highlighted terms.{% else %}Already have daily totals? <a href="/#file">Start with the CSV →</a> Or set the budget now and add usage later.{% endif %} Use a separate workspace for each account.</p>{% include "budget_policy.html" %}</div>{% endif %}
 </div>
 {% else %}
 <p class="account-line"><strong>{{ policy.scope }}</strong> · <time datetime="{{ policy.start }}">{{ policy.start|billing_date|date:"j M Y" }}</time> – <time datetime="{{ policy.end }}">{{ policy.end|billing_date|date:"j M Y" }}&nbsp;UTC</time></p>
@@ -62,8 +62,6 @@
       <p>Check for late charges and further runs. Recheck after {{ today|billing_date|date:"j M" }} closes UTC.</p>
     {% elif state.work.hold %}<p><a href="#workload">Workload comparison on hold ↓</a></p>
     {% elif batch_days and result.status == "projected" %}<p><a href="#workload">Was this a one-time job? ↓</a></p>{% endif %}
-    {% if window %}{% include "budget_window.html" %}{% endif %}
-    {% if guidance %}{% include "budget_signal.html" %}{% endif %}
   </div>
 {% elif warning and result.status == "watch" %}<h1>Check the latest data.</h1>
 {% else %}<h1>{{ result.headline }}</h1>{% endif %}
@@ -119,6 +117,12 @@
   {% if state.rows and not chart %}<a href="#daily">Daily evidence ↓</a>{% endif %}
   {% if can_plan or policy.plans %}{% if not result.planned or warning %}<a href="#plans">Scheduled spending ↓</a>{% endif %}{% endif %}
 </div>
+{% if decision and window or decision and guidance %}
+<div class="forecast-next">
+    {% if window %}{% include "budget_window.html" %}{% endif %}
+    {% if guidance %}{% include "budget_signal.html" %}{% endif %}
+</div>
+{% endif %}
 {% if not state.note %}<p class="note">No decision recorded this cycle.</p>
 {% include "budget_decision.html" %}{% endif %}
 {% if batch_days or state.work %}{% include "budget_workload.html" %}{% endif %}
@@ -185,5 +189,6 @@
 </div></div>
 {% endif %}
 {% include "budget_history.html" %}
+{% if policy %}<nav class="links" aria-label="Billing reviews"><a href="/budget/full/">Monthly review →</a><a href="/budget/providers/">Provider review →</a>{% if not policy or state.native %}<a href="/budget/invoice/">AWS invoice →</a>{% endif %}</nav>{% endif %}
 </article>
 {% endblock %}
