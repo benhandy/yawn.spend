@@ -1,7 +1,8 @@
 {% load ledger %}
 <details class="difference">
-<summary>{% if single %}{{ row.date|billing_date|date:"j M Y" }} · UTC{% else %}{{ row.date }} · <strong>USD {% if native %}{{ row.difference|amount }}{% else %}{{ row.difference }}{% endif %}</strong>{% endif %} <span class="ref">[{{ citation }}]</span><br>Recorded {{ row.cost|amount }} · billed {{ row.charge|amount }}</summary>
-<p>Usage row {{ row.usage }} · Statement rows {{ row.statement }}</p>
+<summary>{% if single %}{{ row.date|billing_date|date:"j M Y" }} · UTC{% else %}{{ row.date }} · <strong>USD {% if native %}{{ row.difference|amount }}{% else %}{{ row.difference }}{% endif %}</strong>{% endif %} <span class="ref">[{{ citation }}]</span><br>Recorded {{ row.cost|amount }} · billed {{ row.charge|amount }}
+{% if not overview %}<br><small>Usage row {{ row.usage }} · Statement rows {{ row.statement }}</small>{% endif %}</summary>
+{% if overview %}<p>Usage row {{ row.usage }} · Statement rows {{ row.statement }}</p>{% endif %}
 {% if native %}
 {% for line in row.native_lines %}<p>Row {{ line.number }} · {{ line.ref }} · USD {{ line.amount }}<br>{{ line.start }} → {{ line.end }}</p>{% endfor %}
 {% else %}

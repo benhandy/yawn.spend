@@ -35,7 +35,7 @@
         <h1 class="day-message">{{ close_exception }}</h1>
         {% if settlement.count %}
         {% if dispute %}
-        {% include "dispute.html" with row=dispute.row pair=dispute.pair native=dispute.native citation=3 single=True %}
+        {% include "dispute.html" with row=dispute.row pair=dispute.pair native=dispute.native citation=3 single=True overview=True %}
         {% else %}
         <p class="day-reason">{{ settlement.count }} day{{ settlement.count|pluralize }} to check{% if settlement.day %} · {{ settlement.day|billing_date|date:"j M Y" }}{% endif %}.</p>
         {% endif %}

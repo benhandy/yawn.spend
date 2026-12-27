@@ -69,6 +69,7 @@ class Close(Rehearsal):
                 "label": "USD +2,400 unexplained", "billed": "182,400",
                 "recorded": "180,000", "count": 1, "day": "2025-04-04"})
             page = client.get(URL)
+            self.assertContains(page, "<small>Usage row 5 · Statement rows 5</small></summary>", count=1)
             for phrase in ("Recorded 45,000 · billed 47,400", "All providers · M123 · M3 · USD 45000",
                            "These rows cannot tell us which provider accounts for the difference.",
                            "S123 · Row 5 · S3 · Pine · USD 47400", 'id="bill-lines"', 'id="usage-lines"'):
