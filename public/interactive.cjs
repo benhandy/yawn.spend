@@ -226,6 +226,7 @@ const out = process.env.REVIEW_SHOTS;
     const basic = await browser.newPage({javaScriptEnabled:false});
     await basic.goto(source);
     assert(await basic.isVisible('#fallback a'));
+    assert(await basic.isVisible('.peak'));
     assert.match(await basic.innerText('#forecast'),/115.20/);
     await basic.locator('[href="#south-12"]').click();
     assert(await basic.isVisible('.peak'));

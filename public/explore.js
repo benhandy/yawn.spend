@@ -4,6 +4,8 @@
   const options = root.querySelectorAll('[data-show]');
   const pairs = [...root.querySelectorAll('.pair')];
   const chapters = [...root.querySelectorAll('.tools a')];
+  // The static page leaves the cited row visible. Restore any incoming fragment below.
+  root.querySelector('#provider-12').open = false;
   function showStep(pair, requested) {
     const scenes = pair.querySelectorAll('.scene');
     const step = [1,2].includes(requested) ? requested : 0;
