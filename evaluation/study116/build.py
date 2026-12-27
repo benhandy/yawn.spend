@@ -37,7 +37,8 @@ def compare(packet, day):
     settings.configure(**application_settings(), DATABASE_ROUTERS=[])
     django.setup()
     from evaluation.workbook82.check import check
-    from enterprise import invoice_math, native_cost
+    from enterprise import invoice_math, native_cost, weekday
+    from pilot import finance
 
     check_blank(packet / "participant.xlsx", day)
     check(packet, day)
@@ -53,6 +54,16 @@ def compare(packet, day):
             assert rows[19][pos] == file["state"]
             for index, name in enumerate(("actual", "remaining", "paceClose", "recentClose"), 14):
                 assert rows[index][pos] == (Decimal(file[name]) if name in file else "n.a.")
+        periods = [finance.parse((packet / form / name).read_bytes(), name.split(".")[1])
+                   for name in ("previous.csv", "current.xlsx", "next.csv")]
+        for i, (older, newer) in enumerate(zip(periods, periods[1:])):
+            result = finance.review(older, newer, include_match=True)
+            groups = weekday.subtotals([older, newer], result)
+            assert result["match"]["provider"] == a["lead"]
+            group = next(g for g in groups if g["day"] == a["weekday"])
+            assert Decimal(group["before"]) == Decimal(a["totals"][i]["matched"])
+            assert Decimal(group["after"]) == Decimal(a["totals"][i+1]["matched"])
+            assert Decimal(group["change"]) == Decimal(a["changes"][i]["matched"])
         bills = invoice(form)
         report = native_cost.project(bills["cost.csv"])
         summary = invoice_math.read(bills["invoice.json"])
