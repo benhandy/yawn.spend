@@ -1,5 +1,5 @@
 # Build only from the tracked files selected by infrastructure/images.sh.
-FROM python:3.13-slim-bookworm AS source
+FROM python:3.13.18-slim-bookworm@sha256:e7eb637a371cde6969075753238611dfda78dc9eeea4b5790708ebf4f1addee7 AS source
 WORKDIR /srv
 COPY . .
 ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1

@@ -241,3 +241,125 @@ class Inbox(SourceFixture):
             self.assertFalse(InboxObject.objects.exists())
         self.assertEqual(ingest.read(reviewer)["status"], "review")
         self.assertEqual(ingest.read(reviewer)["pending"], [])
+
+    def test_exporter_restarts_from_database_cursor_and_never_skips_a_gap(self):
+        from django.conf import settings
+        from .inbox_publish import poll
+        self.bind(automatic="no")
+        directory = settings.STATE / "exporter"
+        directory.mkdir(mode=0o700)
+        (directory / "2.csv").write_bytes(TWO)
+        partial = directory / "partial"
+        partial.write_bytes(ONE)
+        with patch("enterprise.ingest.timezone.now", return_value=self.now), patch("enterprise.retention.check"):
+            self.assertEqual(poll(directory, self.key), "waiting")
+            (directory / "1.csv").symlink_to(partial)
+            with self.assertRaises(OSError):
+                poll(directory, self.key)
+            partial.replace(directory / "1.csv")
+            self.assertEqual(poll(directory, self.key), "queued")
+            self.tick()
+            self.assertEqual(poll(directory, self.key), "review")
+            self.change("accept")
+            self.assertEqual(poll(directory, self.key), "queued")
+            self.tick()
+            self.assertEqual(self.source()["sequence"], 2)
+            self.change("disconnect")
+            with self.assertRaises(PermissionDenied):
+                poll(directory, self.key)
+
+    def test_running_relay_poll_and_backoff(self):
+        from .inbox_publish import follow
+        with patch("enterprise.inbox_publish.poll", side_effect=["waiting", OSError(), OSError(), "queued",
+                   PermissionDenied()]), patch("enterprise.inbox_publish.time.sleep") as sleep, patch("builtins.print"):
+            with self.assertRaises(PermissionDenied):
+                follow("synthetic", "synthetic")
+            self.assertEqual([call.args[0] for call in sleep.call_args_list], [60, 60, 120, 60])
+
+    def test_relay_survives_authorized_pause_and_stops_on_disconnect(self):
+        from django.conf import settings
+        from .inbox_publish import follow
+        self.bind()
+        self.send(ONE)
+        self.tick()
+        accepted = self.source()["success"]
+        self.change("pause")
+        directory = settings.STATE / "delivery"
+        directory.mkdir(mode=0o700)
+        (directory / "2.csv").write_bytes(TWO)
+        sleeps = []
+
+        def step(seconds):
+            sleeps.append(seconds)
+            if len(sleeps) == 1:
+                self.assertEqual(self.stored().sequence, 1)
+                with self.assertRaises(PermissionDenied) as err:
+                    inbox.next_sequence(self.key[:-2] + "!!")
+                self.assertNotIsInstance(err.exception, inbox.Suspended)
+                self.assertEqual(self.change("resume")["status"], "resumed")
+                self.assertEqual(self.source()["success"], accepted)
+            elif len(sleeps) == 2:
+                self.assertEqual(self.stored().sequence, 2)
+                self.tick()
+                self.assertEqual(watch.read(self.a)["result"]["used"], "$182,000")
+                self.change("disconnect")
+            else:
+                self.fail("Relay did not stop")
+
+        with patch("enterprise.ingest.timezone.now", return_value=self.now), patch("enterprise.retention.check"), \
+                patch("enterprise.inbox_publish.time.sleep", side_effect=step), patch("builtins.print"):
+            with self.assertRaises(PermissionDenied):
+                follow(directory, self.key)
+        self.assertEqual(sleeps, [60, 60])
+
+    def test_issued_outlook_to_invoice_through_automated_correction(self):
+        """April 2026, uniform USD 8k/day. Independent final meter 239600, bill 242000."""
+        from pilot import finance
+        from .close_math import HEADER
+        self.bind()
+        client = self.signed_in(self.a)
+        dates = [f"2026-04-{day:02d}" for day in range(1, 31)]
+
+        def file(values):
+            return ("date,scope,unit,amount\n" + "".join(
+                f"{day},Northstar / production,USD,{value}\n"
+                for day, value in zip(dates, values))).encode()
+
+        self.send(file([8000] * 14))
+        self.tick()
+        issued = watch.read(self.a)
+        self.assertEqual(issued["result"]["outlook"], "$240,000")
+        watch.change(self.a, issued["version"], "note", dict(note="Review the next run", decision="plan"),
+                     now=self.now + timedelta(minutes=1))
+        self.now += timedelta(days=16)
+        meter = [7600] + [8000] * 29
+        self.send(file(meter), 2)
+        self.tick()
+        self.assertTrue(self.source()["corrected"])
+        self.assertEqual(watch.read(self.a)["rows"], issued["rows"])
+        self.change("accept", corrected="yes")
+        self.assertEqual(watch.read(self.a)["result"]["used"], "$239,600")
+
+        billed = [7600] + [8000] * 28 + [10400]
+        raw = "date,provider,amount,currency\n" + "".join(
+            f"{day},Pine,{value},USD\n" for day, value in zip(dates, billed)) + ",Total,242000,USD\n"
+        self.a.workspace.refresh_from_db()
+        invoice = store.save(self.a, self.a.workspace.generation, finance.parse(raw.encode(), "csv"))
+
+        def evidence(kind, provider, values):
+            return HEADER + "\n" + "".join(
+                f"{kind},{kind}47,Northstar,production,2026-04-01,2026-04-30,USD,service,{day},{provider},R{i},{value}\n"
+                for i, (day, value) in enumerate(zip(dates, values), 1))
+
+        path = "/budget/close/"
+        with patch("enterprise.close_review.timezone.now", return_value=self.now):
+            token = client.get(path).context["token"]
+            response = client.post(path, dict(token=token, bill=invoice.pk, action="bind", confirm="yes",
+                statement=evidence("statement", "Pine", billed), usage=evidence("usage", "ALL", meter)))
+            self.assertEqual(response.status_code, 302)
+            page = client.get(path)
+            for label in ("+2,400 unexplained", "Review the next run", f"revision {issued['version']}",
+                          "$240,000", "$400 below"):
+                self.assertContains(page, label)
+            report = client.post(path, dict(token=page.context["token"], action="export"))
+            self.assertContains(report, "Statement minus usage · USD +2400")

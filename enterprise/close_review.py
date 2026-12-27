@@ -107,6 +107,55 @@ def matching_pair(report, meter, detail, state, revision):
     return close_math.bind(pair, state, revision.data)
 
 
+def _assessment(workspace, state, coverage, warning, revision):
+    """Shared binding and freshness checks under the selected workspace lock."""
+    hold = eligibility(state, coverage, warning, revision)
+    usage = BudgetEvent.objects.filter(workspace=workspace, action="import").order_by("-pk").first()
+    if not hold and (not usage or usage.snapshot["rows"] != state["rows"]):
+        hold = "The original accepted daily import is unavailable."
+    report = usage.snapshot.get("cost_report") if not hold else None
+    detail = revision.data.get("service") if not hold else None
+    if not hold and state.get("native") and not report:
+        hold = "The original cost export is unavailable."
+    if report and (report["digest"] != state.get("native") or report["rule"] != "cost-v1"
+                   or report["rows"] != state["rows"]):
+        hold = "Review the original cost report before comparing."
+    binding = revision.close_check if revision else None
+    current = bool(not hold and binding and binding["usage"] == usage.pk
+                   and binding["rule"] == close_math.RULE and binding["statement"] == revision.pk)
+    ready = None
+    mismatch = ""
+    if report and detail and not hold:
+        try:
+            ready = matching_pair(report, native_cost.evidence(report), detail, state, revision)
+            if current and ready != binding["pair"]:
+                hold = "The original evidence changed. Recheck the saved documents."
+                current = False
+        except ValueError as exc:
+            mismatch = str(exc)
+            current = False
+    return hold, usage, report, detail, current, ready, mismatch
+
+
+def exception(seat, state, source, now):
+    """Only a live, revision-bound comparison can identify a specific amount."""
+    policy = state["policy"]
+    if not policy or state.get("result", {}).get("status") != "closed":
+        return ""
+    workspace = store._workspace(seat)
+    revision = Revision.objects.filter(workspace=workspace, start=policy["start"], end=policy["end"]).first()
+    if not revision or not revision.close_check:
+        return ""
+    coverage, warning, _ = monitor.signals(state, source, now, seat.role == "owner")
+    _, _, _, _, current, _, _ = _assessment(workspace, state, coverage, warning, revision)
+    if not current:
+        return "Recheck the bill"
+    pair = revision.close_check["pair"]
+    if pair["difference"] != "0":
+        return f"USD {readable(signed(pair))} unexplained"
+    return "Same total, different days" if close_math.differences(pair) else ""
+
+
 @login_required
 @require_http_methods(["GET", "POST"])
 @transaction.atomic
@@ -123,33 +172,10 @@ def review(request):
     policy = state["policy"]
     revision = Revision.objects.filter(workspace=workspace, start=policy["start"],
                                        end=policy["end"]).first() if policy else None
-    hold = eligibility(state, coverage, warning, revision)
-    usage = BudgetEvent.objects.filter(workspace=workspace, action="import").order_by("-pk").first()
-    if not hold and (not usage or usage.snapshot["rows"] != state["rows"]):
-        hold = "The original accepted daily import is unavailable."
-    report = usage.snapshot.get("cost_report") if not hold else None
-    detail = revision.data.get("service") if not hold else None
-    if not hold and state.get("native") and not report:
-        hold = "The original cost export is unavailable."
-    if report and (report["digest"] != state.get("native") or report["rule"] != "cost-v1"
-                   or report["rows"] != state["rows"]):
-        hold = "Review the original cost report before comparing."
+    hold, usage, report, detail, current, ready, mismatch = _assessment(workspace, state, coverage, warning, revision)
     binding = revision.close_check if revision else None
     version = [seat.pk, state["version"], source["version"], revision.pk if revision else None,
                close_math.RULE, binding["saved"] if binding else None]
-    current = bool(not hold and binding and binding["usage"] == usage.pk
-                   and binding["rule"] == close_math.RULE and binding["statement"] == revision.pk)
-    ready = None
-    mismatch = ""
-    if report and detail and not hold:
-        try:
-            ready = matching_pair(report, native_cost.evidence(report), detail, state, revision)
-            if current and ready != binding["pair"]:
-                hold = "The original evidence changed. Recheck the saved documents."
-                current = False
-        except ValueError as exc:
-            mismatch = str(exc)
-            current = False
     forecasts = issued.describe(state.get("issued")) if not hold else {}
     decision = decision_close.review(BudgetEvent.objects.filter(workspace=workspace), state, report,
                                      statement=binding["pair"]) if current else None

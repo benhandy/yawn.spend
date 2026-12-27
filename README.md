@@ -42,7 +42,7 @@ Choose **Compare bills** under Aster Studio. Select **Feb → Mar** to replay th
 
 For a [three-bill review and overage forecast](docs/interactive-review.md) in your browser, run `python3 demo.py --tour` after cloning. For a quick terminal forecast, run `python3 forecast.py --demo`.
 
-[Budget monitoring and warnings](docs/budget-monitor.md) · [Setup, supported systems and reset](docs/demo.md) · [Forecast guide](docs/guide.md#open-the-local-dashboard)
+[Controlled local staging](docs/controlled-stage.md) · [Budget monitoring and warnings](docs/budget-monitor.md) · [Setup, supported systems and reset](docs/demo.md) · [Forecast guide](docs/guide.md#open-the-local-dashboard)
 
 ## Your data
 

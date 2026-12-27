@@ -1,0 +1,17 @@
+# Offline acceptance only. No listeners, runtime mounts, deployment hook or cloud state.
+name: yawn-offline
+services:
+  release-check:
+    image: "${YAWN_CHECK_IMAGE:?Use the locally built image ID}"
+    pull_policy: never
+    network_mode: none
+    user: "10001:10001"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs: ["/tmp:rw,noexec,nosuid,nodev,size=16m"]
+    pids_limit: 64
+    mem_limit: 512m
+    cpus: 1
+    restart: "no"
+    command: ["python", "-m", "unittest", "enterprise.runtime_verification.Configuration", "infrastructure.test_plan"]

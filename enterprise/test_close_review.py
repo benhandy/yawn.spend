@@ -57,6 +57,24 @@ class Close(Rehearsal):
     def bind(self, **kw):
         return self.client.post(URL, dict(token=self.token()) | self.payload | kw)
 
+    def test_portfolio_shows_only_a_current_billed_difference(self):
+        self.assertEqual(self.bind().status_code, 302)
+        for client in (self.client, self.read):
+            view = client.get("/choose/")
+            self.assertContains(view, "USD +2,400 unexplained")
+            self.assertContains(client.get("/"), "USD +2,400 unexplained")
+            self.assertEqual(view.context["attention"], 1)
+        self.assertNotContains(self.signed_in(self.b).get("/choose/"), "2,400")
+        response = self.read.post("/choose/", {"membership": self.reader.pk, "action": "service"})
+        self.assertRedirects(response, URL)
+        self.change("import", dict(rows=ROWS[:3]+[[ROWS[3][0], "47400"]], corrected=True))
+        view = self.read.get("/choose/")
+        self.assertNotContains(view, "USD +2,400 unexplained")
+        self.assertContains(view, "$2,400 over · recorded")
+        self.assertContains(view, "Recheck the bill")
+        self.assertEqual(self.bind(usage=proof("usage", "47400")).status_code, 302)
+        self.assertNotContains(self.read.get("/choose/"), "unexplained")
+
     def test_owner_to_reviewer_and_revision_bound_export(self):
         self.assertContains(self.client.get("/budget/"), "Check against bill")
         self.assertEqual(self.bind().status_code, 302)
@@ -135,6 +153,11 @@ class Close(Rehearsal):
         self.change("import", dict(rows=daily, corrected=True))
         self.assertEqual(self.bind(usage=proof("usage").replace("45000", "47400", 1)).status_code, 302)
         page = self.client.get(URL)
+        for client in (self.client, self.read):
+            overview = client.get("/choose/")
+            self.assertContains(overview, "Same total, different days")
+            self.assertContains(client.get("/"), "Same total, different days")
+            self.assertEqual(overview.context["attention"], 1)
         for label in ("Same total, different days", "USD -2400", "USD +2400"):
             self.assertContains(page, label)
         self.assertContains(self.client.post(URL, dict(action="export", token=self.token())),

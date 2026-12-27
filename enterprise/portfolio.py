@@ -8,7 +8,7 @@ from django.http import Http404
 from django.utils import timezone
 
 from pilot import store
-from . import forecast_evidence, ingest, monitor, watch
+from . import close_review, forecast_evidence, ingest, monitor, watch
 from .agent_math import number
 from .full_history import compare_invoice
 from .models import CostReview, Membership, Workspace
@@ -105,11 +105,14 @@ def overview(memberships, page):
         due = state.get("followup") if state.get("note") else ""
         late = bool(due and date.fromisoformat(due) <= now.date())
         invoice = [(review.pk, issue) for review in _latest(seat) if (issue := _invoice(review))]
-        attention = rank <= 3 or late or bool(invoice)
+        service = close_review.exception(seat, state, source, now)
+        if service and rank == 4:
+            label = "Review the bill"
+        attention = rank <= 3 or late or bool(invoice or service)
         items.append(dict(pk=seat.pk, role=seat.role, workspace=seat.workspace,
                           workspace_id=seat.workspace_id, scope=policy.get("scope"), unit=policy.get("kind"),
                           end=policy.get("end"), through=through, simulated=policy.get("synthetic"),
-                          label=label, detail=detail, due=due if late else "", invoice=invoice,
+                          label=label, detail=detail, due=due if late else "", invoice=invoice, service=service,
                           priority=min(rank, 3) if attention else rank, attention=attention))
     items.sort(key=lambda item: item["priority"])
     return dict(memberships=items, attention=sum(item["attention"] for item in items), batch=batch)

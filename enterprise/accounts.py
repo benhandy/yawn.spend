@@ -224,7 +224,7 @@ def choose(request):
         )
         if created:
             _record(member, "reviewer.joined")
-    elif action == "open" or "bill" in request.POST:
+    elif action in ("open", "service") or "bill" in request.POST:
         member = get_object_or_404(memberships, pk=_identifier(request, "membership"))
         if "bill" in request.POST:
             from .portfolio import bill_target
@@ -255,7 +255,7 @@ def choose(request):
         response.progress_nonce = nonce
         return response
     request.session["workspace"] = member.workspace_id
-    return redirect("/")
+    return redirect("/budget/close/" if action == "service" else "/")
 
 
 def _identifier(request, field):
@@ -290,7 +290,13 @@ def team(request):
     form = Address(request.POST if action == "invite" else None)
     if getattr(settings, "MANAGED_IDENTITY", False):
         from .issuer import DIRECTORY
-        choices = [item for item in DIRECTORY.values() if item != request.user.email]
+        addresses = list(DIRECTORY.values())
+        candidates = addresses + [retired_username(a) for a in addresses]
+        unavailable = set(User.objects.filter(is_active=False, username__in=candidates)
+                          .values_list("username", flat=True))
+        choices = [item for item in DIRECTORY.values()
+                   if item != request.user.email and item not in unavailable
+                   and retired_username(item) not in unavailable]
         form.fields["email"] = forms.ChoiceField(
             label="Fictional reviewer", choices=[("", "Choose an identity")] + [(a, a) for a in choices],
             help_text="Only these local identities can verify an invitation.")

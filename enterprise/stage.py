@@ -129,7 +129,7 @@ class Stack:
 
 def main():
     cli = argparse.ArgumentParser(description=__doc__)
-    cli.add_argument("action", choices=("run", "publish", "verify", "demo"), nargs="?", default="run")
+    cli.add_argument("action", choices=("run", "publish", "follow", "verify", "demo"), nargs="?", default="run")
     cli.add_argument("args", nargs="*")
     opts = cli.parse_args()
     if os.getenv("YAWN_ENV", "local") != "local" or os.getenv("YAWN_RUNTIME", "stage-test") != "stage-test":
@@ -139,6 +139,8 @@ def main():
     os.environ["PATH"] = str(Path(sys.executable).parent) + os.pathsep + os.environ["PATH"]
     state = ROOT / "private" / ("stage-check" if opts.action == "verify" else "stage")
     stack = Stack(state)
+    if opts.action == "follow":
+        return subprocess.call(module("inbox_publish", "--follow", *opts.args), env=stack.env)
     if opts.action == "publish":
         return subprocess.call(module("inbox_publish", *opts.args), env=stack.env)
     if opts.args:
@@ -155,6 +157,9 @@ def main():
         try:
             fresh = not stack.db.exists()
             stack.initialize()
+            if opts.action == "verify":
+                from .stage_check import migration_roundtrip
+                migration_roundtrip(stack)
             for name in ("issuer", "worker", "web"):
                 stack.start(name)
             stack.ready()

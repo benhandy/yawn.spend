@@ -1,6 +1,7 @@
 """Fault injection restricted to the local synthetic stage."""
 import json
 import subprocess
+import sys
 import time
 from urllib.error import HTTPError
 
@@ -15,6 +16,19 @@ def unavailable(url):
         if exc.code == 503:
             return
     raise RuntimeError("Readiness did not close")
+
+
+def migration_roundtrip(stack):
+    """Only the new, never-served verification cluster is eligible."""
+    if stack.env["YAWN_FRESH_CHECK"] != "1" or stack.children:
+        raise RuntimeError("Fresh check required")
+    stack.run([sys.executable, "-m", "enterprise", "migrate", "enterprise", "0015", "--noinput"],
+              stdout=subprocess.DEVNULL)
+    result = subprocess.run(module("runtime", "check"), env=stack.env, timeout=12, capture_output=True)
+    if result.returncode != 1 or b"runtime_refused" not in result.stdout:
+        raise RuntimeError("Service should refuse an older schema")
+    stack.initialize()
+    event("migration_roundtrip", old_schema_refused=True)
 
 
 def verify(stack, *, demo=False):
@@ -54,11 +68,17 @@ def verify(stack, *, demo=False):
                                                  text=True).stdout.strip()
                         else:
                             stack.run(module("recovery", "checkpoint"))
+                    if step == "recover":
+                        # A queued upload is durable even when PostgreSQL itself
+                        # stops while the web process is serving requests.
+                        stack.database_stop()
+                        unavailable(stack.app + "/health/ready/")
+                        unavailable(stack.app + "/budget/")
                     stack.shutdown()
                     if step == "deleted":
                         result = stack.run(module("recovery", "verify", snapshot), stdout=subprocess.PIPE, text=True)
                         evidence = json.loads(result.stdout)
-                        if not evidence["deletion_replay"] or evidence["promoted"]:
+                        if not evidence["deletion_replay"] or evidence["promoted"] or evidence["matched_periods"] != 3:
                             raise RuntimeError("Recovery did not enforce deletion")
                         event("offline_restore", **evidence)
                     stack.initialize()

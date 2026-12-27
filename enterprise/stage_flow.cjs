@@ -48,13 +48,25 @@ async function press(p, selector) {
   const item = await open(p, selector);
   await Promise.all([p.waitForNavigation(),item.click()]);
 }
+async function keyboard(p, locator) {
+  await locator.waitFor({state:'visible'});
+  for(let tab=0; tab<40; tab++) {
+    if(await locator.evaluate(el=>document.activeElement===el)) {
+      await Promise.all([p.waitForNavigation(),p.keyboard.press('Enter')]);
+      return;
+    }
+    await p.keyboard.press('Tab');
+  }
+  throw Error('Control was not in the keyboard order');
+}
 async function register(p, address, signup=true) {
   await p.goto(base+(signup?'/signup/':'/login/'));
   await view(p,signup?'signup':'login');
-  await p.getByText('Continue with identity provider').click();
-  await p.getByRole('button',{name:address,exact:true}).click();
+  await keyboard(p,p.getByText('Continue with identity provider'));
+  await view(p,'identity');
+  await keyboard(p,p.getByRole('button',{name:address,exact:true}));
   await view(p,'verify');
-  await p.getByRole('button',{name:'Verify and continue'}).click();
+  await keyboard(p,p.getByRole('button',{name:'Verify and continue'}));
   await p.waitForURL(base+'/choose/');
 }
 async function create(p, name) {
@@ -87,6 +99,8 @@ async function view(p, label) {
     await view(p,'offline');
     await fault('resume');
     const start = Date.now();
+    await p.goto(base+'/login/');
+    await view(p,'login');
     await register(p,'owner@orbit.test');
     await view(p,'new');
     await create(p,'Orbit Research');
@@ -105,11 +119,12 @@ async function view(p, label) {
     const key = fs.readFileSync(await (await download).path());
     await p.reload();
     await press(p,action('delivery-enable'));
+    await open(p,'#source h3');
     await view(p,'inbox');
-    function deliver(raw, number, expected=0) {
+    function deliver(raw, number, expected=0, credential=key) {
       const file = state+'/demo.csv';
       fs.writeFileSync(file,raw,{mode:0o600});
-      const r=spawnSync('python',['-m','enterprise.inbox_publish',file,String(number)],{input:key});
+      const r=spawnSync('python',['-m','enterprise.inbox_publish',file,String(number)],{input:credential});
       assert.equal(r.status,expected,r.stderr.toString());
       return r.stdout.toString();
     }
@@ -124,11 +139,13 @@ async function view(p, label) {
     deliver(csv([...days.slice(0,7),8]),2);
     await until(p,/Expected |gap or repeated/);
     assert.match(await text(p),/31,500/);
+    await open(p,'#source h3');
     await view(p,'late');
     deliver(csv(days),3);
     await until(p,/87,500/);
     await view(p,'warning');
     await (await open(p,'#note')).fill('Check batch volume before the next run.');
+    await view(p,'decision');
     await press(p,action('note'));
     await open(p,'#copies ol');
     const receipts = () => p.locator('#copies li').filter({hasText:'Local copy saved'}).allTextContents();
@@ -139,17 +156,30 @@ async function view(p, label) {
     deliver(csv(days,4100),4);
     await until(p,/Review changes|Review before saving|revised day|correction to review/i);
     await (await open(p,'#source [name=corrected]')).check();
+    await open(p,'#source-review');
     await view(p,'correction');
-    await press(p,action('source-accept'));
+    await keyboard(p,p.locator(action('source-accept')));
     await until(p,/87,100/);
     await p.goto(base+'/');
     await view(p,'return');
+    await keyboard(p,p.locator('form[action="/logout/"] button').first());
+    await p.goto(base+'/login/');
+    await keyboard(p,p.getByText('Recover access'));
+    await view(p,'recovery');
+    await keyboard(p,p.getByText('Continue with identity provider'));
+    await keyboard(p,p.getByRole('button',{name:'owner@orbit.test',exact:true}));
+    await keyboard(p,p.getByRole('button',{name:'Verify and continue'}));
+    await keyboard(p,p.locator(action('open')));
+    assert.match(await text(p),/87,100/);
+    console.error('keyboard recovery reopened accepted evidence');
     await p.goto(base+'/team/');
     await p.selectOption('select[name=email]', 'reviewer@orbit.test');
+    await view(p,'team');
     await press(p,action('invite'));
     const r = await page(390);
     await register(r,'reviewer@orbit.test');
-    await press(r,action('join'));
+    await view(r,'join');
+    await keyboard(r,r.locator(action('join')));
     await r.goto(base+'/budget/');
     assert.match(await text(r),/87,100/);
     assert.equal(await r.locator('#copies, #source button, #note').count(),0);
@@ -162,8 +192,13 @@ async function view(p, label) {
     current=p;
     await p.goto(base+'/choose/');
     await create(p,'Orbit Production');
+    await require('./stage_cycles.cjs')(p,{base,press,open,view,action,until,deliver});
     await p.goto(base+'/choose/');
+    assert.match(await text(p),/USD \+2,400 unexplained/);
     await view(p,'portfolio');
+    await keyboard(p,p.locator(action('service')));
+    assert.match(await text(p),/2,400 unexplained/);
+    await p.goto(base+'/choose/');
     await press(p,'form:has-text("Orbit Research") '+action('open'));
     if (demo) return;
     await until(p,/Warning copies · On/);
@@ -182,6 +217,7 @@ async function view(p, label) {
     assert.doesNotMatch(await text(r),/87,100/);
     await p.goto(base+'/delete/');
     await p.check('[name=confirm]');
+    await view(p,'delete');
     await press(p,'form[action="/delete/"] button');
     await fault('deleted');
     deliver(csv(days),5,1);

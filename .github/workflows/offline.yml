@@ -149,4 +149,5 @@ jobs:
         run: |
           export PATH="$(pg_config --bindir):$PATH"
           python -m pip install --only-binary=:all: --require-hashes -r enterprise/requirements-3.13.lock -r enterprise/requirements.txt -r enterprise/runtime.lock
+          python -m infrastructure.tls_check
           python -m enterprise.stage verify

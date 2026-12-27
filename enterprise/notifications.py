@@ -74,6 +74,9 @@ def issue(seat, event):
         if box.pending:
             _cancel(box, event.at)
     elif state["notice"] and event.pk != box.pending:
+        if box.pending:
+            box.history.insert(0, dict(at=event.at.isoformat(timespec="seconds"),
+                                       status="Superseded by a newer warning", revision=box.pending))
         box.pending, box.due, box.failures = event.pk, event.at, 0
         _save(box, event.at, "Queued", revision=event.pk)
 

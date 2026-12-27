@@ -11,6 +11,9 @@ module.exports = async function capture(page, name) {
     await page.addScriptTag({path:require.resolve('axe-core/axe.min.js')});
   for (const width of [320,390,768,1024,1280,1440,1920]) {
     await page.setViewportSize({width,height:width<700?844:900});
+    const anchor = {correction:'#source-review',inbox:'#source',late:'#source',receipt:'#copies',
+      decision:'#decision-form', schedule:'#schedule-source'}[name];
+    if (anchor) await page.locator(anchor).evaluate(el=>el.scrollIntoView({block:'start'}));
     await page.waitForTimeout(75);
     const result = await page.evaluate(()=>[document.documentElement.scrollWidth-innerWidth]);
     if ([390,1440].includes(width)) {
