@@ -35,7 +35,8 @@ class Managed(TestCase):
         self.addCleanup(keys.disable)
 
     def begin(self, intent="signup"):
-        response = self.client.get(f"/oidc/start/{intent}/")
+        with patch.object(managed, "available", return_value=True):
+            response = self.client.get(f"/oidc/start/{intent}/")
         query = parse_qs(urlsplit(response.url).query)
         self.assertEqual(query["code_challenge_method"], ["S256"])
         self.assertEqual(query["code_challenge"], [issuer.challenge(self.client.session["oidc"]["verifier"])])
@@ -80,6 +81,13 @@ class Managed(TestCase):
         self.params["state"] = "different"
         self.assertEqual(self.complete().status_code, 400)
         self.assertFalse(User.objects.exists())
+
+    def test_interrupted_start_and_shared_admission(self):
+        with patch.object(managed, "available", return_value=False):
+            self.assertContains(self.client.get("/oidc/start/login/"), "unavailable", status_code=400)
+        with self.settings(SHARED_REHEARSAL=True), patch.object(managed, "admit", return_value=False):
+            self.assertEqual(self.client.get("/oidc/start/login/").status_code, 429)
+        self.assertNotIn("oidc", self.client.session)
 
     def test_no_implicit_linking_or_policy_bypass(self):
         for policy in ("closed", "invited"):

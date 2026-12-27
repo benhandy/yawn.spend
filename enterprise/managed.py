@@ -1,4 +1,5 @@
 """Local OIDC relying party. Pin the issuer, callback, key, algorithm and test directory."""
+from copy import deepcopy
 from datetime import timedelta
 from http.client import HTTPConnection, HTTPException
 import json
@@ -11,6 +12,7 @@ from django.conf import settings
 from django.contrib.auth import login
 from django.core.exceptions import PermissionDenied
 from django.db import IntegrityError, transaction
+from django.http import HttpResponse
 from django.shortcuts import redirect, render
 from django.urls import path, re_path
 from django.utils import timezone
@@ -18,7 +20,7 @@ from django.views.decorators.http import require_GET
 import jwt
 
 from . import issuer
-from .shared import registration_available
+from .shared import admit, registration_available
 
 BACKEND = "enterprise.managed.SessionOnly"
 TARGETS = {"sessions": "/account/", "close": "/closure/", "delete": "/workspace/close/"}
@@ -34,8 +36,8 @@ def configure(config):
     config.SESSION_COOKIE_SAMESITE = "Lax"  # Top-level GET from localhost to 127.0.0.1.
     config.AUTHENTICATION_BACKENDS = [BACKEND]
     config.SECURE_REFERRER_POLICY = "same-origin"
-    config.TEMPLATES[0]["OPTIONS"]["context_processors"] = [
-        *config.TEMPLATES[0]["OPTIONS"]["context_processors"], "enterprise.managed.context"]
+    config.TEMPLATES = deepcopy(config.TEMPLATES)
+    config.TEMPLATES[0]["OPTIONS"]["context_processors"].append("enterprise.managed.context")
 
 
 class SessionOnly:
@@ -44,8 +46,12 @@ class SessionOnly:
 
     def get_user(self, user_id):
         from django.contrib.auth.models import User
-        user = User.objects.filter(pk=user_id, is_active=True, managedidentity__issuer=settings.OIDC_ISSUER).first()
-        return user if user and not user.has_usable_password() else None
+        user = User.objects.select_related("managedidentity").filter(
+            pk=user_id, is_active=True, managedidentity__issuer=settings.OIDC_ISSUER).first()
+        if (user and not user.has_usable_password()
+                and user.email == user.username == issuer.DIRECTORY.get(user.managedidentity.subject)):
+            return user
+        return None
 
 
 def context(request):
@@ -79,6 +85,11 @@ def start(request, intent):
         raise PermissionDenied
     if request.build_absolute_uri("/oidc/callback/") != settings.OIDC_CALLBACK:
         raise PermissionDenied
+    if getattr(settings, "SHARED_REHEARSAL", False) and not admit("identity", 1, 40):
+        return HttpResponse("Sign-in requests paused. Try again in one minute.", status=429,
+                            content_type="text/plain", headers={"Retry-After": "60"})
+    if not available():
+        return landing(request, intent, error="The identity provider is unavailable. Try again when it returns.")
     flow = dict(intent=intent, state=secrets.token_urlsafe(32), nonce=secrets.token_urlsafe(32),
                 verifier=secrets.token_urlsafe(32), until=time.time() + 300, user=request.user.pk,
                 workspace=request.session.get("workspace"))
@@ -90,10 +101,26 @@ def start(request, intent):
         code_challenge_method="S256", code_challenge=issuer.challenge(flow["verifier"]))))
 
 
-def exchange(code, verifier):
-    # Direct loopback transport. Never follow redirects, proxies or hosts from callbacks.
+def _transport():
+    # Never follow redirects, proxies or hosts from callbacks.
     host = settings.OIDC_ISSUER.removeprefix("http://")
-    connection = HTTPConnection("127.0.0.1", int(host.split(":")[1]), timeout=3)
+    return HTTPConnection("127.0.0.1", int(host.split(":")[1]), timeout=3), host
+
+
+def available():
+    connection, host = _transport()
+    try:
+        connection.request("GET", "/health/", headers={"Host": host})
+        response = connection.getresponse()
+        return response.status == 200 and response.read(6) == b"ready"
+    except (OSError, HTTPException):
+        return False
+    finally:
+        connection.close()
+
+
+def exchange(code, verifier):
+    connection, host = _transport()
     try:
         connection.request("POST", "/token", urlencode(dict(
             client_id=issuer.CLIENT, grant_type="authorization_code", code=code,
