@@ -90,6 +90,12 @@ class Receipts(SourceFixture):
         with self.settings(MANAGED_IDENTITY=True):
             def invite(email):
                 return client.post("/team/", dict(action="invite", workspace=self.a.workspace_id, email=email))
+            from django.contrib.auth.models import User
+            from .accounts import retired_username
+            User.objects.create_user(retired_username("owner@other.test"), is_active=False)
+            User.objects.create_user("new@studio.test", is_active=False)
+            invite("owner@other.test")
+            invite("new@studio.test")
             invite("absent@studio.test")
             self.assertFalse(Invitation.objects.exists())
             self.assertEqual(invite("reviewer@orbit.test").status_code, 302)
