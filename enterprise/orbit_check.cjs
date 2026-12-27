@@ -81,6 +81,7 @@ async function check(url, capture = async () => {}) {
     await refresh();
     await p.locator('#source-review').waitFor();
     assert.match(await source.innerText(),/1 revised day · 0 new days/);
+    assert.doesNotMatch(await p.innerText('main'),/Ask the owner/);
     await snap(7,'#source-review');
     await source.locator('[name=corrected]').check();
     await press('source-accept');

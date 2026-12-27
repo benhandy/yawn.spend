@@ -45,6 +45,7 @@ def signals(state, source, now, owner):
 
     target, action = "source", "Check source"
     if status == "review" and owner:
+        coverage["action"] = "Check the proposed days against the original export."
         target, action = "source-review", "Review changes"
     elif status in ("clock", "overdue") or state["policy"].get("paused"):
         target, action = "monitoring", "Check monitoring"
@@ -54,6 +55,8 @@ def signals(state, source, now, owner):
         action = "Check delivery"
     elif not owner:
         action = "View source status"
+    if not owner and status in ("held", "stale", "delayed", "retry", "overdue", "paused"):
+        coverage["action"] = "Ask the owner to check the scheduled export."
 
     # Successful rereads are routine. They cannot advance the accepted cutoff
     # or resolve a separate budget warning.
