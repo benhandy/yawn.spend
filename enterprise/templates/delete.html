@@ -18,8 +18,16 @@
           <li><span>{{ item.data.start }} to {{ item.data.end }} · Rev {{ item.version }}</span>
             <span>{{ item.data.currency }} {{ item.data.total|amount }}</span></li>
         {% empty %}
-          <li>No saved periods. Pending previews will expire.</li>
+          <li>No saved bills.</li>
         {% endfor %}
+        {% if inventory.revision %}
+          <li><span>Budget history · revision {{ inventory.revision }}{% if inventory.budget %}<br>{{ inventory.budget.scope }} · {{ inventory.budget.start }} to {{ inventory.budget.end }}{% endif %}</span>
+            <span>{{ inventory.days }} accepted day{{ inventory.days|pluralize }} in this cycle</span></li>
+        {% endif %}
+        {% if inventory.connected %}<li>Scheduled source{% if inventory.queued %} and queued delivery{% endif %}</li>{% endif %}
+        {% if inventory.imports %}<li>{{ inventory.imports }} import record{{ inventory.imports|pluralize }}</li>{% endif %}
+        {% if inventory.reviews %}<li>{{ inventory.reviews }} cost review{{ inventory.reviews|pluralize }}</li>{% endif %}
+        {% if inventory.plan %}<li>Saved agent capacity plan</li>{% endif %}
       </ul>
       <label class="check">
         <input type="checkbox" name="confirm" value="yes" required>

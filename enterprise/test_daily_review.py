@@ -36,6 +36,16 @@ class Overview(Rehearsal):
         file = SimpleUploadedFile("daily.csv", "\n".join(lines).encode())
         return (client or self.client).post("/budget/", self.form | dict(daily=file) | changes)
 
+    def test_old_confirmation_cannot_clear_a_new_budget_without_a_saved_bill(self):
+        from . import retention
+        retention.initialize()
+        before = self.client.get("/delete/").context["token"]
+        self.assertEqual(self.submit().status_code, 302)
+        response = self.client.post("/delete/", {"token": before, "confirm": "yes"})
+        self.assertContains(response, "Review the data again", status_code=409)
+        self.assertEqual(len(watch.read(self.seat)["rows"]), 14)
+        self.assertContains(self.client.get("/delete/"), "14 accepted days in this cycle")
+
     def test_initial_import_is_atomic_and_not_a_bill(self):
         for options in [dict(complete=""), dict(agree=""), dict(scope="Wrong"),
                         dict(kind="credits"), dict(count=15), dict(end=str(self.start))]:

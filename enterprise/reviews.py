@@ -228,18 +228,22 @@ def brief(request, pk=None, printable=False):
 def delete(request):
     member = _owner(request)
     if request.method == "GET":
-        context = _context(member, store.history(member))
-        context.update(token=_issue(request, member, "delete", member.workspace.pilot.get("version", 0)), recurring=True)
+        with transaction.atomic():
+            member.workspace = store._workspace(member, write=True)
+            context = _context(member, store.history(member))
+            reviewed = retention.closure_state(member.workspace)
+            context.update(token=_issue(request, member, "delete", reviewed), recurring=True,
+                           inventory=retention.inventory(member.workspace))
         return render(request, "delete.html", context)
-    if request.POST.get("confirm") != "yes":
+    if request.POST.getlist("confirm") != ["yes"]:
         return show(request, member, error="Deletion was not confirmed.", status=422)
     try:
-        generation, version = _read(request, member, "delete")
-        if type(version) is not int:
+        generation, reviewed = _read(request, member, "delete")
+        if not isinstance(reviewed, str) or len(request.POST.getlist("token")) != 1:
             raise store.Conflict
-        retention.erase(member, generation, pilot_version=version)
+        retention.erase(member, generation, reviewed=reviewed)
     except store.Conflict:
-        return render(request, "changed.html", _context(member, []), status=409)
+        return render(request, "changed.html", dict(_context(member, []), expired_delete=True), status=409)
     except (DatabaseError, RuntimeError, sqlite3.Error, OSError):
         ops.observe("purge_failed")
         try:

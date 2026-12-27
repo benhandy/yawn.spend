@@ -35,6 +35,30 @@ class Inbox(SourceFixture):
     def stored(self):
         return UsageSource.objects.select_related("payload").get(workspace=store._workspace(self.a))
 
+    def test_delete_rechecks_receipt_and_worker_changes_before_erasing(self):
+        from . import retention
+        retention.initialize()
+        self.bind()
+        owner = self.signed_in(self.a)
+        before = owner.get("/delete/")
+        self.assertContains(before, "Scheduled source")
+        self.send(ONE)
+
+        def stale(page):
+            response = owner.post("/delete/", {"token": page.context["token"], "confirm": "yes"})
+            self.assertContains(response, "This request deleted nothing", status_code=409)
+
+        stale(before)
+        queued = owner.get("/delete/")
+        self.assertContains(queued, "queued delivery")
+        self.tick()
+        stale(queued)
+        self.assertEqual(watch.read(self.a)["result"]["used"], "$92,000")
+        checked = owner.get("/delete/")
+        self.assertContains(checked, "1 accepted day in this cycle")
+        self.assertEqual(owner.post("/delete/", {"token": checked.context["token"], "confirm": "yes"}).status_code, 302)
+        self.assertFalse(watch.read(self.a)["rows"])
+
     def test_gaps_recovery_and_correction_preserve_original(self):
         self.bind()
         self.assertTrue(self.send(ONE))
