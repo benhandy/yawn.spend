@@ -211,3 +211,17 @@ class Inbox(SourceFixture):
                 tasks = [pool.submit(race, action) for _ in range(2)]
                 self.assertEqual(sorted(task.result(timeout=15) for task in tasks), [False, True])
         self.assertEqual(len(watch.read(self.a)["history"]), 2)
+
+    def test_approval_interruption_requeues_validation_not_consent(self):
+        self.bind(automatic="no")
+        self.send(ONE)
+        self.tick()
+        with patch("enterprise.inbox.load", side_effect=OSError):
+            self.assertEqual(self.change("accept")["status"], "retry")
+        with self.assertRaises(ValueError):
+            self.send(TWO, 2)
+        self.now += timedelta(minutes=1)
+        self.tick()
+        self.assertEqual(self.source()["status"], "review")
+        self.assertFalse(watch.read(self.a)["rows"])
+        self.assertEqual(self.change("accept")["status"], "accepted")

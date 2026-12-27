@@ -147,6 +147,9 @@ def _retry(source, seat, now):
     if source.kind == "inbox":
         if source.failures >= 5:
             return _record(source, seat, now, "held", inbox.QUARANTINE, digest=source.digest)
+        # A manual approval can lose its read after the initial poll cleared
+        # queued. Retry validation only, never carry consent across a failure.
+        source.queued = True
         return _record(source, seat, now, "retry", "Inbox check failed. A retry is scheduled.")
     return _record(source, seat, now, "retry", RETRY)
 
