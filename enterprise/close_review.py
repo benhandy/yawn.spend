@@ -153,7 +153,7 @@ def exception(seat, state, source, now):
     pair = revision.close_check["pair"]
     if pair["difference"] != "0":
         return f"USD {readable(signed(pair))} unexplained"
-    return ""
+    return "Same total, different days" if close_math.differences(pair) else ""
 
 
 @login_required

@@ -152,6 +152,10 @@ class Close(Rehearsal):
         self.change("import", dict(rows=daily, corrected=True))
         self.assertEqual(self.bind(usage=proof("usage").replace("45000", "47400", 1)).status_code, 302)
         page = self.client.get(URL)
+        for client in (self.client, self.read):
+            overview = client.get("/choose/")
+            self.assertContains(overview, "Same total, different days")
+            self.assertEqual(overview.context["attention"], 1)
         for label in ("Same total, different days", "USD -2400", "USD +2400"):
             self.assertContains(page, label)
         self.assertContains(self.client.post(URL, dict(action="export", token=self.token())),
