@@ -88,4 +88,46 @@ See 22 April for the follow-up.</p>
 </div></div>
 <p class="note">Simulated dates · Complete UTC days · Estimates assume the selected pace continues.
 No messages sent or provider settings changed.</p>
-</section>"""
+</section>""" + batch_example()
+
+
+def batch_example():
+    """Use the private comparison on a fixed fictional UTC snapshot. No live source."""
+    from datetime import timedelta
+    from enterprise.workload import scenario as project
+
+    policy = dict(scope="Aster / compute", kind="USD", limit="310000", rate="",
+                  start="2026-06-01", end="2026-06-24", threshold=90, paused=False, freshness=0)
+    today = date(2026, 6, 15)
+    rows = [[str(today - timedelta(days=i)), "70000" if i == 1 else "10000"]
+            for i in range(14, 0, -1)]
+    result = evaluate(policy, rows, today)
+    job = dict(day=rows[-1][0], as_of=str(today), recorded="70000", amount="60000",
+               basis="owner", status="finished")
+    done, replay = [project(policy | dict(workload=w), rows, result, today)
+                    for w in (job, job | dict(status="recurring", next="2026-06-21"))]
+    if (done.get("exact"), replay.get("exact"), result["outlook_exact"]) != (
+            "300000", "360000", "2700000/7"):
+        raise ValueError("Recheck the batch schedule and daily charges.")
+    return f"""<section id="batch" aria-label="Fictional workload comparison">
+<p class="label">Aster · Compute · Separate USD budget · 1–24 June 2026</p>
+<div class="batch-grid">
+<div><h2>Will the job run again?</h2>
+<p>Aster spent <strong>{result['used']}</strong> of $310,000 through 14 June. At the past week’s pace, the estimate is {result['outlook']}.</p>
+<p>One day cost $70,000. The owner attributes $60,000 to a model evaluation. Check for late charges and retries before acting.</p></div>
+<div>
+<div role="group" aria-label="Owner assumption" id="batch-options" hidden>
+<button data-repeat="0">Finished</button><button data-repeat="1">One more run</button>
+</div>
+<div role="status" aria-atomic="true">
+<div data-job="0"><p class="label">If the job is finished</p><strong>{done['impact']}</strong>
+<p>{done['close']} at close. The other work continues at {done['pace']} a day.</p></div>
+<div data-job="1"><p class="label">If it runs once more on 21 June</p><strong>{replay['impact']}</strong>
+<p>{replay['close']} at close. One more run adds {replay['portion']}.</p></div>
+</div>
+<details><summary>Check the figures</summary>
+<p>1–13 June · $10,000 each day. 14 June · $70,000. Total · {result['used']}.</p>
+<p>The last seven days cost $130,000. Extending that average for ten days adds about $185,714.29.</p>
+<p>Excluding the job from future pace leaves $70,000 ÷ 7 = $10,000 per day. Ten days add $100,000 before any rerun. All recorded spending stays in both estimates.</p></details>
+</div></div>
+<p class="note">The original warning stays open. Both outcomes depend on the owner’s assumption.</p></section>"""

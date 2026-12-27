@@ -35,8 +35,8 @@
 
   // Only one physical line per row. Do not repair malformed quotes or
   // interpret regional number separators as decimal or grouping marks.
-  function columns(line) {
-    if (line.length>510) throw Error();
+  function columns(line,max=510) {
+    if (line.length>max) throw Error();
     const fields=[];
     let start=0;
     while (start<=line.length) {
@@ -63,14 +63,55 @@
     return fields;
   }
 
+  function checkDaily(file,lines) {
+    const hold=detail=>({kind:'daily-help',title:'Check the daily export',detail});
+    if(file.size>65536 || lines.length>366 || !lines.length)
+      return hold('Use 1 to 366 complete days and at most 64 KiB. Open Budget for the daily format.');
+    let first, expected;
+    for(const [i,line] of lines.entries()){
+      let row;
+      try{ row=columns(line); }catch{ return hold('Check CSV quoting on row '+(i+2)+'.'); }
+      const [day,scope,unit,value]=row;
+      const where='Row '+(i+2)+' · ';
+      if(row.length!==4)return hold(where+'Include date, scope, unit and amount.');
+      if(!i){
+        first=row;
+        if(!['USD','credits'].includes(unit) || !scope.trim() || scope.length>72)
+          return hold(where+'Use one account reference and the unit USD or credits.');
+        expected=new Date(day+'T00:00:00Z');
+        if(!/^\d{4}-\d\d-\d\d$/.test(day) || !Number.isFinite(expected.getTime()))
+          return hold(where+'Use the first UTC date in YYYY-MM-DD format.');
+      }
+      if(scope!==first[1] || unit!==first[2])
+        return hold(where+'Different account or unit. Export one account in one unit.');
+      const next=expected.toISOString().slice(0,10);
+      if(day!==next)return hold(where+'Expected '+next+'. Check the source for a gap or duplicate. Never fill a missing day with zero.');
+      const valid=unit==='USD'?/^\d{1,12}(?:\.\d{1,2})?$/:/^\d{1,12}(?:\.\d{1,6})?$/;
+      if(!valid.test(value))return hold(where+'Check the original '+unit+' amount. Use unsigned decimals with up to '+(unit==='USD'?2:6)+' places.');
+      expected.setUTCDate(expected.getUTCDate()+1);
+    }
+    return {kind:'daily',title:'Daily usage',first,
+      detail:lines.length+' UTC '+(lines.length===1?'date':'dates')+' listed. Confirm coverage before using these totals for a budget.'};
+  }
+
   async function inspect(file) {
+    if (/\.(gz|zip)$/i.test(file.name) || (file.size > limit && /\.csv$/i.test(file.name)))
+      return {kind:'delivery',title:'Check the original delivery',
+        detail:'Use the monthly review for a supported AWS or Azure delivery. Keep every part together. Other statement files must fit the 1 MB limit.'};
     if (file.size > limit) return {kind:'limit',title:'File exceeds 1 MB',detail:'Request a smaller complete export.'};
     if (/\.xlsx$/i.test(file.name)) return {...fallback,title:'Workbook needs the full preview',
       detail:'Use a single values-only sheet named Charges, Daily charges or Sheet1. Include one header row and no formulas. The isolated reader will check the workbook.'};
     if (!/\.csv$/i.test(file.name)) return fallback;
     const text = new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer());
     const lines = text.replace(/(?:\r\n|\r|\n)$/,'').split(/\r\n|\r|\n/,rules.rows+4);
-    const source = columns(lines.shift());
+    const source = columns(lines.shift(),16384);
+    if(source.join(',')==='date,scope,unit,amount')return checkDaily(file,lines);
+    const fields=new Set(source.map(x=>x.toLowerCase()));
+    const azure=['invoiceid','billingaccountid','costinbillingcurrency','metercategory'].every(x=>fields.has(x));
+    const aws=['bill/InvoiceId','lineItem/UnblendedCost','lineItem/ProductCode'].every(x=>source.includes(x));
+    if(azure || aws)
+      return {kind:'month',title:(azure?'Azure':'AWS')+' cost export',
+        detail:'Preview one closed USD month. The review checks account boundaries and separates direct AI charges from other services.'};
     if(source.join(',')==='source,document,account,scope,start,end,currency,basis,date,provider,line,amount')
       return {kind:'preview',title:'Service statement',detail:'Preview will check every line and the printed USD Total. Keep the independent cost export in Budget.'};
     if(source.includes('lineItem/UnblendedCost') || source.includes('BilledCost'))
@@ -152,13 +193,27 @@
         (printed===null?' · No printed total.':' · Printed total matches.')+' Check dates, accounts and filters.'};
   }
 
-  const preview=byId('upload').querySelector('button');
+  const preview=byId('upload').querySelector('button'), previewTime=byId('preview-time');
   const action=document.createElement('a');
   action.className='primary';
-  let original, fresh;
+  // Keep the selected file in this page until the owner chooses a specific review.
+  const daily=byId('route-daily'), month=byId('route-month');
+  let original, fresh, selected;
+  for(const [form,key] of [[daily,'daily'],[month,'source']]){
+    if(!form)continue;
+    form.addEventListener('submit',event=>{
+      if(form.hidden || !selected || input.files[0]!==selected)event.preventDefault();
+    });
+    form.addEventListener('formdata',event=>{
+      if(!form.hidden && selected && input.files[0]===selected)event.formData.set(key,selected);
+    });
+  }
   async function check() {
     const file=input.files[0];
-    original=fresh=null;
+    original=fresh=selected=null;
+    if(previewTime)previewTime.hidden=false;
+    preview.hidden=false;
+    for(const form of [daily,month])if(form){ form.hidden=true; form.reset(); }
     pair.hidden=true;
     pair.reset();
     submit.disabled=true;
@@ -180,6 +235,26 @@
     label.textContent='Browser check only · Nothing submitted yet.';
     note.replaceChildren(title,detail,label);
     note.dataset.kind=result.kind;
+    if(['daily','month','daily-help','delivery'].includes(result.kind)){
+      const route=result.kind==='month'?month:result.kind==='daily'?daily:null;
+      if(previewTime)previewTime.hidden=true;
+      preview.hidden=true;
+      if(route && 'FormDataEvent' in window){
+        selected=file;
+        if(route===daily){
+          const [start,scope,unit]=result.first;
+          daily.elements.start.value=start;
+          daily.elements.scope.value=scope;
+          daily.elements.kind.value=unit;
+        }
+        route.hidden=false;
+      }else{
+        action.href=result.kind==='delivery'||result.kind==='month'?'/budget/full/':'/budget/';
+        action.textContent=result.kind==='delivery'||result.kind==='month'?'Open monthly review →':'Review in Budget →';
+        preview.before(action);
+      }
+      return;
+    }
     if(result.kind==='cost'){
       action.href='/budget/native/';
       action.textContent='Review in Budget →';
@@ -201,6 +276,9 @@
       pair.elements.source_bytes.value=String(file.size);
     }
   }
+  byId('upload').addEventListener('submit',event=>{
+    if(preview.hidden)event.preventDefault();
+  });
   input.addEventListener('change',check);
   // The file field can be interactive while the rest of the page is arriving.
   if (input.files.length) check();

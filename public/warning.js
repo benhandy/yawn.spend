@@ -24,3 +24,18 @@
   root.querySelector('#watch-dates').hidden = false;
   root.querySelector('.watch-options').hidden = false;
 })();
+
+(() => {
+  const options = document.getElementById('batch-options');
+  function select(value) {
+    for (const button of options.querySelectorAll('button'))
+      button.setAttribute('aria-pressed', String(button.dataset.repeat === value));
+    for (const view of document.querySelectorAll('#batch [data-job]'))
+      view.hidden = view.dataset.job !== value;
+  }
+  for (const button of options.querySelectorAll('button'))
+    button.addEventListener('click', () => select(button.dataset.repeat));
+  document.addEventListener('review-reset', () => select('0'));
+  select('0');
+  options.hidden = false;
+})();

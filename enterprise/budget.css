@@ -441,3 +441,12 @@ body:has(dialog[open]) { overflow:hidden }
 .daily-monitor .batch form :is(input:not([type=checkbox]),select) { width:100%; min-width:0; font-size:1rem }
 .daily-monitor .batch form label { margin-top:.35rem }
 .daily-monitor .batch form button { justify-self:start; white-space:normal }
+
+.daily-monitor .monitor-head > a { display:inline-flex; align-items:center; min-height:44px }
+.daily-monitor > .links { margin-block:24px; border-top:1px solid var(--line) }
+.daily-monitor .forecast-next:empty { display:none }
+@media(max-width:600px) {
+  .daily-monitor .monitor-head:has(> a) { align-items:center; display:grid; grid-template-columns:minmax(0,1fr) auto; gap:12px }
+  .daily-monitor .monitor-head > a { white-space:nowrap }
+  .daily-monitor .monitor-answer .facts { gap:8px 5px }
+}

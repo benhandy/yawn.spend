@@ -1,8 +1,14 @@
-<p class="lead">Preview a fictional export. Check the totals before you save. Add a second bill to compare.</p>
+{% if day %}
+  <p class="lead">Compare provider charges separately from your monitored budget.</p>
+{% else %}
+  <p class="lead">Choose a bill to see where the money went, or daily usage to check whether your budget will last.</p>
+{% endif %}
 {% if not paused %}
   <div class="actions">
     <a href="#file">Choose a file ↓</a>
-    <a href="/sample/previous.csv" download>Download a sample CSV ↓</a>
+    <a href="/practice/">Explore a worked example →</a>
+    {% if not day %}<a href="/budget/#terms">Set a budget first</a>{% endif %}
   </div>
+{% else %}
+  <p class="note"><a href="/practice/">Explore a worked example →</a></p>
 {% endif %}
-<p class="note"><a href="/practice/">Explore a worked example →</a></p>

@@ -14,7 +14,7 @@ from django.views.decorators.http import require_http_methods
 
 from pilot import store
 from pilot.views import _context, _issue, _read
-from . import outbox, review_signal, workload
+from . import daily_review, outbox, review_signal, workload
 from . import forecast_evidence, freshness, governance, ingest, intervention, issued, ops, pace_review, review_context, watch, watch_delay, watch_input, watch_report
 from .models import Workspace
 
@@ -107,6 +107,20 @@ def mutation(request, state, action, today, context):
     return action, {}
 
 
+@transaction.atomic
+def start_daily(request, seat, state, context, now):
+    """Accept the first CSV and its policy together, or keep the workspace unchanged."""
+    if state["policy"] or ops.paused():
+        raise ValueError("Start with an empty budget while imports are enabled.")
+    _, policy = mutation(request, state, "save", now.date(), context)
+    if (request.POST.get("complete") != "yes" or set(request.FILES) != {"daily"}
+            or len(request.FILES.getlist("daily")) != 1):
+        raise ValueError("Choose one daily CSV and confirm the full period through the last recorded day.")
+    rows = watch_input.snapshot(request.FILES["daily"], policy)
+    saved = watch.change(seat, state["version"], "save", policy, now=now)
+    watch.change(seat, saved["version"], "import", dict(rows=rows), now=now)
+
+
 @login_required
 @require_http_methods(["GET", "POST"])
 @transaction.atomic
@@ -163,6 +177,9 @@ def budget(request):
             if (any(len(v) != 1 for _, v in request.POST.lists()) or
                     _read(request, seat, "budget")[1] != version):
                 raise store.Conflict
+            if action == "start-daily":
+                start_daily(request, seat, state, context, now)
+                return redirect("/")
             if action == "batch-example" and context.get("batch_practice"):
                 demo.batch_example(seat, state, now)
                 return redirect("/budget/")
@@ -184,7 +201,7 @@ def budget(request):
                     raise ValueError("Refresh the monitoring check before comparing scenarios.")
                 target = request.POST.get("target")
                 context.update(alternative=watch_delay.compare(policy, state["rows"], now.date(), target),
-                               target=target)
+                               target=target, target_start=now.date(), later_start=now.date()+timedelta(days=7))
             else:
                 command, payload = mutation(request, state, action, now.date(), context)
                 watch.change(seat, state["version"], command, payload)
@@ -196,6 +213,8 @@ def budget(request):
             context["error"] = "This review changed or expired. Check the latest figures and try again."
             status = 409
         except ValueError as error:
+            if action == "start-daily" and not policy:
+                context["daily_retry"] = True
             context["error"] = str(error)
             status = 422
     if context["owner"]:
@@ -238,7 +257,5 @@ def budget(request):
         if context.get("decision") and context["response"]["deadline"] and coverage["current"]:
             context["window"] = intervention.window(state, now.date(), context["response"])
         context["chart"] = watch_report.plot(policy, state["rows"], state["result"])
-        context["show_target"] = (policy["kind"] == "USD" and len(state["rows"]) >= 7
-            and state["rows"][-1][0] == str(now.date()-timedelta(days=1))
-            and (date.fromisoformat(policy["end"])-now.date()).days >= 7 and state["result"].get("pace"))
+        context["show_target"] = daily_review.available_target(policy, state["rows"], state["result"], now.date())
     return render(request, "budget.html", context, status=status)

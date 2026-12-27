@@ -132,7 +132,9 @@ def enter(request):
     if not study() and request.POST["seat"] == "aster-budget":
         choices["aster-budget"] = "aster-owner"
     monthly = choices.get(request.POST["seat"])
-    profile = _directory().get(monthly or request.POST["seat"])
+    bills = not study() and request.POST["seat"] == "aster-bills"
+    identity = "aster-owner" if bills else monthly or request.POST["seat"]
+    profile = _directory().get(identity)
     if not profile:
         raise PermissionDenied
     user = authenticate(request, username=profile["address"], password=profile["password"])
@@ -146,8 +148,10 @@ def enter(request):
             return redirect("/budget/full/")
         if request.POST["seat"].startswith("cedar-"):
             return redirect("/budget/")
-        if request.POST["seat"] == "aster-owner" and not study():
+        if identity == "aster-owner" and not study():
             request.session["demo_practice"] = profile["workspace"]
+        if bills:
+            return redirect("/#finding")
         pair = request.POST.get("pair")
         if (not study() and request.POST["seat"] in ("aster-owner", "aster-reviewer")
                 and pair in PAIRS and len(request.POST.getlist("pair")) == 1):

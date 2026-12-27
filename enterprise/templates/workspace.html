@@ -2,8 +2,9 @@
 {% load ledger %}
 {% block title %}Spending · {{ business }}{% endblock %}
 {% block content %}
-<p class="label">{% if demo_url %}Fictional demo · {% endif %}{{ business }} · {% if owner %}Owner{% else %}Read-only reviewer{% endif %}</p>
-  {% include "budget_strip.html" %}
+<p class="label workspace-name">{{ business }} · {% if owner %}Owner{% else %}Read-only reviewer{% endif %}{% if demo_url %} · Fictional{% endif %}</p>
+  {% if day %}{% include "daily_review.html" %}{% elif result and budget_notice %}<aside class="other-watch"><a href="/budget/">Separate budget · {{ budget_scope.scope }} · {{ budget_notice }} →</a></aside>
+  {% elif not result %}{% include "budget_strip.html" %}{% endif %}
   {% if spotlight %}
     {% include "resume.html" %}
   {% elif investigations and not pending_count %}
@@ -54,10 +55,11 @@
         {% endif %}
       {% elif cloud_review %}
         <p class="label">Saved monthly review · v{{ cloud_review.revision }}</p>
-        <h1>{{ cloud_review.month|date:"F Y" }}<br>{{ cloud_review.provider }}</h1>
+        {% if day %}<h2>{{ cloud_review.month|date:"F Y" }} · {{ cloud_review.provider }}</h2>{% else %}<h1>{{ cloud_review.month|date:"F Y" }}<br>{{ cloud_review.provider }}</h1>{% endif %}
+        {% if invoice_hold %}<p>Invoice check unavailable. Recheck the original evidence.</p>{% elif invoice_gap %}<p class="lead">Invoice difference · {{ invoice_gap }} USD before tax</p><p>Check which charges the invoice covers.</p>{% endif %}
         <div class="actions"><a class="primary" href="/budget/full/">Resume monthly review →</a></div>
       {% elif owner %}
-        <h1>Start with one bill.</h1>
+        {% if day %}<h2>Review a bill</h2>{% else %}<h1>Start with one export.</h1>{% endif %}
         {% include "first.html" %}
       {% else %}
         <h1>No saved periods yet.</h1>

@@ -1,4 +1,8 @@
-<form method="post" class="terms">
+<form method="post" class="terms"{% if daily_retry %} enctype="multipart/form-data"{% endif %}>
+{% if daily_retry %}<div class="wide">
+<p>Nothing saved. Correct the file or terms and reselect the complete CSV.</p>
+<label>Daily CSV<input name="daily" type="file" required accept=".csv"></label>
+<label class="check"><input type="checkbox" name="complete" value="yes" required>I verified the scope, units and complete UTC days.</label></div>{% endif %}
 {% include "budget_token.html" %}
 {% for field in form %}
 {% if field.name == "export_time" %}
@@ -19,4 +23,5 @@
 {% endif %}
 {% endfor %}
 <div class="wide"><p class="note">Save to share this budget and its evidence with current workspace members. Daily checks run locally. No invoice data is used.</p>
-<button class="primary" name="action" value="save">Save budget</button></div></form>
+{% if daily_retry %}<button class="primary" name="action" value="start-daily">Save budget and usage</button>
+{% else %}<button class="primary" name="action" value="save">Save budget</button>{% endif %}</div></form>
