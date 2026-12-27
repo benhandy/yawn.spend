@@ -24,6 +24,7 @@ def poll(directory, token):
 
 
 def follow(directory, token):
+    from .inbox import Suspended
     from django.db import OperationalError, connections
     from django.core.exceptions import PermissionDenied
     failures = 0
@@ -31,6 +32,9 @@ def follow(directory, token):
     while True:
         try:
             status = poll(directory, token)
+        except Suspended:
+            failures = 0
+            status = "paused"
         except PermissionDenied:
             raise
         except (OSError, OperationalError, ValueError):
@@ -44,6 +48,7 @@ def follow(directory, token):
             connections.close_all()
         if status != previous or status == "queued":
             print({"queued": "Queued for validation.", "waiting": "Waiting for the next complete export.",
+                   "paused": "Paused. Waiting for the owner to resume. Keep this relay running.",
                    "review": "Waiting for processing or review.", "duplicate": "Already delivered.",
                    "retry": "Check storage and the next file. Retry scheduled."}[status], flush=True)
             previous = status

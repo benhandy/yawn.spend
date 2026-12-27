@@ -69,6 +69,10 @@ def load(source, now):
     return raw, utc(source.received).isoformat()
 
 
+class Suspended(PermissionDenied):
+    """Only for a verified publisher with a paused matching connection."""
+
+
 def _authorized(token):
     from . import ingest
 
@@ -80,9 +84,13 @@ def _authorized(token):
         raise PermissionDenied
     workspace = store._workspace(seat, write=True)
     source = UsageSource.objects.filter(workspace=workspace, kind="inbox").first()
-    if (not source or not secrets.compare_digest(source.payload.publisher_hash, sha256(token.encode()).hexdigest())
-            or not ingest._enabled(source, seat, watch.read(seat, history_limit=1)["policy"])):
+    if not source or not secrets.compare_digest(source.payload.publisher_hash, sha256(token.encode()).hexdigest()):
         raise PermissionDenied
+    policy = watch.read(seat, history_limit=1)["policy"]
+    if source.seat_id != seat.pk or source.scope != ingest._scope(policy):
+        raise PermissionDenied
+    if not ingest._enabled(source, seat, policy):
+        raise Suspended
     return seat, source
 
 

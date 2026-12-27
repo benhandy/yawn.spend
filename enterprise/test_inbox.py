@@ -275,3 +275,39 @@ class Inbox(SourceFixture):
             with self.assertRaises(PermissionDenied):
                 follow("synthetic", "synthetic")
             self.assertEqual([call.args[0] for call in sleep.call_args_list], [60, 60, 120, 60])
+
+    def test_relay_survives_authorized_pause_and_stops_on_disconnect(self):
+        from django.conf import settings
+        from .inbox_publish import follow
+        self.bind()
+        self.send(ONE)
+        self.tick()
+        accepted = self.source()["success"]
+        self.change("pause")
+        directory = settings.STATE / "delivery"
+        directory.mkdir(mode=0o700)
+        (directory / "2.csv").write_bytes(TWO)
+        sleeps = []
+
+        def step(seconds):
+            sleeps.append(seconds)
+            if len(sleeps) == 1:
+                self.assertEqual(self.stored().sequence, 1)
+                with self.assertRaises(PermissionDenied) as err:
+                    inbox.next_sequence(self.key[:-2] + "!!")
+                self.assertNotIsInstance(err.exception, inbox.Suspended)
+                self.assertEqual(self.change("resume")["status"], "resumed")
+                self.assertEqual(self.source()["success"], accepted)
+            elif len(sleeps) == 2:
+                self.assertEqual(self.stored().sequence, 2)
+                self.tick()
+                self.assertEqual(watch.read(self.a)["result"]["used"], "$182,000")
+                self.change("disconnect")
+            else:
+                self.fail("Relay did not stop")
+
+        with patch("enterprise.ingest.timezone.now", return_value=self.now), patch("enterprise.retention.check"), \
+                patch("enterprise.inbox_publish.time.sleep", side_effect=step), patch("builtins.print"):
+            with self.assertRaises(PermissionDenied):
+                follow(directory, self.key)
+        self.assertEqual(sleeps, [60, 60])

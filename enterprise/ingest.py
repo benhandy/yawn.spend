@@ -280,7 +280,12 @@ def change(seat, budget_version, source_version, action, payload, *, now=None):
         else:
             if source.kind == "inbox":
                 source.queued = bool(source.payload.envelope)
-            _record(source, seat, now, "waiting", inbox.WAIT if source.kind == "inbox" else WAIT)
+            if (source.kind == "inbox" and not source.queued and source.success and len(source.history) > 1
+                    and source.history[0]["status"] == "paused"
+                    and source.history[1]["status"] in ("accepted", "duplicate", "resumed")):
+                _record(source, seat, now, "resumed", "Resumed. Accepted dates are unchanged.")
+            else:
+                _record(source, seat, now, "waiting", inbox.WAIT if source.kind == "inbox" else WAIT)
     elif not _enabled(source, seat, policy):
         raise ValueError("Check the connection and resume monitoring before importing.")
     elif action == "key" and source.kind == "inbox":
