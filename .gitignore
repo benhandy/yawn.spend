@@ -22,3 +22,4 @@ __pycache__/
 
 node_modules/
 .yawn-demo/
+.stage-tools/

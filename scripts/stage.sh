@@ -17,11 +17,12 @@ export PATH="$(pg_config --bindir):$PATH"
 for tool in python3.13 initdb pg_ctl pg_dump pg_restore psql createdb createuser; do
   command -v "$tool" >/dev/null || { echo "Install Python 3.13 and PostgreSQL client and server tools." >&2; exit 1; }
 done
-prefix="$PWD/private/stage-tools"
+# The macOS parser cannot and must not read private/.
+prefix="$PWD/.stage-tools"
 mkdir -p "$prefix"
 if [[ ! -f "$prefix/venv/bin/python" ]];then python3.13 -m venv "$prefix/venv";fi
 export PATH="$prefix/venv/bin:$PATH"
-stamp=$(cat enterprise/requirements-3.13.lock enterprise/requirements.txt enterprise/runtime.lock | shasum -a 256)
+stamp=$(python -c 'import hashlib,sys;print(hashlib.sha256(sys.stdin.buffer.read()).hexdigest())' < <(cat enterprise/requirements-3.13.lock enterprise/requirements.txt enterprise/runtime.lock))
 if [[ ! -f "$prefix/installed" || $(cat "$prefix/installed") != "$stamp" ]]; then
   python -m pip install --disable-pip-version-check --only-binary=:all: --require-hashes \
     -r enterprise/requirements-3.13.lock -r enterprise/requirements.txt -r enterprise/runtime.lock
