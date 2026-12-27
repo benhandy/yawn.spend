@@ -15,8 +15,9 @@ async function check(url, capture = async () => {}) {
   const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'fictional-day-'));
   const b = await chromium.launch();
   try {
-    const p = await b.newPage({viewport:{width:1280,height:806}, reducedMotion:'reduce'});
-    p.setDefaultTimeout(6500);
+    const context = await b.newContext({viewport:{width:1280,height:806}, reducedMotion:'reduce'});
+    const p = await context.newPage();
+    p.setDefaultTimeout(9000);
     const go = part => p.goto(new URL(part, base).href);
     const press = value => p.click('button[value="'+value+'"]');
     const snap = async (i, selector) => {
@@ -61,15 +62,41 @@ async function check(url, capture = async () => {}) {
       fs.writeFileSync(name,'date,scope,unit,amount\n'+day+',Training,USD,'+value+'\n',{mode:0o600});
       execFileSync('python3',['-m','enterprise.publish',name,folder],{stdio:'pipe'});
     };
-    for(let i=0;i<14;i++) if(i!==12) deliver(i);
+    const read = async page => {
+      const [response] = await Promise.all([
+        page.waitForResponse(r=>r.request().method()==='POST' && new URL(r.url()).pathname==='/budget/'),
+        page.click('[value=source-refresh]')
+      ]);
+      await page.locator('#source').waitFor();
+      return response.status();
+    };
+    // An automatic poll can happen between atomic files. Force that interleaving
+    // even when the worker is idle, leaving the original tab on the old revision.
+    deliver(0);
+    const other = await context.newPage();
+    await other.goto(new URL('/budget/', base).href);
+    let status = await read(other);
+    if (status===409) {
+      // The real worker may already have seen the first file.
+      await other.getByText('Check current source').click();
+      status = await read(other);
+    }
+    assert.equal(status,302);
+    assert.match(await other.innerText('#source'),/Include every previously accepted day/);
+    await other.close();
+    for(let i=1;i<14;i++) if(i!==12) deliver(i);
+    assert.equal(await read(p),409);
+    await p.getByText('Check current source').click();
+    assert.match(await p.innerText('#source'),/Include every previously accepted day/);
     const refresh = async () => {
-      await go('/budget/#source');
-      await press('source-refresh');
-      await p.locator('#source').waitFor();
+      // Navigating to the same fragment does not fetch a new signed form.
+      if (!await p.locator('#source').count()) await go('/budget/#source');
+      assert.equal(await read(p),302);
     };
     await refresh();
     const source = p.locator('#source');
-    assert.match(await source.innerText(), /Expected \d{4}-\d\d-\d\d.csv/);
+    const missing = new Date(Date.parse(start)+12*86400000).toISOString().slice(0,10);
+    assert.ok((await source.innerText()).includes('Expected '+missing+'.csv'));
     await source.getByText('Where to publish',{exact:true}).click();
     await snap(5,'#source');
     deliver(12);
