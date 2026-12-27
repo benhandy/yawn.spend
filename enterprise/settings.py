@@ -8,6 +8,8 @@ if os.environ.get("YAWN_ENV", "local") != "local":
     raise RuntimeError("Hosted operation disabled")
 
 globals().update(application_settings())
+if os.getenv("YAWN_RUNTIME") == "stage-test":
+    STATE = ROOT / ("private/stage-check" if os.getenv("YAWN_FRESH_CHECK") == "1" else "private/stage") / "business"
 SESSION_COOKIE_NAME = "yawn_business"
 EMAIL_BACKEND = "django.core.mail.backends.filebased.EmailBackend"
 EMAIL_FILE_PATH = STATE / "mail"

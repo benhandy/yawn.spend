@@ -36,6 +36,9 @@ def local(action):
     if mode == "shared-test":
         from . import shared
         shared.configure(settings)
+    elif mode == "stage-test":
+        from . import stage_settings
+        stage_settings.configure(settings)
     elif mode != "single":
         raise ValueError("Unknown runtime")
     django.setup()
