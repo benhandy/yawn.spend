@@ -46,6 +46,42 @@ def _directory():
     return directory["seats"]
 
 
+def _orbit(seats):
+    """Fresh local demo only. No invitation or membership on existing businesses."""
+    from django.utils import timezone
+    from . import watch, watch_input
+
+    now = timezone.now()
+    users = {}
+    for role in ("owner", "reviewer"):
+        address = f"{role}@orbit.test"
+        password = secrets.token_urlsafe(24)
+        users[role] = User.objects.create_user(address, address, password)
+        seats[f"orbit-{role}"] = dict(address=address, password=password, role=role)
+    for name, scope, limit, length, kind in (
+        ("Orbit Production", "Inference", "180000", 14, "USD"),
+        ("Orbit Research", "Training", "240000", 12, "USD"),
+        ("Orbit Operations", "Assistants", "400000", 14, "credits"),
+    ):
+        workspace = Workspace.objects.create(name=name)
+        for role, user in users.items():
+            if kind == "credits" and role == "reviewer":
+                continue
+            member = Membership.objects.create(user=user, workspace=workspace, role=role)
+            if role == "owner":
+                owner = member
+            if "seat" not in seats[f"orbit-{role}"]:
+                seats[f"orbit-{role}"].update(seat=member.pk, workspace=workspace.pk)
+        policy = watch_input.sample_policy(now.date()) | dict(scope=scope, kind=kind, limit=limit,
+                                                             interval=60, synthetic=False)
+        saved = watch.change(owner, 0, "save", policy, now=now)
+        rows = watch_input.sample_rows(policy, now.date())[:length]
+        accepted = watch.change(owner, saved["version"], "import", dict(rows=rows), now=now)
+        if scope == "Inference":
+            watch.change(owner, accepted["version"], "note", dict(note="Review the overnight batch.",
+                         followup=now.date().isoformat()), now=now)
+
+
 @transaction.atomic
 def prepare():
     """Provision once, before serving. Missing seats or bills never trigger a refill."""
@@ -90,6 +126,8 @@ def prepare():
                 raise RuntimeError("Could not verify a fictional bill. Check parser prerequisites.")
             jobs.accept(owner, job.pk)
 
+    if not study():
+        _orbit(seats)
     with NamedTemporaryFile(mode="w", dir=settings.STATE, delete=False) as temporary:
         json.dump(dict(lineage=retention.lineage(), seats=seats), temporary)
     os.replace(temporary.name, path)
@@ -120,6 +158,7 @@ def choose(request):
     require_demo()
     pair = None if study() else request.GET.get("pair")
     return render(request, "demo.html", {"study": study(), "has_cedar": "cedar-owner" in _directory(),
+                                         "has_orbit": not study() and "orbit-owner" in _directory(),
                                          "pair": pair, "pair_label": PAIRS.get(pair)})
 
 
@@ -142,6 +181,8 @@ def enter(request):
                                           user=user, role=profile["role"]).exists():
         login(request, user)
         request.session["workspace"] = profile["workspace"]
+        if identity.startswith("orbit-"):
+            return redirect("/choose/")
         if monthly == "aster-owner":
             return redirect("/budget/?batch=1")
         if monthly:
