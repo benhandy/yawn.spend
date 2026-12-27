@@ -25,7 +25,7 @@ TWO = ONE + b"2026-04-02,Northstar / production,USD,90000\n"
 CORRECTION = TWO.replace(b"92000.00", b"20000")
 
 
-class Source(Rehearsal):
+class SourceFixture(Rehearsal):
     def setUp(self):
         super().setUp()
         self.a, self.b = self.owner("Northstar"), self.owner("West")
@@ -50,6 +50,8 @@ class Source(Rehearsal):
         partial.write_bytes(raw)
         partial.replace(self.path)
 
+
+class Source(SourceFixture):
     def test_worker_incremental_warning_and_reconciliation(self):
         self.connect()
         self.publish(ONE)

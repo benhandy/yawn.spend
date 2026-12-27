@@ -17,7 +17,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from pilot import store
-from . import ops, watch, watch_input, watch_math
+from . import day_folder, ops, watch, watch_input, watch_math
 from .freshness import next_read, utc
 from .models import Membership, UsageSource
 from .publish import FILES, LIMIT, folder as _folder
@@ -66,6 +66,13 @@ def _load(source):
             return raw, datetime.fromtimestamp(info.st_mtime, dt_timezone.utc).isoformat()
 
 
+def _delivery(source, policy):
+    if source.kind == "days":
+        with _folder(_root()) as root, _folder(source.identity.hex, parent=root) as folder:
+            return day_folder.read(folder, policy)
+    return _load(source)
+
+
 def _parse(kind, raw, policy):
     if kind == "json":
         from . import cost_pages
@@ -96,7 +103,7 @@ def read(seat, *, now=None):
                 history=source.history if owner else [], pending=source.pending if owner else [],
                 corrected=latest.get("corrected", False),
                 rejected=owner and latest["detail"] == REJECTED,
-                path=str(_root() / source.identity.hex / FILES[source.kind]) if owner else "")
+                path=str(_root() / source.identity.hex / FILES.get(source.kind, "")) if owner else "")
 
 
 def _fingerprint(rows):
@@ -131,14 +138,17 @@ def _sync(source, seat, state, now, *, approve=False, confirmed=False, reconside
     source.due = next_read(policy, now, state["rows"][-1][0] if state["rows"] else "")
     digest = ""
     try:
-        loaded = _load(source)
+        loaded = _delivery(source, policy)
         if loaded is None:
             if source.success or source.pending or approve:
                 raise OSError
             return _record(source, seat, now, "waiting", WAIT)
-        raw, modified = loaded
-        digest = sha256(raw).hexdigest()
-        rows = _parse(source.kind, raw, policy)
+        if source.kind == "days":
+            rows, digest, modified = loaded
+        else:
+            raw, modified = loaded
+            digest = sha256(raw).hexdigest()
+            rows = _parse(source.kind, raw, policy)
         watch_math.evaluate(policy, rows, now.date())
         if not rows or len(rows) < len(state["rows"]):
             raise ValueError("Include every previously accepted day. Earlier evidence is unchanged.")
@@ -204,7 +214,7 @@ def change(seat, budget_version, source_version, action, payload, *, now=None):
         if not policy or policy.get("synthetic") or policy["paused"] or ops.paused():
             raise ValueError("Create or resume a single-account budget before connecting.")
         kind = payload.get("kind")
-        if kind not in FILES or (kind == "json" and policy["kind"] != "USD"):
+        if (kind not in FILES and kind != "days") or (kind == "json" and policy["kind"] != "USD"):
             raise ValueError("Choose a supported file type. Costs require a USD budget.")
         if payload.get("complete") != "yes":
             raise ValueError("Confirm the scope and complete UTC days before connecting.")

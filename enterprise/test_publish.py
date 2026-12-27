@@ -46,3 +46,11 @@ class Handoff(TestCase):
         other.write_bytes(b"{}")
         publish.publish(other, self.target.with_name("costs.json"))
         self.assertEqual(self.target.with_name("costs.json").read_bytes(), b"{}")
+
+    def test_dated_folder_accepts_only_a_valid_date(self):
+        for name in ("2026-02-29.csv", "2026-2-28.csv", "another.csv"):
+            with self.assertRaises(ValueError):
+                publish.publish(self.export, self.target.with_name(name))
+        original = self.export.rename(self.export.with_name("2026-02-28.csv"))
+        publish.publish(original, self.target.parent)
+        self.assertEqual((self.target.parent / original.name).read_bytes(), b"first\n")
