@@ -2,6 +2,7 @@
 from datetime import timedelta
 from pathlib import Path
 from unittest.mock import patch
+from urllib.parse import urlencode
 
 from django.contrib.auth.models import User
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -63,14 +64,20 @@ class Overview(Rehearsal):
         self.assertNotContains(page, 'id="route-month"')
         scenario = dict(token=page.context["scenario_token"], target="5000", action="compare")
         before = BudgetEvent.objects.count()
-        response = self.reader.post("/budget/", scenario)
+        self.assertEqual(self.reader.post("/budget/", scenario).status_code, 403)  # no multipart access
+
+        def compare(client):
+            return client.post("/budget/", urlencode(scenario), content_type="application/x-www-form-urlencoded")
+
+        response = compare(self.reader)
         self.assertContains(response, "$167,500")
         self.assertContains(response, "$188,500")
+        self.assertNotContains(response, "($0 over)")
         self.assertEqual(BudgetEvent.objects.count(), before)
-        self.assertEqual(self.other.post("/budget/", scenario).status_code, 409)
+        self.assertEqual(compare(self.other).status_code, 409)
         watch.change(self.seat, page.context["day"]["version"], "note",
                      dict(note="Review the rate", followup=str(self.today), decision="plan"))
-        self.assertEqual(self.reader.post("/budget/", scenario).status_code, 409)
+        self.assertEqual(compare(self.reader).status_code, 409)
         self.assertContains(self.reader.get("/"), "View follow-up")
         self.assertContains(self.client.get("/"), "Update follow-up")
         self.assertNotContains(self.reader.get("/"), "Update follow-up")
