@@ -24,8 +24,8 @@
   {% endif %}
   {% if demo_url and history|length == 3 and request.session.demo_practice and request.session.workspace == request.session.demo_practice %}
     <aside class="demo-import" aria-label="Practice import">
-      <strong>Try a one-cent mismatch</strong>
-      <p class="note">This practice bill repeats Aster’s third set of charges for 26 April to 23 May. Choose the mismatched CSV to see the hold. Then try the corrected export for the same accounts.</p>
+      <strong>Check a disputed total</strong>
+      <p class="note">26 April to 23 May · Aster’s total is off by one cent. Check the first file, then the correction.</p>
       <div class="actions"><a href="/demo/held.csv" download>Mismatched CSV ↓</a><a href="/demo/corrected.csv" download>Corrected CSV ↓</a></div>
     </aside>
   {% endif %}
@@ -65,7 +65,7 @@
   </details>
   <details>
     <summary>Download fictional exports{% if not history %} · Next two bills{% endif %}</summary>
-    <p class="note">Aster Studio · Three consecutive four-week bills. Start with the first CSV in an empty workspace. Save each bill before adding the next.</p>
+    <p class="note">Aster Studio · Save each four-week bill in order, starting with the first CSV in an empty workspace.</p>
     <div class="actions">
       {% if history %}<a href="/sample/previous.csv" download>First CSV ↓</a>{% endif %}
       <a href="/sample/current.xlsx" download>Second XLSX ↓</a>

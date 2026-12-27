@@ -15,9 +15,9 @@
 <p class="lead">Track one USD account or credit pool. Warnings flag possible overruns. They can’t stop spending.</p>
 {% if owner %}
 {% if batch_practice %}<form method="post" class="start">{% include "budget_token.html" %}
-<h2>Will a $60,000 job run again?</h2>
-<p>Start a fictional $310,000 budget with 14 days of usage. The owner reports that a model evaluation ended yesterday. Compare that assumption with another run.</p>
-<button class="primary" name="action" value="batch-example">Try the batch example →</button></form>{% endif %}
+<h2>Will another run fit?</h2>
+<p>The owner marked a $60,000 evaluation complete. Check a rerun against the $310,000 budget.</p>
+<button class="primary" name="action" value="batch-example">Compare the forecasts →</button></form>{% endif %}
 <div class="tools">
 <a class="setup-link" href="#terms">Set a budget ↓</a>
 <a href="/budget/native/">Track one service with CUR or FOCUS →</a>
@@ -25,10 +25,10 @@
 {% if practice %}
 <h2>Two cycles to try</h2>
 <p><a href="?cycle=close" {% if practice == "close" %}aria-current="step"{% endif %}>1 · Close last cycle</a>　<a href="?cycle=current" {% if practice == "current" %}aria-current="step"{% endif %}>2 · Catch a delay</a></p>
-<p>Use the prepared terms for Cedar’s {% if practice == "close" %}previous{% else %}current{% endif %} cycle. Check the box and save to unlock the practice files.</p>
+<p>Confirm Cedar’s {% if practice == "close" %}previous{% else %}current{% endif %} budget to open the files.</p>
 {% else %}<form method="post" class="start">{% include "budget_token.html" %}
-<h2>Practice in USD · $180,000</h2>
-<p>Start with 14 days of fictional charges. Northstar adds a day after midnight UTC, separate from saved bills.</p>
+<h2>Northstar · $180,000 budget</h2>
+<p>14 days of simulated spend. Updates after midnight UTC stay separate from saved bills.</p>
 <button name="action" value="example">Start simulated feed →</button></form>{% endif %}
 {% else %}<p>Ask the owner to start a cycle. You can inspect the evidence here once it’s ready.</p>{% endif %}
 </div>
