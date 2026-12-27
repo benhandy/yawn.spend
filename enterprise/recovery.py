@@ -22,7 +22,7 @@ from django.test import override_settings
 # Accepted rows and their provenance live in BudgetEvent. Restoring a live
 # directory binding or an unapproved preview would revive an old permission.
 EXCLUDED = ("django_session", "enterprise_importjob", "enterprise_invitation",
-            "enterprise_admission", "enterprise_usagesource", "enterprise_managedidentity")
+            "enterprise_admission", "enterprise_usagesource", "enterprise_managedidentity", "enterprise_deliverybox")
 LIMIT = 64 * 1024 * 1024
 MAX_AGE = 900
 CUSTODY = ("YAWN_ARCHIVES", "YAWN_RECOVERY_KEYS", "YAWN_CHECKPOINTS")
@@ -255,7 +255,8 @@ def verify(reference, inspect=None):
             count = pg(root, "psql", "-XAt", "-d", "spend", "-c",
                        "SELECT (SELECT count(*) FROM enterprise_importjob) + "
                        "(SELECT count(*) FROM enterprise_usagesource) + "
-                       "(SELECT count(*) FROM enterprise_managedidentity)")
+                       "(SELECT count(*) FROM enterprise_managedidentity) + "
+                       "(SELECT count(*) FROM enterprise_deliverybox)")
             require(count.strip() == b"0", "Transient imports present")
             require(all(readiness.isolation().values()), "Unexpected restored role or row policy inventory")
             # Activate only internal owner rows with unusable passwords during

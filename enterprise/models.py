@@ -166,3 +166,15 @@ class ManagedIdentity(models.Model):
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=["issuer", "subject"], name="one_identity")]
+
+
+class DeliveryBox(models.Model):
+    """One recipient and one pending exception per monitored business."""
+    watch = models.OneToOneField(BudgetWatch, db_column="workspace_id", on_delete=models.CASCADE, primary_key=True)
+    seat_id = models.PositiveBigIntegerField()
+    enabled = models.BooleanField(default=False)
+    pending = models.PositiveBigIntegerField(null=True)
+    due = models.DateTimeField(null=True)
+    failures = models.PositiveSmallIntegerField(default=0)
+    history = models.JSONField(default=list)
+    version = models.UUIDField(default=uuid.uuid4)
