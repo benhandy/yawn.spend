@@ -27,6 +27,10 @@
         {% if day.response.deadline %}
           <p class="day-date">{% if day.response.due %}Review now{% else %}Start reviewing by {{ day.response.deadline|billing_date|date:"j M" }}{% endif %} · May go over {{ day.response.crossing|billing_date|date:"j M" }} UTC</p>
         {% endif %}
+      {% elif day.closed and close_exception %}
+        <h1 class="day-message">{{ close_exception }}</h1>
+        <p class="day-reason">Check the statement against recorded usage. The budget figures here use recorded days only.</p>
+        {% if day.observed_excess %}<p><strong>Recorded usage is {{ day.observed_excess }} over budget.</strong></p>{% endif %}
       {% elif day.current or day.closed %}
         <h1 class="day-message">{{ r.headline }}</h1>
         <p class="day-reason">{{ r.action }}</p>
@@ -69,10 +73,15 @@
         <p class="day-task">{{ r.action }}</p>
       {% endif %}
       <div class="actions">
+        {% if day.closed and close_exception %}
+        <a class="primary day-action" href="/budget/close/">Check against bill →</a>
+        <a href="/budget/#daily">Daily evidence</a>
+        {% else %}
         <a class="primary day-action" href="/budget/#{{ day.anchor }}">{{ day.label }} →</a>
         {% if day.since.changes and day.anchor != "comparison" %}<a href="/budget/#comparison">Check changes</a>
         {% elif day.closed and p.kind == "USD" and not p.synthetic %}<a href="/budget/close/">Check against bill</a>
         {% elif d and day.anchor != "calculation" %}<a href="/budget/#calculation">How it works</a>{% endif %}
+        {% endif %}
       </div>
       {% if day.can_try %}
       <details class="day-try"><summary>Try a lower daily spend</summary>

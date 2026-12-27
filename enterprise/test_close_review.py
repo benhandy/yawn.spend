@@ -62,6 +62,7 @@ class Close(Rehearsal):
         for client in (self.client, self.read):
             view = client.get("/choose/")
             self.assertContains(view, "USD +2,400 unexplained")
+            self.assertContains(client.get("/"), "USD +2,400 unexplained")
             self.assertEqual(view.context["attention"], 1)
         self.assertNotContains(self.signed_in(self.b).get("/choose/"), "2,400")
         response = self.read.post("/choose/", {"membership": self.reader.pk, "action": "service"})
@@ -155,6 +156,7 @@ class Close(Rehearsal):
         for client in (self.client, self.read):
             overview = client.get("/choose/")
             self.assertContains(overview, "Same total, different days")
+            self.assertContains(client.get("/"), "Same total, different days")
             self.assertEqual(overview.context["attention"], 1)
         for label in ("Same total, different days", "USD -2400", "USD +2400"):
             self.assertContains(page, label)

@@ -94,6 +94,19 @@ def show(request, member, pk=None, *, error="", status=200):
                 request, member, "budget", [member.pk, budget["version"], source["version"]]))
     if landing and budget["policy"]:
         context["day"] = daily_review.overview(budget, coverage, warning, context["feed"], now.date(), owner)
+        if context["day"]["closed"]:
+            from . import close_review
+            from .models import Workspace
+            # Never combine a newly replaced statement with an older usage or
+            # source selection while rendering the returning owner's summary.
+            with transaction.atomic():
+                Workspace.objects.select_for_update().get(pk=member.workspace_id)
+                latest = watch.read(member, history_limit=1)
+                live = ingest.read(member, now=now)
+                if latest["version"] == budget["version"] and live["version"] == source["version"]:
+                    context["close_exception"] = close_review.exception(member, latest, live, now)
+                else:
+                    context["close_exception"] = "Recheck the bill"
         if context["day"]["can_try"]:
             context["scenario_token"] = _issue(request, member, "budget",
                                                [member.pk, budget["version"], source["version"]])
