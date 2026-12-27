@@ -109,3 +109,24 @@ class Overview(Rehearsal):
         self.assertEqual(post(self.client, "save").status_code, 409)
         self.assertTrue(post(self.client, "preview").context["preview"])
         self.assertFalse(CostReview.objects.exists())
+
+    def test_earlier_crossing_estimate_cannot_become_an_observed_excess(self):
+        self.assertEqual(self.submit(limit="87500").status_code, 302)
+        day = self.client.get("/").context["day"]
+        self.assertTrue(day["result"]["crossing"])
+        with patch("enterprise.monitor.health", return_value="Scheduled check overdue."):
+            home = self.client.get("/")
+            self.assertNotContains(home, "Already $0 over")
+            self.assertContains(home, "Budget exhausted")
+            self.assertNotContains(home, "Estimated close")
+        watch.change(self.seat, day["version"], "pause", {})
+        self.assertContains(self.client.get("/"), "Budget exhausted")
+
+    def test_paused_check_still_reports_settled_excess(self):
+        self.assertEqual(self.submit(limit="87000").status_code, 302)
+        day = self.client.get("/").context["day"]
+        watch.change(self.seat, day["version"], "pause", {})
+        page = self.client.get("/")
+        self.assertContains(page, "Already $500 over")
+        self.assertContains(page, "Monitoring paused")
+        self.assertNotContains(page, 'id="day-target"')

@@ -1,13 +1,17 @@
 """Prioritize one active contract. Saved bills have independent scope and dates."""
 from datetime import date, timedelta
+from fractions import Fraction
 
 from . import forecast_evidence, intervention, review_context, workload
+from .agent_math import number
+from .watch_math import _usd
 
 
 def available_target(policy, rows, result, today):
     return bool(policy["kind"] == "USD" and len(rows) >= 7
                 and rows[-1][0] == str(today - timedelta(days=1))
-                and (date.fromisoformat(policy["end"]) - today).days >= 7 and result.get("pace"))
+                and (date.fromisoformat(policy["end"]) - today).days >= 7 and result.get("pace")
+                and sum(Fraction(v) for _, v in rows[-7:]) > Fraction(7, 100))
 
 
 def overview(state, coverage, warning, feed, today, owner):
@@ -46,7 +50,16 @@ def overview(state, coverage, warning, feed, today, owner):
         label, anchor = "Check changes", "comparison"
     elif not owner and rows:
         label, anchor = "View daily evidence", "daily"
-    return dict(result=result, coverage=coverage, warning=warning, current=current, closed=closed,
+    # A paused result can have no figures. Never mistake a projected crossing
+    # for an actual breach at exactly 100% utilization.
+    accepted = [Fraction(value) for _, value in rows]
+    balance = Fraction(policy["limit"]) - sum(accepted)
+    show = _usd if policy["kind"] == "USD" else lambda x: number(x, 6) + " credits"
+    prior = None
+    if current and len(rows) >= 14:
+        prior = show(sum(accepted[-14:-7]) / 7)
+    return dict(observed_excess=show(-balance) if balance < 0 else "", exhausted=balance == 0,
+                prior=prior, recorded=show(sum(accepted)) if accepted else "", result=result, coverage=coverage, warning=warning, current=current, closed=closed,
                 response=response, decision=decision, detail=facts.get("detail"), since=since,
                 batch=batch, work=state.get("work"), priority=state.get("priority"),
                 label=label, anchor=anchor, version=state["version"], days=min(7, len(rows)),

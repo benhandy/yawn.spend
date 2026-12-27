@@ -30,3 +30,11 @@ class Timing(TestCase):
                               (dict(end="2026-04-21"), today)):
             with self.assertRaises(ValueError):
                 compare(policy | changed, rows, when, "5000")
+
+    def test_target_must_be_possible_at_cent_precision(self):
+        from .daily_review import available_target
+        from .watch_math import evaluate
+        policy, rows, today = scenario(1)
+        for amount, possible in (("0", False), ("0.01", False), ("0.02", True)):
+            days = [[d, amount] for d, _ in rows]
+            self.assertEqual(available_target(policy, days, evaluate(policy, days, today), today), possible)
