@@ -63,8 +63,11 @@ class Stack:
             (control / "signing").write_text(secrets.token_urlsafe(64))
             (control / "imports").write_bytes(Fernet.generate_key())
             self.run(module("issuer", "prepare"))
+            (control / "origin").write_text(self.provider)
         else:
             private(control)
+            if (control / "origin").read_text() != self.provider:
+                raise RuntimeError("Restore the original issuer port to access this rehearsal")
             for path in (self.db / "PG_VERSION", control / "signing", control / "imports",
                          control / "issuer/private.pem", control / "issuer/public.pem", ledger):
                 if not path.is_file() or path.is_symlink() or path.stat().st_mode & 0o077:

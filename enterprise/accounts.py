@@ -288,6 +288,12 @@ def team(request):
     owner = get_object_or_404(members, user=request.user, role="owner", user__is_active=True)
     pending = _pending().filter(workspace=workspace)
     form = Address(request.POST if action == "invite" else None)
+    if getattr(settings, "MANAGED_IDENTITY", False):
+        from .issuer import DIRECTORY
+        choices = [item for item in DIRECTORY.values() if item != request.user.email]
+        form.fields["email"] = forms.ChoiceField(
+            label="Fictional reviewer", choices=[("", "Choose an identity")] + [(a, a) for a in choices],
+            help_text="Only these local identities can verify an invitation.")
     if request.method == "POST":
         if _identifier(request, "workspace") != workspace.pk:
             raise PermissionDenied

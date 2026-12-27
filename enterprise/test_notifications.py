@@ -83,3 +83,14 @@ class Receipts(SourceFixture):
         self.assertFalse(copies.tick(self.a, now=self.now))
         copies.change(self.a, "disable", str(self.box().version), self.now)
         self.assertFalse(self.box().enabled)
+
+    def test_invitations_require_a_reachable_fixture(self):
+        from .models import Invitation
+        client = self.signed_in(self.a)
+        with self.settings(MANAGED_IDENTITY=True):
+            def invite(email):
+                return client.post("/team/", dict(action="invite", workspace=self.a.workspace_id, email=email))
+            invite("absent@studio.test")
+            self.assertFalse(Invitation.objects.exists())
+            self.assertEqual(invite("reviewer@orbit.test").status_code, 302)
+            self.assertEqual(Invitation.objects.get().email, "reviewer@orbit.test")

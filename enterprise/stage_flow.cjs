@@ -145,7 +145,7 @@ async function view(p, label) {
     await p.goto(base+'/');
     await view(p,'return');
     await p.goto(base+'/team/');
-    await p.fill('input[type=email]', 'reviewer@orbit.test');
+    await p.selectOption('select[name=email]', 'reviewer@orbit.test');
     await press(p,action('invite'));
     const r = await page(390);
     await register(r,'reviewer@orbit.test');
