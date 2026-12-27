@@ -8,7 +8,7 @@
 {% if state.work.line %}Accepted row {{ state.work.line }} · {{ state.work.ref }}.{% endif %}</p>
 {% if batch %}
 <p>{% if state.work.next %}If the same job runs once more on {{ state.work.next }}{% else %}If the job stays finished{% endif %}, the cycle could close at <strong>{{ batch.close }} · {{ batch.impact }}</strong>.</p>
-<p>Original outlook · {{ batch.outlook }}. Recorded usage and warnings are unchanged. Check for late charges or further runs.</p>
+<p>Current outlook · {{ batch.outlook }}. Recorded usage and warnings are unchanged. Check for late charges or further runs.</p>
 <details><summary>How this estimate works</summary>
 <p>Keep all {{ result.used }} recorded. For future pace only, take {{ batch.portion }} out of the last {{ batch.window }} days and divide the rest by {{ batch.window }}.</p>
 <p>About {{ batch.pace }} a day for {{ batch.days }} days{% if state.work.next %}, plus {{ batch.portion }} once on {{ state.work.next }}{% endif %}. Scheduled minimums add {{ batch.floor_lift }} above this path. Calculations use unrounded amounts.</p>

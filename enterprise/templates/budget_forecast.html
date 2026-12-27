@@ -70,7 +70,7 @@
 </details>
 {% endif %}
 <details><summary>Compare {{ result.scenarios|length }} scenarios</summary>
-{% if result.planned %}<p>Only the selected outlook includes scheduled spending. Other cases show usage alone.</p>{% endif %}
+{% if result.planned %}<p>The selected outlook and any separate workload comparison include scheduled minimums. Recent pace uses recorded usage alone.</p>{% endif %}
 <p>Warnings cover both the selected outlook and recent pace. The shaded range tests different assumptions.</p>
 {% for case in result.scenarios %}<p><strong>{{ case.name }} · {{ case.total }}</strong>{% if forloop.first %} · Selected{% endif %}<br>{{ case.assumption }}{% if case.crossing %} Over on {{ case.crossing }}.{% endif %}</p>{% endfor %}
 <p class="note">{{ result.method }} · Distinct paths only. No probabilities assigned. In a synthetic replay, just 39% of 23,161 daily ranges contained the eventual close. In a separate synthetic stress test, mean absolute forecast error was 22.97% of budget. Treat these as planning examples.</p></details>
