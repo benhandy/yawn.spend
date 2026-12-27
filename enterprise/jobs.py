@@ -16,7 +16,7 @@ from django.http import Http404
 
 from pilot import finance, store
 from .models import ImportJob, Membership
-from . import duplicates, entitlements, ingest, ops, watch
+from . import notifications, duplicates, entitlements, ingest, ops, watch
 
 TTL = timedelta(minutes=15)
 LEASE = timedelta(seconds=30)
@@ -318,6 +318,8 @@ def work_once(*, budgets=True):
             if budgets and ingest.tick(member):
                 worked = True
             if budgets and watch.tick(member):
+                worked = True
+            if budgets and notifications.tick(member):
                 worked = True
             claim = _claim(member)
             if not claim:
