@@ -131,7 +131,7 @@ def enterprise_sample():
     log = "".join(f"<tr><th scope='row'>{date.day} Apr</th><td>{tasks:,}</td><td>{credits:,}</td></tr>"
                   for date, tasks, credits in aster_rows())
     return ("".join(rows), log, pairs.comparison_brief(*periods, result),
-            pairs.narrative("12", *periods, result))
+            pairs.narrative("12", *periods, result), pairs.checks("12", *periods, result))
 
 
 def projections():
@@ -192,7 +192,7 @@ def destinations():
 
 def render(app, site, *, team=False):
     original, brief = sample()
-    rows, log, current, story = enterprise_sample()
+    rows, log, current, story, checks = enterprise_sample()
     base = (HOME / "index.html").read_text(encoding="utf-8")
     intro = base.split("<main>")[1].split('<section id="example"')[0]
     # Preserve the offline hero, including its interaction layers and two-link header.
@@ -226,8 +226,7 @@ def render(app, site, *, team=False):
         if name == "review":
             html = html.replace('id="experiment"', f'id="experiment" data-projections="{projections()}"')
             html = html.replace("@pairs", pairs.render()).replace("@hold", pairs.hold())
-            html = html.replace("@scope", '<p class="note">Same accounts across all three exports. '
-                                'Matching totals don’t authenticate a bill. The invoices contain no budget.</p>')
+            html = html.replace("@checks", checks)
             html = html.replace("@warning", warning.render())
             html = html.replace("@forecast", pace.render()).replace("@brief", escape(current))
             styles = "".join(f'<link rel="stylesheet" href="/{path}">' for path in STYLES)

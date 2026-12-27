@@ -155,6 +155,24 @@ const out = process.env.REVIEW_SHOTS;
       await fits();
     }
     const touch = await browser.newPage({hasTouch:true,viewport:{width:390,height:844},reducedMotion:'reduce'});
+    await p.setViewportSize({width:320,height:640});
+    await p.goto(source);
+    for (const [id,remainder] of [['12','60,000 more'],['23','12,000 less'],['13','48,000 more']]) {
+      await p.locator('[data-show="'+id+'"]').press('Enter');
+      const current = p.locator('.pair:visible');
+      await current.locator('.forward').press('Enter');
+      await current.locator('.forward').press('Enter');
+      assert((await current.innerText('.scene:visible')).includes(remainder));
+      await current.locator('.source-link').press('Enter');
+      assert(await current.locator('.ledger summary:focus').count());
+      const header = await current.locator('.proof-links').boundingBox();
+      const columns = await current.locator('.line').first().boundingBox();
+      assert(columns.y >= header.y+header.height, 'The sticky title covers the period labels');
+      const row = await current.locator('#south-'+id+' tbody tr').boundingBox();
+      assert(row.y+row.height <= 640, 'The cited row is outside the viewport');
+      await current.locator('.return').press('Enter');
+      assert.equal(await current.locator('.stops button:focus').innerText(), '3 · Dates');
+    }
     await touch.goto(source+'#capacity');
     assert(await touch.isVisible('#experiment'));
     await touch.locator('[href="#forecast"]').tap();

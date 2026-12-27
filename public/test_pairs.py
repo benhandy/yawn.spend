@@ -12,6 +12,21 @@ def amount(cell):
 
 
 class ThirdBill(TestCase):
+    def test_every_control_matches_the_charge_sum_in_the_right_order(self):
+        from . import build
+        _, pages = build.render("https://app.studio.test", "https://studio.test")
+        expected = {"1": "248,000", "2": "312,000", "3": "291,000"}
+        for key in ("12", "23", "13"):
+            checks = pages["review.html"].split(f'id="checks-{key}"')[1].split("</details>")[0]
+            self.assertEqual(re.findall(r"<td>([^<]+)</td>", checks),
+                             [expected[number] for number in key for _ in range(2)])
+
+    def test_reject_changed_charge_even_when_the_stated_total_stays_the_same(self):
+        bill = pairs._load(*pairs.BILLS[0])
+        bill["rows"][0]["amount"] = "0.01"
+        with self.assertRaisesRegex(ValueError, "printed total"):
+            pairs.checks("12", bill, bill, {})
+
     def test_printed_figures_and_briefs_follow_the_selected_pair(self):
         sections = re.findall(r'data-pair="(\d+)" hidden data-brief="([^"]+)">(.*?)</section>',
                               pairs.render(), re.S)
