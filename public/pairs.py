@@ -134,35 +134,36 @@ def narrative(key, before, after, result):
     periods = [f'{_day(b["start"])} – {_day(b["end"])}' for b in (before, after)]
     offset = sum(Decimal(d["change"]) for d in result["drivers"][1:])
     movement = "fell" if lead["change"].startswith("-") else "rose"
-    magnitude = _money(str(abs(Decimal(lead["change"]))))
-    offset_text = "rose" if offset > 0 else "fell"
     other_days = Decimal(lead["change"]) - Decimal(match["change"])
     other_movement = "less" if other_days < 0 else "more"
-    def contribution(row):
-        action = "fell" if row["change"].startswith("-") else "rose"
-        return f'{row["provider"]} {action} by ${_money(str(abs(Decimal(row["change"]))))}'
-
     direction = "fell" if result["change"].startswith("-") else "rose"
-    limit = "A lower bill alone can’t prove savings." if direction == "fell" else "Cause unknown. Check usage and rates."
+    lower = direction == "fell"
+    if offset == 0 or (offset < 0) == lower:
+        raise ValueError("The other providers must offset South in this review.")
     chapters = [
         (f"Spending {direction}", result["change"], periods, [before["total"], after["total"]],
-         f"South {movement} ${magnitude}. North and Harbor {offset_text} ${_money(abs(offset))} combined.", limit),
-        (f"South {movement}", lead["change"], periods, [lead["before"], lead["after"]],
-         ". ".join(map(contribution, result["drivers"][1:])) + ".", "Which day changed most for South?"),
-        ("South’s biggest daily change", match["change"], dates, [r["amount"] for r in match["rows"]],
-         f"Across the other 27 days, South charged ${_money(abs(other_days))} {other_movement} in total.",
-         f"Ask for usage and unit rates on {dates[0]} and {dates[1]} to check why."),
+         "South accounts for the drop." if lower else "South accounts for the increase.",
+         "A lower bill alone can’t prove savings." if lower else "The bills show where the change occurred. The cause is still open."),
+        (f"South {movement}", lead["change"],
+         [d["provider"] for d in result["drivers"]], [d["change"] for d in result["drivers"]],
+         "North and Harbor offset part of the drop." if lower else "North and Harbor offset part of the increase.",
+         f"Start with South’s largest change on {dates[1]}."),
+        (f"South on {dates[1]}", match["change"], dates, [r["amount"] for r in match["rows"]],
+         f"Ask South for usage and unit rates on {dates[0]} and {dates[1]}.",
+         f"Other days · ${_money(abs(other_days))} {other_movement} across the period."),
     ]
     scenes = []
     for index, (label, change, labels, values, fact, caveat) in enumerate(chapters):
         figure = _money(change, signed=True)
-        maximum = max(map(Decimal, values))
+        maximum = max(abs(Decimal(v)) for v in values)
         bars = []
         for i, (name, value) in enumerate(zip(labels, values, strict=True)):
-            width = Decimal(value) * 100 / maximum if maximum else 0
-            bars.append(f'<div class="bar"><span>{name}</span><strong>${_money(value)}</strong>'
-                        f'<svg aria-hidden="true" width="100%" height="12">'
-                        f'<rect width="{width:.4f}%" height="12"/></svg></div>')
+            amount = Decimal(value)
+            width = abs(amount) * 100 / maximum if maximum else 0
+            sign = ("−" if amount < 0 else "+") if index == 1 else ""
+            bars.append(f'<div class="bar"><span>{name}</span><strong>{sign}${_money(abs(amount))}</strong>'
+                        f'<svg aria-hidden="true" width="100%" height="8">'
+                        f'<rect width="{width:.4f}%" height="8"/></svg></div>')
         hidden = " hidden" if index else ""
         tag = "p" if index else "h2"
         citation = ""
@@ -176,7 +177,7 @@ def narrative(key, before, after, result):
 <div class="bars">{"".join(bars)}</div></div>""")
     mapping = " · ".join(f"{i} {d['provider']} ({CODES[d['provider']]})"
                          for i, d in enumerate(result["drivers"], 1))
-    return f"""<div class="story" id="story-{key}" data-key="{escape(mapping)}">
+    return f"""<div class="story" id="story-{key}" data-day="{dates[1]}" data-key="{escape(mapping)}">
 <div class="stops" role="group" aria-label="Review steps" hidden>
 <button type="button" aria-pressed="true">1 · Bill</button>
 <button type="button" aria-pressed="false">2 · Providers</button>
@@ -185,7 +186,7 @@ def narrative(key, before, after, result):
 <div class="turn">
 <button class="back" aria-label="Previous finding" hidden>←</button>
 <button class="forward primary" hidden>See provider →</button>
-<a class="source-link" href="#south-{key}" aria-label="Row 50 [3] · South on {dates[0]} and {dates[1]}">Row 50 [3]</a>
+<a class="source-link" href="#south-{key}" aria-label="Row 50 [3] · South on {dates[0]} and {dates[1]}">Source [3]</a>
 <a class="report-link" href="#report" aria-label="Finance brief">Brief ↓</a>
 </div></div>
 <div class="ledger" id="ledger-{key}">
@@ -237,8 +238,6 @@ def hold():
             raise
     else:
         raise ValueError("The one-cent difference must block this import.")
-    return """<details class="hold"><summary>What if the bill is off by one cent?</summary>
-<p><strong>Import held.</strong> In a test copy of the third bill, row 86 says $291,000.01.
-The 84 charges add up to $291,000.00. The importer stops here.</p>
-<p>Check for missing or repeated charges and confirm the total with the provider.
-The original export passes at $291,000.00. The held copy never enters the comparison.</p></details>"""
+    return """<details class="hold"><summary>When an import is held</summary>
+<p><strong>Import held.</strong> A test export lists $291,000.01 on row 86. Its charges total $291,000.00.</p>
+<p>Check for missing or repeated charges. The last accepted bill stays in place.</p></details>"""

@@ -19,27 +19,42 @@
 </div>
 </section>
 @pairs
+<section id="report">
+<div><p class="label">Aster Studio · Bill comparison</p><h2>Finance brief</h2>
+<p>Share the finding and source rows. The brief uses codes in place of provider names.</p>
+<p id="brief-map" class="note">1 South (A01) · 2 North (A02) · 3 Harbor (A03)</p>
+<a href="#bills">Return to the bills ↑</a></div>
+<div>
+<div id="prepare" hidden>
+<div id="selection" role="status"></div>
+<button id="include-plans" type="button" aria-pressed="false">Attach separate credit and capacity forecasts</button>
+<div class="actions"><button class="primary" id="save">Download brief · TXT ↓</button>
+<button id="print">Print or save PDF</button></div>
+<details><summary>View the full brief</summary><pre id="copy"></pre></details>
+</div>
+<p id="fallback">If the controls are unavailable, <a download href="/aster-enterprise.txt">download February to March · TXT ↓</a></p>
+</div></section>
 <div class="questions">
 @hold
-<details id="next" class="inputs"><summary>Did March’s increase last?</summary>
+<details id="next" class="inputs"><summary>Check the next bill</summary>
 <p class="label">Third bill · 29 March – 25 April 2026</p>
-<p>The next 28 days cost $291,000. That’s $21,000 less than the second bill and still $43,000 above the first.</p>
-<p>South fell $23,000. North and Harbor each rose $1,000. Check whether South’s usage or rates changed. A lower bill alone doesn’t prove savings.</p>
+<p>The next bill fell to $291,000. South accounted for the drop.</p>
+<p>Check usage and rates before counting any savings.</p>
 @followup
-<p>Provider 1 is South, 2 is Harbor and 3 is North in this brief. The provider order follows the comparison.</p>
+<p>Brief key · 1 South · 2 Harbor · 3 North</p>
 <a download href="/aster-return.txt">Download the follow-up brief · TXT ↓</a></details>
 </div>
 <nav class="tools" id="plans" aria-label="Separate fictional scenarios">
-<span class="label">Separate examples</span>
-<a href="#forecast">Credit forecast</a><a href="#capacity">Agent capacity</a><a href="#warning">Budget risk · Northstar</a><a href="#batch">One-time job</a><a href="#orbit">Bill check · Orbit</a>
+<span class="label">Other reviews</span>
+<a href="#forecast">Credits</a><a href="#capacity">Agent capacity</a><a href="#warning">Budget risk</a><a href="#batch">One-time job</a><a href="#orbit">Invoice check</a>
 </nav>
 @orbit
 @warning
 @forecast
 <section id="capacity">
 <div><h2>Agent capacity</h2>
-<p class="label">April 2026 · Inbox triage · Separate forecast</p>
-<p><strong>9,200 similar tasks fit</strong> in the remaining 552,000 credits at 60 per task. This pool is separate from the bills and credit plan.</p></div>
+<p class="label">Inbox triage · April 2026 · Simulation</p>
+<p><strong>9,200 similar tasks fit</strong> in the remaining allowance.</p></div>
 <div>
 <div id="experiment" hidden>
 <label for="volume">Tasks per day for the next 12 days</label>
@@ -50,34 +65,18 @@
 <p id="demand"></p>
 <strong id="balance"></strong>
 <div id="estimate"></div></div>
-<p class="note" id="working"></p>
-<p class="note">At +25%, 750 tasks a day fit. That’s the highest 5% step within this allowance.</p>
 </div>
-<noscript><p>At 600 tasks a day, the next 12 days need 432,000 credits. At 900 a day, demand reaches 648,000 credits. That’s 96,000 over the allowance, a potential $2,400 charge at $0.025 per credit.</p></noscript>
-<p id="basis" class="note">Assumes a dedicated pool, unchanged task mix and permitted overage at $0.025 per excess credit. Provider limits may vary.</p>
-<details class="inputs"><summary>Check the inputs</summary>
-<p>10,800 tasks used 648,000 credits in 18 days. Contract S-04 · 1–30 April 2026 · 1,200,000 dedicated credits, then $0.025 per credit.</p>
+<noscript><p>At 900 tasks a day, estimated overage is $2,400 if permitted.</p></noscript>
+<p id="basis" class="note">Assumes the same task mix and permitted overage. No jobs run.</p>
+<details class="inputs"><summary>Usage and contract terms</summary>
+<p class="note" id="working"></p>
+<p>T-04 · 60 credits per task across 10,800 tasks. S-04 · 1,200,000 dedicated credits, then $0.025 per credit. Separate from the bills and credit plan.</p>
 <table><caption>T-04 · Inbox triage · 18 complete days</caption>
 <thead><tr><th>Day</th><th>Tasks</th><th>Credits</th></tr></thead><tbody>@log</tbody></table></details>
 </div></section>
-<section id="report">
-<div><p class="label">Aster Studio · Bill comparison</p><h2>Finance brief</h2>
-<p>Numbers follow this comparison. Codes stay the same across briefs.</p>
-<p id="brief-map" class="note">1 South (A01) · 2 North (A02) · 3 Harbor (A03)</p>
-<a href="#bills">Return to the bills ↑</a></div>
-<div>
-<div id="prepare" hidden>
-<div id="selection" role="status"></div>
-<button id="include-plans" type="button" aria-pressed="false">Include credit and agent examples</button>
-<div class="actions"><button class="primary" id="save">Download brief · TXT ↓</button>
-<button id="print">Print or save PDF</button></div>
-<details><summary>Read the brief</summary><pre id="copy"></pre></details>
-</div>
-<p id="fallback">If the controls are unavailable, <a download href="/aster-enterprise.txt">download February to March · TXT ↓</a></p>
-</div></section>
-<section id="more"><h2>Try it with your team</h2>
+<section id="more"><h2>Team workspace</h2>
 <div>
 @start
 <p><a href="/original.html">Original five-day Aster example →</a></p>
-<p><a href="/pilot.html">Draft a two-cycle pilot plan →</a></p></div></section>
+<p><a href="/pilot.html">Pilot plan →</a></p></div></section>
 </article>

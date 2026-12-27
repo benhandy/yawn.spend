@@ -24,7 +24,7 @@ ASSETS = ("inter.woff2", "mark.svg", "home/home.css", "home/interior.webp",
 PAGES = {
     "404": ("Page unavailable", "Return to the fictional billing review."),
     "index": ("AI Spend Intelligence", "Compare two AI bills and trace the biggest change to the rows behind it."),
-    "review": ("Sample review", "Trace a change across Aster Studio’s AI bills, check Orbit’s statement against usage and test Northstar’s budget."),
+    "review": ("Sample review", "Trace a change in an AI bill to a provider and a date, then prepare a finance brief."),
     "original": ("Aster Studio · Archive", "Original five-day fictional billing example."),
     "guide": ("How it works", "Prepare daily AI charges for review and learn when to pause a comparison."),
     "trust": ("Trust and privacy", "What the local workspace stores, who can see it and how to erase billing records."),
@@ -120,7 +120,7 @@ def enterprise_sample():
         if name == "South":
             charges = (f'<table id="south-12"><caption>Largest change · Tuesday 17th</caption>{headings}'
                        f'<tbody>{evidence[16]}</tbody></table>'
-                       '<p class="note">Row 50 accounts for $18,000 of South’s $78,000 increase.</p>'
+                       '<p class="note">Check the usage log and unit rate for 17 March.</p>'
                        '<details class="all-days"><summary>Compare all 28 days</summary>'
                        + charges.replace('class="peak"', 'class="highlight"') + '</details>')
 
