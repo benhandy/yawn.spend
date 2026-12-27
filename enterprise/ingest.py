@@ -284,7 +284,7 @@ def change(seat, budget_version, source_version, action, payload, *, now=None):
     elif not _enabled(source, seat, policy):
         raise ValueError("Check the connection and resume monitoring before importing.")
     elif action == "key" and source.kind == "inbox":
-        if source.publisher_hash and payload.get("rotate") != "yes":
+        if source.payload.publisher_hash and payload.get("rotate") != "yes":
             raise ValueError("Confirm replacement of the publisher key first.")
         key = inbox.issue(source)
         ops.audit(seat, "source.publisher_key")
