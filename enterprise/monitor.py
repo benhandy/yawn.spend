@@ -156,6 +156,7 @@ def budget(request):
         context["copies"] = notifications.read(seat)
     context.update(recorded_through=state["rows"][-1][0] if state.get("rows") else "",
                    source=source, coverage=coverage, feed=feed, state=state, policy=policy,
+                   historical=bool(warning or coverage["status"] not in ("current", "closed")),
                    result=state.get("result"), warning=warning,
                    form=watch_input.Policy(initial=policy), can_export=governance.may_export(seat))
     if getattr(settings, "DEMO_MODE", False):

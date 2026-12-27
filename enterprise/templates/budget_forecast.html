@@ -1,27 +1,27 @@
 {% load ledger %}
-{% if result.projected %}
+{% if result.projected and not historical %}
 {% if policy.kind == "credits" %}<p>Conditional cost at recent pace · {{ result.cost|default:"Unknown rate" }}</p>{% endif %}
 {% endif %}
 {% if chart %}
 <figure><svg viewBox="0 0 600 200" aria-hidden="true">
-{% if chart.shade %}<polygon points="{{ chart.shade }}" fill="currentColor" fill-opacity=".12" stroke="none"/>{% endif %}
+{% if chart.shade and not historical %}<polygon points="{{ chart.shade }}" fill="currentColor" fill-opacity=".12" stroke="none"/>{% endif %}
 <path class="rule" d="M0 {{ chart.boundary }} H600"/>
 <text x="2" y="{{ chart.boundary|add:'-4' }}" fill="currentColor" stroke="none" font-size="22">Budget · {{ policy.limit|amount }} {{ policy.kind }}</text>
-{% if chart.future %}<path class="rule" d="M{{ chart.cutoff }} 10 V190" stroke-dasharray="3 6"/>{% endif %}
+{% if chart.future and not historical %}<path class="rule" d="M{{ chart.cutoff }} 10 V190" stroke-dasharray="3 6"/>{% endif %}
 <polyline points="{{ chart.actual }}"/>
 {% if decision.distinct %}<polyline stroke-dasharray="1 7" stroke-linecap="round" points="{{ chart.recent }}"/>{% endif %}
-{% if chart.future %}<polyline stroke-dasharray="9 7" points="{{ chart.future }}"/>{% endif %}
+{% if chart.future and not historical %}<polyline stroke-dasharray="9 7" points="{{ chart.future }}"/>{% endif %}
 </svg>
 <figcaption>
-  <div>{{ result.used }} recorded through {{ result.through|billing_date|date:"j M Y" }} · Budget {{ policy.limit|amount }} {{ policy.kind }} through {{ policy.end|billing_date|date:"j M Y" }}</div>
-  {% if chart.future %}Forecast begins at the vertical line. {% if decision.distinct %}Dashes · {{ decision.label }} {{ result.outlook }}. Dots · recent average {{ result.projected }}{% else %}Dashed line · estimated close{% endif %}{% if chart.shade %}. Shading shows scenarios. Actual spend may fall outside them.{% endif %}{% endif %}
+  <div>Solid · {{ result.used }} through {{ result.through|billing_date|date:"j M Y" }}</div>
+  {% if chart.future and not historical %}From the vertical line · {% if decision.distinct %}Dashes · {{ decision.label }} {{ result.outlook }}. Dots · recent average {{ result.projected }}{% else %}Dashed line · estimated close{% endif %}{% if chart.shade and not historical %}. Actual spend can fall outside the shaded scenarios.{% endif %}{% endif %}
 </figcaption></figure>
 <details id="analysis"{% if result.status == "closed" %} open{% endif %}>
-<summary>{% if result.projected %}How the forecast works{% else %}Budget and daily trend{% endif %}</summary>
-<p id="balance" tabindex="-1">[2] Budget · {{ policy.limit|amount }} {{ policy.kind }}<br>Recorded · {{ result.used }}<br>Remaining · {{ result.remaining }}{% if result.actual_excess and result.crossing %}<br>Recorded excess · {{ result.actual_excess }}{% endif %}</p>
+<summary>{% if result.projected and not historical %}How the forecast works{% else %}Budget and daily trend{% endif %}</summary>
+<p id="balance" tabindex="-1">[2] Budget · {{ policy.limit|amount }} {{ policy.kind }}<br>Recorded · {{ result.used }}<br>Remaining{% if historical and recorded_through %} at {{ recorded_through|billing_date|date:"j M Y" }}{% endif %} · {{ result.remaining }}{% if result.actual_excess and result.crossing %}<br>Recorded excess · {{ result.actual_excess }}{% endif %}</p>
 <a class="return-summary" href="#budget-summary">Back to budget ↑</a>
 
-{% if result.projected %}
+{% if result.projected and not historical %}
 <div id="calculation" tabindex="-1">
   {% if decision.distinct %}
     <p><strong>[3] Estimated close · {{ result.outlook }}</strong><br>{{ result.method }} · {{ result.reason }}</p>

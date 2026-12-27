@@ -6,8 +6,8 @@
 <article class="monitor service">
 <p class="label">{{ business }} · Fictional data only</p>
 <nav class="links" aria-label="Billing reviews"><a href="/budget/">← Budget</a><a href="/">Spending</a></nav>
-{% if report %}<p class="account-line">{{ report.provider }} · {{ report.service }}<br>{{ policy.start }} – {{ policy.end }} UTC</p>
-{% elif policy %}<p class="account-line">{{ policy.scope }} · {{ policy.start }} – {{ policy.end }} UTC</p>{% endif %}
+{% if report %}<p class="account-line">{{ report.provider }} · {{ report.service }}<br>{{ policy.start|billing_date|date:"j M Y" }} – {{ policy.end|billing_date|date:"j M Y" }}&nbsp;UTC</p>
+{% elif policy %}<p class="account-line">{{ policy.scope }} · {{ policy.start|billing_date|date:"j M Y" }} – {{ policy.end|billing_date|date:"j M Y" }}&nbsp;UTC</p>{% endif %}
 {% if hold %}
 <h1>Check the evidence first.</h1><p class="lead">{{ hold }}</p>
 {% if not bill %}<p><a href="/budget/invoice/">Have an AWS invoice summary? Check the monthly totals →</a></p>{% endif %}
@@ -17,11 +17,12 @@
 <div>
 {% if pair %}
 <p class="label">Statement minus recorded usage · USD</p>
-<h1>{% if pair.outcome == "agree" %}{% if changes %}Same total, different days.{% else %}The totals agree.{% endif %}{% else %}{{ delta }} unexplained{% endif %}</h1>
+<h1 id="close-result" tabindex="-1">{% if pair.outcome == "agree" %}{% if changes %}Same total, different days.{% else %}The totals agree.{% endif %}{% else %}{{ delta }} unexplained{% endif %}</h1>
 <dl class="close-totals"><dt>Recorded usage <a class="cite" href="#usage-lines" aria-label="Inspect usage rows [1]">[1]</a></dt><dd>{{ recorded }}</dd>
 <dt>Service charges <a class="cite" href="#bill-lines" aria-label="Inspect statement rows [2]">[2]</a></dt><dd>{{ billed }}</dd>
 <dt>Difference</dt><dd>{{ delta }}</dd></dl>
-<p class="decision">{% if pair.outcome == "agree" %}{% if changes %}Daily differences cancel out. Investigate the dates below before approving the bill.{% else %}Arithmetic agreement only. Verify both documents independently.{% endif %}{% else %}Check the dated charges and rates with the issuer before approval.{% endif %}</p>
+{% if changes|length == 1 %}{% include "dispute.html" with native=report row=changes.0 citation=3 single=True %}{% endif %}
+<p class="decision">{% if pair.outcome == "agree" %}{% if changes %}Daily differences cancel out. Investigate the dates below before approving the bill.{% else %}Arithmetic agreement only. Verify both documents independently.{% endif %}{% else %}Check charges and rates with the issuer before approval.{% endif %}</p>
 <p class="note">Service charges only. Excludes tax, credits, payments and prior balances. No proof of authenticity, settlement, cause or savings.</p>
 {% if can_export %}<form method="post">{% include "budget_token.html" %}<button class="primary" name="action" value="export">Download close brief · TXT ↓</button></form>{% endif %}
 <p class="note">Checked {{ record.saved|slice:":10" }} at {{ record.saved|slice:"11:19" }} UTC · {{ record.rule }}</p>
@@ -40,19 +41,10 @@
 {% endif %}
 </div>
 <div>
-{% if changes %}
+{% if changes|length > 1 %}
 <h2>{{ changes|length }} day{{ changes|length|pluralize }} to investigate</h2>
 {% for row in changes %}
-<details class="difference">
-<summary>{{ row.date }} · <strong>USD {% if report %}{{ row.difference|amount }}{% else %}{{ row.difference }}{% endif %}</strong><br>Recorded {{ row.cost|amount }} · billed {{ row.charge|amount }} <span class="ref">[{{ forloop.counter|add:"2" }}]</span><br><small>Usage row {{ row.usage }} · Statement rows {{ row.statement }}</small></summary>
-{% if report %}
-{% for line in row.native_lines %}<p>Row {{ line.number }} · {{ line.ref }} · USD {{ line.amount }}<br>{{ line.start }} → {{ line.end }}</p>{% endfor %}
-{% else %}
-<p>All providers · {{ pair.usage.document }} · {{ row.meter.line }} · USD {{ row.meter.amount }}</p>
-{% endif %}
-{% for line in row.charges %}<p>{{ pair.statement.document }} · Row {{ line.number }} · {{ line.line }} · {{ line.provider }} · USD {{ line.amount }}</p>{% endfor %}
-{% if not report %}<p class="note">Usage combines all providers. These rows cannot tell us which provider accounts for the difference.</p>{% endif %}
-</details>
+{% include "dispute.html" with native=report citation=forloop.counter|add:"2" %}
 {% endfor %}
 {% endif %}
 {% if pair %}{% include "decision_close.html" %}{% endif %}

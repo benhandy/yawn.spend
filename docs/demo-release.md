@@ -24,6 +24,22 @@ The protected first screen retains its original artwork and navigation. Its anal
 
 With the [browser prerequisites](home-film.md) and OpenSSL on PATH, run `python -m unittest public.test_build` and `python -m public.rehearse`. The latter starts a temporary HTTPS origin on 127.0.0.1. A Python client trusts only the generated test certificate. The isolated Playwright page permits that self-signed certificate and refuses requests outside its loopback origin. Run with DEMO_BROWSER=firefox or webkit using matching Playwright browser installations. This exercises paths, media ranges, accessibility, navigation and asset boundaries. It cannot establish real certificate validity or edge behavior.
 
+The anonymous review opens a brief directly for the chosen pair. Browser Back returns to the citation. The separate Orbit example shows a USD 2,400 service discrepancy in Production and a USD 400 correction in Research. Production uses the fixed third cycle from the stage exercise. Research freezes the rolling example at 15 April 2026. Neither account appears in Aster’s brief.
+
+For the exact static candidate set the demo origin, then run `python -m public.rehearse --built`. The browser connects only to a temporary loopback HTTPS listener. The command checks every file against the selected origin before and after the browser run. See [the origin and first-release checklist](static-decision.md).
+
+### Exercise a static rollback locally
+
+Build the candidate as above. Retain the previous approved demo ZIP and its SHA-256 from an independent release record. Use the same origin for both versions. For a first rehearsal, build the previous revision in a separate clean checkout and retain its archive digest before starting the new build.
+
+```sh
+python -m public.rollback "$PREVIOUS_ZIP" "$PREVIOUS_SHA256"
+```
+
+This starts a disposable loopback server. It checks the entire current candidate, switches to the prior artifact, then restores the candidate. Each pass checks every route against that version’s bytes, including the protected header file’s 404 response. The exercise requires a distinct archive with the same inventory, origin and header policy and at most 16 MB of uncompressed content. A changed policy or layout of files requires a separately reviewed recovery plan. The hash binds the prior bytes to the independent record. It cannot establish who approved them.
+
+The HTTPS rehearsal checks extensionless page destinations, 308 redirects from known HTML and trailing-slash aliases, true 404s for unavailable account paths, media probes and response headers. Redirects in the local preview drop queries. Verify the host’s actual redirect codes, query handling, cache invalidation and rollback separately. Never treat an earlier local build as a previous live deployment. For the first publication, prepare to withdraw the site if the first release must be reversed.
+
 ### Before publication
 
 1. The owner chooses a domain, operator, region, acceptable infrastructure costs, incident contact and privacy notice. Obtain approval for external testing and publication separately. Use a dedicated static origin with no workspace cookies or inherited scripts.

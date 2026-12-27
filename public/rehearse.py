@@ -1,4 +1,5 @@
 """Rehearse an isolated demo with temporary loopback HTTPS. No outbound requests."""
+import argparse
 from http.client import HTTPSConnection
 from pathlib import Path
 import ssl
@@ -6,15 +7,23 @@ import subprocess
 from tempfile import TemporaryDirectory
 from threading import Thread
 
-from . import demo, serve
+from . import build, demo, serve
 
 
 def main():
-    site = "https://demo.studio.test"
+    cli = argparse.ArgumentParser(description=__doc__)
+    cli.add_argument("--built", action="store_true", help="Inspect the exact demo directory headed for review")
+    args = cli.parse_args()
     with TemporaryDirectory() as work:
         root = Path(work)
-        demo.OUTPUT = root / "site"
-        demo.package(site)
+        if args.built:
+            app, site = build.destinations()
+            if app is not None:
+                cli.error("Use the standalone demo profile with no application")
+            demo.verify(demo.OUTPUT, site)
+        else:
+            demo.OUTPUT = root / "site"
+            demo.package("https://demo.studio.test")
         key, cert = root / "key.pem", root / "test.pem"
         subprocess.run(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes",
                         "-subj", "/CN=127.0.0.1", "-addext", "subjectAltName=IP:127.0.0.1",
@@ -41,10 +50,23 @@ def main():
                         assert len(data) == 2 and response.getheader("Content-Range").startswith("bytes 0-1/")
                     if status == 200:
                         assert b"-21000.00" in data and b"South" not in data
+                for path, target in (("/index.html", "/"), ("/review.html", "/review"),
+                                     ("/review/", "/review"), ("/access.html", "/access"),
+                                     ("/login.html", None), ("/workspace/", None)):
+                    client = HTTPSConnection("127.0.0.1", server.server_port, context=context, timeout=5)
+                    client.request("HEAD", path)
+                    response = client.getresponse()
+                    assert response.status == (308 if target else 404)
+                    assert response.getheader("Location") == target and not response.read()
+                    assert all(response.getheader(k) == v for k, v in demo.HEADERS.items())
+                    assert response.getheader("Set-Cookie") is None
+                    client.close()
                 subprocess.run(["node", "public/demo-check.cjs", str(server.server_port)], check=True, timeout=180)
             finally:
                 server.shutdown()
                 thread.join()
+        if args.built:
+            demo.verify(demo.OUTPUT, site)
 
 
 if __name__ == "__main__":

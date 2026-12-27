@@ -17,8 +17,9 @@ from django.conf import settings
 from django.db import connection, transaction
 from django.test import override_settings
 
-# Trusted small synthetic datasets only. No mail, local passwords, sessions,
-# invitation tokens, job contents or server keys accompany the archive.
+# Trusted small synthetic datasets only. No mail, sessions,
+# invitation tokens, job contents or server keys are issued for recovery.
+# The dump includes auth_user fields and any password hashes. Protect it accordingly.
 # Accepted rows and their provenance live in BudgetEvent. Restoring a live
 # directory binding or an unapproved preview would revive an old permission.
 EXCLUDED = ("django_session", "enterprise_importjob", "enterprise_invitation",

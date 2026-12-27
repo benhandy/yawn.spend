@@ -15,7 +15,7 @@
     const output = document.createDocumentFragment();
     for (const [index, line] of lines.entries()) {
       if (index) output.append('\n');
-      if (/^(Net change|Aster Studio|Separate |Provider [123]   )/.test(line)) {
+      if (/^(Net change|Aster Studio|Separate |A0[123] · Provider [123]   )/.test(line)) {
         const heading = document.createElement('b');
         heading.textContent = line;
         output.append(heading);

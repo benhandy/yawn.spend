@@ -1,0 +1,27 @@
+*{box-sizing:border-box}
+body{margin:0 auto;padding:clamp(18px,5vw,64px);max-width:1050px;color:#191a17;background:#f7f6f2;font:17px/1.5 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+header,footer{display:flex;flex-wrap:wrap;gap:.6em;align-items:center;justify-content:space-between;font-size:.9rem}
+header{padding-bottom:1rem;border-bottom:1px solid}
+header b{display:flex;align-items:center;font-size:1.2rem;letter-spacing:-.045em}
+svg{width:29px;margin-right:10px}
+footer{margin-top:3em;padding-top:1em;border-top:1px solid}
+h1,h2,h3,p{max-width:68ch;text-wrap:pretty}
+h1{font-size:clamp(2.3rem,6.3vw,4.6rem);letter-spacing:-.057em;line-height:1.02;margin:1.1em 0 .35em;font-weight:550}
+h2{font-size:clamp(1.6rem,3vw,2.1rem);letter-spacing:-.045em;line-height:1.15;margin:1.6em 0 .5em;font-weight:550}
+h3{font-size:1.1em;letter-spacing:-.02em;margin:1.4em 0 .25em}
+p{margin:.65em 0}li{margin:.45em 0;max-width:71ch}ul,ol{padding-left:1.25em}
+.lede{font-size:clamp(1.15rem,2.1vw,1.38rem);line-height:1.4;max-width:54ch}
+nav,.links{display:flex;flex-wrap:wrap;gap:0 1.25rem}
+nav{margin:2em 0 0}
+a{color:inherit;text-underline-offset:.22em;padding:.55em 0;display:inline-block}
+a:hover,summary:hover{color:#5a4316}*:focus-visible{outline:3px solid #664b17;outline-offset:4px}
+details{border-top:1px solid #aead9f;padding:0 0 .1em}
+summary{padding:.93em .1em;cursor:pointer;font-weight:600}
+strong{font-weight:620}
+small,.muted,footer{color:#57574e}
+.flow{display:grid;grid-template-columns:minmax(8em,1fr) 3fr;gap:1em;padding:.9em 0;border-top:1px solid #c1bfb5;break-inside:avoid}
+.flow p{margin:0}
+.line{border-bottom:1px solid #a09f94;height:2em}
+section{break-inside:avoid}
+@media(max-width:575px){.flow{grid-template-columns:auto;gap:.3em}}
+@media print{body{padding:0;color:black;background:white;font-size:10pt}header,footer{font-size:9pt}h1{font-size:24pt;margin:.65em 0}h2{font-size:16pt;margin:1em 0 .3em}h3{font-size:11pt}nav{display:none}.flow{padding:.4em 0}.line{height:1.75em}.lede{font-size:12pt}footer{margin-top:1em}a{padding:0}.break{break-before:page}}

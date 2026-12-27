@@ -140,6 +140,8 @@ async function view(p, label) {
     await until(p,/Expected |gap or repeated/);
     assert.match(await text(p),/31,500/);
     await open(p,'#source h3');
+    assert.match(await p.innerText('.facts'),/Remaining at /);
+    assert.doesNotMatch(await p.innerText('.facts'), /Estimated close/);
     await view(p,'late');
     deliver(csv(days),3);
     await until(p,/87,500/);
@@ -161,6 +163,7 @@ async function view(p, label) {
     await keyboard(p,p.locator(action('source-accept')));
     await until(p,/87,100/);
     await p.goto(base+'/');
+    assert.match(await p.innerText('.day-facts'), /Estimated close[\s\S]+Trend[\s\S]+264,500/);
     await view(p,'return');
     const evidence = p.locator('.day-facts summary');
     await evidence.first().press('Enter');
@@ -230,6 +233,8 @@ async function view(p, label) {
     await p.check('[name=confirm]');
     await view(p,'delete');
     await press(p,'form[action="/delete/"] button');
+    assert.match(await text(p), /Budget monitoring stopped. Accounts, access settings and activity history remain/);
+    await view(p,'erased');
     await fault('deleted');
     deliver(csv(days),5,1);
     await p.goto(base+'/budget/');

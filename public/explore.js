@@ -93,6 +93,7 @@
     if (brief) {
       select(brief[1], Number(brief[2]) - 1);
       showChapter('');
+      root.querySelector('#prepare details').open = true;
       reveal(document.getElementById('report'));
       return;
     }
@@ -102,6 +103,7 @@
     showChapter(hash);
     if (deepLink?.[1] === 'bills') return;
     const target = document.getElementById(hash.slice(1));
+    if (deepLink && !target) return;
     if (deepLink && deepLink[1] !== 'story') {
       target.closest('.pair').querySelector('.return').hidden = false;
     }
@@ -119,16 +121,24 @@
     select(pair);
     showChapter('');
   });
-  root.querySelectorAll('a[href^="#"]').forEach(link => link.addEventListener('click', event => {
+  const links = root.querySelectorAll('a[href^="#"]');
+  links.forEach((link, index) => link.addEventListener('click', event => {
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
     const {pair,step} = root.querySelector('.pair:not([hidden])').dataset;
     let hash = link.getAttribute('aria-expanded') === 'true' ? '#plans' : link.hash;
     if (hash === '#bills') hash = '#story-' + pair;
+    // Browser Back should restore the actual citation, not leave focus in its evidence.
+    history.replaceState({...history.state, from:index}, '');
     history.pushState({pair,step:+step}, '', hash);
     restore();
   }));
-  window.addEventListener('popstate', restore);
+  window.addEventListener('popstate', event => {
+    restore();
+    let origin = links[event.state?.from];
+    if (origin?.hidden) origin = origin.closest('.pair')?.querySelector('.forward');
+    if (origin?.getClientRects().length) origin.focus({preventScroll:true});
+  });
   restore();
   document.getElementById('restart').addEventListener('click', () => {
     history.replaceState(null, '', '#overview');

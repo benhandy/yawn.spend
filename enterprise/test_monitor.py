@@ -77,6 +77,9 @@ class BudgetJourney(Rehearsal):
         self.assertContains(self.submit_budget("compare", target="5000"), "$188,500")
         with patch("enterprise.monitor.health", return_value="Check missed"):
             held = self.east.get("/budget/")
+            self.assertContains(held, "Remaining at ")
+            self.assertNotContains(held, "Estimated close<strong>")
+            self.assertNotContains(held, 'href="#calculation">Estimated close')
             for guidance in ("Waiting seven days at", "Average absolute miss", "Stay at or below", "Review start ·"):
                 self.assertNotContains(held, guidance)
             self.assertEqual(self.submit_budget("compare", target="5000").status_code, 422)
@@ -210,10 +213,20 @@ class BudgetJourney(Rehearsal):
         self.assertContains(self.reader.get("/"), "Planned action · Check price")
         self.assertContains(self.reader.get("/budget/"), "No daily totals changed.")
         self.assertEqual(send(rows, corrected="yes").status_code, 302)
+        for client in (self.reader, self.east):
+            review = client.get("/budget/")
+            checkpoint = review.content.decode().split('class="checkpoint"', 1)[1].split('href="#comparison"', 1)[0]
+            self.assertIn("1 revised day · 0 new days", checkpoint)
+            comparison = review.context["since"]["outlook"]
+            self.assertTrue(comparison)
+            self.assertIn(comparison, checkpoint)
         for report in [self.reader.get("/budget/"), self.submit_budget("export")]:
             self.assertContains(report, "Revised days · 1. New days · 0. Recorded · $87,500 → $79,501.")
         with patch("enterprise.monitor.health", return_value="Check missed"):
             held = self.east.get("/budget/")
+            self.assertContains(held, "Remaining at ")
+            self.assertNotContains(held, "Estimated close<strong>")
+            self.assertNotContains(held, 'href="#calculation">Estimated close')
             for guidance in ("Waiting seven days at", "Average absolute miss", "Stay at or below", "Review start ·"):
                 self.assertNotContains(held, guidance)
             self.assertNotContains(self.reader.get("/budget/"), "Since <a")

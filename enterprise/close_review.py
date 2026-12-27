@@ -146,7 +146,7 @@ def evidence_id(binding):
     return f"{binding['statement']}.{binding['usage']}.{binding['saved']}"
 
 
-def overview(seat, state, source, now):
+def overview(seat, state, source, now, *, with_rows=False):
     """Only a live, revision-bound comparison can identify a specific amount."""
     policy = state["policy"]
     if not policy or state.get("result", {}).get("status") != "closed":
@@ -156,23 +156,32 @@ def overview(seat, state, source, now):
     if not revision or not revision.close_check:
         return {}
     coverage, warning, _ = monitor.signals(state, source, now, seat.role == "owner")
-    _, _, _, _, current, _, _ = _assessment(workspace, state, coverage, warning, revision)
+    _, _, report, _, current, _, _ = _assessment(workspace, state, coverage, warning, revision)
     if not current:
-        return {"label": "Recheck the bill"}
+        return {"settlement": {"label": "Recheck the bill"}}
     pair = revision.close_check["pair"]
     changes = close_math.differences(pair)
     if not changes:
         return {}
     label = (f"USD {readable(signed(pair))} unexplained" if pair["difference"] != "0"
              else "Same total, different days")
-    return dict(label=label, url="/budget/close/?" + urlencode({"evidence": evidence_id(revision.close_check)}),
+    url = "/budget/close/?" + urlencode({"evidence": evidence_id(revision.close_check)})
+    summary = dict(label=label, url=url,
                 billed=readable(pair["statement"]["total"]),
                 recorded=readable(pair["usage"]["total"]), count=len(changes),
                 day=changes[0]["date"] if len(changes) == 1 else "")
+    context = {"settlement": summary}
+    if with_rows and len(changes) == 1:
+        # A small single-day exception can travel with the checked totals.
+        # Leave large item lists on the revision-bound close page.
+        row = daily_changes(pair, report)[0]
+        if len(row["charges"]) + len(row.get("native_lines", [])) <= 12:
+            context["dispute"] = dict(row=row, pair=pair, native=bool(report))
+    return context
 
 
 def exception(seat, state, source, now):
-    return overview(seat, state, source, now).get("label", "")
+    return overview(seat, state, source, now).get("settlement", {}).get("label", "")
 
 
 @login_required

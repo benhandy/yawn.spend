@@ -51,6 +51,9 @@ def comparison_brief(before, after, result):
     revisions = [SimpleNamespace(data=bill, version=1) for bill in (before, after)]
     text = fictional_brief(revisions, result)
     text = text.replace("Aliases are omitted.", "Aliases are omitted.\n" + stable_key(result["drivers"]))
+    for i, driver in enumerate(result["drivers"], 1):
+        prefix = f"Provider {i}   "
+        text = text.replace("\n" + prefix, f"\n{CODES[driver['provider']]} · {prefix}")
     match = result["match"]
     return ("Aster Studio · Fictional review\n" + text +
             f"\nProvider 1 · Row {match['rows'][0]['number']} in both exports\n"
@@ -140,10 +143,10 @@ def narrative(key, before, after, result):
         return f'{row["provider"]} {action} by ${_money(str(abs(Decimal(row["change"]))))}'
 
     direction = "fell" if result["change"].startswith("-") else "rose"
-    limit = "A lower bill alone can’t prove savings." if direction == "fell" else "The bills don’t explain why."
+    limit = "A lower bill alone can’t prove savings." if direction == "fell" else "Cause unknown. Check usage and rates."
     chapters = [
         (f"Spending {direction}", result["change"], periods, [before["total"], after["total"]],
-         f"South {movement} by ${magnitude}. North and Harbor {offset_text} by ${_money(abs(offset))} combined.", limit),
+         f"South {movement} ${magnitude}. North and Harbor {offset_text} ${_money(abs(offset))} combined.", limit),
         (f"South {movement}", lead["change"], periods, [lead["before"], lead["after"]],
          ". ".join(map(contribution, result["drivers"][1:])) + ".", "Which day changed most for South?"),
         ("South’s biggest daily change", match["change"], dates, [r["amount"] for r in match["rows"]],
@@ -182,7 +185,7 @@ def narrative(key, before, after, result):
 <div class="turn">
 <button class="back" aria-label="Previous finding" hidden>←</button>
 <button class="forward primary" hidden>See provider →</button>
-<a class="source-link" href="#south-{key}" aria-label="Row 50 [3] in both exports">Row 50 [3]</a>
+<a class="source-link" href="#south-{key}" aria-label="Row 50 [3] · South on {dates[0]} and {dates[1]}">Row 50 [3]</a>
 <a class="report-link" href="#report" aria-label="Finance brief">Brief ↓</a>
 </div></div>
 <div class="ledger" id="ledger-{key}">

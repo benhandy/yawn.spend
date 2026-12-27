@@ -16,7 +16,7 @@ from django.views.decorators.http import require_GET, require_http_methods
 from pilot import finance, store
 from pilot.report import render_brief
 from pilot.views import _context, _owner, _issue, _read, _revision_ids
-from . import followup, governance, jobs, ops, periods, preflight, retention
+from . import followup, governance, jobs, ops, periods, preflight, retention, weekday
 
 
 @login_required
@@ -104,8 +104,8 @@ def show(request, member, pk=None, *, error="", status=200):
                 latest = watch.read(member, history_limit=1)
                 live = ingest.read(member, now=now)
                 if latest["version"] == budget["version"] and live["version"] == source["version"]:
-                    context["settlement"] = close_review.overview(member, latest, live, now)
-                    context["close_exception"] = context["settlement"].get("label")
+                    context.update(close_review.overview(member, latest, live, now, with_rows=True))
+                    context["close_exception"] = context.get("settlement", {}).get("label")
                 else:
                     context["close_exception"] = "Recheck the bill"
         if context["day"]["can_try"]:
@@ -148,6 +148,8 @@ def show(request, member, pk=None, *, error="", status=200):
         token=_issue(request, member, "preview", str(uuid4())) if owner else "",
         imports=imports,
     )
+    if len(data) == 2:
+        context["weekdays"] = weekday.subtotals(data, context["result"])
     # Keep the independent statement workflow one disclosure away only when
     # nothing waiting for action would be pushed out of sight.
     context["separate_bills"] = bool(context.get("day") and not (
@@ -209,6 +211,7 @@ def brief(request, pk=None, printable=False):
         for index, row in enumerate(match["rows"], 1):
             body += f"Export {index} · {row['date']} · row {row['number']} · {currency} {row['amount']}\n"
         body += f"Change on these two dates · {currency} {match['change']}\n"
+        body += weekday.brief(weekday.subtotals([r.data for r in selected], result), currency)
     ops.audit(member, "brief.exported")
     if printable:
         # Use the same resolved revision set and export permission as the text file.
@@ -252,7 +255,7 @@ def delete(request):
             pass  # The separate aggregate counter remains available during a DB outage.
         return render(request, "purge_error.html", _context(member, []), status=503)
     ops.observe("purge_complete")
-    messages.success(request, "Billing history, evidence and pending imports deleted.")
+    messages.success(request, "Billing history, evidence and pending imports deleted. Budget monitoring stopped. Accounts, access settings and activity history remain.")
     return redirect("/")
 
 

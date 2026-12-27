@@ -69,6 +69,7 @@ class Close(Rehearsal):
                 "label": "USD +2,400 unexplained", "billed": "182,400",
                 "recorded": "180,000", "count": 1, "day": "2025-04-04"})
             page = client.get(URL)
+            self.assertContains(page, "<small>Usage row 5 · Statement rows 5</small></summary>", count=1)
             for phrase in ("Recorded 45,000 · billed 47,400", "All providers · M123 · M3 · USD 45000",
                            "These rows cannot tell us which provider accounts for the difference.",
                            "S123 · Row 5 · S3 · Pine · USD 47400", 'id="bill-lines"', 'id="usage-lines"'):
@@ -81,6 +82,22 @@ class Close(Rehearsal):
         self.assertNotContains(self.read.get(URL), "S123 · Row 5")
         self.assertNotContains(self.read.get(citation), "S123", status_code=409)
         self.assertNotContains(self.signed_in(self.b).get(citation), "M123", status_code=409)
+
+    def test_return_exposes_only_the_live_single_day_pair(self):
+        self.assertEqual(self.bind().status_code, 302)
+        for client in (self.client, self.read):
+            page = client.get("/")
+            for text in ("Recorded 45,000 · billed 47,400", "M123 · M3 · USD 45000",
+                         "S123 · Row 5 · S3 · Pine · USD 47400", "Usage combines all providers."):
+                self.assertContains(page, text)
+            self.assertContains(page, page.context["settlement"]["url"] + "#close-result")
+        self.assertNotContains(self.signed_in(self.b).get("/"), "M123")
+        self.change("import", dict(rows=ROWS[:3]+[[ROWS[-1][0], "47400"]], corrected=True))
+        for client in (self.client, self.read):
+            page = client.get("/")
+            self.assertContains(page, "Recheck the bill")
+            self.assertNotContains(page, "M123")
+            self.assertNotContains(page, "S123")
 
     def test_portfolio_shows_only_a_current_billed_difference(self):
         self.assertEqual(self.bind().status_code, 302)
@@ -182,6 +199,7 @@ class Close(Rehearsal):
             overview = client.get("/choose/")
             self.assertContains(overview, "Same total, different days")
             self.assertContains(client.get("/"), "Same total, different days")
+            self.assertNotContains(client.get("/"), "M123")
             self.assertEqual(overview.context["attention"], 1)
         for label in ("Same total, different days", "USD -2400", "USD +2400"):
             self.assertContains(page, label)
