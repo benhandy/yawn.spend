@@ -190,9 +190,17 @@ def brief(request, pk=None, printable=False):
                 raise store.Conflict
     except store.Conflict:
         return render(request, "changed.html", _context(member, []), status=409)
-    result = finance.review(*(row.data for row in selected), include_match=printable)
+    result = finance.review(*(row.data for row in selected), include_match=True)
     dates = "-".join(row.data["start"] for row in selected)
     body = render_brief(selected, result)
+    # The engine supplies a match only for a unique source row on each side.
+    # Keep the private alias and workspace out of both handoff formats.
+    if match := result.get("match"):
+        currency = selected[-1].data["currency"]
+        body += "\nProvider 1 · matched days only\n"
+        for index, row in enumerate(match["rows"], 1):
+            body += f"Export {index} · {row['date']} · row {row['number']} · {currency} {row['amount']}\n"
+        body += f"Change on these two dates · {currency} {match['change']}\n"
     ops.audit(member, "brief.exported")
     if printable:
         # Use the same resolved revision set and export permission as the text file.
