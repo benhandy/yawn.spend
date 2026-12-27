@@ -11,7 +11,6 @@ from types import SimpleNamespace
 from public import pace, pairs, warning
 from enterprise.agent_math import ASTER, aster_rows, calculate
 from pilot.finance import parse, review
-from pilot.report import render_brief
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
@@ -64,7 +63,7 @@ def sample():
             <span><span class='sr'>February </span>{d['after']}</span><strong><span class='sr'>Change </span>{d['change'].replace('-', '−')}</strong></summary>
             <ul>{''.join(evidence)}</ul></details>""")
     revisions = [SimpleNamespace(data=p, version=1) for p in periods]
-    brief = "Aster Studio · Fictional illustration only\n" + render_brief(revisions, result)
+    brief = "Aster Studio · Fictional illustration only\n" + pairs.fictional_brief(revisions, result)
     return "".join(rows), brief + "\nInvestigation\n" + result["next_step"].replace("South", "Provider 1") + "\n"
 
 

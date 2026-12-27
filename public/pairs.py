@@ -39,10 +39,15 @@ def stable_key(drivers):
         f"Provider {i} = {CODES[d['provider']]}" for i, d in enumerate(drivers, 1))
 
 
+def fictional_brief(revisions, result):
+    """Public fixtures have known scope. No customer confirmed it."""
+    return render_brief(revisions, result).replace(
+        "Scope confirmed by the uploader.", "Same accounts and providers in both fictional exports.")
+
+
 def comparison_brief(before, after, result):
     revisions = [SimpleNamespace(data=bill, version=1) for bill in (before, after)]
-    text = render_brief(revisions, result).replace(
-        "Scope confirmed by the uploader.", "Same accounts and providers in both fictional exports.")
+    text = fictional_brief(revisions, result)
     text = text.replace("Aliases are omitted.", "Aliases are omitted.\n" + stable_key(result["drivers"]))
     match = result["match"]
     return ("Aster Studio · Fictional review\n" + text +

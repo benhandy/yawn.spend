@@ -7,6 +7,17 @@ from . import build
 
 
 class Release(TestCase):
+    def test_all_public_briefs_describe_fixture_scope_without_attesting_to_an_upload(self):
+        _, generated = build.render("https://app.studio.test", "https://studio.test")
+        briefs = {key: text for key, text in generated.items() if key.endswith(".txt")}
+        self.assertEqual(set(briefs), {"aster.txt", "aster-enterprise.txt", "aster-return.txt"})
+        for key, text in briefs.items():
+            with self.subTest(brief=key):
+                self.assertIn("Same accounts and providers in both fictional exports.", text)
+                self.assertIn("Completeness and payment status are unknown.", text)
+                self.assertNotRegex(text, r"(?i)uploader|South|Harbor|North")
+
+
     @mock.patch.dict(os.environ, YAWN_SITE_PROFILE="release", YAWN_APP_ORIGIN="https://app.studio.test",
                      YAWN_SITE_ORIGIN="https://studio.test")
     def test_team_links_never_reach_release(self):
