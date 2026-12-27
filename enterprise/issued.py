@@ -93,7 +93,18 @@ def review(events, state, owner):
         if event and event.snapshot.get("notice"):
             notice = _issue(event, "First local projection notice")
     comparisons = []
+    assumption = None
     if closed and state["result"]["status"] == "closed":
+        # Score the first saved scenario even if an owner later withdrew it.
+        # Keep these hypothetical results out of forecast and notice counts.
+        job = events.filter(pk__gt=boundary or 0, pk__lt=closed.pk, action="workload",
+                            snapshot__has_key="what_if").order_by("pk").first()
+        if job:
+            data = job.snapshot
+            assumption = dict(reference=data["work"]["reference"], version=job.pk,
+                              at=job.at.astimezone(timezone.utc), status=data["work"]["status"],
+                              next=data["work"]["next"], exact=Fraction(data["what_if"]["exact"]),
+                              original=Fraction(data["result"]["outlook_exact"]))
         original = closed.snapshot["rows"]
         changes = sum(Fraction(a[1]) != Fraction(b[1]) for a, b in zip(original, state["rows"], strict=True))
         statements = [("First close", closed.pk, original)]
@@ -106,7 +117,7 @@ def review(events, state, owner):
                                     scores=[_outcome(issue, rows) for issue in issues],
                                     timing=_timing(notice, rows) if notice else "",
                                     signal_timing=_timing(signal, rows, "projection") if signal else ""))
-    return dict(issues=issues, comparisons=comparisons, owner=owner, notice=notice, signal=signal,
+    return dict(issues=issues, comparisons=comparisons, assumption=assumption, owner=owner, notice=notice, signal=signal,
                 kind=state["policy"]["kind"])
 
 
@@ -175,6 +186,14 @@ def describe(review):
             if score["revised_days"]:
                 lines.append(f"Close minus outlook · {signed(score['correction'])} from corrections through "
                              f"{issue['through']}, {signed(score['remaining'])} from later days versus forecast.")
+        if job := review.get("assumption"):
+            actual = scores[0]["close"]
+            premise = f"one rerun on {job['next']}" if job["next"] else "no rerun"
+            lines.append(f"First workload comparison · {job['reference']} · {premise} · {stamp(job)}. "
+                         f"Conditional close {show(job['exact'])}, absolute error {show(abs(actual-job['exact']))}. "
+                         f"At that check the outlook was {show(job['original'])}, "
+                         f"absolute error {show(abs(actual-job['original']))}. "
+                         "This comparison cannot establish whether the job ran.")
         if comparison.get("signal_timing"):
             lines.append("First projected risk · " + comparison["signal_timing"])
         if comparison["timing"]:
