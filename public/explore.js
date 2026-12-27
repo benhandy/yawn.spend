@@ -35,7 +35,8 @@
       history.pushState({pair:id,step}, '', '#bills-'+id+'-'+(step+1));
       showStep(pair,step);
       const story = pair.querySelector('.story');
-      if (story.getBoundingClientRect().top < 0) story.scrollIntoView();
+      const {top,bottom} = story.getBoundingClientRect();
+      if (top < 0 || bottom > innerHeight) story.scrollIntoView();
     };
     pair.querySelector('.stops').addEventListener('keydown', event => {
       const delta = {ArrowLeft:-1, ArrowRight:1}[event.key];

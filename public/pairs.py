@@ -154,12 +154,11 @@ def narrative(key, before, after, result):
         raise ValueError("The other providers must offset South in this review.")
     chapters = [
         (f"Spending {direction}", result["change"], periods, [before["total"], after["total"]],
-         "South accounts for the drop." if lower else "South accounts for the increase.",
-         "A lower bill alone can’t prove savings." if lower else "Check usage and rates before attributing the increase."),
+         "Only South billed less." if lower else "Only South billed more.",
+         "A lower bill alone can’t prove savings." if lower else "Check usage and rates before approval."),
         (f"South {movement}", lead["change"],
          [d["provider"] for d in result["drivers"]], [d["change"] for d in result["drivers"]],
-         "North and Harbor offset part of the drop." if lower else "North and Harbor offset part of the increase.",
-         f"Start with South’s largest change on {dates[1]}."),
+         "North and Harbor partly offset it.", f"South’s largest change was on {dates[1]}."),
         (f"South on {dates[1]}", match["change"], dates, [r["amount"] for r in match["rows"]],
          f"Ask South for usage and unit rates on {dates[0]} and {dates[1]}.",
          f"Other days · ${_money(abs(other_days))} {other_movement} across the period."),
@@ -167,15 +166,20 @@ def narrative(key, before, after, result):
     scenes = []
     for index, (label, change, labels, values, fact, caveat) in enumerate(chapters):
         figure = _money(change, signed=True)
-        maximum = max(abs(Decimal(v)) for v in values)
+        # Signed movements use one zero line. Bill totals start at zero.
+        floor = min(Decimal(0), *map(Decimal, values))
+        span = max(Decimal(0), *map(Decimal, values)) - floor
+        origin = -floor * 100 / span if span else Decimal(0)
         bars = []
         for i, (name, value) in enumerate(zip(labels, values, strict=True)):
             amount = Decimal(value)
-            width = abs(amount) * 100 / maximum if maximum else 0
+            width = abs(amount) * 100 / span if span else 0
+            left = origin - width if amount < 0 else origin
             sign = ("−" if amount < 0 else "+") if index == 1 else ""
+            marker = f'<rect x="{origin:.4f}%" width="1" height="8" fill="currentColor"/>' if floor else ""
             bars.append(f'<div class="bar"><span>{name}</span><strong>{sign}${_money(abs(amount))}</strong>'
                         f'<svg aria-hidden="true" width="100%" height="8">'
-                        f'<rect width="{width:.4f}%" height="8"/></svg></div>')
+                        f'<rect x="{left:.4f}%" width="{width:.4f}%" height="8"/>{marker}</svg></div>')
         hidden = " hidden" if index else ""
         tag = "p" if index else "h2"
         citation = ""

@@ -52,6 +52,8 @@
 .review .bar strong { color:var(--paper); font-weight:550 }
 .review .bar svg { display:block; background:#373734; fill:#93938c }
 .review .bar + .bar svg { fill:var(--paper) }
+.review [data-step="1"] .bar svg { fill:var(--soft) }
+.review [data-step="1"] .bar:first-child svg { fill:var(--paper) }
 .review .turn { padding-bottom:28px }
 .review .turn .primary { background:var(--paper); color:#161616; padding-inline:16px; min-width:144px; justify-content:center }
 .review .turn .primary:hover { background:white }
@@ -85,6 +87,13 @@
   .review .turn .back { width:26px }
   .review .turn { column-gap:5px }
   .review .scene .note { font-size:14px }
+}
+/* The same two totals already appear in the date selector. Keep the action
+   visible on short screens without removing the other two steps’ evidence. */
+@media(max-width:540px) and (max-height:700px) {
+  .review .scene:first-child .bars { display:none }
+  .review .stops { padding-top:8px }
+  .review .turn { padding-bottom:10px }
 }
 @media(max-height:440px) { .review .proof-links { position:static } }
 .review .ledger .line:has(strong) { color: inherit; border-top: 1px solid; padding-block: 18px }
@@ -135,7 +144,7 @@
   .review:has(#prepare:not([hidden])) > :not(#report), #prepare:not([hidden]) :is(.actions,summary),
   #report:has(#prepare:not([hidden])) :is(a,p,#include-plans) { display: none }
   #report { display: block; margin: 0; border: 0; padding: 0 }
-  #copy summary { display:block }
+  #report #copy summary { display:block }
   #prepare details::details-content { content-visibility: visible }
   #copy > div { font-size:11pt }
 }
