@@ -16,6 +16,11 @@ class Site(BaseHTTPRequestHandler):
     timeout = 10
     demo = False
 
+    def end_headers(self):
+        for key, value in HEADERS.items():
+            self.send_header(key, value)
+        super().end_headers()
+
     def do_HEAD(self):
         self.do_GET()
 
@@ -27,10 +32,12 @@ class Site(BaseHTTPRequestHandler):
         if self.demo:
             inventory = FILES - {"_headers"}
             pages = {route(key): key + ".html" for key in DEMO_PAGES}
-            if path.endswith("/") and path[:-1] in pages:
-                # Resolve relative assets against the canonical page.
+            canonical = {"/" + name: url for url, name in pages.items()}
+            canonical.update({url + "/": url for url in pages if url != "/"})
+            if path in canonical:
+                # Only known local paths can become redirect targets.
                 self.send_response(308)
-                self.send_header("Location", path[:-1])
+                self.send_header("Location", canonical[path])
                 self.send_header("Content-Length", "0")
                 self.end_headers()
                 return
@@ -63,8 +70,6 @@ class Site(BaseHTTPRequestHandler):
             self.send_header("Content-Range", part)
         self.send_header("Content-Type", guess_type(name)[0] or "application/octet-stream")
         self.send_header("Content-Length", str(len(body)))
-        for key, value in HEADERS.items():
-            self.send_header(key, value)
         self.end_headers()
         if self.command == "HEAD":
             return
