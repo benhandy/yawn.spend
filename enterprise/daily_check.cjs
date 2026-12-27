@@ -32,6 +32,15 @@ const file = rows => ({name:'daily.csv',mimeType:'text/csv',
       await p.locator("#precheck").getByText(reason,{exact:false}).first().waitFor();
       assert(!await p.isVisible('#route-daily'));
     }
+    const alternate=file(lines);
+    alternate.buffer=Buffer.from(['Cost;Account ID;Currency;Usage Date',...lines.map(line=>{
+      const [day,account,unit,amount]=line.split(',');
+      return [amount,account,unit,day].join(';');
+    })].join('\n'));
+    await p.setInputFiles('#file',alternate);
+    await p.waitForSelector('#route-daily');
+    assert.equal(await p.inputValue('#id_scope'),'Team / Support');
+    assert.equal(await p.inputValue('#id_start'),date(-14));
     await p.setInputFiles('#file',file(lines));
     await p.waitForSelector('#route-daily');
     assert.equal(await p.inputValue('#id_scope'),'Team / Support');
