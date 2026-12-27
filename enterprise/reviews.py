@@ -255,7 +255,7 @@ def delete(request):
             pass  # The separate aggregate counter remains available during a DB outage.
         return render(request, "purge_error.html", _context(member, []), status=503)
     ops.observe("purge_complete")
-    messages.success(request, "Billing history, evidence and pending imports deleted.")
+    messages.success(request, "Billing history, evidence and pending imports deleted. Budget monitoring stopped. Accounts, access settings and activity history remain.")
     return redirect("/")
 
 

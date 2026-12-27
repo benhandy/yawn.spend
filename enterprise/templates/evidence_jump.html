@@ -16,6 +16,16 @@
       target.scrollIntoView({block:'start'});
     }
   }
+  // Keep a newly opened inline answer in view without moving keyboard focus.
+  document.addEventListener('toggle', event => {
+    const detail = event.target;
+    if (!detail.open || !detail.matches('.decision-delta,.difference,.day-facts details')) return;
+    if (location.hash && detail.contains(document.getElementById(location.hash.slice(1)))) return;
+    const bounds = detail.getBoundingClientRect();
+    if (bounds.bottom > innerHeight && bounds.top >= 0) {
+      detail.scrollIntoView({block: bounds.height > innerHeight ? 'start' : 'nearest'});
+    }
+  }, true);
   window.addEventListener('hashchange', reveal);
   window.addEventListener('pageshow', reveal);
   document.addEventListener('click', event => {
