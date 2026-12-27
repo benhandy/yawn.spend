@@ -16,7 +16,7 @@ from django.views.decorators.http import require_http_methods
 from pilot import store
 from pilot.views import _context, _issue, _read
 from . import daily_review, outbox, review_signal, workload
-from . import forecast_evidence, freshness, governance, ingest, intervention, issued, ops, pace_review, review_context, watch, watch_delay, watch_input, watch_report
+from . import notifications, forecast_evidence, freshness, governance, ingest, intervention, issued, ops, pace_review, review_context, watch, watch_delay, watch_input, watch_report
 from .models import Workspace
 
 
@@ -151,6 +151,8 @@ def budget(request):
     context = _context(seat, [])
     source = ingest.read(seat, now=now)
     coverage, warning, feed = signals(state, source, now, context["owner"])
+    if policy:
+        context["copies"] = notifications.read(seat)
     context.update(recorded_through=state["rows"][-1][0] if state.get("rows") else "",
                    source=source, coverage=coverage, feed=feed, state=state, policy=policy,
                    result=state.get("result"), warning=warning,
@@ -193,6 +195,9 @@ def budget(request):
             if (any(len(v) != 1 for _, v in request.POST.lists()) or
                     _read(request, seat, "budget")[1] != version):
                 raise store.Conflict
+            if policy and action and action.startswith("delivery-"):
+                notifications.change(seat, action[9:], request.POST.get("preference"), now)
+                return redirect("/budget/#copies")
             if action == "start-daily":
                 start_daily(request, seat, state, context, now)
                 return redirect("/")

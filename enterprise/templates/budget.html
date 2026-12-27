@@ -188,6 +188,7 @@
 {% if can_plan or policy.plans %}{% include "budget_plans.html" %}{% endif %}
 </div></div>
 {% endif %}
+{% if copies %}{% include "delivery.html" %}{% endif %}
 {% include "budget_history.html" %}
 {% if policy %}<nav class="links" aria-label="Billing reviews"><a href="/budget/full/">Monthly review →</a><a href="/budget/providers/">Provider review →</a>{% if not policy or state.native %}<a href="/budget/invoice/">AWS invoice →</a>{% endif %}</nav>{% endif %}
 </article>

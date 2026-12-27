@@ -1,0 +1,14 @@
+<details id="copies"{% if copies.failures %} open{% endif %}>
+<summary>Warning copies · {% if copies.pending and not copies.due %}Retry needed{% elif copies.pending %}Queued{% elif copies.enabled %}On{% else %}Off{% endif %}</summary>
+<div class="stack">
+<p>Warnings always appear here. Rehearse an email to the owner for each new warning. Copies stay in this workspace. Nothing is sent.</p>
+<form method="post">{% include "budget_token.html" %}
+<input type="hidden" name="preference" value="{{ copies.version }}">
+{% if copies.pending and not copies.due %}<p>Three attempts failed. Check the local mailbox before retrying.</p>
+<button name="action" value="delivery-retry">Retry delivery</button>{% elif copies.failures %}<p>Next attempt {{ copies.due|date:"H:i" }} UTC.</p>{% endif %}
+{% if copies.enabled %}<button name="action" value="delivery-disable">Turn off local copies</button>
+{% else %}<button name="action" value="delivery-enable">Save local copies</button>{% endif %}</form>
+{% if copies.history %}<details><summary>Delivery history · {{ copies.history.0.status }}</summary>
+<ol>{% for record in copies.history %}<li>{{ record.status }}{% if record.revision %} · Review {{ record.revision }}{% endif %}<br><small>{{ record.at }}</small>
+{% if record.body %}<p>{{ record.subject }}. {{ record.body }}</p>{% endif %}</li>{% endfor %}</ol></details>{% endif %}
+</div></details>
