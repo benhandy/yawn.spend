@@ -59,6 +59,21 @@ class Overview(Rehearsal):
             self.assertContains(page, value)
         self.assertNotContains(page, 'id="route-daily"')
 
+    def test_references_use_the_same_snapshot_and_the_projected_excess_is_labelled(self):
+        self.assertEqual(self.submit().status_code, 302)
+        for client in (self.client, self.reader):
+            page = client.get("/")
+            snapshot = page.context["day"]
+            self.assertEqual(snapshot["recorded"], "$87,500")
+            self.assertContains(page, "Forecast for ")
+            self.assertContains(page, "Projected over budget.")
+            self.assertContains(page, "Estimated close <span>[3]</span>")
+            self.assertContains(page, "14 accepted UTC days")
+            self.assertContains(page, "14 complete UTC days")
+            self.assertContains(page, 'id="outlook-proof"', count=1)
+            self.assertContains(page, f"revision {snapshot['version']}.")
+        self.assertNotContains(self.other.get("/"), "14 accepted UTC days")
+
     def test_owner_isolation_and_read_only_scenarios(self):
         self.assertEqual(self.submit(self.reader).status_code, 403)
         self.assertEqual(self.submit(self.other).status_code, 409)

@@ -8,14 +8,16 @@
   <div class="day-answer">
     <div>
       {% if d %}
-        <p class="day-kicker">{% if day.priority %}{{ day.priority }} · {% endif %}{% if d.state == "over" and not d.distinct %}Projected at close{% else %}{{ d.title }}{% endif %}</p>
-        <h1>{{ d.selected }}</h1>
-        {% if d.distinct %}
-          <p class="day-reason">{{ d.label }} · {{ r.outlook }} at close<br>Recent {{ day.days }}-day pace · <strong>{{ d.recent }}</strong></p>
-        {% elif day.prior and day.prior != r.pace %}
+        <p class="day-kicker">{% if day.priority %}{{ day.priority }} · {% endif %}Forecast for {{ p.end|billing_date|date:"j M" }}</p>
+        <h1 class="day-message">{{ d.title }}</h1>
+        <div class="projections">
+          <a href="#outlook-proof"><span>{{ d.label }}</span><strong>{{ d.selected }}</strong></a>
+          {% if d.distinct %}<a href="#outlook-proof"><span>Recent {{ day.days }}-day pace</span><strong>{{ d.recent }}</strong></a>{% endif %}
+        </div>
+        {% if not d.distinct %}
+          {% if day.prior and day.prior != r.pace %}
           <p class="day-reason">Daily average · {{ day.prior }} → {{ r.pace }}<br><small>Previous week vs last seven days</small></p>
-        {% else %}
-          <p class="day-reason">{{ r.pace }} a day over the last {{ day.days }} days.</p>
+          {% else %}<p class="day-reason">{{ r.pace }} a day over the last {{ day.days }} days.</p>{% endif %}
         {% endif %}
         {% if r.exhausted %}<p><strong>Budget exhausted.</strong></p>{% elif r.reached %}<p><strong>{{ p.threshold }}% threshold reached.</strong></p>{% endif %}
         {% if d.schedule %}<p>{{ d.schedule }}</p>{% endif %}
@@ -29,7 +31,10 @@
         {% endif %}
       {% elif day.closed and close_exception %}
         <h1 class="day-message">{{ close_exception }}</h1>
-        <p class="day-reason">Check the statement against recorded usage. The budget figures here use recorded days only.</p>
+        {% if settlement.count %}
+        <p class="day-reason">{{ settlement.count }} day{{ settlement.count|pluralize }} to check{% if settlement.day %} · {{ settlement.day|billing_date|date:"j M Y" }}{% endif %}.</p>
+        <p>Check rates and charges with the issuer before approval.</p>
+        {% else %}<p class="day-reason">The earlier comparison no longer applies. Check the current sources.</p>{% endif %}
         {% if day.observed_excess %}<p><strong>Recorded usage is {{ day.observed_excess }} over budget.</strong></p>{% endif %}
       {% elif day.current or day.closed %}
         <h1 class="day-message">{{ r.headline }}</h1>
@@ -44,17 +49,18 @@
       {% endif %}
     </div>
     <div class="day-book">
-      <div class="day-limit"><strong>Budget · {{ p.limit|amount }} {{ p.kind }}</strong>
-        <span>{% if day.current or day.closed %}Through {{ c.cutoff }} UTC{% else %}{{ c.detail }}{% endif %}</span>
-      </div>
-      {% if day.recorded %}
+      {% if settlement.count %}
+        <div class="day-limit"><strong>Service charges · USD</strong><span>Bill minus recorded usage</span></div>
         <div class="day-facts">
-          <a href="/budget/#daily">Recorded <span>[1]</span><strong>{{ day.recorded }}</strong></a>
-          {% if day.current or day.closed %}
-            <a href="/budget/#balance">Remaining <span>[2]</span><strong>{{ r.remaining }}</strong></a>
-            {% if d %}<a href="/budget/#calculation">Estimated close <span>[3]</span><strong>{{ r.outlook }}</strong></a>{% endif %}
-          {% endif %}
+          <a href="/budget/close/#bill-lines">Billed <span>[2]</span><strong>${{ settlement.billed }}</strong></a>
+          <a href="/budget/close/#usage-lines">Recorded <span>[1]</span><strong>${{ settlement.recorded }}</strong></a>
         </div>
+        <p class="day-date">Budget · {{ p.limit|amount }} USD · {% if day.observed_excess %}exceeded{% else %}{{ r.remaining }} left{% endif %} on recorded usage only.</p>
+      {% else %}
+        <div class="day-limit"><strong>Budget · {{ p.limit|amount }} {{ p.kind }}</strong>
+          <span>{% if day.current or day.closed %}Through {{ c.cutoff|billing_date|date:"j M" }} UTC{% else %}{{ c.detail }}{% endif %}</span>
+        </div>
+        {% if day.recorded %}{% include "day_facts.html" %}{% endif %}
       {% endif %}
       {% if feed %}
         <p class="day-date"><a href="/budget/#source">Scheduled export · {{ feed.label }}</a>
@@ -66,7 +72,10 @@
           {% if budget_followup %}<strong>Budget follow-up {% if budget_due %}due{% else %}planned{% endif %} · {{ budget_followup }} UTC</strong>{% endif %}
           <p>{{ budget_stage }} · {{ budget_note|truncatechars:100 }}</p>
           {% if day.since %}
-            <p>Since the decision · {{ day.since.summary }} {% if day.since.switched %}Forecast method changed. {% endif %}{{ day.since.outlook }}</p>
+            <details class="decision-delta">
+              <summary>{{ day.since.movement|default:"No daily totals changed." }} {% if day.since.switched %}Forecast method changed.{% endif %} <span>[4]</span></summary>
+              <p>Since the decision · {{ day.since.summary }} {{ day.since.outlook }}</p>
+            </details>
           {% else %}<p>Check the saved decision before comparing changes.</p>{% endif %}
         </div>
       {% elif d and not day.batch and d.state != "split" %}
@@ -80,7 +89,7 @@
         <a class="primary day-action" href="/budget/#{{ day.anchor }}">{{ day.label }} →</a>
         {% if day.since.changes and day.anchor != "comparison" %}<a href="/budget/#comparison">Check changes</a>
         {% elif day.closed and p.kind == "USD" and not p.synthetic %}<a href="/budget/close/">Check against bill</a>
-        {% elif d and day.anchor != "calculation" %}<a href="/budget/#calculation">How it works</a>{% endif %}
+        {% elif d and day.anchor != "calculation" %}<a href="/budget/#calculation">Full forecast</a>{% endif %}
         {% endif %}
       </div>
       {% if day.can_try %}
@@ -97,7 +106,7 @@
     </div>
   </div>
   <nav class="day-nav" aria-label="Separate reviews">
-    <span>Separate from saved bills.</span>
+    {% if not day.closed and day.recorded and day.anchor != "daily" %}<a href="/budget/#daily">Daily evidence</a>{% endif %}
     {% if history %}<a href="#finding">Saved bills · {{ history|length }} ↓</a>{% endif %}
     {% if cloud_review %}<a href="/budget/full/?review={{ cloud_review.pk }}">{{ cloud_review.provider }} · {{ cloud_review.month|date:"M Y" }}{% if invoice_gap %} · Invoice gap{% elif invoice_hold %} · Check invoice{% endif %} →</a>{% endif %}
     {% if owner and not paused %}<a href="#{% if not history and cloud_review %}finding{% else %}upload{% endif %}">Review a bill ↓</a>{% endif %}

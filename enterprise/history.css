@@ -376,3 +376,28 @@ main :is(.primary, .pair-switch a[aria-current]):focus-visible { outline-color:v
   .portfolio .account-row { display:grid; grid-template-columns:minmax(0,2fr) minmax(0,3fr); gap:4% }
   .portfolio .account-row button[value=open] { font-size:clamp(22px,2vw,28px) }
 }
+
+/* Recorded facts and forecasts open onto the evidence that produced them. */
+.day-facts details { margin:0; padding:0; border:0 }
+.day-facts details + details { border-top:1px solid var(--line) }
+.day-facts summary,.projections a { display:flex; gap:6px; align-items:baseline; flex-wrap:wrap; min-height:44px; padding-block:10px; font-size:16px; list-style:none }
+.day-facts summary::-webkit-details-marker { display:none }
+.day-facts summary span,.decision-delta span { font-size:12px; text-decoration:underline; text-underline-offset:3px }
+.day-facts summary:hover strong,.day-facts details[open] strong,.projections a:hover span { text-decoration:underline; text-decoration-thickness:1px; text-underline-offset:4px }
+.day-facts summary { cursor:pointer }
+.projections { max-width:30em; margin:20px 0 12px }
+.projections a { justify-content:space-between; border-bottom:1px solid var(--line); text-decoration:none; letter-spacing:-.03em }
+.projections strong { font-size:clamp(21px,2.2vw,34px); letter-spacing:-.05em; line-height:1.1 }
+.day-facts strong,.projections strong { font-variant-numeric:tabular-nums; overflow-wrap:anywhere; min-width:0 }
+.fact-detail { font-size:15px; padding-bottom:14px; scroll-margin-top:64px }
+.day-rows { margin-top:12px; max-height:16rem; overflow:auto }
+.day-rows table { width:100%; font-variant-numeric:tabular-nums }
+.day-rows th,.day-rows td { text-align:right; padding:7px 3px; font-weight:440 }
+.day-rows th:first-child { text-align:left }
+.day-rows thead { position:sticky; top:0; background:#f7f6f2 }
+.day-task .decision-delta summary { padding-block:6px; color:var(--muted); font-size:14px; line-height:1.45 }
+.day-task .decision-delta p { font-size:14px }
+@media (max-width:740px) {
+  .projections { margin:8px 0 }
+  .projections a,.day-facts summary { padding-block:8px; font-size:15px }
+}
