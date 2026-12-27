@@ -57,6 +57,23 @@ class Close(Rehearsal):
     def bind(self, **kw):
         return self.client.post(URL, dict(token=self.token()) | self.payload | kw)
 
+    def test_day_citations_are_scope_bound_and_withdrawn_after_revision(self):
+        self.assertEqual(self.bind().status_code, 302)
+        for client in (self.client, self.read):
+            screen = client.get("/")
+            self.assertEqual(screen.context["settlement"], {
+                "label": "USD +2,400 unexplained", "billed": "182,400",
+                "recorded": "180,000", "count": 1, "day": "2025-04-04"})
+            page = client.get(URL)
+            for phrase in ("Recorded 45,000 · billed 47,400", "M123 · M3 · USD 45000",
+                           "S123 · Row 5 · S3 · Pine · USD 47400", 'id="bill-lines"', 'id="usage-lines"'):
+                self.assertContains(page, phrase)
+        report = self.client.post(URL, dict(action="export", token=self.token()))
+        self.assertContains(report, "Recorded USD 45000 · billed USD 47400")
+        self.change("import", dict(rows=ROWS[:3]+[[ROWS[-1][0], "47400"]], corrected=True))
+        self.assertEqual(self.read.get("/").context["settlement"], {"label": "Recheck the bill"})
+        self.assertNotContains(self.read.get(URL), "S123 · Row 5")
+
     def test_portfolio_shows_only_a_current_billed_difference(self):
         self.assertEqual(self.bind().status_code, 302)
         for client in (self.client, self.read):

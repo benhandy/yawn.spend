@@ -104,7 +104,8 @@ def show(request, member, pk=None, *, error="", status=200):
                 latest = watch.read(member, history_limit=1)
                 live = ingest.read(member, now=now)
                 if latest["version"] == budget["version"] and live["version"] == source["version"]:
-                    context["close_exception"] = close_review.exception(member, latest, live, now)
+                    context["settlement"] = close_review.overview(member, latest, live, now)
+                    context["close_exception"] = context["settlement"].get("label")
                 else:
                     context["close_exception"] = "Recheck the bill"
         if context["day"]["can_try"]:
