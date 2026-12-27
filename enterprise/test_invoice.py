@@ -99,6 +99,41 @@ class Invoice(Rehearsal):
         seat.delete()
         self.assertEqual(reader.get(URL).status_code, 403)
 
+    def test_decision_uses_middle_forecast_and_rechecked_bill_only(self):
+        # First and last outlooks differ from the eight-day outlook saved with the note.
+        for day, rate in [(8, b"8100"), (9, b"8000"), (10, b"7500")]:
+            now = datetime(2025, 4, day, tzinfo=timezone.utc)
+            with patch("enterprise.native_review.timezone") as clock:
+                clock.now.return_value = now
+                self.costs(b"\n".join(CUR.splitlines()[:day]).replace(b",8000,", b"," + rate + b","))
+            if day == 9:
+                version = watch.read(self.seat)["version"]
+                note = watch.change(self.seat, version, "note", dict(
+                    note="Check job J7", decision="plan", followup="2025-04-11"), now=now)
+        # One correction through cutoff and a later shortfall. Both differ from the invoice gap.
+        corrected = CUR.replace(b",8000,", b",8100,", 1)
+        self.costs(b",7800,".join(corrected.rsplit(b",8000,", 1)))
+        preview = self.preview()
+        self.assertNotContains(preview, "Check job J7")
+        self.assertEqual(self.save(preview).status_code, 302)
+        watch.change(self.seat, watch.read(self.seat)["version"], "note", dict(note="After close"))
+        with patch("enterprise.watch_math.evaluate", side_effect=AssertionError("refitted")):
+            page = self.c.get(URL)
+            token = page.context["token"]
+            download = self.c.post(URL, dict(action="export", token=token))
+        for response in (page, download):
+            for phrase in ("Check job J7", "Planned action", "Review due 2025-04-11",
+                           f"revision {note['version']}", f"Issued 2025-04-09 00:00 UTC · revision {version}",
+                           "$100 below", "$240,000", "+$100", "−$200", "$239,900",
+                           "USD +2,500", "USD 19,392", "USD 261,792", "outside forecast error"):
+                self.assertContains(response, phrase)
+            self.assertNotContains(response, "After close")
+        self.costs(CUR)
+        self.assertNotContains(self.c.get(URL), "Check job J7")
+        self.assertEqual(self.c.post(URL, dict(action="export", token=token)).status_code, 409)
+        self.assertEqual(self.save(self.c.get(URL)).status_code, 302)
+        self.assertContains(self.c.get(URL), "Recorded usage matched the outlook at that decision.")
+
     def test_unsupported_documents_never_become_evidence(self):
         self.costs()
         for bad in (AWS.replace(b"261792", b"261792.000"), AWS.replace(b"9000000425", b"9000000426"),

@@ -13,7 +13,7 @@ from django.views.decorators.http import require_http_methods
 from evidence.ingest import check
 from pilot import store
 from pilot.views import _context, _issue, _read
-from . import governance, ingest, invoice_history, invoice_math, issued, monitor, ops, parser, watch
+from . import decision_close, governance, ingest, invoice_history, invoice_math, issued, monitor, ops, parser, watch
 from .models import BudgetEvent, BudgetWatch
 
 URL = "/budget/invoice/"
@@ -44,7 +44,7 @@ def trend(workspace, records, current):
             return result
 
 
-def brief(record, report, forecast, adjacent=None):
+def brief(record, report, forecast, adjacent=None, decision=None):
     doc = record["doc"]
     lines = ["Monthly invoice review · fictional data · " + doc["rule"], record["saved"],
              f"Invoice revision {record['version']} · Budget import {record['usage']}",
@@ -57,6 +57,7 @@ def brief(record, report, forecast, adjacent=None):
              "Compare remaining services and rate adjustments against itemized charges.",
              "Monthly comparison only. No proof of complete coverage, daily attribution, authenticity, payment or savings.",
              "CUR SHA-256 " + report["digest"], report["label"]]
+    lines.extend(decision_close.brief(decision))
     for row in report["lines"]:
         lines.append("Row {number} · {ref} · {start} to {end} exclusive · USD {amount}".format(**row))
     for title, items in forecast.get("blocks", []):
@@ -178,15 +179,17 @@ def locked(request, seat, action, preview, error, pdf):
         if selected and event and selected["usage"] == event.pk:
             current = candidate(selected["doc"], event, notice, selected, records, now)
             check(all(selected[k] == v for k, v in current.items()), "Source changed. Check both exports again.")
+        decision = decision_close.review(BudgetEvent.objects.filter(workspace=workspace), state, report,
+                                         invoice=selected) if current else None
         adjacent = trend(workspace, records, selected) if current else None
         if action == "export":
             if not current:
                 raise store.Conflict
             ops.audit(seat, "invoice.export")
-            return HttpResponse(brief(selected, report, forecast, adjacent), content_type="text/plain; charset=utf-8",
+            return HttpResponse(brief(selected, report, forecast, adjacent, decision), content_type="text/plain; charset=utf-8",
                                 headers={"Content-Disposition": 'attachment; filename="invoice-review.txt"'})
         if current:
-            ctx.update(saved=selected, adjacent=adjacent)
+            ctx.update(saved=selected, adjacent=adjacent, decision_close=decision)
         if (request.method == "GET" and "choose" not in request.GET and selected and event
                 and not current and ctx["owner"]):
             preview = selected["doc"]

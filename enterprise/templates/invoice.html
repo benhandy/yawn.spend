@@ -52,6 +52,7 @@
 <p>TotalAmountBeforeTax + AmountBreakdown.Taxes.TotalAmount = TotalAmount</p>
 <p>Original SHA-256<br><code>{{ row.doc.digest }}</code></p></details>
 {% if report %}{% include "native_lines.html" %}{% endif %}
+{% if saved and not candidate %}{% include "decision_close.html" %}{% endif %}
 {% if forecast %}<h2>Forecast as issued</h2><p>{{ forecast.summary }}</p><p class="note">{{ forecast.note }}</p>
 {% for title,lines in forecast.blocks %}<details><summary>{{ title }}</summary>{% for line in lines %}<p>{{ line }}</p>{% endfor %}</details>{% endfor %}
 {% elif report %}<p>No eligible pre-close forecast available for this cycle.</p>{% endif %}
