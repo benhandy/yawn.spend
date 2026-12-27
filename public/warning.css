@@ -44,3 +44,15 @@
 #warning .case-line strong { font-size:1.3em; letter-spacing:-.04em; font-weight:580 }
 #warning summary { padding:10px 0; min-height:44px; font-size:1rem; text-decoration:underline; text-underline-offset:3px }
 #warning details p { font-size:1rem }
+
+#batch { border-block:1px solid #bbbcb5; margin-block:24px; padding:18px 0; scroll-margin-top:94px }
+.batch-grid { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:6%; margin-block:24px }
+#batch-options { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:20px }
+#batch-options button { background:none; border:1px solid #aaa9a3; padding:8px 14px; min-height:44px; border-radius:4px }
+#batch-options button[aria-pressed=true] { background:#161616; color:white }
+#batch [data-job] > strong { display:block; font-size:clamp(30px,4.3vw,64px); line-height:1.1; letter-spacing:-.055em; font-weight:560; margin:8px 0 14px }
+#batch p { margin:0 0 12px; font-variant-numeric:tabular-nums }
+#batch summary { padding-block:12px; text-decoration:underline; text-underline-offset:4px }
+#batch details p { font-size:16px }
+@media(max-width:780px) { .batch-grid { display:block } #batch-options { margin-top:20px } }
+@media(forced-colors:active) { #batch-options [aria-pressed=true] { text-decoration:underline } }
