@@ -48,6 +48,7 @@ class ThirdBill(TestCase):
                 self.assertIn(f"{i} {provider}", ledger)
                 code = {"South": "A01", "North": "A02", "Harbor": "A03"}[provider]
                 self.assertIn(f"Provider {i} = {code}", brief)
+                self.assertIn(f"\n{code} · Provider {i}   {before}.00 → {after}.00", brief)
                 rows = list(range(start, 86, 3))
                 refs = ", ".join(map(str, rows))
                 self.assertIn(f"Provider {i}   {before}.00 → {after}.00  ({after-before:+}.00)\n"

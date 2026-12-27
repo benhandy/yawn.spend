@@ -51,6 +51,9 @@ def comparison_brief(before, after, result):
     revisions = [SimpleNamespace(data=bill, version=1) for bill in (before, after)]
     text = fictional_brief(revisions, result)
     text = text.replace("Aliases are omitted.", "Aliases are omitted.\n" + stable_key(result["drivers"]))
+    for i, driver in enumerate(result["drivers"], 1):
+        prefix = f"Provider {i}   "
+        text = text.replace("\n" + prefix, f"\n{CODES[driver['provider']]} · {prefix}")
     match = result["match"]
     return ("Aster Studio · Fictional review\n" + text +
             f"\nProvider 1 · Row {match['rows'][0]['number']} in both exports\n"
