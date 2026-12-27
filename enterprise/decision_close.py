@@ -33,7 +33,7 @@ def review(events, state, report, *, statement=None, invoice=None):
     events, _, closed, forecasts = issued.cycle_history(events, state)
     if not closed:
         return None
-    note = events.filter(action="note", pk__lt=closed.pk, at__date__lte=policy["end"]).last()
+    note = events.filter(action="note", pk__lt=closed.pk, at__date__range=(policy["start"], policy["end"])).last()
     if not note:
         return None
     saved = note.snapshot
@@ -44,6 +44,9 @@ def review(events, state, report, *, statement=None, invoice=None):
         title += f" · Review due {saved['followup']}"
     result = dict(title=title, note=saved["note"], rows=[], detail=[], limit=LIMIT, boundary="",
                   summary="No eligible outlook accompanied this decision. Later forecasts stay separate.")
+    if saved.get("note_coverage") != "current":
+        result["summary"] = "Current coverage was not confirmed at this decision. No outlook compared."
+        return result
     event = forecasts.filter(pk__lt=note.pk).last()
     if (not event or event.at > note.at or saved["policy"].get("paused")
             or any(event.snapshot.get(k) != saved.get(k) for k in ("policy", "rows", "result", "native"))):

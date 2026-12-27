@@ -211,7 +211,11 @@ def change(seat, version, action, payload, *, now=None, provenance=None):
             decision = payload.get("decision", old.get("decision") or "investigate")
             if decision not in ("investigate", "plan", "reported", "reviewed"):
                 raise ValueError("Choose a review stage.")
-            state.update(note=note, followup=followup, decision=decision)
+            # A cleared hold later cannot make the original outlook current.
+            from . import ingest
+            coverage = freshness.describe(read(seat, history_limit=1), ingest.read(seat, now=now), now)
+            state.update(note=note, followup=followup, decision=decision,
+                         note_coverage=coverage["status"])
         _record(seat, action, now, state)
         return read(seat)
     elif action != "run":
