@@ -11,3 +11,9 @@ python -m evaluation.intake110.score main
 python -m evaluation.intake110.score holdout
 python -m evaluation.intake110.browser
 ```
+
+## Recovery replay
+
+Run `python -m enterprise test evaluation.intake110.recovery` after disposable PostgreSQL setup. Use a separate owner per original. All 50 eligible daily submissions saved the exact rows and file digests. All 91 invalid daily submissions returned a hold with no saved budget. Each then accepted a separate fictional three-day replacement through the retry form token. All 14 invalid bills held in the worker without saving history. Each then accepted the independent checked bill for that split and reproduced the complete expected dictionary.
+
+These are scripted replacement paths, not file repair or a measure of unassisted completion. The replacement is new issuer evidence. Nothing in the product guesses missing entries or removes suspect rows. The reserved set is now known.

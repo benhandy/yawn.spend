@@ -48,3 +48,14 @@ Runtime files stay in `.yawn-demo/`. Demo data stays in `private/team-demo/`. Po
 The demo uses the existing tenant policies, application role, importer, evidence and session handling. Its URL table is configured only in the dedicated launcher. The [empty local workspace](business.md), [private runtime](runtime.md) and [standalone public sample](demo-release.md) remain separate. Never host the demo launcher.
 
 For a clean end-to-end exercise use `python3 scripts/check_demo.py` with the [browser test dependencies](../.github/workflows/offline.yml) installed. It tests committed files in a temporary checkout, with an empty PATH for the launcher. It does not touch your workspace.
+
+## Review more than one account
+
+Use a fresh disposable checkout for the new examples. Existing installations retain their accounts and never refill deleted data. Study mode omits these examples.
+
+- **Orbit → Check three accounts** shows the near-term Production risk, a Research gap and an Operations credit balance. Choose Production, then Recorded [1] to check the daily charges. Use Workspaces to return. Research → Schedule updates opens the [daily folder setup](budget-monitor.md). These examples use dates relative to first launch. As time advances, the data becomes stale unless more files arrive.
+- **Orbit → Review two accounts** uses a separate reviewer identity. Operations stays private. The reviewer can read accepted figures, never the local publisher path or approval controls.
+- **Juniper → Check a past decision** opens an AWS invoice. Expand Trace the decision to the bill. The original USD 240,000 outlook, a +100 correction and −200 later variance explain USD 239,900 of recorded usage. The pretax invoice is 2,500 higher. Tax adds 19,392. The resulting USD 261,792 says nothing about whether the plan happened, a payment cleared or money was saved.
+- **Juniper → Read the invoice check** uses a different read-only seat. The source is a fictional, fixed April 2025 export from the repository. This check does not contact the provider.
+
+Sign out before changing identities. Demo users are locally accessible to anyone using the computer. Keep real billing exports out of this environment.
