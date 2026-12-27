@@ -127,7 +127,7 @@
             <details>
               <summary>Check the exact balance{% if inputs.price %} and rate{% endif %}</summary>
               <p data-value="balance_math">{{ s.balance_math }}</p>
-              {% if inputs.price %}<p><span data-value="excess_exact">{{ s.excess_exact }}</span> excess credits × USD {{ inputs.price }} per credit if allowed.</p>{% endif %}
+              {% if inputs.price %}<p><span data-value="excess_exact">{{ s.excess_exact }}</span> excess credits × USD {{ inputs.price }} if allowed.</p>{% endif %}
             </details>
             {% endif %}
             <a class="trace" href="#capacity-summary">Back to capacity ↑</a>
