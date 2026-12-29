@@ -59,7 +59,7 @@
     <section id="review" hidden>
       <div class="topline"><p id="period"></p><button id="replace">Replace files</button></div>
       <div id="scope" hidden>
-        <h2 tabindex="-1">Do these cover the same accounts?</h2>
+        <h1 tabindex="-1">Do these cover the same accounts?</h1>
         <div id="scopeBills"></div>
         <p>Compare only if both exports cover the same services, accounts and types of charges.</p>
         <div class="actions"><button class="primary" id="confirm">Yes, compare bills →</button><button id="reject">Cancel comparison</button></div>
@@ -68,7 +68,7 @@
         <div class="answer">
           <div>
             <p id="label"></p>
-            <h1 id="total" tabindex="-1"></h1>
+            <h1 id="total" aria-describedby="period label change" tabindex="-1"></h1>
             <p id="change"></p>
             <button id="cite">Source rows [1]</button>
           </div>
@@ -149,7 +149,7 @@
   </div>
 </main>
 <input hidden multiple id="files" type="file" accept="@accept">
-<dialog id="erase"><h2>Clear this review?</h2><p>Removes the open bills and workload plan from this tab. Your files and downloads stay on disk.</p><form method="dialog" class="actions"><button value="cancel" autofocus>Keep review</button><button class="primary" value="clear">Clear now</button></form></dialog>
+<dialog id="erase" aria-labelledby="clearTitle" aria-describedby="clearNote"><h2 id="clearTitle">Clear this review?</h2><p id="clearNote">Removes the open bills and workload plan from this tab. Your files and downloads stay on disk.</p><form method="dialog" class="actions"><button value="cancel" autofocus>Keep review</button><button class="primary" value="clear">Clear now</button></form></dialog>
 <script type="application/json" id="assets">@runtime</script><script>@app</script>
 </body>
 </html>

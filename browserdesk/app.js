@@ -46,6 +46,10 @@ function returnToReview() {
   pending = null;
   screen(active?'review':'start');
   if (active) showReview();
+  else if (by('scenario').hidden && !by('capacityForm').querySelector('input:checked') &&
+           !Array.from(by('capacityForm').querySelectorAll('input:not([type=checkbox])')).some(field=>field.value)) {
+    by('clear').hidden = true;
+  }
   focusOn(active ? by('total') : by('start').querySelector('h1'));
 }
 function download(text,name,type='text/plain') {
@@ -99,7 +103,16 @@ function importFiles(selected,mode) {
     const files = await Promise.all(selected.map(read));
     if (mode==='compare') files.unshift(active.request.files[active.data.order.at(-1)]);
     return {op:'review',files};
-  }, accept);
+  }, (data,input)=>{
+    // The picker accepts either order for the initial pair. On return, the
+    // selected file must advance the latest period. Inspect checked chronology,
+    // never filenames, and keep the prior accepted pair until confirmation.
+    if (mode==='compare' && active.data.bills.length===2 && data.order.at(-1)!==1) {
+      return problem('Choose a period after '+day(active.data.bills.at(-1).end)+
+        '. To review earlier dates, use Replace files.');
+    }
+    accept(data,input);
+  });
 }
 function accept(data,input) {
   if (data.restored) {
@@ -111,7 +124,7 @@ function accept(data,input) {
     screen('review');
     by('period').textContent = 'Check coverage · '+data.bills[0].profile;
     by('scopeBills').replaceChildren(...data.bills.map(b=>node('p',period(b)+' · '+b.currency+' '+money(b.total))));
-    focusOn(by('scope').querySelector('h2'));
+    focusOn(by('scope').querySelector('h1'));
     return;
   }
   if (data.budgetError && task==='budget') return problem(data.budgetError);
@@ -168,7 +181,7 @@ by('recover').onclick = ()=>{
   dismissProblem();
   if (retry) select(retry);
   else if (task==='example') focusOn(by('example'));
-  else if (pending) focusOn(by('scope').querySelector('h2'));
+  else if (pending) focusOn(by('scope').querySelector('h1'));
   else if (task==='capacity') focusOn(by('planner').querySelector('h1'));
   else focusOn(by('budgetForm').querySelector('h2'));
 };

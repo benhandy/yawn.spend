@@ -1,6 +1,12 @@
-# Browser validation · 1.1.0-rc.3
+# Browser validation · 1.1.0-rc.4
 
-**Decision.** Keep the analyzer local. The [identified distribution](browser-release.md) restores useful comparisons while keeping the original native input paths disabled. The public tour stays fictional. Before external release verify physical phones, private reporting and response coverage, review the [dependency disposition](browser-runtime.md) and approve the exact digest and isolated origin. Source integration authorizes no deployment.
+**Decision.** Keep the analyzer local. The [identified distribution](browser-release.md) restores useful comparisons while keeping the original native input paths disabled. The public tour stays fictional. Before external release verify native Safari, physical phones and response coverage, review the [dependency disposition](browser-runtime.md) and approve the exact digest and isolated origin. Source integration authorizes no deployment.
+
+## Current distribution
+
+The rc.4 offline digest in the [release record](browser-release.md) reproduced all three financial panels below, including the two exclusions. The corrected replay is reuse of known examples. An independent AI reviewer separately froze twelve synthetic scenarios covering cent differences, reversed order, saved data, source rows and failed replacement. Both rc.3 and rc.4 passed those twelve. A separate directed check exposed an earlier file returning the old pair through **Compare next period**. The corrected path holds it and preserves the accepted brief. Intentional replacement remains available. No sample demonstrates actual customer outcomes.
+
+Exact amounts and source references now scroll within their tables, with the explanation kept in place. The mobile regression checks actual text boundaries at normal and enlarged sizes in both orientations. GitHub private reporting was enabled and verified. This machine declined native Safari WebDriver sessions with remote automation off. The previous callback timeout remains unexplained. Use the [operator device check](browser-release.md#test-on-another-device) and confirm the real UI separately before making native compatibility claims.
 
 ## Reproduce the change
 
@@ -8,7 +14,7 @@ Build the distribution with the [operator commands](browser-release.md). Use syn
 
 CI exercises the two packaged workers, the scope gate after leaving the example, chronological comparisons, source rows, invoice discrepancies, stale projections, malformed and mislabeled originals and saved files, replacement retention and cancellation. The larger panels below are local evaluation evidence, separate from CI.
 
-## Synthetic financial results
+## Original rc.3 evaluation and first-run history
 
 Independent AI reviewers used fictional inputs and predetermined decimal expectations. The panels contain related cases. The results measure these cases only. They establish neither customer success rates nor compatibility with every vendor download.
 

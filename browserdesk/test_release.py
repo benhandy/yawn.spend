@@ -14,6 +14,17 @@ class Distribution(TestCase):
             output = Path(tmp) / 'release'
             release.package(output)
             release.check(output)
+            with self.assertRaises(ValueError):
+                (output / 'extra.txt').touch()
+                release.check(output)
+            (output / 'extra.txt').unlink()
+            linked = output / 'site.zip'
+            target = linked.rename(output.parent / 'original.zip')
+            linked.symlink_to(target)
+            with self.assertRaises(ValueError):
+                release.check(output)
+            linked.unlink()
+            target.rename(linked)
             root = output / 'site'
             with ZipFile(output / 'site.zip') as bundle:
                 self.assertEqual(sorted(bundle.namelist()), sorted(release.FILES))

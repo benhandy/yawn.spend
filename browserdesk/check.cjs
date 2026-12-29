@@ -73,6 +73,7 @@ async function run(browser) {
   const idle = ()=>p.locator('#stop').waitFor({state:'hidden'});
   const clear = async()=>{
     await enter('clear');
+    await p.getByRole('dialog',{name:'Clear this review?'}).waitFor();
     await p.locator('button[value=clear]').click();
     await show('start');
     assert(await p.evaluate(()=>!worker && !pending && !active && !document.querySelector('#files').files.length));
@@ -151,6 +152,7 @@ async function run(browser) {
   await input(pair);
   await show('scope');
   await inspect('scope');
+  assert.equal(await p.getByRole('heading',{level:1}).count(),1);
   await enter('confirm');
   await show('total');
   assert.equal(await text('total'),'USD 312,000');
@@ -194,6 +196,13 @@ async function run(browser) {
   await show('problem');
   assert.equal(await text('total'),'USD 312,000');
   await inspect('hold');
+  const previous = p.waitForEvent('filechooser');
+  await enter('another');
+  await (await previous).setFiles(folder+'previous.csv');
+  await show('problem');
+  assert.match(await text('problem'),/after 28 Mar 2026/);
+  assert.equal(await text('total'),'USD 312,000');
+  assert(await p.isHidden('#scope'));
   const add = p.waitForEvent('filechooser');
   await enter('another');
   await (await add).setFiles(folder+'next.csv');

@@ -2,7 +2,11 @@
 
 ## Release boundary
 
-The local 1.1.0-rc.3 distribution keeps ALLOW_ARCHIVES false. The operator has **not** approved publishing. The embedded runtime still contains the versions below. The deployment build replaces the two held billing paths. It does not patch, re-enable or claim to clear the original readers. Only trusted synthetic evidence belongs in the separate native research build.
+The local 1.1.0-rc.4 distribution keeps ALLOW_ARCHIVES false. The operator has **not** approved publishing. The embedded runtime still contains the versions below. The deployment build replaces the two held billing paths. It does not patch, re-enable or claim to clear the original readers. Only trusted synthetic evidence belongs in the separate native research build.
+
+## Workbook maintenance
+
+The [saxes](https://github.com/lddubeau/saxes) and [xmlchars](https://github.com/lddubeau/xmlchars) repositories are archived. The repository owner is responsible for reviewing advisories and dependency changes before promotion and monthly during distribution. Require explicit acceptance of that maintenance responsibility before external use. A clean registry audit cannot establish ongoing support. If a relevant issue cannot be ruled out, stop distribution and follow the [withdrawal procedure](browser-release.md#incident-and-recovery). Require independent review, worker limits and the full frozen financial replay for a replacement. Disabling a reader requires updating the picker, help, policy, tests and inventory together. Keep the restricted native paths disabled.
 
 ## Reading an export
 
