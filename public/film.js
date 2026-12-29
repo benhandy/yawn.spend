@@ -22,7 +22,7 @@ function showControls() {
   }
 }
 function reflectPlayback() {
-  play.title = video.paused ? 'Play' : 'Pause';
+  play.title = video.paused || video.error ? 'Play' : 'Pause';
   play.setAttribute('aria-label', play.title);
   if (video.paused) showControls();
   else if (intent === null) rail.classList.add('quiet');
@@ -50,7 +50,25 @@ function selectCut() {
   video.src = source() + format;
 }
 
+// A short network delay should not flash a status beneath the controls.
+let waiting;
+const loading = 'Loading film…';
+function clearLoading() {
+  clearTimeout(waiting);
+  if (notice.textContent === loading) notice.textContent = '';
+}
+video.addEventListener('waiting', () => {
+  clearLoading();
+  waiting = setTimeout(() => {
+    if (!video.paused && !video.error && !notice.textContent) notice.textContent = loading;
+  }, 1500);
+});
+video.addEventListener('playing', clearLoading);
+video.addEventListener('pause', clearLoading);
+
 function failed() {
+  clearLoading();
+  if (video.error) seek.disabled = true;
   intent = false;
   reflectPlayback();
   notice.textContent = 'Film unavailable. Try again or open the transcript.';
@@ -144,6 +162,7 @@ chapters.addEventListener('click', event => {
   if (!chapter) return;
   intent = false;
   pause();
+  notice.textContent = '';
   const second = Number(chapter.dataset.second);
   if (!video.src || video.error || !video.readyState) {
     resumeAt = second;
