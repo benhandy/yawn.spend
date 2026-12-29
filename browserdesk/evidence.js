@@ -132,7 +132,8 @@ function sources(filter) {
     }
     const grid = table([position(bill),'Date','Provider',bill.currency],title);
     for (const row of rows) {
-      const date = node('time',day(row.date,bill.start.slice(0,4)!==bill.end.slice(0,4)));
+      // Keep full ISO dates when a reviewer copies individual source rows.
+      const date = node('time',row.date);
       date.dateTime = row.date;
       date.setAttribute('aria-label',day(row.date));
       line(grid,[String(row.number),date,row.provider,money(row.amount)]);

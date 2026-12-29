@@ -123,7 +123,7 @@ dialog::backdrop{background:#16161688}
 #proof .jump{display:flex;flex-wrap:wrap;gap:2px 18px;border-bottom:1px solid var(--line)}
 #proof button{text-decoration:underline;text-underline-offset:4px}
 #proof table td{padding-block:8px}
-#proof time{font-variant-numeric:proportional-nums}
+#proof time{font-variant-numeric:proportional-nums;white-space:nowrap}
 #proof h3{scroll-margin-top:16px}
 @media(max-width:420px){
  .answer h1{font-size:clamp(30px,9.3vw,38px)}

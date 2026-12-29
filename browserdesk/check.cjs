@@ -131,6 +131,7 @@ async function run(browser) {
   assert.match(await text('proof'),/South/);
   assert.equal(await p.getByRole('table',{name:/South · USD 122,000/}).count(),1);
   assert.match(await text('proof'),/28 of 84 charges shown/);
+  assert.equal(await p.locator('#proof time').first().innerText(),'2026-02-01');
   await inspect('proof');
   await p.getByRole('button',{name:'Latest rows'}).click();
   assert.match(await p.evaluate(()=>document.activeElement.textContent),/South · USD 200,000/);
