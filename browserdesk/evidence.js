@@ -47,7 +47,7 @@ function movement(d) {
   return money(d.change);
 }
 // Only restate facts supplied by the financial engine. Never rewrite provider names.
-function story(a,currency,offset) {
+function story(a,currency,offset,peak) {
   const leader = a.drivers[0];
   const price = raw => currency+' '+money(raw);
   let finding = a.finding, next = a.next_step;
@@ -57,9 +57,7 @@ function story(a,currency,offset) {
     } else if (finding.startsWith(leader.provider+' accounts for ')) {
       finding = leader.provider+' accounts for '+price(leader.after)+'.';
     }
-    const peak = next.match(/ on (\d{4}-\d{2}-\d{2}) against the statement\. The export shows [A-Z]{3} ([0-9.]+) that day\.$/);
-    if (peak) next = 'Check '+leader.provider+' on '+day(peak[1])+' against the statement'+
-      (leader.after===peak[2]?'':'. That day accounts for '+price(peak[2]))+'.';
+    if (next.startsWith('Check ')) next = 'Check the provider totals against your statement.';
   } else if (finding.startsWith('Recorded spend ')) {
     const lead = finding.slice(finding.indexOf('. ')+2);
     if (lead===leader.provider+' contributed '+currency+' '+leader.change+'.') {
@@ -79,6 +77,10 @@ function story(a,currency,offset) {
     next = 'Compare '+m.provider+' usage and rates on '+day(m.earlier,m.earlier.slice(0,4)!==m.later.slice(0,4))+
       ' and '+day(m.later)+'. The later day was '+price(m.change.replace(/^[+-]/,''))+
       (m.change.startsWith('-')?' lower.':' higher.');
+  }
+  if (peak) {
+    next = peak.provider+' reached '+price(peak.amount)+' on '+day(peak.date)+
+      ', its highest daily charge this period. Check usage and rates for that date.';
   }
   return {finding,next};
 }
@@ -218,7 +220,7 @@ function brief({data,request}, includeRows=true) {
   const lines = ['yawn.spend · Financial review · '+bills[0].currency,''];
   if (request.example) lines.unshift('Fictional example · Aster Studio');
   for (const bill of bills) lines.push(period(bill)+' · '+money(bill.total)+' · '+control(bill));
-  const copy = story(a,bills[0].currency,data.offset);
+  const copy = story(a,bills[0].currency,data.offset,data.peak);
   if (bills.length===2) lines.push('Change · '+money(a.change));
   lines.push('',copy.finding,copy.next,'Reported charges alone cannot establish cause, payment or savings.');
   if (bills.length===2) lines.push((request.example?'Same fictional account.':'Scope matched by the reviewer.')+' Absent means no entry, not confirmed zero.');
@@ -256,7 +258,7 @@ function showReview() {
   }
   by('label').textContent = example?'Fictional spend':bills.length===1?'Recorded spend':'Latest spend';
   by('change').textContent = bills.length===2 ? money(a.change)+' vs '+money(bills[0].total)+' · '+period(bills[0]) : control(latest);
-  const copy = story(a,currency,data.offset);
+  const copy = story(a,currency,data.offset,data.peak);
   by('finding').textContent = copy.finding;
   by('next').textContent = copy.next;
   by('limitNote').hidden = bills.length===1;

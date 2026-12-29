@@ -335,6 +335,30 @@ def _offset(analysis):
     return None
 
 
+def _peak(bills, analysis):
+    """One observed high charge, never an inferred matched day or missing zero."""
+    drivers = analysis["drivers"]
+    lead = drivers[0]
+    pair = len(bills) == 2
+    if pair:
+        if (analysis.get("match") or not analysis["change"].startswith("+")
+                or any("Absent" in (d["before"], d["after"]) for d in drivers)
+                or any(d["change"] == lead["change"] for d in drivers[1:])):
+            return None
+    elif any(d["after"] == lead["after"] for d in drivers[1:]):
+        return None
+    rows = [r for r in bills[-1]["rows"] if r["provider"] == lead["provider"]]
+    # A single line must represent the whole observed provider-day. Skip
+    # sparse, split or tied series instead of arbitrarily choosing a date.
+    if len(rows) < 2 or len({r["date"] for r in rows}) != len(rows):
+        return None
+    if {r["date"] for r in rows} != {r["date"] for r in bills[-1]["rows"]}:
+        return None
+    amounts = [money(r["amount"], aggregate=True) for r in rows]
+    highest = max(amounts)
+    return rows[amounts.index(highest)] if amounts.count(highest) == 1 else None
+
+
 def _review(request):
     files = request["files"]
     _require(isinstance(files, list) and 1 <= len(files) <= 2, "Choose one or two billing exports.")
@@ -360,7 +384,8 @@ def _review(request):
         _require(len({r["date"] for r in first["rows"]}) == len({r["date"] for r in latest["rows"]}),
                  "Choose two periods with the same number of calendar days.")
     analysis = finance.review(latest, bills[0] if len(bills) == 2 and not needs_scope else None, include_match=True)
-    result = dict(bills=bills, analysis=analysis, needsScope=needs_scope, order=order, offset=_offset(analysis))
+    result = dict(bills=bills, analysis=analysis, needsScope=needs_scope, order=order, offset=_offset(analysis),
+                  peak=None if needs_scope else _peak(bills, analysis))
     if request.get("invoice") is not None:
         result["invoice"] = _invoice(inputs[-1], request["invoice"])
     if request.get("budget") is not None:

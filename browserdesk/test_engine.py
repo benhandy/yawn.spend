@@ -51,6 +51,23 @@ class Daily(TestCase):
         self.assertEqual(answer["match"]["change"], "+18000.00")
         self.assertEqual([r["number"] for r in answer["match"]["rows"]], [50, 50])
 
+    def test_high_day_is_observed_unique_complete_and_exact(self):
+        def bill(month, first, second):
+            return source(HEADER + f"2026-{month}-01,Fir,{first},USD\n2026-{month}-02,Fir,{second},USD\n")
+        flat = bill("09", "7", "7")
+        high = bill("10", "7", "7.000000000001")
+        self.assertIsNone(review(flat)["peak"])
+        self.assertIsNone(review(flat, high)["peak"])
+        result = review(high, flat, sameScope=True)
+        self.assertEqual(result["peak"]["number"], 3)
+        self.assertEqual(result["peak"]["date"], "2026-10-02")
+        self.assertEqual(result["peak"]["amount"], "7.000000000001")
+        self.assertNotIn("match", result["analysis"])
+        for rows in ("01,Fir,10", "01,Fir,9\n02,Elm,2", "01,Fir,1\n01,Fir,3\n02,Fir,1",
+                     "01,Fir,4\n02,Fir,1\n01,Elm,3\n02,Elm,2"):
+            body = "".join(f"2026-10-{row},USD\n" for row in rows.splitlines())
+            self.assertIsNone(review(source(HEADER + body))["peak"])
+
     def test_exact_json_tokens_and_tsv(self):
         raw = ('[{"date":"2025-01-01","provider":"First","amount":999999999999999.123456789012,"currency":"USD"},'
                '{"currency":"USD","date":"2025-01-01","provider":"Second","amount":"0.000000000001"},'
