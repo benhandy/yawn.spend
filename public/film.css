@@ -5,6 +5,8 @@
   padding: clamp(24px, 5svh, 76px) 0;
 }
 #example h2 { float: left; margin: 0 12px 0 0; padding-block: 12px; font-size: 14px; letter-spacing: 0; line-height: 20px; font-weight: 550 }
+#question a { display: inline-block; padding-block: 12px; margin-block: -12px; text-underline-offset: 3px }
+#question a:hover { text-decoration: underline }
 #film { margin: 0; font-size: 14px }
 #film details { border: none }
 #film summary { width: fit-content; margin-left: auto; padding-block: 12px; line-height: 20px; font-weight: 450; color: #555550 }
