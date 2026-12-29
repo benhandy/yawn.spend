@@ -44,7 +44,7 @@ class Distribution(TestCase):
         with self.assertRaises(ValueError):
             build.render(hosted=True)
         self.assertEqual(dict(build.sources(restricted=True))['browserdesk/policy.py'],
-                         'ALLOW_ARCHIVES = False\n')
+                         'ALLOW_ARCHIVES = False\nPORTABLE = True\n')
         self.assertNotEqual(dict(build.sources()), dict(build.sources(restricted=True)))
 
     def test_runtime_pin(self):

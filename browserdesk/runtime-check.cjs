@@ -21,6 +21,6 @@ json.dumps({
     'Emscripten '+linked.emscripten, 'Expat '+linked.expat, 'zlib '+linked.zlib];
   assert.equal(linked.bits,32);
   assert.deepEqual(components,inventory.shipped.slice(0,5));
-  assert.deepEqual(inventory.billingFormats,['csv','tsv','json']);
+  assert.deepEqual(inventory.billingFormats,['csv','tsv','json','xlsx','csv.gz','tsv.gz','json.gz']);
   console.log(components.join(', '), '· wasm32 · distribution inventory matches');
 })().catch(e=>{console.error(e.message);process.exitCode=1});

@@ -2,6 +2,8 @@
   "name": "yawn-spend-offline-build",
   "private": true,
   "dependencies": {
-    "pyodide": "314.0.8"
+    "pako": "3.0.3",
+    "pyodide": "314.0.8",
+    "saxes": "6.0.0"
   }
 }
