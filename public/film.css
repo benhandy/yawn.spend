@@ -2,37 +2,50 @@
   display: block;
   width: min(100%, 1160px, min(115svh, calc(160svh - 152px)));
   margin: auto;
-  padding: clamp(32px, 6svh, 78px) 0;
+  padding: clamp(24px, 5svh, 76px) 0;
 }
-.transport { display: flex; align-items: center; gap: 20px; flex-wrap: wrap }
-#example h2 { font-size: 14px; letter-spacing: 0; line-height: 1.5; font-weight: 500; margin: 0 0 16px }
+#example h2 { float: left; margin: 0 12px 0 0; padding-block: 12px; font-size: 14px; letter-spacing: 0; line-height: 20px; font-weight: 550 }
 #film { margin: 0; font-size: 14px }
-#film video { display: block; width: 100%; aspect-ratio: 8/5 }
-.transport[hidden] { display: none }
-.transport { font-variant-numeric: tabular-nums; padding-block: 4px }
-.transport button { border: none; padding: 12px 0; background: transparent; cursor: pointer; font-weight: 550 }
-.transport button:hover { text-decoration: underline; text-underline-offset: 4px }
-#play { min-width: 3.25em; text-align: left }
-#seek { margin: 0; height: 44px; flex: 1; min-width: 32px; width: 1em; cursor: pointer;
-  appearance: none; background: linear-gradient(to right, #161616 var(--played,0%), #b6b6b0 0) center / 100% 2px no-repeat }
-#seek::-webkit-slider-thumb { appearance: none; background: #161616; border-radius: 50%; width: 12px; height: 12px }
-#seek::-moz-range-thumb { background: #161616; border: none; border-radius: 50%; width: 12px; height: 12px }
-#seek:disabled { cursor: default }
-@media (forced-colors: active) { #seek { appearance: auto } }
-#film .inspect { float: right; padding-block: 18px; font-weight: 630; text-decoration: underline; text-underline-offset: 4px }
-#film summary { width: fit-content }
-@media (max-width: 410px) {
-  #film .inspect { float: none; display: block; padding-block: 12px }
-  #film summary { padding-block: 12px }
+#film details { border: none }
+#film summary { width: fit-content; margin-left: auto; padding-block: 12px; line-height: 20px; font-weight: 450; color: #555550 }
+#film video { display: block; clear: both; width: 100%; aspect-ratio: 8/5 }
+#film video:not([poster]) { display: none }
+#film video[poster] { cursor: pointer }
+#film figcaption { display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; padding-top: 4px }
+.transport { display: flex; flex: 1; align-items: center; flex-wrap: wrap; min-width: min(158px, 100%); font-variant-numeric: tabular-nums }
+.transport[hidden], #film video:not([src]) + figcaption .transport > :not(#play) { display: none }
+.transport button { display: grid; place-items: center; border: none; width: 44px; height: 44px; background: none; cursor: pointer; padding: 0 }
+#play { margin-left: -12px }
+#play[aria-label="Play"] path + path, #play[aria-label="Pause"] path:first-child { display: none }
+.transport button:hover { color: #62625e }
+.transport time { color: #54544f; margin-inline: 12px; font-size: 13px }
+#seek {
+  margin: 0; height: 44px; flex: 1; min-width: 32px; width: 1em; cursor: pointer;
+  appearance: none; background: linear-gradient(to right, #161616 var(--played,0%), #82827c 0) center / 100% 1px no-repeat
 }
+#seek::-webkit-slider-thumb { appearance: none; background: #161616; border-radius: 50%; width: 10px; height: 10px }
+#seek::-moz-range-thumb { background: #161616; border: none; border-radius: 50%; width: 10px; height: 10px }
+#seek:disabled { cursor: default }
+/* Reserve the full hit area. Tab or a pointer moving into the rail reveals it immediately. */
+.transport.quiet:not(:has(:focus-visible, #seek:active)) > :not(#play) { opacity: 0; pointer-events: none }
+@media (prefers-reduced-motion: no-preference) {
+  .transport.quiet > :not(#play) { transition: opacity .18s ease-out }
+}
+@media (forced-colors: active) { #seek { appearance: auto } }
+#film .inspect { margin-left: auto; padding-block: 12px; line-height: 20px; font-weight: 600 }
+#film .inspect:hover, #story a { text-decoration: underline; text-underline-offset: 4px }
 #notice:empty { display: none }
-#notice { display: block; padding-block: 12px }
+#notice { flex-basis: 100%; padding-block: 8px }
+#story { clear: both }
 #example #story p { max-width: 38em; font-size: 17px }
+@media (max-height: 470px) and (orientation: landscape) {
+  #example { padding-block: 8px }
+}
 @media (max-width: 640px) and (orientation: portrait) {
   #example { width: min(100%, min(49svh, calc(67svh - 78px))) }
   #film video { aspect-ratio: 65/96 }
-  .transport { gap: 12px }
-  #example h2 { font-size: 13px }
+  #example h2, #film summary { font-size: 13px }
+  .transport time { margin-inline: 8px 0 }
 }
-#chapters:not([hidden]) { display: flex; flex-wrap: wrap; gap: 0 20px; padding-bottom: 12px; clear: both }
+#chapters:not([hidden]) { display: flex; flex-wrap: wrap; gap: 0 20px; padding-bottom: 12px }
 #chapters button { cursor: pointer; border: none; background: transparent; padding: 12px 0; min-height: 44px; text-decoration: underline; text-underline-offset: 4px }
