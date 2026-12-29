@@ -10,6 +10,7 @@ from fontTools.ttLib import TTFont
 from imageio_ffmpeg import get_ffmpeg_exe
 from PIL import Image, ImageDraw, ImageFont
 
+from enterprise.agent_math import ASTER, calculate
 from public.build import enterprise_sample
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -28,7 +29,17 @@ request = 'Request A01’s usage and unit rates for 17 Feb and 17 Mar.'
 caveat = 'The cause remains unconfirmed.'
 assert finding in sample and request + ' ' + caveat in sample
 
-assert all(term in brief for term in ('248000.00', '312000.00', '+64000.00', '+78000.00'))
+assert all(term in brief for term in (
+    '248000.00', '312000.00', '+64000.00', '+78000.00', '-9000.00', '-5000.00',
+    '2026-02-17 · row 50 · USD 5200.00', '2026-03-17 · row 50 · USD 23200.00',
+    'Change on these two dates · USD +18000.00',
+))
+# Name the provider only while the separate April plan cites South’s contract.
+assert ASTER['pool'] == 'South · Inbox triage' and 'S-04' in ASTER['source']
+assert calculate(ASTER, 50)['scenario']['tasks_day'] == '900'
+fit = calculate(ASTER, 25)['scenario']
+assert (fit['tasks_day'], fit['fits'], fit['balance']) == ('750', True, '12,000')
+assert not calculate(ASTER, 30)['scenario']['fits']
 for export in ('1', '2'):
     reference = next(row for row in brief.splitlines() if f'Export {export} · source rows ' in row)
     assert '50' in reference.split('rows ')[1].split(', ')
@@ -39,20 +50,20 @@ DURATION = 58
 
 # A single timeline for both cuts. The vertical bar is a deliberate phone line break.
 titles = [
-    (0, '01  /  March', 'Check March’s bill|before approval.'),
-    (4, '01  /  March', 'Confirm the accounts|before saving.'),
+    (0, '01  /  March', 'March’s charges match|the printed total.'),
+    (4, '01  /  March', 'Confirm the same accounts|before saving.'),
     (8, '02  /  Review', 'Aster spent $64,000 more|than in February.'),
-    (12, '02  /  Review', 'Only South went up.|North and Harbor fell.'),
-    (17, '03  /  Trace', 'Trace South’s charges|back to both files.'),
-    (20, '03  /  Trace', 'South’s largest increase|was on 17 March.'),
-    (24, '03  /  Trace', 'Ask South for that day’s|usage and rates.'),
-    (28, '04  /  Brief', 'The sample brief shows|what to request.'),
-    (32, '05  /  April', 'Now check April’s separate|agent allowance.'),
-    (35, '05  /  April', 'Can the team run|900 tasks a day?'),
-    (39, '05  /  April', 'Test that pace for|the last 12 days.'),
-    (43, '05  /  April', 'The team would go over|on 29 April.'),
-    (47, '05  /  April', 'If allowed, overage|could cost $2,400.'),
-    (51, '06  /  Plan', 'Try the highest setting|within the plan.'),
+    (12, '02  /  Review', 'North and Harbor offset|$14,000 of South’s rise.'),
+    (17, '03  /  Trace', 'Check row 50|in both exports.'),
+    (20, '03  /  Trace', 'Of South’s $78,000 rise,|$18,000 was on 17 March.'),
+    (24, '03  /  Trace', 'The bills alone can’t|tell us why.'),
+    (28, '04  /  Brief', 'Ask South for usage and|rates on both dates.'),
+    (32, '04  /  Brief', 'April has a separate|agent allowance.'),
+    (35, '05  /  April', 'How many tasks fit|in April’s last 12 days?'),
+    (39, '05  /  April', 'Try 900 tasks a day|with the same task mix.'),
+    (43, '05  /  April', 'At 900 a day, the team|would go over on 29 April.'),
+    (47, '05  /  April', 'If South allows it,|overage could cost $2,400.'),
+    (51, '06  /  Plan', 'Try the highest step|within the allowance.'),
     (54, '06  /  Plan', 'At this task mix,|750 tasks a day fit.'),
 ]
 
@@ -186,14 +197,17 @@ def masthead():
 
 
 def preview(image, t):
-    # The owner has reviewed the account declaration off camera. Show the
-    # actual Save control only after confirmation and keep the total visible.
-    width = 694 if mobile else 1220
-    place(image, 'second', 'headline', 'status', width=width, y=233 if mobile else 201)
-    if t >= 4:
-        target = place(image, 'secondConfirmed', 'actions', 'save',
-                       y=618 if mobile else 599, width=width)
-        pointer(image, target('save', .87), t-7.68)
+    # Open on the bill alone, then make room for the confirmation.
+    width = 694 if mobile else 1130
+    y = lerp(318 if mobile else 310, 161 if mobile else 148, ease((t-3.56)/.44))
+    place(image, 'second', 'headline', 'status', width=width, y=round(y))
+    if t < 4:
+        return
+    # The unchecked and checked declarations come from the same import.
+    state = 'secondConfirmed' if t >= 5.6 else 'second'
+    target = place(image, state, 'form', 'save', y=474 if mobile else 491, width=width)
+    pointer(image, target('scope'), t-5.6)
+    pointer(image, target('save', .87), t-7.68)
 
 
 def sample_brief(image):
@@ -221,12 +235,12 @@ def comparison(image, t):
     elif t < 20:
         target = place(image, 'comparison', 'contribution', 'trace', width=width)
         pointer(image, target('trace', .86), t-19.76)
-    elif t < 26.5:
+    elif t < 25.5:
         target = place(image, 'matched', 'matched', 'pair', width=width)
         x, y = target('pair', 0, 1)
         stroke(image, y-3, (t-21)/.54, x, W-2*x)
     elif t < 28:
-        target = place(image, 'comparison', 'actions', 'actions', width=width)
+        target = place(image, 'comparison', 'contribution', 'status', width=width)
         pointer(image, target('brief', .88), t-27.72)
     elif t < 32:
         sample_brief(image)
