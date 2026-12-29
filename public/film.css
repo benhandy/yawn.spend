@@ -14,13 +14,13 @@
 #film video:not([poster]) { display: none }
 #film video[poster] { cursor: pointer }
 #film figcaption { display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; padding-top: 4px }
-.transport { display: flex; flex: 1; align-items: center; flex-wrap: wrap; min-width: min(158px, 100%); font-variant-numeric: tabular-nums }
-.transport[hidden], #film video:not([src]) + figcaption .transport > :not(#play) { display: none }
+.transport { position: relative; display: flex; flex: 1; align-items: center; flex-wrap: wrap; min-width: min(158px, 100%); font-variant-numeric: tabular-nums }
+.transport[hidden], #film video:not([src]) + figcaption .transport > :not(#play, .length) { display: none }
 .transport button { display: grid; place-items: center; border: none; width: 44px; height: 44px; background: none; cursor: pointer; padding: 0 }
-#play { margin-left: -12px; position: relative }
-#play .length { display: none; position: absolute; left: 40px; pointer-events: none; font-size: 12px; color: #585853 }
+#play { margin-left: -12px }
+.transport .length { display: none; position: absolute; left: 28px; pointer-events: none; font-size: 12px; color: #585853 }
 #film video:not([src]) + figcaption .length,
-.transport.quiet:not(:has(:focus-visible, #seek:active)) #play .length { display: block }
+.transport.quiet:not(:has(:focus-visible, #seek:active)) .length { display: block }
 #play[aria-label="Play"] path + path, #play[aria-label="Pause"] path:first-child { display: none }
 .transport button:hover { color: #62625e }
 .transport time { color: #54544f; margin-inline: 12px; font-size: 13px }
@@ -32,9 +32,9 @@
 #seek::-moz-range-thumb { background: #161616; border: none; border-radius: 50%; width: 10px; height: 10px }
 #seek:disabled { cursor: default }
 /* Reserve the full hit area. Tab or a pointer moving into the rail reveals it immediately. */
-.transport.quiet:not(:has(:focus-visible, #seek:active)) > :not(#play) { opacity: 0; pointer-events: none }
+.transport.quiet:not(:has(:focus-visible, #seek:active)) > :not(#play, .length) { opacity: 0; pointer-events: none }
 @media (prefers-reduced-motion: no-preference) {
-  .transport.quiet > :not(#play) { transition: opacity .18s ease-out }
+  .transport.quiet > :not(#play, .length) { transition: opacity .18s ease-out }
 }
 @media (forced-colors: active) { #seek { appearance: auto } }
 #film .inspect { margin-left: auto; padding-block: 12px; line-height: 20px; font-weight: 600 }

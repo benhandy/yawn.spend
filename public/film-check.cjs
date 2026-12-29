@@ -143,7 +143,7 @@ const out = process.env.FILM_SHOTS;
       await p.mouse.move(1,1);
       await until(()=>getComputedStyle(document.querySelector('#seek')).opacity==='0');
       assert.equal(await p.locator('#play').getAttribute('aria-label'),'Pause');
-      const length = p.locator('#play .length');
+      const length = p.locator('.transport .length');
       assert.equal(await length.innerText(), info[3]+'s');
       assert(await length.isVisible());
       const target = await p.locator('#play').boundingBox();
