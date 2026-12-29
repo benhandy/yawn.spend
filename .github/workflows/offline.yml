@@ -27,11 +27,46 @@ jobs:
       - name: Open the fictional review, brief and film without packages
         run: python scripts/check_demo.py --tour-only
 
+  browser:
+    name: Browser distribution and recovery
+    runs-on: ubuntu-24.04
+    timeout-minutes: 13
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.13.18'
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24.24.0'
+          package-manager-cache: false
+      - name: Install verification tools
+        run: |
+          npm install --ignore-scripts --no-audit --no-fund --no-save --package-lock=false playwright@1.62.1 axe-core@4.14.1
+          ./node_modules/.bin/playwright install --with-deps --only-shell chromium firefox webkit
+      - name: Exercise the standalone browser engine with the network disabled
+        run: |
+          npm ci --prefix browserdesk --ignore-scripts --no-audit --no-fund
+          npm audit --prefix browserdesk --audit-level=high
+          python3 -m unittest browserdesk.test_engine browserdesk.test_release
+          python3 -m browserdesk.build
+          python3 -m browserdesk.release
+          python3 -m browserdesk.release --check
+          node browserdesk/runtime-check.cjs
+          python3 -m browserdesk.build --distribution
+          cmp reports/distribution.html reports/analyzer-release/on-device.html
+          node browserdesk/check.cjs
+          node browserdesk/check.cjs chromium reports/distribution.html
+          node browserdesk/mobile.cjs chromium
+          python3 -m browserdesk.rehearse
+          python3 -m browserdesk.rehearse --browser firefox
+          python3 -m browserdesk.rehearse --browser webkit
+
   demo:
     name: One-command team demo
     runs-on: ubuntu-24.04
-    # This includes the frozen replays, workbook verification and a cold
-    # database install. Individual browser and process deadlines stay in force.
     timeout-minutes: 13
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -48,25 +83,6 @@ jobs:
         run: |
           npm install --ignore-scripts --no-audit --no-fund --no-save --package-lock=false playwright@1.62.1 axe-core@4.14.1
           ./node_modules/.bin/playwright install --with-deps --only-shell chromium
-      - name: Exercise the standalone browser engine with the network disabled
-        run: |
-          npm ci --prefix browserdesk --ignore-scripts --no-audit --no-fund
-          npm audit --prefix browserdesk --audit-level=high
-          python3 -m unittest browserdesk.test_engine browserdesk.test_release
-          python3 -m browserdesk.build
-          python3 -m browserdesk.release
-          python3 -m browserdesk.release --check
-          node browserdesk/runtime-check.cjs
-          python3 -m browserdesk.build --distribution
-          cmp reports/distribution.html reports/analyzer-release/on-device.html
-          node browserdesk/check.cjs
-          node browserdesk/check.cjs chromium reports/distribution.html
-          node browserdesk/mobile.cjs chromium
-          python3 -m browserdesk.rehearse
-          ./node_modules/.bin/playwright install --with-deps firefox
-          python3 -m browserdesk.rehearse --browser firefox
-          ./node_modules/.bin/playwright install --with-deps webkit
-          python3 -m browserdesk.rehearse --browser webkit
       - name: Check synthetic warning timing against late corrections
         run: |
           python3 -m evaluation.reliability88.verify
