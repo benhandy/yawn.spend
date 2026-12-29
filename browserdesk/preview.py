@@ -79,6 +79,7 @@ def preview(output=release.OUTPUT, *, ports=(0, 0), tls=False):
         protocol = "https" if tls else "http"
         origin = f"{protocol}://127.0.0.1:{desk.server_port}"
         overlay(path / "demo", origin)
+        cert = None
         with serve.preview(ports[0], path / "demo", serve.Demo) as tour:
             if tls:
                 cert, key = str(path / 'cert.pem'), str(path / 'key.pem')
@@ -93,7 +94,7 @@ def preview(output=release.OUTPUT, *, ports=(0, 0), tls=False):
             for thread in threads:
                 thread.start()
             try:
-                yield f"{protocol}://127.0.0.1:{tour.server_port}", origin
+                yield f"{protocol}://127.0.0.1:{tour.server_port}", origin, cert
             finally:
                 for server in (tour, desk):
                     server.shutdown()
@@ -106,5 +107,5 @@ if __name__ == '__main__':
     parser.add_argument('--output', type=Path, default=release.OUTPUT)
     args = parser.parse_args()
     with preview(args.output, ports=(8790, 8791)) as sites:
-        print('Demo preview and analyzer', *sites, flush=True)
+        print('Demo preview and analyzer', *sites[:2], flush=True)
         Event().wait()
