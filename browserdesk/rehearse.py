@@ -5,7 +5,9 @@ import subprocess
 from base64 import b64encode
 from hashlib import sha256
 from urllib.error import HTTPError
-from urllib.request import urlopen
+from urllib.request import Request, urlopen
+from zipfile import ZipFile
+import gzip
 import ssl
 
 from . import build, preview, release
@@ -28,12 +30,21 @@ def check(output, browser, runner):
         subprocess.run(['node', str(runner), tour, desk, str(output/'site'/build.DOWNLOAD), browser, pin],
                        check=True, timeout=180)
         # Switch inventory in-process. No remotely accessible control route.
-        original = server.files
-        for current in (release.withdrawal(), original):
+        # Use the exact operator ZIPs, including first-launch withdrawal.
+        # Never extract a member into the filesystem.
+        for archive, expected_files in [('withdraw.zip', release.withdrawal()), ('site.zip', server.files)]:
+            with ZipFile(output / archive) as bundle:
+                if sorted(bundle.namelist()) != sorted(expected_files):
+                    raise ValueError('Unexpected recovery archive')
+                current = {name: bundle.read(name) for name in expected_files}
+            if current != expected_files:
+                raise ValueError('Recovery bytes differ from the reviewed build')
             server.files = current
             server.policy = dict(line.strip().split(': ', 1)
                                  for line in current['_headers'].decode().splitlines()[1:])
-            for path, name in [('/', 'index.html'), ('/' + build.DOWNLOAD, build.DOWNLOAD)]:
+            for path, name in [('/', 'index.html'), ('/' + build.DOWNLOAD, build.DOWNLOAD),
+                               ('/' + build.DOWNLOAD + '?prior=1', build.DOWNLOAD),
+                               ('/private/', None)]:
                 try:
                     response = urlopen(desk + path, context=tls, timeout=10)
                 except HTTPError as e:
@@ -44,6 +55,14 @@ def check(output, browser, runner):
                         raise ValueError('Withdrawal or restore failed')
                     if any(response.getheader(k) != v for k, v in server.policy.items()):
                         raise ValueError('Unexpected response policy')
+            # A previously compressed page must never survive withdrawal.
+            request = Request(desk + '/?prior=1', headers={'Accept-Encoding':'gzip'})
+            with urlopen(request, context=tls, timeout=10) as response:
+                body = response.read()
+                if response.getheader('Content-Encoding') == 'gzip':
+                    body = gzip.decompress(body)
+                if body != current['index.html']:
+                    raise ValueError('Unexpected cached analyzer during recovery')
         print('Analyzer and download withdrawn and restored on loopback')
 
 
