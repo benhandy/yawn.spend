@@ -60,15 +60,15 @@ Run `node browserdesk/desktop.cjs reports/analyzer-release/on-device.html chrome
 
 ## Candidate 1.1.0-rc.5
 
-The following SHA-256 values identify one local build of the browser code at commit 60d0f8aee129f3def848a270c08fc603cb8f3deb. These bytes must match the approved release. Packaging can change with the compressor or toolchain. Compare a second clean build using the same tools. A mismatch requires review.
+The following SHA-256 values identify one local build of the browser code at commit 40ad2d141ae2392c5456c44f25dece827e9c06b5. These bytes must match the approved release. The reference packager used CPython 3.13.2, host zlib 1.2.12, Node 23.7.0 and npm 10.9.2 on macOS. Other compressors or toolchains can change the bytes. Compare a second clean build using the same tools. A mismatch requires review.
 
 | Item | SHA-256 |
 | --- | --- |
-| site.zip | `969048c8fa55b44ee7feb142f50f9eb1a42d8e1fedabfb54de5d0906ded62c38` |
-| site/index.html | `8ecafc05271d90bfd4188f06e60c7dfec99051d5be1d7aac450737acccd0a139` |
-| site/yawn-spend-offline.zip | `90b2b738e7e64070140ee015859c365e0178906a833b86d9e6feb18c682ac102` |
-| on-device.html | `be3c40791fb5fda0abe2b1ba3b48be108e3764e2c9c4b7ac772ef166d46ce597` |
-| inventory.json | `6ef10b782a5b5861690bf59e77fc104e9a8fb384d2f29904e1d4a58b60148819` |
+| site.zip | `5d9a7b0b502c6d0a6f1d39e800d1e0a22293121437005332fb5cd81a93b30692` |
+| site/index.html | `cd31e7f7cd0a280239fffa96f6dcc592dd15583472c63777a76b92ccb4ccafe4` |
+| site/yawn-spend-offline.zip | `8a4fbf57c2cff189962fc60bcba0bfdd5f8c2078bcef5ffaae11a99bdd165b11` |
+| on-device.html | `860e7ccebff7b633f695920dd881f2a1fc463d4079cec4c5df63a0d316bc2b10` |
+| inventory.json | `6159270f8359f64909cfd1b44379c394f6835356325dc7f9f69b5ab38bd540e3` |
 | withdraw.zip | `44edd165a1282cda0a8f0dff4fcd3e130bd93593fb4aa037c5ac65dc8607024d` |
 
 For a downloaded copy, confirm the version under **What stays on my device?** Compare the archive before opening it, then the HTML before selecting any files. On macOS use `shasum -a 256 on-device.html`. On Windows use `Get-FileHash -Algorithm SHA256 on-device.html`. Use this record at an independently trusted Git revision or an operator-approved signed release record. A digest beside the download cannot establish authenticity. There is no signing service or automatic update channel in this release. An attacker controlling both the project and distribution could replace both records.
