@@ -53,7 +53,7 @@ async function review(browser, width) {
     await check('total');
     await p.tap('#trace');
     await check('charges');
-    await p.locator('#charges>div').focus();
+    await p.locator('#charges .ledger').focus();
     for (const orientation of [[width,700],[700,width]]) {
       await p.setViewportSize({width:orientation[0],height:orientation[1]});
       for (const scale of [1,1.5]) {
@@ -65,6 +65,16 @@ async function review(browser, width) {
           return {text:cell.textContent,left:rect.left,right:rect.right,lines:range.getClientRects().length};
         }));
         assert.equal(cells.length,3);
+        assert(await p.locator('#charges .ledger').evaluate(view=>{
+          const button = view.querySelector('button');
+          const row = document.createRange();
+          row.selectNodeContents(button);
+          const text = view.parentElement.querySelector('p');
+          const left = text.getBoundingClientRect().left;
+          view.scrollLeft = view.scrollWidth;
+          return document.activeElement===view && row.getClientRects().length===1 &&
+            text.getBoundingClientRect().left===left;
+        }));
         assert(cells.every((c,i)=>c.lines===1 && (!i || c.left-cells[i-1].right>=7)),JSON.stringify(cells));
         await check('charges');
       }

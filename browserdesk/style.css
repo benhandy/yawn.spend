@@ -65,7 +65,7 @@ table{font-size:15px;font-variant-numeric:tabular-nums;border-collapse:collapse;
 th,td{padding:10px 6px 10px 0;border-bottom:1px solid var(--line);font-weight:470}
 th{color:var(--muted);font-size:13px}
 th:last-child,td:last-child{text-align:right}
-#proof h3{margin:16px 0 4px}#proof table{table-layout:fixed}
+#proof h3{margin:16px 0 4px}
 #proof th:first-child{width:13%}
 #proof th:last-child{width:26%}
 #proof th:nth-child(2){width:25%}
@@ -157,7 +157,10 @@ dialog::backdrop{background:#16161688}
  #period{max-width:64%;line-height:1.3}
  .answer{gap:6px}
 }
-#charges>div,#proof>div{overflow-x:auto}
+.ledger{overflow-x:auto}
+.ledger th{white-space:nowrap}
+#charges :is(th,td):first-child,#proof :is(th,td):nth-child(3){min-width:9ch}
+#charges td:first-child button{min-width:min(8ch,100%)}
 table td.figure{white-space:nowrap;overflow-wrap:normal}
 #proof th:first-child{min-width:3ch}
 #proof table{table-layout:auto}

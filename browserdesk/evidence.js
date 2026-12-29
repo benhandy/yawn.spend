@@ -94,6 +94,17 @@ function table(labels, caption) {
   }
   return el;
 }
+// Keep scroll and keyboard focus on the grid only. Long exact decimal
+// values must never push the explanation or evidence jumps out of view.
+function scrollable(grid, label) {
+  const view = document.createElement('div');
+  view.className = 'ledger';
+  view.tabIndex = 0;
+  view.setAttribute('role','region');
+  view.setAttribute('aria-label',label);
+  view.append(grid);
+  return view;
+}
 function line(table, values) {
   const row = table.insertRow();
   for (const value of values) {
@@ -138,7 +149,7 @@ function sources(filter) {
       date.setAttribute('aria-label',day(row.date));
       line(grid,[String(row.number),date,row.provider,money(row.amount)]);
     }
-    container.append(grid);
+    container.append(scrollable(grid,'Source charges · '+period(bill)));
   }
   jumps.append(action('Back to summary',()=>focusOn(by('total'))));
   container.append(node('p','Arithmetic cannot establish authenticity, payment or complete coverage. Dates and providers are as reported.'),
@@ -152,7 +163,7 @@ function providers({analysis,bills}) {
     const link = action(d.provider,()=>{sources(d.provider);reveal('proof');});
     line(grid,pair ? [link,money(d.before),money(d.after),movement(d)] : [link,money(d.after)]);
   }
-  container.replaceChildren(node('p',bills[0].currency+' · Choose a provider to inspect its records.'),grid);
+  container.replaceChildren(node('p',bills[0].currency+' · Choose a provider to inspect its records.'),scrollable(grid,'Provider amounts'));
   if (analysis.drivers.some(d=>d.before==='Absent'||d.after==='Absent')) {
     container.append(node('p','Absent means no matching entry in that file. It does not confirm zero activity.'));
   }
