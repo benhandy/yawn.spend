@@ -17,7 +17,10 @@
 .transport { display: flex; flex: 1; align-items: center; flex-wrap: wrap; min-width: min(158px, 100%); font-variant-numeric: tabular-nums }
 .transport[hidden], #film video:not([src]) + figcaption .transport > :not(#play) { display: none }
 .transport button { display: grid; place-items: center; border: none; width: 44px; height: 44px; background: none; cursor: pointer; padding: 0 }
-#play { margin-left: -12px }
+#play { margin-left: -12px; position: relative }
+#play .length { display: none; position: absolute; left: 40px; pointer-events: none; font-size: 12px; color: #585853 }
+#film video:not([src]) + figcaption .length,
+.transport.quiet:not(:has(:focus-visible, #seek:active)) #play .length { display: block }
 #play[aria-label="Play"] path + path, #play[aria-label="Pause"] path:first-child { display: none }
 .transport button:hover { color: #62625e }
 .transport time { color: #54544f; margin-inline: 12px; font-size: 13px }
