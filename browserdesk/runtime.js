@@ -3,11 +3,30 @@ let worker, timer, sequence = 0, ready = false;
 const runtime = document.getElementById('assets').textContent;
 document.getElementById('assets').remove();
 
+// Terminating WebAssembly during compilation can crash Firefox. Before the
+// ready event only embedded code has been sent. Remove every job callback,
+// retire on readiness, and allow only one such code-only worker at a time.
+let warming, retirement;
+function retireBoot(instance) {
+  warming = instance;
+  const finish = () => {
+    if (warming!==instance) return;
+    clearTimeout(retirement);
+    warming = null;
+    instance.terminate();
+  };
+  instance.onmessage = instance.onerror = instance.onmessageerror = finish;
+  retirement = setTimeout(finish,30000);
+}
+
 function discardWorker() {
   ++sequence;
   clearTimeout(timer);
   timer = null;
-  worker?.terminate();
+  if (worker) {
+    if (ready) worker.terminate();
+    else retireBoot(worker);
+  }
   worker = null;
   ready = false;
 }
@@ -32,6 +51,7 @@ async function request(job, accept) {
   const id = ++sequence;
   const fail = () => {
     if (sequence !== id) return;
+    if (worker) ready = true; // failed or timed-out boot cannot be reused
     discardWorker();
     problem('Could not finish on this device. Try again in a current browser with WebAssembly enabled.');
   };
@@ -40,6 +60,11 @@ async function request(job, accept) {
   try {
     const message = await job();
     if (id !== sequence) return;
+    if (warming) {
+      clearTimeout(retirement);
+      worker = warming;
+      warming = null;
+    }
     if (!worker) await openWorker(id);
     if (id !== sequence) return;
     const send = () => worker.postMessage(message);
