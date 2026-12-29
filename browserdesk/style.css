@@ -65,7 +65,7 @@ table{font-size:15px;font-variant-numeric:tabular-nums;border-collapse:collapse;
 th,td{padding:10px 6px 10px 0;border-bottom:1px solid var(--line);font-weight:470}
 th{color:var(--muted);font-size:13px}
 th:last-child,td:last-child{text-align:right}
-#proof h3{margin:16px 0 4px}
+#proof h2,#charges h2{font-size:19px;font-weight:620;line-height:1.4;letter-spacing:-.03em;margin:16px 0 4px}
 #proof th:first-child{width:13%}
 #proof th:last-child{width:26%}
 #proof th:nth-child(2){width:25%}
@@ -110,7 +110,7 @@ dialog::backdrop{background:#16161688}
 [id],summary{scroll-margin-top:18px}
 
 #total:focus,#scope h1:focus,#planner h1:focus,#budget h2:focus,#start h1:focus{outline:none}
-#charges h3{margin-bottom:6px}
+#charges h2{margin-bottom:6px}
 #scopeBills{margin-block:24px}
 #scopeBills p{font-size:19px}
 
@@ -132,7 +132,7 @@ dialog::backdrop{background:#16161688}
 #proof button{text-decoration:underline;text-underline-offset:4px}
 #proof table td{padding-block:8px}
 #proof time{font-variant-numeric:proportional-nums;white-space:nowrap}
-#proof h3{scroll-margin-top:16px}
+#proof h2{scroll-margin-top:16px}
 @media(max-width:420px){
  .answer h1{font-size:clamp(30px,9.3vw,38px)}
  #change{font-size:17px}
@@ -191,7 +191,7 @@ table td.figure{white-space:nowrap;overflow-wrap:normal}
  #drop h2{margin-top:10px}
 }
 
-#charges h3+button,#charges h3+button+button{margin-right:22px}
+#charges h2+button,#charges h2+button+button{margin-right:22px}
 #proof .ledger{position:relative;max-height:49svh;scroll-padding-top:52px;margin-bottom:24px;border-bottom:1px solid var(--line)}
 #proof .ledger table{margin-top:0;max-width:100%}
 #proof th{position:sticky;top:0;background:var(--paper);box-shadow:0 1px var(--line)}
@@ -200,12 +200,12 @@ table td.figure{white-space:nowrap;overflow-wrap:normal}
 #proof .jump{background:var(--paper);gap:0 20px}
 @media(min-width:781px){
  #proof .jump{position:sticky;top:0;z-index:1;border-bottom:1px solid var(--line)}
- #proof h3{scroll-margin-top:64px}
+ #proof h2{scroll-margin-top:64px}
  #charges>div{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);align-content:start;column-gap:5%}
  #charges>div>p,#charges .ledger{grid-column:1}
  #charges .ledger{grid-row:2 / span 5}
- #charges h3,#charges>div>button{grid-column:2;justify-self:start;margin:0}
- #charges h3{grid-row:1;font-size:16px}
+ #charges h2,#charges>div>button{grid-column:2;justify-self:start;margin:0}
+ #charges h2{grid-row:1;font-size:16px}
  #charges .ledger+p{grid-row:7}
 }
 #proof :is(th,td):first-child{padding-left:10px}

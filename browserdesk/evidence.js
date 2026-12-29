@@ -154,7 +154,7 @@ function sources(filter,reference) {
     const subtotal = selected && (last ? selected.after : selected.before);
     const shown = selected ? filter+' · '+(rows.length ? bill.currency+' '+money(subtotal) : 'Absent') : whole;
     const title = shown+' · '+period(bill);
-    const heading = node('h3',title);
+    const heading = node('h2',title);
     heading.tabIndex = -1;
     const go = ()=>{
       const ledger = heading.nextElementSibling.nextElementSibling;
@@ -207,7 +207,7 @@ function providers({analysis,bills,peak}) {
   }
   if (analysis.match) {
     const m = analysis.match;
-    container.append(node('h3',m.provider+' · Matched day change '+money(m.change)));
+    container.append(node('h2',m.provider+' · Matched day change '+money(m.change)));
     for (const [i,row] of m.rows.entries()) {
       const source = bills[i].rows.find(r=>r.number===row.number && r.provider===m.provider && r.date===row.date);
       const label = day(row.date)+' · '+position(bills[i])+' '+row.number+' · '+money(row.amount);
@@ -215,7 +215,7 @@ function providers({analysis,bills,peak}) {
     }
   } else if (peak) {
     const source = bills.at(-1).rows.find(r=>r.number===peak.number && r.provider===peak.provider && r.date===peak.date);
-    if (source) container.append(node('h3',peak.provider+' · Highest day in this bill'),
+    if (source) container.append(node('h2',peak.provider+' · Highest day in this bill'),
       action(day(peak.date)+' · '+position(bills.at(-1))+' '+peak.number+' · '+money(peak.amount),
         ()=>openSources(peak.provider,source)));
   }

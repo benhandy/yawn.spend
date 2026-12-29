@@ -109,6 +109,12 @@ async function run(browser) {
           const issues=await p.evaluate(async()=>(await axe.run({runOnly:['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22aa']}))
             .violations.map(v=>[v.id,v.nodes[0].target]));
           assert.deepEqual(issues,[],name+' '+width+' '+JSON.stringify(issues));
+          if (['charges','proof'].includes(name)) {
+            const order = await p.evaluate(async()=>(await axe.run({
+              runOnly:{type:'rule',values:['heading-order']}
+            })).violations.map(v=>v.id));
+            assert.deepEqual(order,[]);
+          }
           scans++;
         }
       }
