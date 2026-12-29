@@ -139,7 +139,20 @@ const out = process.env.FILM_SHOTS;
       const v = p.locator('video');
       const info = await v.evaluate(el=>[el.muted,el.loop,el.hasAttribute('playsinline'),el.duration,el.videoWidth]);
       assert.deepEqual(info,[true,true,true,58,width===390?780:1600]);
+      // Quiet playback keeps a full-sized pause target outside the caption rail.
+      await p.mouse.move(1,1);
+      await until(()=>getComputedStyle(document.querySelector('#seek')).opacity==='0');
+      assert.equal(await p.locator('#play').getAttribute('aria-label'),'Pause');
+      const target = await p.locator('#play').boundingBox();
+      const picture = await v.boundingBox();
+      assert(target.width>=44 && target.height>=44 && target.y>=picture.y+picture.height-1);
       await shot('film'+width);
+      await v.hover();
+      await until(()=>getComputedStyle(document.querySelector('#seek')).opacity==='1');
+      await v.click();
+      await until(()=>document.querySelector('#play').getAttribute('aria-label')==='Play');
+      await p.locator('#play').press('Space');
+      await playing();
       await p.evaluate(()=>scrollTo(0,0));
       await until(()=>document.querySelector('video').paused);
       await show();
@@ -153,6 +166,7 @@ const out = process.env.FILM_SHOTS;
       assert.equal(await p.locator('#film .inspect').getAttribute('href'),'/review.html');
       const seek = p.getByRole('slider', {name:'Seek in review'});
       await seek.press('End');
+      assert.equal(await seek.evaluate(e=>getComputedStyle(e).opacity),'1');
       await until(()=>document.querySelector('video').currentTime===57);
       assert(await v.evaluate(el=>el.paused));
       await seek.press('Home');
@@ -168,6 +182,29 @@ const out = process.env.FILM_SHOTS;
       await v.evaluate(el=>{el.currentTime=57.6;});
       await until(()=>document.querySelector('video').currentTime<2);
       await p.evaluate(()=>scrollTo(0,0));
+    }
+    if (engine==='chromium') {
+      // No hover is available on a phone. A paused film must retain the controls.
+      const phone = await browser.newPage({hasTouch:true,viewport:{width:320,height:568}});
+      await phone.goto(base);
+      await phone.locator('a[href="#example"]').tap();
+      const picture = phone.locator('video');
+      await phone.waitForFunction(()=>document.querySelector('video').currentTime>.1);
+      await picture.tap();
+      await phone.waitForSelector('#play[aria-label=Play]');
+      const paused = await picture.evaluate(v=>v.currentTime);
+      await phone.waitForTimeout(2100);
+      assert.equal(await phone.locator('#seek').evaluate(e=>getComputedStyle(e).opacity),'1');
+      assert.equal(await picture.evaluate(v=>v.currentTime),paused);
+      await phone.locator('#play').tap();
+      await phone.waitForSelector('#play[aria-label=Pause]');
+      await phone.locator('#question a').tap();
+      await phone.waitForSelector('#capacity:visible');
+      await phone.getByText('Try 900').tap();
+      assert.match(await phone.innerText('#estimate'),/2,400.*29 Apr/);
+      await phone.getByText('750 · Fits').tap();
+      assert.match(await phone.innerText('#balance'),/12,000 credits left/);
+      await phone.close();
     }
     await p.emulateMedia({reducedMotion:'reduce'});
     await open(base);
