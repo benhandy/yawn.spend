@@ -184,7 +184,7 @@ def narrative(key, before, after, result):
         tag = "p" if index else "h2"
         citation = ""
         if index < 2:
-            target, title = [("checks", "File totals"), ("provider", "South’s charges")][index]
+            target, title = [("checks", "File totals"), ("provider", "Charges")][index]
             citation = f' <a class="cite" href="#{target}-{key}">{title} [{index+1}]</a>'
         scenes.append(f"""<div class="scene"{hidden}>
 <div><p class="subject">{label}{citation}</p>
@@ -193,7 +193,7 @@ def narrative(key, before, after, result):
 <div class="bars">{"".join(bars)}</div></div>""")
     mapping = " · ".join(f"{i} {d['provider']} ({CODES[d['provider']]})"
                          for i, d in enumerate(result["drivers"], 1))
-    return f"""<div class="story" id="story-{key}" data-day="{dates[1]}" data-key="{escape(mapping)}">
+    return f"""<div class="story" id="story-{key}" data-key="{escape(mapping)}">
 <div class="stops" role="group" aria-label="Review steps" hidden>
 <button type="button" aria-pressed="true">1 · Bill</button>
 <button type="button" aria-pressed="false">2 · Providers</button>

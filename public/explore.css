@@ -46,7 +46,7 @@
 .review .scene { grid-area:1/1; display:grid; grid-template-columns:minmax(0,1.3fr) minmax(0,1fr); gap:6%; align-items:center; padding:clamp(12px,2vw,32px) 0 }
 .review .scene p { margin:0; max-width:none; color:inherit }
 .review .scene .subject { font-size:clamp(19px,2vw,28px); font-weight:510; letter-spacing:-.04em }
-.review .scene .cite { display:inline-flex; min-height:40px; font-weight:450; color:var(--soft); align-items:center; justify-content:center; font-size:14px; letter-spacing:0; padding:0; text-decoration:underline; text-underline-offset:3px; vertical-align:middle }
+.review .scene .cite { display:inline-flex; margin-left:8px; min-height:40px; font-weight:450; color:var(--soft); align-items:center; justify-content:center; font-size:14px; letter-spacing:0; padding:0; text-decoration:underline; text-underline-offset:3px; vertical-align:middle }
 .review .scene .amount { color:inherit; font-size:clamp(48px,7.35vw,108px); line-height:1.06; font-weight:535; letter-spacing:-.075em; margin:0 0 14px }
 .review .amount + p { font-size:clamp(18px,1.6vw,22px); letter-spacing:-.03em; line-height:1.32; text-wrap:pretty }
 .review .scene .note { margin-top:6px; color:var(--soft); font-size:15px }
@@ -90,11 +90,16 @@
   .review .bar { font-size:13px }
   .review .turn .back { width:26px }
   .review .scene .note { font-size:14px }
+  .review .turn .primary { min-width:104px }
 }
 /* The same two totals already appear in the date selector. Keep the action
    visible on short screens without removing the other two steps’ evidence. */
 @media(max-width:540px) and (max-height:700px) {
+  .review .story .scene[hidden] { display:none !important }
   .review .scene:first-child .bars { display:none }
+  .review .story .scene { padding-block:0 6px }
+  .review .scene .cite { min-height:32px }
+  .review .compare #position { font-size:13px; line-height:1.3 }
   .review .stops { padding-top:8px }
   .review .turn { padding-bottom:10px }
 }
@@ -128,10 +133,10 @@
   .review { margin-top:4px }
   .review .compare { margin-block:6px 12px; gap:10px }
   .review .compare h1 { margin-bottom:6px }
-  .review .scene { padding-bottom:12px }
-  .review .scene .cite { font-size:13px }
+  .review .scene, .review .story .scene[hidden] { padding-bottom:12px }
+  .review .scene .cite { font-size:13px; margin-left:5px }
   .review .bars { gap:8px }
-  .review .bar { display:grid; grid-template-columns:5.4em minmax(0,1fr) 4.9em; align-items:center }
+  .review .bar { display:grid; grid-template-columns:6.9em minmax(0,1fr) 4.9em; align-items:center }
   .review .bar strong { grid-column:3; text-align:right }
   .review .bar svg { grid-area:1/2; height:6px }
   .review .byline .label { font-size: 12px }
