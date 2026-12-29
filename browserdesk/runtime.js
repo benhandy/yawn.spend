@@ -1,10 +1,11 @@
 // The only persistent state is bundled application code. A worker is created on demand.
-let worker, sequence = 0, ready = false;
+let worker, timer, sequence = 0, ready = false;
 const runtime = document.getElementById('assets').textContent;
 document.getElementById('assets').remove();
 
 function discardWorker() {
   ++sequence;
+  clearTimeout(timer);
   worker?.terminate();
   worker = null;
   ready = false;
@@ -32,7 +33,7 @@ async function request(job, accept) {
     discardWorker();
     problem('Could not finish on this device. Try again in a current browser with WebAssembly enabled.');
   };
-  const timer = setTimeout(fail, 30000);
+  timer = setTimeout(fail, 30000);
   busy(ready ? 'Checking evidence…' : 'Starting the on-device engine…');
   try {
     const message = await job();
@@ -50,6 +51,8 @@ async function request(job, accept) {
         return;
       }
       clearTimeout(timer);
+      // Release the message closure even for holds and dismissed comparisons.
+      worker.onmessage = worker.onerror = worker.onmessageerror = null;
       if (data.failed) return fail();
       if (!data.ok) return problem(data.error);
       busy('');
@@ -57,8 +60,8 @@ async function request(job, accept) {
     };
     if (ready) send();
   } catch (error) {
-    clearTimeout(timer);
     if (sequence !== id) return;
+    clearTimeout(timer);
     if (error instanceof InputError) problem(error.message);
     else fail();
   }

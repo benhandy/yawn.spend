@@ -4,8 +4,13 @@ class InputError extends Error {}
 const valid = /^(?:xlsx|(?:csv|tsv|json)(?:\.gz)?)$/;
 const links = new Set();
 
-function busy(text) {
+function dismissProblem() {
   by('problem').hidden = true;
+  by('problem').querySelector('p').textContent = '';
+}
+function busy(text) {
+  dismissProblem();
+  if (text) by('clear').hidden = false;
   by('status').firstElementChild.textContent = text;
   by('work').inert = Boolean(text);
   by('plan').disabled = by('back').disabled = Boolean(text);
@@ -24,11 +29,18 @@ function screen(id) {
   for (const page of ['start','review','planner']) by(page).hidden = page!==id;
   by('back').hidden = id!=='planner';
   by('plan').hidden = id==='planner' || Boolean(pending);
-  by('clear').hidden = id==='start' && !by('scenario').childElementCount;
+  if (id!=='start') by('clear').hidden = false;
+  if (!pending) {
+    by('scopeBills').replaceChildren();
+    by('period').replaceChildren();
+    by('budgetForm').reset();
+    by('budgetForm').elements.end.removeAttribute('min');
+    by('latest').replaceChildren();
+  }
   by('scope').hidden = !pending;
   by('accepted').hidden = Boolean(pending);
   by('replace').hidden = Boolean(pending);
-  by('problem').hidden = true;
+  dismissProblem();
 }
 function returnToReview() {
   pending = null;
@@ -139,7 +151,7 @@ by('stop').onclick = ()=>{
   else returnToReview();
 };
 by('recover').onclick = ()=>{
-  by('problem').hidden = true;
+  dismissProblem();
   if (retry) select(retry);
   else if (pending) focusOn(by('scope').querySelector('h2'));
   else if (task==='capacity') focusOn(by('planner').querySelector('h1'));
@@ -160,6 +172,7 @@ window.onafterprint = ()=>{if (active) by('summary').textContent = brief(active)
 by('print').onclick = ()=>window.print();
 
 function editBudget() {
+  dismissProblem();
   const bill = active.data.bills.at(-1);
   const form = by('budgetForm');
   form.reset();
@@ -230,9 +243,8 @@ function clear() {
   for (const id of ['charges','proof']) by(id).querySelector('div').replaceChildren();
   for (const form of document.forms) form.reset();
   for (const detail of document.querySelectorAll('details')) detail.open = false;
-  by('budgetForm').elements.end.removeAttribute('min');
   by('checkInvoice').textContent = 'Check invoice';
-  by('problem').querySelector('p').textContent = '';
+  by('clear').hidden = true;
   by('files').value = '';
   by('scenario').hidden = true;
   by('capacityForm').hidden = false;
