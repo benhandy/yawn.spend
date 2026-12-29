@@ -1,12 +1,12 @@
 // The only persistent state is bundled application code. A worker is created on demand.
 let worker, timer, sequence = 0, ready = false;
 let runtime = document.getElementById('assets').textContent;
-// Keep only immutable compressed code blobs after first use. Worker startup
-// can share those bytes without cloning a multi-megabyte base64 string.
+// Keep only compressed code bytes after first use. Worker startup
+// copies binary data without retaining or decoding the full base64 again.
 function binaries() {
   if (typeof runtime==='string') {
     const assets = JSON.parse(runtime);
-    for (const key of Object.keys(assets)) assets[key] = new Blob([decodeBytes(assets[key])]);
+    for (const key of Object.keys(assets)) assets[key] = decodeBytes(assets[key]);
     runtime = assets;
   }
   return runtime;
@@ -51,7 +51,7 @@ function discardWorker() {
 }
 async function openWorker(id) {
   const {worker:code, ...assets} = binaries();
-  const stream = code.stream().pipeThrough(new DecompressionStream('gzip'));
+  const stream = new Response(code).body.pipeThrough(new DecompressionStream('gzip'));
   const source = new Blob([await new Response(stream).arrayBuffer()], {type:'text/javascript'});
   if (sequence !== id) return;
   const url = URL.createObjectURL(source);

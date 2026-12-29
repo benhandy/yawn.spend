@@ -6,7 +6,7 @@ async function boot(assets) {
     if (!Object.hasOwn(assets,name)) throw new Error('Unavailable dependency');
     const bytes = assets[name];
     delete assets[name];
-    return bytes.stream().pipeThrough(new DecompressionStream('gzip'));
+    return new Response(bytes).body.pipeThrough(new DecompressionStream('gzip'));
   }
   // Serve only the two embedded binaries expected by the loader. No network fallback.
   self.fetch = async url => {
