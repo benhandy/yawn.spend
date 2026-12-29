@@ -192,8 +192,15 @@ function showReview() {
   const latest = bills.at(-1), currency = latest.currency;
   by('period').textContent = latest.profile+' · '+period(latest);
   by('total').textContent = currency+' '+money(latest.total);
+  by('total').setAttribute('aria-label',by('total').textContent);
   by('total').classList.toggle('long',by('total').textContent.length>12);
-  by('total').classList.toggle('precise',money(latest.total).length>15);
+  const amount = money(latest.total);
+  by('total').classList.toggle('precise',amount.length>15);
+  // Break between units and the fractional part before splitting any digits.
+  if (amount.length>15 && amount.includes('.')) {
+    const [units,fraction] = amount.split('.');
+    by('total').replaceChildren(currency+' '+units,document.createElement('wbr'),node('span','.'+fraction));
+  }
   by('label').textContent = bills.length===1?'Recorded spend':'Latest spend';
   by('change').textContent = bills.length===2 ? money(a.change)+' vs '+period(bills[0]) : control(latest);
   const copy = story(a,currency);

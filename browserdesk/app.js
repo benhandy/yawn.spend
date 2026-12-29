@@ -245,6 +245,7 @@ function clear() {
   for (const detail of document.querySelectorAll('details')) detail.open = false;
   by('checkInvoice').textContent = 'Check invoice';
   by('clear').hidden = true;
+  by('total').removeAttribute('aria-label');
   by('files').value = '';
   by('scenario').hidden = true;
   by('capacityForm').hidden = false;

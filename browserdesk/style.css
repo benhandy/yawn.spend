@@ -117,3 +117,4 @@ dialog::backdrop{background:#16161688}
  #period{max-width:60%}
  #scope h2{font-size:28px}
 }
+#total.precise span{display:inline-block}
