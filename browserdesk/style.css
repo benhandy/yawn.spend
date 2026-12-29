@@ -1,0 +1,107 @@
+@font-face{font-family:Inter;src:url(data:font/woff2;base64,@fontdata) format("woff2");font-display:swap}
+*{box-sizing:border-box}
+:root{--paper:#f7f6f2;--ink:#161616;--line:#c8c7c1;--muted:#55544e;--space:clamp(20px,4vw,58px)}
+body{margin:0 auto;max-width:1376px;padding:0 var(--space) 48px;background:var(--paper);color:var(--ink);font:16px/1.5 Inter,Arial,sans-serif;letter-spacing:-.02em;overflow-wrap:anywhere}
+[hidden]{display:none!important}
+button,input,select{color:inherit;font:inherit;letter-spacing:inherit}
+button,summary{font-size:15px;font-weight:550;cursor:pointer;min-height:44px;padding:10px 0;background:none;border:0;text-align:left}
+button:hover,summary:hover{text-decoration:underline;text-underline-offset:4px}
+:focus-visible{outline:2px solid currentColor;outline-offset:4px}
+.primary{display:inline-flex;align-items:center;justify-content:center;gap:24px;min-height:50px;padding:12px 22px;background:var(--ink);color:var(--paper);border-radius:5px}
+.primary:focus-visible{outline-color:var(--ink)}
+.primary:hover{background:#363631;text-decoration:none}
+header,nav,header strong,.topline,.actions,#status{display:flex;align-items:center;gap:4px 24px;flex-wrap:wrap}
+header,.topline{justify-content:space-between}
+header{padding-block:22px;border-bottom:1px solid var(--line)}
+header strong{font-size:24px;letter-spacing:-.06em;gap:10px;font-weight:650}
+nav button,.topline button{font-size:14px}
+p,h1,h2{margin:0}
+p{max-width:55ch}
+p+p{margin-top:12px}
+h1,h2{line-height:1.02;font-weight:570;letter-spacing:-.061em;text-wrap:balance}
+h1{font-size:clamp(48px,6.2vw,86px);margin-bottom:24px}
+h2{font-size:clamp(28px,3.2vw,44px);margin-bottom:18px}
+.eyebrow,.quiet,.topline,#label{color:var(--muted);font-size:14px;font-weight:490}
+.eyebrow{margin-bottom:22px}
+.spread,.answer{display:grid;grid-template-columns:1.1fr 1fr;align-items:center;gap:var(--space)}
+.spread{padding-block:clamp(42px,11svh,138px)}
+.spread h1{max-width:11ch}
+.intro{max-width:32ch;font-size:clamp(18px,1.5vw,22px)}
+#drop{background:var(--ink);color:var(--paper);padding:clamp(22px,3.4vw,52px);margin-bottom:18px}
+#drop.hover{outline:3px dashed var(--ink);outline-offset:4px}
+#drop .primary{background:var(--paper);color:var(--ink);margin:26px 0 18px}
+#drop .primary:focus-visible{outline-color:var(--paper)}
+#drop .quiet,.answer #label,.answer #next{color:#d1d0cb}
+#drop h2{margin:26px 0 10px}
+details,.lined,.notice,#problem{border-top:1px solid var(--line);padding:10px 0}
+#formats{border:0;padding:0}
+#privacy{margin-top:24px}
+details[open]>summary{margin-bottom:10px}
+pre{font:inherit;white-space:pre-wrap;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+#formats pre{font-size:14px}
+#problem,.notice,#status:not(:empty):has(span:not(:empty)){padding:18px 0}
+#status:not(:has(span:not(:empty))){display:none}
+#problem{border-block:2px solid;margin-block:24px}
+#problem p{margin-top:6px}
+.topline{padding:12px 0}
+.answer{background:var(--ink);color:var(--paper);padding:var(--space);grid-template-columns:minmax(0,1.16fr) minmax(0,1fr)}
+.answer h1{font-size:clamp(42px,5.6vw,80px);margin:12px 0;font-variant-numeric:tabular-nums}
+.answer h1.long{font-size:clamp(28px,3.2vw,48px)}
+.answer button,#reopen,#save,#template,.topline button,#problem button,.notice button,#projection button,#scenario button{text-decoration:underline;text-underline-offset:4px}
+.answer button{font-size:14px}
+#change,#finding{font-size:clamp(19px,1.8vw,26px);line-height:1.32;letter-spacing:-.034em}
+.actions{margin:18px 0 24px}
+#scope,.lined,.notice,#planner{padding-block:28px}
+#scopeBills p{margin:14px 0}
+#scope h2{max-width:20ch}
+table{font-size:15px;font-variant-numeric:tabular-nums;border-collapse:collapse;text-align:left;width:100%;max-width:780px;margin:12px 0 24px}
+th,td{padding:10px 6px 10px 0;border-bottom:1px solid var(--line);font-weight:470}
+th{color:var(--muted);font-size:13px}
+th:last-child,td:last-child{text-align:right}
+#proof h3{margin:16px 0 4px}#proof table{table-layout:fixed}
+#proof th:first-child{width:13%}
+#proof th:last-child{width:26%}
+#proof th:nth-child(2){width:25%}
+#charges button{text-decoration:underline;text-underline-offset:3px}
+#charges td{max-width:24vw}
+#charges table td:not(:first-child){text-align:right}
+#charges table th:not(:first-child){text-align:right}
+#charges tr td{padding-block:3px}
+#planner{max-width:850px}
+#planner h1{font-size:clamp(42px,5vw,66px)}
+.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(208px,100%),1fr));gap:18px;max-width:790px;margin:24px 0}
+label{font-size:15px;font-weight:540}
+input:not([type=checkbox]),select{display:block;width:100%;min-width:0;min-height:48px;margin-top:6px;border:1px solid #777670;background:transparent;border-radius:4px;padding:8px;font-size:16px}
+input[type=checkbox]{width:20px;height:20px;flex:none;accent-color:var(--ink);margin:1px 0}
+.consent{display:flex;align-items:start;gap:12px;max-width:56ch;padding-block:10px;margin-bottom:12px;cursor:pointer}
+.notice p,.lined p,#scenario p{margin-bottom:10px}
+dialog{background:var(--paper);color:inherit;border:none;padding:32px;max-width:min(480px,92vw)}
+dialog::backdrop{background:#16161688}
+@media(max-width:780px){
+ .spread,.answer{grid-template-columns:minmax(0,1fr)}
+ .spread{padding:32px 0 8px;gap:28px}
+ .spread h1{max-width:15ch;font-size:clamp(42px,10.8vw,64px);margin-bottom:16px}
+ #drop{margin-bottom:6px}#drop svg{display:none}#drop h2{margin:0 0 6px}
+ #drop .primary{margin:16px 0 10px}
+ .eyebrow{margin-bottom:12px}
+ header{padding-block:14px;gap:4px 8px}header strong{font-size:20px;gap:6px}header img{width:24px}
+ .actions,nav{gap:6px 16px}
+ .answer{gap:14px}.answer button{padding-bottom:7px}
+ .answer h1{font-size:clamp(38px,10vw,58px)}
+ .topline p{font-size:13px}
+ table,td button{font-size:13px}
+ #proof th:nth-child(2){width:27%}
+ .actions{margin:12px 0}
+}
+@media(max-width:390px){:root{--space:16px}.intro{font-size:17px}.answer h1.long{font-size:24px}th{font-size:12px}}
+@media print {
+ body{background:white;color:black;padding:0}
+ header,body main #work>#privacy,#review>:not(#accepted),#accepted>:not(#report),#report>:not(pre),#problem,#status{display:none!important}
+ #report{border:none}
+}
+[id],summary{scroll-margin-top:18px}
+#projection button+button{margin-left:20px}
+#total:focus,#scope h2:focus,#planner h1:focus,#budget h2:focus,#start h1:focus{outline:none}
+#charges h3{margin-bottom:6px}
+#scopeBills{margin-block:24px}
+#scopeBills p{font-size:19px}
