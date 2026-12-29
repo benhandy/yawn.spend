@@ -2,6 +2,7 @@
 from base64 import b64encode
 import json
 from datetime import datetime, timezone
+import gzip
 from pathlib import Path
 from unittest import TestCase
 from unittest.mock import patch
@@ -88,6 +89,16 @@ class Daily(TestCase):
         self.assertFalse(review()["ok"])
         self.assertFalse(review(*([source(sample)] * 3))["ok"])
         self.assertFalse(review({"format": "csv", "data": "!"})["ok"])
+
+    def test_single_complete_gzip_with_a_bounded_expansion(self):
+        raw = (HEADER + CHARGE).encode()
+        compressed = gzip.compress(raw)
+        bill = review(source(compressed, "csv.gz"))["bills"][0]
+        self.assertTrue(bill["compressed"])
+        self.assertEqual(bill["total"], "2.10")
+        for broken in (raw, compressed[:-3], compressed + compressed, compressed + b" ", gzip.compress(b"x" * 1_000_001)):
+            self.assertFalse(review(source(broken, "csv.gz"))["ok"])
+        self.assertFalse(review(source(compressed, "xlsx.gz"))["ok"])
 
     def test_incompatible_pairs_and_absent_provider(self):
         original = source(HEADER + CHARGE)

@@ -8,6 +8,7 @@ import csv
 from io import StringIO
 import json
 import re
+import zlib
 
 from enterprise import agent_math, agent_sensitivity, watch_math
 from evidence.ingest import display, money
@@ -24,12 +25,25 @@ def _require(value, message):
 
 def _payload(item):
     extension, encoded = item["format"], item["data"]
-    _require(extension in ("csv", "xlsx", "tsv", "json"), "Choose CSV, TSV, XLSX or JSON.")
+    compressed = extension in ("csv.gz", "tsv.gz", "json.gz")
+    _require(compressed or extension in ("csv", "xlsx", "tsv", "json"), "Choose CSV, TSV, XLSX or JSON.")
     _require(isinstance(encoded, str) and len(encoded) <= 4 * ((finance.MAX_BYTES + 2) // 3),
              "Choose a file up to 1,000,000 bytes.")
     raw = b64decode(encoded, validate=True)
     _require(0 < len(raw) <= finance.MAX_BYTES, "Choose a nonempty file up to 1,000,000 bytes.")
-    return raw, extension
+    if compressed:
+        # Read a single CRC-checked gzip member in memory. Never trust the size or name
+        # in a header, extract to disk, concatenate reports or ignore trailing content.
+        stream = zlib.decompressobj(wbits=16 + zlib.MAX_WBITS)
+        try:
+            raw = stream.decompress(raw, finance.MAX_BYTES + 1)
+        except zlib.error:
+            raise finance.Hold("Check the gzip download. Request the complete original file.") from None
+        _require(0 < len(raw) <= finance.MAX_BYTES, "Use one nonempty gzip file up to 1 MB after decompression.")
+        _require(stream.eof and not stream.unused_data and not stream.unconsumed_tail,
+                 "Use one complete gzip member. Multiple reports or trailing data need separate review.")
+        extension = extension.removesuffix(".gz")
+    return raw, extension, compressed
 
 
 def _canonical(header, rows):
@@ -92,14 +106,14 @@ def _flat(raw):
 
 
 def _parse(item):
-    raw, extension = _payload(item)
+    raw, extension, compressed = _payload(item)
     if extension == "tsv":
         bill = _tsv(raw)
     elif extension == "json":
         bill = _flat(raw)
     else:
         bill = finance.parse(raw, extension)
-    return dict(bill, format=extension.upper(), profile="Daily charges", cycleEnd="")
+    return dict(bill, format=extension.upper(), compressed=compressed, profile="Daily charges", cycleEnd="")
 
 
 def _budget(bill, options):
