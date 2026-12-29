@@ -1,0 +1,41 @@
+# Browser validation · 1.1.0-rc.3
+
+**Decision.** Keep the analyzer local. The [identified distribution](browser-release.md) restores useful comparisons while keeping the original native input paths disabled. The public tour stays fictional. Before external release verify physical phones, private reporting and response coverage, review the [dependency disposition](browser-runtime.md) and approve the exact digest and isolated origin. Source integration authorizes no deployment.
+
+## Reproduce the change
+
+Build the distribution with the [operator commands](browser-release.md). Use synthetic [February](../examples/enterprise-v1/previous.csv), [March](../examples/enterprise-v1/current.xlsx) and [the next 28 days](../examples/enterprise-v1/next.csv). To exercise both readers, run `gzip -nc examples/enterprise-v1/previous.csv > reports/previous.csv.gz` and select that file with the workbook. Confirm the common scope of these specific examples. Expect USD 248,000 to 312,000. Check the USD 78,000 increase at South and USD 14,000 net offset. Follow the row references, download the brief, save and clear. Reopen the saved file and reconfirm. Add the third period and verify USD 291,000 against 312,000. Clearing the session leaves downloaded files in place.
+
+CI exercises the two packaged workers, the scope gate after leaving the example, chronological comparisons, source rows, invoice discrepancies, stale projections, malformed and mislabeled originals and saved files, replacement retention and cancellation. The larger panels below are local evaluation evidence, separate from CI.
+
+## Synthetic financial results
+
+Independent AI reviewers used fictional inputs and predetermined decimal expectations. The panels contain related cases. The results measure these cases only. They establish neither customer success rates nor compatibility with every vendor download.
+
+| Panel | Result on the distribution |
+| --- | --- |
+| Original 32 | 13 exact accepted totals and 19 correct holds |
+| Original 138 | 28 of 28 worker comparisons, up from 4 on the previous distribution. All 73 required holds. 25/25 across the five domains. One optional punctuation case still held |
+| New 236 | First blind run 20.04/25. Replaying the same inputs after fixes yielded 25/25. 234 of 234 applicable cases passed, 234 of 236 overall. Two optional provider aliases held |
+
+The fresh panel froze 299 input files, its criteria, generator and oracle under manifest SHA-256 `f3a8c939d6c3b4b73c6eeac9cd30fbf828ba18251fdb9bf1484925fcc93c4205`. A values-only sheet called Daily costs was the material first-run gap. A separate diagnostic changed only the title. The product now recognizes that exact additional title in the browser while preserving column, amount, structure and coverage rules. The final run used the original bytes. The optional names included a comma or an accented letter. No silent alias changes.
+
+- 130 accepted base reviews with 5,343 source rows, including 16 synthetic native cases. 35 worker pairs plus two UI journeys.
+- 102 invalid primary inputs, 14 incompatible invoice checks and six unsuitable forecasts correctly held. Six valid invoice checks and eight current budget cases passed.
+- The UI journeys retained accepted work after a discrepancy, rechecked saved evidence and bound the third-period brief to the newest two inputs. No outside requests or page errors observed in these journeys.
+- Independent source review identified a compressed invoice attachment path. The worker now checks the original JSON format before decoding. Directory entries must be empty. Neither change supplies evidence for a rejected charge.
+
+## First use and device limits
+
+The old no-file route required downloading and reselecting a sample. A single action now runs two labeled fictional exports through the worker. After the first action, the total, driver and next check appeared at 5.17 seconds on a 1366 × 768 laptop viewport and 5.82 seconds at 390 × 844 with touch emulation. The provider breakdown was open by 5.26 and 5.88 seconds. These are single automated offline Chromium trials from navigation. No reading time, real users or provider connection was measured.
+
+The protected hero matched all ten baseline screenshots from 320 to 2560 pixels. Chromium checked 50 layouts and 24 automated accessibility scans per edition. A 1,000-row pair retained its review through idle worker retirement and recalculated after restart. Sampled Chromium renderer memory reached about 257 MB. This is a desktop observation, not a mobile guarantee.
+
+The instrumented macOS Safari 17.6 smoke test completed a gzip and workbook comparison, recovery, save/reopen, third period and clear on rerun. Earlier parallel runs exceeded the harness wait. The local driver adds a separate test script and matching policy hash. Playwright touch checks covered 320, 390, 430 and 768 pixels in Chromium and compatible WebKit. The default local WebKit driver had an unsupported setting, so the compatible runner was used. Physical iOS and Android, screen readers, downloads on those devices and public CDN behavior remain unverified.
+
+A separate Chromium loopback trial started with the two original exports (.csv.gz and .xlsx), without warming up through the example. The timer included navigation, file selection by automation, scope confirmation, tracing all 168 records, downloading a brief, saving, clearing, reopening, reconfirming, comparing the third period and clearing again. Each run made only the initial page request.
+
+| Viewport and conditions | Comparison | Brief downloaded | Finished |
+| --- | ---: | ---: | ---: |
+| 1366, local | 4.29 s | 4.43 s | 8.38 s |
+| 390, fourfold CPU slowdown, 5 Mbps down and 150 ms latency | 16.73 s | 17.11 s | 22.25 s |
