@@ -149,7 +149,7 @@ def render(runtime=RUNTIME, *, hosted=False, restricted=False):
              'CSV, TSV and JSON. Both compressed and expanded limits are 1 MB.')
     template = template.replace('@formats', formats).replace('@accept', accept).replace('@guide', guide)
     download = (f'<p id="offline"><a href="/{DOWNLOAD}" download>Use offline ↓</a> &nbsp; '
-                'Download the app only. Unzip and open on-device.html.</p>' if hosted else '')
+                'App only · Unzip and open on-device.html. See privacy details below for version checks.</p>' if hosted else '')
     template = (template.replace('@version', VERSION).replace('@download', download)
                 .replace('@edition', 'Browser edition' if hosted else ('Offline edition' if restricted else 'Local research edition')))
     return (template.replace('@policy', policy(script, style)).replace('@css', style)
