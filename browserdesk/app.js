@@ -26,6 +26,7 @@ function problem(message) {
 }
 function screen(id) {
   for (const page of ['start','review','planner']) by(page).hidden = page!==id;
+  if (by('offline')) by('offline').hidden = id!=='start';
   by('back').hidden = id!=='planner';
   by('plan').hidden = id==='planner' || Boolean(pending);
   if (id!=='start') by('clear').hidden = false;

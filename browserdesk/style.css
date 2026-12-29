@@ -153,3 +153,6 @@ table td.figure:not(.long){white-space:nowrap}
 #proof th:first-child{min-width:3ch}
 #proof table{table-layout:auto}
 #total:not(.precise){text-wrap:wrap}
+
+#offline{padding-top:16px;color:var(--muted);font-size:14px}
+#offline a{display:inline-block;color:var(--ink);font-weight:550;text-underline-offset:4px;line-height:44px}

@@ -13,6 +13,9 @@ import zipfile
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 OUT = ROOT / 'reports' / 'on-device.html'
+VERSION = '1.1.0-rc.1'
+RUNTIME = HERE / 'node_modules/pyodide'
+DOWNLOAD = 'yawn-spend-offline.zip'
 # pyodide@314.0.8 from npm. No package manager or CDN runs in the app.
 DIGESTS = {
     'pyodide.js': 'd4e1e0f06c29162eadf0c3f323c746884242b257d1faa94760442a4ac929e9a1',
@@ -96,19 +99,23 @@ def notices():
     return escape('\n\n'.join(title + '\n' + path.read_text('utf-8') for title, path in entries))
 
 
-def render(runtime):
+def render(runtime=RUNTIME, *, hosted=False):
     template = (HERE / 'page.html').read_text('utf-8')
     style = (HERE / 'style.css').read_text('utf-8').replace('@fontdata', encoded((ROOT/'web/inter.woff2').read_bytes()))
     script = '\n'.join((HERE / name).read_text('utf-8') for name in
                        ('bytes.js', 'runtime.js', 'evidence.js', 'app.js'))
     body = bundle(runtime)
+    download = (f'<p id="offline"><a href="/{DOWNLOAD}" download>Use offline ↓</a> &nbsp; '
+                'Download the app only. Unzip and open on-device.html.</p>' if hosted else '')
+    template = (template.replace('@version', VERSION).replace('@download', download)
+                .replace('@edition', 'Browser edition' if hosted else 'Offline edition'))
     return (template.replace('@policy', policy(script, style)).replace('@css', style)
             .replace('@mark', encoded((ROOT / 'web/mark.svg').read_bytes()))
             .replace('@notices', notices()).replace('@app', script).replace('@runtime', json.dumps(body, separators=(',', ':'))))
 
 
 def main():
-    runtime = Path(sys.argv[1]) if len(sys.argv) > 1 else HERE / 'node_modules/pyodide'
+    runtime = Path(sys.argv[1]) if len(sys.argv) > 1 else RUNTIME
     out = render(runtime).encode()
     OUT.parent.mkdir(exist_ok=True)
     OUT.write_bytes(out)
