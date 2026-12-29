@@ -105,3 +105,15 @@ dialog::backdrop{background:#16161688}
 #charges h3{margin-bottom:6px}
 #scopeBills{margin-block:24px}
 #scopeBills p{font-size:19px}
+
+.answer h1.precise{font-size:clamp(18px,4.8vw,32px);letter-spacing:-.05em}
+#projection p:nth-of-type(3),#scenario p:first-of-type{font-weight:600}
+#scope .actions{margin-bottom:0}
+@media(max-width:380px){
+ header{padding-block:8px}
+ #scope{padding-block:12px}
+ #scopeBills{margin-block:16px}
+ #scopeBills p{font-size:16px}
+ #period{max-width:60%}
+ #scope h2{font-size:28px}
+}

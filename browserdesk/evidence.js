@@ -13,7 +13,8 @@ function action(text, run) {
 }
 function focusOn(el) {
   el.focus({preventScroll:true});
-  el.scrollIntoView({block:'start'});
+  const anchor = el.id==='total' || el.closest('#scope') ? by('review') : el;
+  anchor.scrollIntoView({block:'start'});
 }
 function reveal(id) {
   const group = by(id);
@@ -26,7 +27,56 @@ function money(value) {
   const decimals = fraction && !/^0+$/.test(fraction) ? '.'+fraction : '';
   return units.replace(/\B(?=(\d{3})+(?!\d))/g, ',') + decimals;
 }
-const period = bill => bill.start === bill.end ? bill.end : bill.start+' – '+bill.end;
+function day(iso, year=true) {
+  const [y,m,d] = iso.split('-');
+  const month = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ')[Number(m)-1];
+  return Number(d)+' '+month+(year?' '+y:'');
+}
+function period({start,end}) {
+  if (start===end) return day(end);
+  if (start.slice(0,7)===end.slice(0,7)) return Number(start.slice(8))+'–'+day(end);
+  return day(start,start.slice(0,4)!==end.slice(0,4))+' – '+day(end);
+}
+function movement(d) {
+  if (d.before==='Absent') return 'Latest only';
+  if (d.after==='Absent') return 'Prior only';
+  return money(d.change);
+}
+// Only restate facts supplied by the financial engine. Never rewrite provider names.
+function story(a,currency) {
+  const leader = a.drivers[0];
+  const price = raw => currency+' '+money(raw);
+  let finding = a.finding, next = a.next_step;
+  if (!a.change) {
+    if (a.drivers.length===1) {
+      finding = 'One provider · '+leader.provider;
+    } else if (finding.startsWith(leader.provider+' accounts for ')) {
+      finding = leader.provider+' accounts for '+price(leader.after)+'.';
+    }
+    const peak = next.match(/ on (\d{4}-\d{2}-\d{2}) against the statement\. The export shows [A-Z]{3} ([0-9.]+) that day\.$/);
+    if (peak) next = 'Check '+leader.provider+' on '+day(peak[1])+' against the statement'+
+      (leader.after===peak[2]?'':'. That day accounts for '+price(peak[2]))+'.';
+  } else if (finding.startsWith('Recorded spend ')) {
+    const lead = finding.slice(finding.indexOf('. ')+2);
+    if (lead===leader.provider+' contributed '+currency+' '+leader.change+'.') {
+      if (leader.before==='Absent' || leader.after==='Absent') {
+        finding = leader.provider+' appears in the '+(leader.before==='Absent'?'latest':'prior')+' bill only.';
+        next = 'Check filters and provider names. A missing entry does not mean zero spend.';
+      } else {
+        finding = leader.provider+(leader.change.startsWith('-')?' fell by ':' rose by ')+price(leader.change.replace(/^[+-]/,''))+'.';
+      }
+    } else if (lead.includes(' tied as the main drivers')) {
+      finding = lead.replace(currency+' '+leader.change,price(leader.change));
+    }
+  }
+  if (a.match) {
+    const m = a.match;
+    next = 'Compare '+m.provider+' usage and rates on '+day(m.earlier,m.earlier.slice(0,4)!==m.later.slice(0,4))+
+      ' and '+day(m.later)+'. The later day was '+price(m.change.replace(/^[+-]/,''))+
+      (m.change.startsWith('-')?' lower.':' higher.');
+  }
+  return {finding,next};
+}
 const position = bill => bill.format === 'JSON' ? 'Item' : 'Row';
 function control(bill) {
   return bill.checked ? 'Total agrees with '+position(bill).toLowerCase()+' '+bill.control
@@ -72,7 +122,7 @@ function providers({analysis,bills}) {
   const grid = table(pair ? ['Provider','Prior','Latest','Change'] : ['Provider','Spend'],'Recorded charges');
   for (const d of analysis.drivers) {
     const link = action(d.provider,()=>{sources(d.provider);reveal('proof');});
-    line(grid,pair ? [link,money(d.before),money(d.after),money(d.change)] : [link,money(d.after)]);
+    line(grid,pair ? [link,money(d.before),money(d.after),movement(d)] : [link,money(d.after)]);
   }
   container.replaceChildren(node('p',bills[0].currency+' · Choose a provider to inspect its records.'),grid);
   if (analysis.drivers.some(d=>d.before==='Absent'||d.after==='Absent')) {
@@ -89,9 +139,16 @@ function projection({budget:b,decision:d,asOf},request) {
   const lines = ['USD budget '+money(request.limit)+' through '+request.end+' · checked '+asOf+' UTC',
     'Recorded '+b.used+' through '+b.through+' · Balance '+b.remaining];
   if (d?.title) {
-    lines.push(d.summary,d.label+' estimate '+b.outlook+(d.distinct?' · Recent pace '+b.projected:'')+'.');
-    if (b.outlook_risk && b.outlook_crossing) lines.push(d.label+' may exceed budget on '+b.outlook_crossing+'.');
-    if (b.projected_risk && b.crossing && d.distinct) lines.push('Recent pace may exceed budget on '+b.crossing+'.');
+    const method = {'Last 7 days':'7-day pace','Last 3 days':'3-day pace'}[d.label] || d.label;
+    if (b.exhausted) lines.push('Budget exhausted.');
+    else if (b.reached) lines.push('95% of budget reached.');
+    lines.push(d.title,'Estimated cycle total · '+b.outlook+' ('+d.selected+') · '+method+'.');
+    if (b.outlook_risk && b.outlook_crossing) lines.push('Could exceed budget on '+day(b.outlook_crossing)+'.');
+    if (d.distinct) {
+      lines.push('At the recent pace · '+b.projected+' ('+d.recent+').');
+      if (b.projected_risk && b.crossing) lines.push('At that pace, spending could exceed budget on '+day(b.crossing)+'.');
+    }
+    lines.push('Recent daily average · '+b.pace+'.');
     lines.push(d.why);
     if (b.lower && b.upper) lines.push('Scenario range '+b.lower+' – '+b.upper+'. These are estimates, not guaranteed bounds.');
   } else {
@@ -112,14 +169,16 @@ function brief({data,request}) {
   const {analysis:a,bills} = data;
   const lines = ['yawn.spend · Financial review · '+bills[0].currency,''];
   for (const bill of bills) lines.push(period(bill)+' · '+money(bill.total)+' · '+control(bill));
-  lines.push('',a.finding,a.next_step,'Reported charges alone cannot establish cause, payment or savings.');
+  const copy = story(a,bills[0].currency);
+  if (bills.length===2) lines.push('Change · '+money(a.change));
+  lines.push('',copy.finding,copy.next,'Reported charges alone cannot establish cause, payment or savings.');
   if (bills.length===2) lines.push('Scope matched by the reviewer. Absent means no entry, not confirmed zero.');
   if (data.invoice) lines.push('','Invoice check · USD',...invoiceCheck(data.invoice));
   if (data.budget) lines.push('','Budget review · estimates are separate from charges',...projection(data,request.budget));
   const summary = lines.join('\n');
   lines.push('','Provider evidence');
   for (const d of a.drivers) {
-    lines.push('Provider · '+d.provider+' · '+(bills.length===2?money(d.before)+' → ':'')+money(d.after)+(d.change?' ('+money(d.change)+')':''));
+    lines.push('Provider · '+d.provider+' · '+(bills.length===2?money(d.before)+' → ':'')+money(d.after)+(d.change?' ('+movement(d)+')':''));
   }
   for (const bill of bills) {
     lines.push('',period(bill)+' · '+bill.profile+' · '+bill.format+' · '+bill.currency);
@@ -134,10 +193,12 @@ function showReview() {
   by('period').textContent = latest.profile+' · '+period(latest);
   by('total').textContent = currency+' '+money(latest.total);
   by('total').classList.toggle('long',by('total').textContent.length>12);
+  by('total').classList.toggle('precise',money(latest.total).length>15);
   by('label').textContent = bills.length===1?'Recorded spend':'Latest spend';
   by('change').textContent = bills.length===2 ? money(a.change)+' vs '+period(bills[0]) : control(latest);
-  by('finding').textContent = a.finding;
-  by('next').textContent = a.next_step;
+  const copy = story(a,currency);
+  by('finding').textContent = copy.finding;
+  by('next').textContent = copy.next;
   by('another').textContent = bills.length===1?'Compare another bill →':'Compare next period →';
   by('checkInvoice').hidden = !latest.invoiceEligible;
   by('checkInvoice').textContent = 'Check '+latest.invoiceEligible+' invoice';
@@ -150,7 +211,8 @@ function showReview() {
   by('projection').replaceChildren();
   if (data.budget) {
     const lines = projection(data,input.budget);
-    const title = data.decision?.title || data.budget.headline;
+    const title = data.decision?.title ?
+      (data.budget.exhausted ? 'Budget exhausted.' : data.decision.title) : data.budget.headline;
     by('projection').append(node('h2',title), ...lines.filter(x=>x!==title).map(x=>node('p',x)),
       action('Edit budget',editBudget),action('Remove budget',removeBudget));
   }
