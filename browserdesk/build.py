@@ -13,7 +13,7 @@ import zipfile
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 OUT = ROOT / 'reports' / 'on-device.html'
-VERSION = '1.1.0-rc.3'
+VERSION = '1.1.0-rc.4'
 RUNTIME = HERE / 'node_modules/pyodide'
 DOWNLOAD = 'yawn-spend-offline.zip'
 # pyodide@314.0.8 from npm. No package manager or CDN runs in the app.
@@ -100,7 +100,7 @@ def bundle(runtime, *, restricted=False):
         for path, source in sources(restricted=restricted):
             modules.writestr(zipfile.ZipInfo(path), source)
     payload['engine.zip'] = archive.getvalue()
-    return {name: encoded(gzip.compress(blob, compresslevel=6, mtime=0)) for name, blob in payload.items()}
+    return {name: encoded(gzip.compress(blob, compresslevel=9, mtime=0)) for name, blob in payload.items()}
 
 
 def policy(script, style):
@@ -138,6 +138,9 @@ def render(runtime=RUNTIME, *, hosted=False, restricted=False):
     script = script.replace('@fictionalBills', json.dumps(example))
     if hosted and not restricted:
         raise ValueError('Hosted builds require the distribution policy')
+    if not restricted:
+        template = template.replace('Private review &nbsp; / &nbsp; On this device',
+                                    'Research build · Synthetic test files only')
     body = bundle(runtime, restricted=restricted)
     formats = 'CSV, XLSX, TSV, JSON, gzip'
     accept = '.csv,.tsv,.xlsx,.json,.gz,.yawn'
