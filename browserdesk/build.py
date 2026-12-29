@@ -13,7 +13,7 @@ import zipfile
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 OUT = ROOT / 'reports' / 'on-device.html'
-VERSION = '1.1.0-rc.2'
+VERSION = '1.1.0-rc.3'
 RUNTIME = HERE / 'node_modules/pyodide'
 DOWNLOAD = 'yawn-spend-offline.zip'
 # pyodide@314.0.8 from npm. No package manager or CDN runs in the app.
@@ -24,8 +24,15 @@ DIGESTS = {
     'python_stdlib.zip': '2bd3394a145bfbbe5bbc9d9d6ab9136abbb986c6fef6c142b3a2962227aa5c28',
     'pyodide-lock.json': '5dc2fc119108bc148c7457dc86e7675b5c87e1cafd420b9c34c1eaef7b36c010',
 }
+READER_DIGESTS = {
+    'pako/dist/browser/pako.umd.min.js': 'bf0f04c7bf3ccd6a0a2af625be42c81135b873a7108c694a412b6345ab93c562',
+    'xmlchars/xml/1.0/ed5.js': 'ea350479ab6f6553c0c3395c30ec440fb39821f6902081939831ddf1b5e8fd0f',
+    'xmlchars/xml/1.1/ed2.js': '461d5c71cc6076dc16aebbfd2d3c506481df5a74f43631d82372a6ffdc239d69',
+    'xmlchars/xmlns/1.0/ed3.js': 'ff14ffa3a2cdfdd1b6077c4a8443dc949f53d5bb56de5ed89d4dbc5d9fdf08f7',
+    'saxes/saxes.js': 'd00e2ba27ed7d6ac961d03ff14d6b8c0eb5bf063ed2c996c22c6df06ac121423',
+}
 MODULES = {
-    'browserdesk': 'engine',
+    'browserdesk': 'engine portable',
     'pilot': 'finance export_advice',
     'evidence': 'tables ingest',
     'opportunities': 'drivers intake',
@@ -40,7 +47,7 @@ def encoded(data):
 
 
 def sources(*, restricted=False):
-    yield 'browserdesk/policy.py', ('ALLOW_ARCHIVES = False\n' if restricted else
+    yield 'browserdesk/policy.py', ('ALLOW_ARCHIVES = False\nPORTABLE = True\n' if restricted else
                                     (HERE/'policy.py').read_text('utf-8'))
     # operations has a SQLite dependency. Only its clock is needed on this path.
     src = (ROOT / 'operations.py').read_text('utf-8')
@@ -58,6 +65,21 @@ def sources(*, restricted=False):
             yield path.as_posix(), text
 
 
+def readers():
+    # Static, closed CommonJS graph. No eval, dynamic loader or network.
+    blocks = [';(() => {', 'const modules = Object.create(null);']
+    for name, digest in READER_DIGESTS.items():
+        data = (RUNTIME.parent / name).read_bytes()
+        if hashlib.sha256(data).hexdigest() != digest:
+            raise ValueError('Unexpected reader asset ' + name)
+        key = name.removesuffix('.js')
+        blocks.extend(['((exports,require) => {', data.decode(),
+                       f'}})(modules["{key}"] = {{}}, key => modules[key]);'])
+    blocks.extend(['const SaxesParser = modules["saxes/saxes"].SaxesParser;',
+                   (HERE / 'readers.js').read_text('utf-8'), '})();'])
+    return '\n'.join(blocks).encode()
+
+
 def bundle(runtime, *, restricted=False):
     payload = {}
     for name, digest in DIGESTS.items():
@@ -71,7 +93,7 @@ def bundle(runtime, *, restricted=False):
     glue = glue.replace(b'export default _createPyodideModule;', b'')
     payload['worker'] = b'\n'.join((
         b'self.importScripts = () => { throw new Error("No external scripts"); };',
-        payload.pop('pyodide.js'), glue, (HERE / 'bytes.js').read_bytes(), (HERE / 'worker.js').read_bytes(),
+        payload.pop('pyodide.js'), glue, readers() if restricted else b'', (HERE / 'bytes.js').read_bytes(), (HERE / 'worker.js').read_bytes(),
     ))
     archive = io.BytesIO()
     with zipfile.ZipFile(archive, 'w') as modules:
@@ -92,6 +114,9 @@ def policy(script, style):
 def notices():
     entries = [
         ('yawn.spend', ROOT / 'LICENSE'),
+        ('pako', RUNTIME.parent/'pako/LICENSE'),
+        ('saxes', HERE/'licenses/saxes.txt'),
+        ('xmlchars', RUNTIME.parent/'xmlchars/LICENSE'),
         ('Inter', ROOT / 'web/Inter-LICENSE.txt'),
         ('Pyodide · https://github.com/pyodide/pyodide/tree/314.0.8', HERE / 'licenses/pyodide.txt'),
         ('CPython · https://github.com/python/cpython/tree/v3.14.2', HERE / 'licenses/python.txt'),
@@ -108,21 +133,17 @@ def render(runtime=RUNTIME, *, hosted=False, restricted=False):
     style = (HERE / 'style.css').read_text('utf-8').replace('@fontdata', encoded((ROOT/'web/inter.woff2').read_bytes()))
     script = '\n'.join((HERE / name).read_text('utf-8') for name in
                        ('bytes.js', 'runtime.js', 'evidence.js', 'app.js'))
+    example = [encoded(path.read_bytes()) for path in
+               (ROOT/'examples/enterprise-v1/previous.csv', HERE/'fixtures/march.csv')]
+    script = script.replace('@fictionalBills', json.dumps(example))
     if hosted and not restricted:
         raise ValueError('Hosted builds require the distribution policy')
     body = bundle(runtime, restricted=restricted)
-    if restricted:
-        formats = 'CSV, TSV, JSON'
-        accept = '.csv,.tsv,.json,.yawn'
-        guide = ('Choose an original uncompressed UTF-8 CSV, TSV or supported JSON export. '
-                 'XLSX and gzip are unavailable in this edition, including in saved reviews. '
-                 'A final Total row is optional for daily CSV or TSV files.')
-    else:
-        formats = 'CSV, XLSX, TSV, JSON'
-        accept = '.csv,.tsv,.xlsx,.json,.gz,.yawn'
-        guide = ('UTF-8 CSV or TSV, flat JSON arrays, or one values-only XLSX sheet (8 MB expanded) named '
-                 'Charges, Daily charges or Sheet1. A final Total row is optional. Single gzip files work for '
-                 'CSV, TSV and JSON. Both compressed and expanded limits are 1 MB.')
+    formats = 'CSV, XLSX, TSV, JSON, gzip'
+    accept = '.csv,.tsv,.xlsx,.json,.gz,.yawn'
+    guide = ('UTF-8 CSV or TSV, flat JSON arrays, or one values-only XLSX sheet (8 MB expanded) named '
+             'Charges, Daily charges, Daily costs or Sheet1. A final Total row is optional. Single gzip files work for '
+             'CSV, TSV and JSON. Both compressed and expanded limits are 1 MB.')
     template = template.replace('@formats', formats).replace('@accept', accept).replace('@guide', guide)
     download = (f'<p id="offline"><a href="/{DOWNLOAD}" download>Use offline ↓</a> &nbsp; '
                 'Download the app only. Unzip and open on-device.html.</p>' if hosted else '')

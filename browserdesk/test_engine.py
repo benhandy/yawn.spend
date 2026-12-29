@@ -323,6 +323,41 @@ class Transport(TestCase):
 
 
 @patch("browserdesk.engine.ALLOW_ARCHIVES", False)
+class PortableBoundary(TestCase):
+    def test_private_duplicate_inspection_keeps_the_original_reader(self):
+        from enterprise.duplicates import inspect
+        from pilot.test_finance import workbook
+        raw = (HEADER + CHARGE + CHARGE).encode()
+        self.assertFalse(review(source(raw))["ok"])
+        case = inspect(raw, "csv")
+        self.assertEqual((case["first"], case["second"]), (2, 3))
+        self.assertEqual(set(case["options"]), {"single", "separate"})
+        self.assertIsNone(inspect(workbook(), "xlsx"))
+        with self.assertRaises(finance.Hold):
+            inspect(workbook(title="Daily costs"), "xlsx")
+
+    def test_daily_costs_is_a_specific_browser_title_only(self):
+        from pilot.test_finance import workbook
+        raw = workbook(title="Daily costs")
+        with self.assertRaises(finance.Hold):
+            finance.parse(raw, "xlsx")
+        with patch("browserdesk.engine.ALLOW_ARCHIVES", True):
+            self.assertTrue(review(source(raw, "xlsx"))["ok"])
+            for title in ("Daily costs (cents)", "Daily costs forecast", "Outstanding costs", "Payments"):
+                self.assertFalse(review(source(workbook(title=title), "xlsx"))["ok"])
+
+    def test_matching_invoice_cannot_arrive_compressed(self):
+        path = ROOT / "evaluation/invoice94/example"
+        cost = source((path / "cost.csv").read_bytes())
+        raw = (path / "invoice.json").read_bytes()
+        with patch("browserdesk.engine.PORTABLE", True):
+            self.assertTrue(review(cost, invoice=source(raw, "json"))["ok"])
+            with patch("browserdesk.portable.gunzip") as inflate:
+                self.assertFalse(review(cost, invoice=source(gzip.compress(raw), "json.gz"))["ok"])
+                inflate.assert_not_called()
+
+
+@patch("browserdesk.engine.ALLOW_ARCHIVES", False)
 class DistributionPolicy(TestCase):
     def test_hold_before_decompression_including_restore_and_invoice(self):
         cost = source((ROOT / "evaluation/invoice94/example/cost.csv").read_bytes())

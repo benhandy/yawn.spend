@@ -19,7 +19,7 @@ async function review(browser, width) {
   }
   await p.goto(url);
   await check('choose');
-  await p.setInputFiles('#files',['examples/enterprise-v1/previous.csv','browserdesk/fixtures/march.csv']);
+  await p.setInputFiles('#files',['examples/enterprise-v1/previous.csv','examples/enterprise-v1/current.xlsx']);
   await check('confirm');
   await p.tap('#confirm');
   await check('total');
@@ -28,9 +28,9 @@ async function review(browser, width) {
   await p.locator('#proof td').first().waitFor();
   await check('proof');
   assert.equal(await p.locator('#proof tr:has(td)').count(),168);
-  await p.setInputFiles('#files','examples/enterprise-v1/current.xlsx');
+  await p.setInputFiles('#files',{name:'incomplete.xlsx',mimeType:'application/octet-stream',buffer:Buffer.from('PK')});
   await check('problem');
-  assert.match(await p.innerText('#problem'),/uncompressed/);
+  assert.match(await p.innerText('#problem'),/values-only XLSX/);
   assert.equal(await p.innerText('#total'),'USD 312,000');
   const [next] = await Promise.all([p.waitForEvent('filechooser'),p.tap('#another')]);
   await next.setFiles('examples/enterprise-v1/next.csv');

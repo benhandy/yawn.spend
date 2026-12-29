@@ -336,7 +336,8 @@ def _nodes(archive, name, root_tag=None):
         encoding = re.search(rb'''encoding\s*=\s*['"]([^'"]+)''', declaration)
         _check(not encoding or encoding[1].lower() in (b'utf-8', b'utf8'))
     stack, count, kept, names = [], 0, 0, set()
-    stream = ET.iterparse(io.BytesIO(data), events=('start', 'end', 'start-ns'))
+    stream = (archive.xml_events(data) if hasattr(archive, 'xml_events') else
+              ET.iterparse(io.BytesIO(data), events=('start', 'end', 'start-ns')))
     for event, node in stream:
         if event == 'start-ns':
             _check(len(node[1]) <= 256, SIZE)

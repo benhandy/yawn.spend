@@ -2,6 +2,8 @@
 
 **Local candidate only.** The [live tour](https://yawn-spend-demo.pages.dev/) remains fictional. No analyzer has been published. The first permissible release is a separate static project for de-identified, supported files, following owner approval. Only the [restricted distribution](browser-runtime.md) is eligible. The local research build includes additional readers and must stay private. Neither this document nor a source merge grants approval. Continue testing with synthetic data.
 
+Read the [current verification results and open gates](browser-validation.md) before attempting any release.
+
 ## Choice of distribution
 
 | Dimension | Standalone HTML | Static HTTPS | Recommended hybrid |
@@ -33,6 +35,7 @@ node browserdesk/runtime-check.cjs
 python3 -m browserdesk.build --distribution
 cmp reports/distribution.html reports/analyzer-release/on-device.html
 node browserdesk/check.cjs
+node browserdesk/check.cjs chromium reports/distribution.html
 node browserdesk/mobile.cjs chromium
 node browserdesk/mobile.cjs webkit
 python3 -m browserdesk.rehearse
@@ -45,17 +48,17 @@ Install the corresponding Playwright browsers first. The preview pairs [the orig
 
 The HTTPS rehearsal starts two temporary ports. It uses a local certificate, pins its public key in an isolated Chromium process and trusts the test certificate in the local Python checks. Only the isolated Firefox and WebKit test contexts ignore the local certificate error. These tests do not verify real DNS, a public certificate or CDN behavior. The harness exercises navigation, the ZIP download in Chromium, cold cancellation, a corrected synthetic import, Clear while processing, reload and recovery. It switches the local listener to the exact withdrawal archive, checks the paused page, gzip, prior download and missing routes, then restores the exact site archive and compares response bytes. No external control endpoint.
 
-## Candidate 1.1.0-rc.2
+## Candidate 1.1.0-rc.3
 
-The following SHA-256 values identify one local build of the browser code at commit 0696c8a5099b0b9c14c0834c929fb338b45889d3. These bytes must match the approved release. Packaging can change with the compressor or toolchain. Compare a second clean build using the same tools. A mismatch requires review.
+The following SHA-256 values identify one local build of the browser code at commit c32e8cab9ae2ce7328b04a6e6fcdedb2da2cd817. These bytes must match the approved release. Packaging can change with the compressor or toolchain. Compare a second clean build using the same tools. A mismatch requires review.
 
 | Item | SHA-256 |
 | --- | --- |
-| site.zip | `4fbe9b9e3e37d171722141b5098c65710a1097038d0a15ea13b2543846d58db4` |
-| site/index.html | `e6f9222c0a23d0f8b59208b444c6d63ded89fe658eeacfde527ba464319c586a` |
-| site/yawn-spend-offline.zip | `4c80c94f896c71897c1ab3a0fbf8d8c40e9697da0f8dd21d0c72bdd67a0fceb4` |
-| on-device.html | `5ae8b28a1b393a7a41945d6fc22227fd2cc987464f72f8e6258bd88fcfe65fc0` |
-| inventory.json | `54fa72a8663630733d25d0670815bbaa2a14ea787930dfeb4ef6049aa0262e18` |
+| site.zip | `7efcfc56a2442a9477ea42cd92e8658de5668c54091b1ac671364658d26d85f7` |
+| site/index.html | `92f04229d9d11491d22933dc38636f9ecd7bf2bf644fa9cb833859323a1db9f5` |
+| site/yawn-spend-offline.zip | `fdc72ab24999973ff9f4632687c1e04f86cc8e4451b0226b31b792d8f9862443` |
+| on-device.html | `9a7807a9a972b8bc87da94e0f567160b9c64d70ad7e09e5ee5b4e42ccc38efc8` |
+| inventory.json | `cfa7fd90747477bcc08735b9b806db488a53f73852afd9bb9a313ff5e3f41168` |
 | withdraw.zip | `44edd165a1282cda0a8f0dff4fcd3e130bd93593fb4aa037c5ac65dc8607024d` |
 
 For a downloaded copy, confirm the version under **What stays on my device?** Compare the archive before opening it, then the HTML before selecting any files. On macOS use `shasum -a 256 on-device.html`. On Windows use `Get-FileHash -Algorithm SHA256 on-device.html`. Use this record at an independently trusted Git revision or an operator-approved signed release record. A digest beside the download cannot establish authenticity. There is no signing service or automatic update channel in this release. An attacker controlling both the project and distribution could replace both records.
@@ -85,14 +88,14 @@ Record the affected versions and warn users through an approved channel before r
 
 As reviewed on 29 December 2026, [Pages static asset requests](https://developers.cloudflare.com/pages/functions/pricing/) are free and unlimited without Functions. The [Free project limits](https://developers.cloudflare.com/pages/platform/limits/) include 500 builds per month, 20,000 files and 25 MiB per asset. Direct Upload accepts 1,000 files by dashboard or 20,000 with Wrangler. Uploads, builds and retained deployments are separate limits. Verify account-specific limits, prior version retention and [free-service and acceptable use terms](https://www.cloudflare.com/terms/) again before publishing. Free service can be withdrawn. No commitment to sustained bandwidth, uptime or a perpetual price is inferred.
 
-Assume one visit each, 10.641 MB of fictional demo assets per visit (all variants as a conservative illustration), one 6.541 MB compressed analyzer response and a separate 6.541 MB ZIP downloaded by 10% of visitors. Decimal GB. Actual cache, compression, visit frequency, reloads and media choices vary. The uncompressed analyzer page is 8.703 MB. Columns are incremental.
+Assume one visit each, 10.641 MB of fictional demo assets per visit (all variants as a conservative illustration), one 6.577 MB compressed analyzer response and a separate 6.577 MB ZIP downloaded by 10% of visitors. Decimal GB. Actual cache, compression, visit frequency, reloads and media choices vary. The uncompressed analyzer page is 8.760 MB. Columns are incremental.
 
 | Visitors | Demo GB | Analyzer GB | Offline GB | Combined GB | Static delivery USD |
 | ---: | ---: | ---: | ---: | ---: | ---: |
-| 100 | 1.064 | 0.654 | 0.065 | 1.784 | 0 |
-| 1,000 | 10.641 | 6.541 | 0.654 | 17.836 | 0 |
-| 10,000 | 106.41 | 65.41 | 6.541 | 178.36 | 0 |
-| 100,000 | 1,064.1 | 654.1 | 65.41 | 1,783.6 | 0 |
-| 1,000,000 | 10,641 | 6,541 | 654.1 | 17,836.1 | 0 |
+| 100 | 1.0641 | 0.6577 | 0.0658 | 1.7876 | 0 |
+| 1,000 | 10.641 | 6.577 | 0.6577 | 17.8757 | 0 |
+| 10,000 | 106.41 | 65.77 | 6.577 | 178.757 | 0 |
+| 100,000 | 1,064.1 | 657.7 | 65.77 | 1,787.57 | 0 |
+| 1,000,000 | 10,641 | 6,577 | 657.7 | 17,875.7 | 0 |
 
 No cost allowance for staff, audits, user bandwidth or external support. Do not enable paid plans, Workers, Functions, storage, custom domains or metered integrations without a new decision. Verify hosting suitability with the provider before promoting high-volume downloads. A million visits is a scenario, not a load test.

@@ -19,7 +19,7 @@
     <button id="clear" hidden>Clear</button>
   </nav>
 </header>
-<p id="startup" role="status">Loading the private analyzer (about 7 MB)… If this message remains, check the download and reopen in a current browser with JavaScript and WebAssembly enabled.</p>
+<p id="startup" role="status">Loading the private analyzer (about 9 MB)… If this message remains, check the download and reopen in a current browser with JavaScript and WebAssembly enabled.</p>
 <main>
   <div id="status" role="status" tabindex="-1"><span></span> <button id="stop" hidden>Cancel</button></div>
   <div id="problem" role="alert" tabindex="-1" hidden><strong></strong><p></p><button id="recover">Try another file</button></div>
@@ -27,20 +27,24 @@
     <section id="start" class="spread">
       <div>
         <p class="eyebrow">Private review &nbsp; / &nbsp; On this device</p>
-        <h1 tabindex="-1">Where did your AI spend go?</h1>
-        <p class="intro">See your team’s AI costs by provider. Add a second bill to see what changed.</p>
+        <h1 tabindex="-1">What changed on your AI bill?</h1>
+        <p class="intro">See spend by provider. Compare two periods to find the biggest changes.</p>
       </div>
       <div>
         <div id="drop">
           <svg width="40" height="48" viewBox="0 0 40 48" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M5 2h19l11 11v32H5z M24 2v11h11 M12 22h16 M12 29h16 M12 36h8"/></svg>
-          <h2>Daily billing files</h2>
+          <h2>Daily charges</h2>
           <p>@formats · 1 MB each</p>
           <button id="choose" class="primary">Choose files <span aria-hidden="true">→</span></button>
-          <p class="quiet">Drop up to two de-identified files here. No uploads.</p>
+          <p class="quiet">Up to two de-identified files. Nothing is uploaded.</p>
+        </div>
+        <div class="shortcuts">
+          <button id="example">Try fictional bills →</button>
+          <button id="reopen">Open a saved review</button>
         </div>
         <details id="formats">
           <summary>Which exports work?</summary>
-          <p>Use up to 500 daily charges. Include every date, one currency and no credits, payments or tax. Only include a zero when you know there was no spend.</p>
+          <p>Use up to 500 daily charges. Use a consistent provider alias such as North or North-2 across periods. Include every date, one currency and no credits, payments or tax. Only include a zero when you know there was no spend.</p>
           <pre>date,provider,amount,currency
 2026-03-01,South,1200.25,USD
 2026-03-02,South,900.50,USD</pre>
@@ -49,7 +53,6 @@
           <p>Selected daily OpenAI and Claude API cost exports, AWS CUR, Azure MCA, FOCUS and service statements also work. Use one account and service. Multi-service reports, multipart files, PDFs and subscriptions without daily charges need a different review.</p>
           <p>For an eligible AWS or Azure CSV, add the corresponding invoice JSON after opening the bill.</p>
         </details>
-        <button id="reopen">Open a saved review</button>
       </div>
     </section>
 
@@ -77,6 +80,7 @@
           </div>
         </div>
         <div class="actions" id="steps">
+          <button id="useOwn" class="primary" hidden>Review my files →</button>
           <button id="another" class="primary">Compare another bill →</button>
           <button id="setLimit">Check budget</button>
           <button id="checkInvoice" hidden>Check invoice</button>
@@ -85,7 +89,7 @@
         <div id="invoice" class="notice" tabindex="-1" hidden></div>
         <section id="budget" class="lined" hidden>
           <form id="budgetForm" autocomplete="off">
-            <h2 tabindex="-1">Will you stay in budget?</h2>
+            <h2 tabindex="-1">Check your budget</h2>
             <p id="latest"></p>
             <div class="fields">
               <label>Budget · USD<input name="limit" inputmode="decimal" required maxlength="16" placeholder="e.g. 180000"></label>
@@ -96,6 +100,10 @@
           </form>
           <div id="projection" tabindex="-1" hidden></div>
         </section>
+        <details id="keep"><summary>Save for next month</summary>
+          <p>Save a .yawn file on this device. It contains the original billing exports, including any extra fields, without encryption. Store it privately. Reopening rechecks each file and asks again about scope. Budgets, separate invoices and simulations are excluded.</p>
+          <button id="save">Save source files ↓</button>
+        </details>
         <details id="charges"><summary>By provider [2]</summary><div></div></details>
         <details id="proof"><summary>Source records [1]</summary><div></div></details>
         <details id="report">
@@ -103,10 +111,6 @@
           <pre id="summary"></pre>
           <p class="quiet">Downloads and printouts include every charge, provider, date and source reference, plus any invoice check and budget forecast. Share only with authorized readers.</p>
           <div class="actions"><button id="download" class="primary">Download brief · TXT ↓</button><button id="print">Print or save PDF</button></div>
-        </details>
-        <details><summary>Save for next month</summary>
-          <p>Save a .yawn file on this device. It contains the original billing exports, including any extra fields, without encryption. Store it privately. Reopening rechecks each file and asks again about scope. Budgets, separate invoices and simulations are excluded.</p>
-          <button id="save">Save source files ↓</button>
         </details>
       </div>
     </section>

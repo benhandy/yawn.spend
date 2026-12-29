@@ -92,15 +92,15 @@ async function inspect(browser) {
   assert.equal(await p.innerText('#total'),'USD 58,913.17');
   await p.click('#cite');
   assert((await p.innerText('#proof')).includes(marker));
-  assert.equal(await p.locator('#files').getAttribute('accept'),'.csv,.tsv,.json,.yawn');
+  assert.equal(await p.locator('#files').getAttribute('accept'),'.csv,.tsv,.xlsx,.json,.gz,.yawn');
   // A saved review bypasses the picker filter. The compiled worker must
-  // hold the source before attempting to decompress or read any workbook.
+  // hold mislabeled sources without discarding the accepted review.
   for (const format of ['xlsx','csv.gz']) {
     const files=[{format,data:csv('72641.28').buffer.toString('base64')}];
     await submit({name:'prior.yawn',mimeType:'application/json',
       buffer:Buffer.from(JSON.stringify({version:1,files}))});
     await show('problem');
-    assert.match(await p.innerText('#problem'),/uncompressed/);
+    assert.match(await p.innerText('#problem'),format==='xlsx'?/values-only XLSX/:/complete gzip/);
     assert.equal(await p.innerText('#total'),'USD 58,913.17');
   }
   const invalid=csv('72641.28');

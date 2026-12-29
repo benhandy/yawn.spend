@@ -12,7 +12,7 @@ import re
 from zipfile import BadZipFile, ZipFile
 import zlib
 
-from browserdesk.policy import ALLOW_ARCHIVES
+from browserdesk.policy import ALLOW_ARCHIVES, PORTABLE
 from enterprise import agent_math, agent_sensitivity, azure_invoice, close_math, native_cost
 from enterprise import forecast_evidence, invoice_math, provider_cost, provider_json, service_statement, watch_math
 from evidence.ingest import display, money
@@ -31,7 +31,7 @@ def _payload(item):
     extension, encoded = item["format"], item["data"]
     # Both original imports and restored sources (and invoice attachments)
     # pass through here before any workbook reader or decompressor runs.
-    if not ALLOW_ARCHIVES:
+    if not ALLOW_ARCHIVES and not PORTABLE:
         _require(extension in ("csv", "tsv", "json"),
                  "Use an original uncompressed CSV, TSV or JSON export. This edition cannot open XLSX or gzip.")
     compressed = extension in ("csv.gz", "tsv.gz", "json.gz")
@@ -40,9 +40,12 @@ def _payload(item):
              "Choose a file up to 1,000,000 bytes.")
     raw = b64decode(encoded, validate=True)
     _require(0 < len(raw) <= finance.MAX_BYTES, "Choose a nonempty file up to 1,000,000 bytes.")
-    if not ALLOW_ARCHIVES:
+    if not ALLOW_ARCHIVES and not compressed and extension != "xlsx":
         _require(not raw.startswith((b"PK\x03\x04", b"\x1f\x8b")),
                  "Choose an original uncompressed export. Renaming a file does not change its format.")
+    if compressed and PORTABLE:
+        from browserdesk.portable import gunzip
+        return gunzip(raw), extension.removesuffix(".gz"), True
     if compressed:
         # Read a single CRC-checked gzip member in memory. Never trust the size or name
         # in a header, extract to disk, concatenate reports or ignore trailing content.
@@ -198,13 +201,17 @@ def _workbook(raw):
     # content before its XML reader runs in this memory-constrained worker.
     _require(raw.startswith(b"PK\x03\x04") and raw.count(b"PK\x01\x02") <= 256,
              "Choose one values-only XLSX sheet with up to 500 charges.")
+    titles = finance.CHARGE_TABS + ("daily costs",)
+    if PORTABLE:
+        from browserdesk.portable import read
+        return finance.parse(raw, "xlsx", workbook_reader=read, titles=titles)
     try:
         with ZipFile(BytesIO(raw)) as book:
             _require(sum(entry.file_size for entry in book.infolist()) <= 8_000_000,
                      "Workbook exceeds 8 MB expanded. Export the same daily charges as CSV.")
     except (BadZipFile, OSError, NotImplementedError):
         raise finance.Hold("Check the workbook. Choose an intact XLSX or export the daily rows as CSV.") from None
-    return finance.parse(raw, "xlsx")
+    return finance.parse(raw, "xlsx", titles=titles)
 
 
 def _parse(item):
@@ -229,6 +236,9 @@ def _parse(item):
 def _invoice(source, payload):
     issuer = source.bill["invoiceEligible"]
     _require(issuer, "Choose one eligible complete AWS CUR or Azure MCA billing period first.")
+    if PORTABLE or ALLOW_ARCHIVES:
+        _require(payload["format"] == "json" and len(payload["data"]) <= 4 * ((200_000 + 2) // 3),
+                 "Choose an original invoice JSON up to 200 KB.")
     raw, extension, _ = _payload(payload)
     _require(extension == "json" and len(raw) <= 200_000, "Choose an original invoice JSON up to 200 KB.")
     try:

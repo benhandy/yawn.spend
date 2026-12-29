@@ -6,6 +6,7 @@ import json
 from browserdesk.test_engine import CHARGE, HEADER, ROOT, source
 from browserdesk.engine import dispatch
 from enterprise.agent_math import ASTER
+from pilot.test_finance import workbook
 
 
 def cases():
@@ -36,6 +37,12 @@ def cases():
     for folder, name, invoice in [("invoice94", "cost", "invoice"), ("multi95", "azure", "azure")]:
         base = "evaluation/" + folder + "/example/"
         yield review(fixture(base + name + ".csv"), invoice=fixture(base + invoice + ".json"))
+        yield review(fixture(base + name + ".csv"),
+                     invoice=source(gzip.compress((ROOT / (base + invoice + ".json")).read_bytes()), "json.gz"))
+    for book in [workbook(), workbook(title="Daily costs"), workbook(formula="<f>1</f>"), workbook(title="Payments"), workbook(second=True)]:
+        yield review(source(book, "xlsx"))
+    yield dict(op="reopen", saved=json.dumps(dict(version=1, files=[latest, first])))
+    yield dict(op="reopen", saved=json.dumps(dict(version=1, files=[source(gz, "csv.gz")])))
     for growth in (-100, 0, 25, 50, 100):
         yield dict(op="capacity", growth=growth, plan=dict(ASTER, matched=True))
     today = datetime.now(timezone.utc).date()
