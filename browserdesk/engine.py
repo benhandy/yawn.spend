@@ -10,7 +10,8 @@ import json
 import re
 import zlib
 
-from enterprise import agent_math, agent_sensitivity, watch_math
+from enterprise import agent_math, agent_sensitivity, azure_invoice, close_math, native_cost
+from enterprise import provider_cost, service_statement, watch_math
 from evidence.ingest import display, money
 from forecast import iso_day
 from operations import utc
@@ -105,15 +106,84 @@ def _flat(raw):
     return bill
 
 
+def _native_rows(rows, provider, expected):
+    """Use each original line exactly once, never infer a printed control."""
+    bill = _canonical(intake.FIELDS, ((day, provider, amount, "USD") for day, amount in rows))
+    _require(money(bill["total"], aggregate=True) == money(expected, aggregate=True),
+             "The source report differs from the daily charges. Request a complete report.")
+    return bill
+
+
+def _csv(raw):
+    # Match only known signatures. Never retry a held native file under a
+    # different layout or return invoice, account or subscription IDs to the DOM.
+    head = re.split(rb"[\r\n]", raw.removeprefix(b"\xef\xbb\xbf"), maxsplit=1)[0]
+    _require(len(head) <= 16_384, "Use a single line of column names with no more than 16,384 bytes.")
+    fields = next(csv.reader([head.decode("utf-8")], strict=True), [])
+    if head == close_math.HEADER.encode():
+        bill = service_statement.read(raw)
+        if "identity" in bill:
+            identity = bill.pop("identity")
+            bill.pop("service")
+            bill.pop("statement_hash")
+            bill.update(profile="Service statement", cycleEnd=bill["end"])
+            return bill, (identity["account"], identity["scope"]), identity["document"]
+    elif azure_invoice.REQUIRED <= {name.lower() for name in fields}:
+        try:
+            report = azure_invoice.read_cost(raw)
+        except ValueError as error:
+            raise finance.Hold(str(error)) from None
+        rows = ((line["day"], line["amount"]) for line in report["lines"])
+        bill = _native_rows(rows, "Microsoft Azure", report["cost"])
+        bill.update(profile="Azure MCA · actual cost", cycleEnd=report["end"])
+        scope = tuple(report[k] for k in ("payer", "profile", "subscription", "service"))
+        return bill, scope, report["ref"]
+    elif set(native_cost.CUR) <= set(fields) or set(native_cost.FOCUS) <= set(fields):
+        try:
+            report = native_cost.project(raw)
+        except ValueError as error:
+            raise finance.Hold(str(error)) from None
+        rows = ((line["start"][:10], line["amount"]) for line in report["lines"])
+        bill = _native_rows(rows, report["provider"], report["total"])
+        bill.update(profile=report["profile"], cycleEnd=report["end"])
+        scope = tuple(report[k] for k in ("rule", "schema", "label", "entity", "seller"))
+        return bill, scope, report["invoice"]
+    return finance.parse(raw, "csv"), (), None
+
+
+def _api(raw):
+    try:
+        report = provider_cost.parse(raw).get("reading")
+    except ValueError:
+        raise finance.Hold("Use one ungrouped, complete OpenAI or Claude daily USD cost response. "
+                           "For ordinary JSON choose a flat array of daily charges.") from None
+    _require(report, "Use a complete daily cost export. An invoice alone cannot establish daily charges.")
+    lines = report["lines"]
+    rows = ((line["day"], line["amount"]) for line in lines)
+    bill = _native_rows(rows, report["api"], report["cost"])
+    # The native reader sorts by day. Restore references to the physical
+    # positions in the unmodified data array, including out-of-order buckets.
+    for row, line in zip(bill["rows"], lines, strict=True):
+        row["number"] = line["number"] + 1
+    bill["profile"] = report["api"] + " · daily costs"
+    return bill
+
+
 def _parse(item):
     raw, extension, compressed = _payload(item)
-    if extension == "tsv":
+    scope, reference = (), None
+    if extension == "csv":
+        bill, scope, reference = _csv(raw)
+    elif extension == "tsv":
         bill = _tsv(raw)
     elif extension == "json":
-        bill = _flat(raw)
+        bill = _api(raw) if raw.removeprefix(b"\xef\xbb\xbf").lstrip().startswith(b"{") else _flat(raw)
     else:
         bill = finance.parse(raw, extension)
-    return dict(bill, format=extension.upper(), compressed=compressed, profile="Daily charges", cycleEnd="")
+    bill.update(format=extension.upper(), compressed=compressed)
+    bill.setdefault("profile", "Daily charges")
+    bill.setdefault("cycleEnd", "")
+    return bill, scope, reference
 
 
 def _budget(bill, options):
@@ -175,11 +245,18 @@ def _capacity(request):
 def _review(request):
     files = request["files"]
     _require(isinstance(files, list) and 1 <= len(files) <= 2, "Choose one or two billing exports.")
-    bills = sorted(map(_parse, files), key=lambda bill: bill["start"])
+    inputs = sorted(map(_parse, files), key=lambda entry: entry[0]["start"])
+    bills = [entry[0] for entry in inputs]
     latest = bills[-1]
     needs_scope = len(bills) == 2 and request.get("sameScope") is not True
     if len(bills) == 2:
         first = bills[0]
+        _require(first["profile"] == latest["profile"] and inputs[0][1] == inputs[1][1],
+                 "The cost basis, account, issuer, service or source layout differs. Review the exports separately.")
+        _require(not inputs[0][2] or inputs[0][2] != inputs[1][2],
+                 "These periods repeat the same document reference. Check the original records.")
+        _require(all(not b["cycleEnd"] or b["end"] == b["cycleEnd"] for b in bills),
+                 "Use every day in both reported billing cycles before comparing them.")
         _require(first["currency"] == latest["currency"], "Choose two exports in the same currency.")
         _require(first["end"] < latest["start"], "Choose different periods. Dates cannot overlap.")
         _require(len({r["date"] for r in first["rows"]}) == len({r["date"] for r in latest["rows"]}),

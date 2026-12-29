@@ -180,3 +180,60 @@ class Capacity(TestCase):
             result = self.simulate(0, **edits)
             self.assertFalse(result["ok"])
             self.assertNotIn("private-token", result["error"])
+
+
+class Native(TestCase):
+    folder = ROOT / "evaluation"
+    usage = folder / "native93/example"
+    api = folder / "multi95/example"
+
+    def test_single_scope_source_records(self):
+        for path, amount, issuer in [
+            (self.usage / "cur.csv", "240000.00", "AWS"),
+            (self.usage / "focus.csv", "240000.00", "Microsoft"),
+            (self.usage / "statement.csv", "242400.00", "AWS"),
+            (self.api / "azure.csv", "180000.00", "Microsoft Azure"),
+        ]:
+            raw = path.read_bytes()
+            report = review(source(gzip.compress(raw), "csv.gz"))
+            bill = report["bills"][0]
+            self.assertEqual((bill["total"], bill["cycleEnd"]), (amount, "2025-04-30"))
+            self.assertEqual(bill["checked"], path.name == "statement.csv")
+            self.assertEqual([r["number"] for r in bill["rows"]], list(range(2, 32)))
+            self.assertEqual({r["provider"] for r in bill["rows"]}, {issuer})
+            self.assertNotRegex(json.dumps(report), "222222222222|111111111111|CEDAR-427|ba01|statement_hash")
+
+    def test_scope_continuity_and_source_cycle_not_overridable(self):
+        first = (self.usage / "cur.csv").read_bytes()
+        # Compare two distinct complete 30-day months. A user switch cannot
+        # overrule known differences in scope, issuer, layout or coverage.
+        second = first.replace(b"2025-04", b"2025-06").replace(b"2025-05", b"2025-07")
+        self.assertEqual(review(source(first), source(second), sameScope=True)["analysis"]["change"], "0.00")
+        for bad in [second.replace(b"222222222222", b"333333333333"),
+                    second.replace(b"AmazonBedrock", b"Other"),
+                    second.replace(b",USD,8000", b",EUR,8000"),
+                    second.replace(b"222222222222", b"333333333333", 1),
+                    second.replace(b"Usage,", b"Credit,", 1),
+                    second.replace(b"line2,", b"line1,", 1)]:
+            self.assertFalse(review(source(first), source(bad), sameScope=True)["ok"])
+        partial = b"\n".join(first.splitlines()[:-1])
+        report = review(source(partial), budget=dict(limit="260000", matched=True, end="2025-04-29"))
+        self.assertIn("cycle end", report["budgetError"])
+        self.assertFalse(review(source(partial), source(second), sameScope=True)["ok"])
+
+    def test_ungrouped_daily_costs_cents_and_original_order(self):
+        for name, amount in [("openai.json", "6400.25"), ("claude.json", "7880.1223")]:
+            raw = (self.api / name).read_bytes()
+            report = review(source(raw, "json"))["bills"][0]
+            self.assertEqual((report["total"], report["rows"][0]["number"]), (amount, 1))
+            self.assertFalse(review(source(raw.replace(b'"has_more": false', b'"has_more": true'), "json"))["ok"])
+        data = json.loads((self.api / "openai.json").read_text())
+        row = data["data"][0]
+        data["data"].insert(0, dict(row, start_time=row["start_time"]+86400, end_time=row["end_time"]+86400))
+        bill = review(source(json.dumps(data), "json"))["bills"][0]
+        self.assertEqual([r["number"] for r in bill["rows"]], [2, 1])
+        self.assertEqual(bill["total"], "12800.50")
+        row["results"][0]["project_id"] = "private-token"
+        held = review(source(json.dumps(data), "json"))
+        self.assertFalse(held["ok"])
+        self.assertNotIn("private-token", held["error"])
