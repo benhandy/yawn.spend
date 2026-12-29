@@ -2,13 +2,15 @@
 
 The [public tour](https://yawn-spend-demo.pages.dev/) uses fictional data only. The **separate offline file** opens in a modern desktop browser. There is no account, installation or upload step for the person opening it. Use synthetic data for this local release candidate. A [two-origin local preview](browser-release.md) demonstrates the optional offline download. Read the [data and threat model](browser-trust.md). The repository contains the source and build recipe. No public analyzer download or personal-data service is enabled.
 
-## Choose the right edition
+## First minute
 
-The separate [Pages candidate and its offline ZIP](browser-release.md) accept original uncompressed CSV, TSV and supported JSON only. Saved reviews are rechecked. XLSX and gzip stay on hold pending the [runtime review](browser-runtime.md). Use **Which exports work?** then **Download fictional CSV** for a sample. Use the same supported profile for both periods. Original files stay on the device. A downloaded review contains unencrypted source data.
+Choose **Try fictional bills** to compare two known Aster Studio periods without a download. See the net change, the largest movement and an offset. Open **See charges**, then a provider to verify the exact rows. The brief identifies the example. **Review my files** clears it before opening the picker. The example cannot be saved as a business review or compared with another file.
+
+For your own rehearsal, choose one or two de-identified synthetic exports. **Check budget** explains how current the evidence needs to be before you enter anything. A stale open cycle can still show a recorded overage. It cannot support a live estimate.
+
+Use the [Pages candidate or its offline ZIP](browser-release.md) for testing. Both use [bounded readers](browser-runtime.md). Keep the research edition private. Originals stay on the device. A downloaded review contains unencrypted source data.
 
 For a three-period synthetic review in either edition choose [February CSV](../examples/enterprise-v1/previous.csv) and [March CSV](../browserdesk/fixtures/march.csv), confirm the same coverage and check USD 312,000. The March CSV mirrors all 86 rows of the fictional workbook. Save and reopen or choose Compare next period, then select [the next 28 days](../examples/enterprise-v1/next.csv) and expect USD 291,000. Never use the March CSV and March workbook together as two periods.
-
-The following workbook rehearsal and broader format list apply to the **local research edition** only. Use trusted synthetic examples there.
 
 ## A five-minute rehearsal
 
@@ -20,9 +22,9 @@ The following workbook rehearsal and broader format list apply to the **local re
 
 ## Bring compatible evidence
 
-- One export per period, at most two. Limit each to 1,000,000 bytes and 500 daily charges. Generic files need a single header with date, provider, amount and currency, plus an optional final Total. Download the example inside the file guide. Use UTF-8 CSV or TSV, a flat JSON array, or a single values-only XLSX sheet (8 MB expanded parts). Single-member gzip is accepted for CSV, TSV and JSON with the same compressed and expanded byte limit.
+- One export per period, at most two. Limit each to 1,000,000 bytes and 500 daily charges. Generic files need a single header with date, provider, amount and currency, plus an optional final Total. Download the example inside the file guide. Use UTF-8 CSV or TSV, a flat JSON array, or a single values-only XLSX sheet named Charges, Daily charges, Daily costs or Sheet1 (8 MB expanded parts). Use .csv.gz, .tsv.gz or .json.gz for one gzip member with the same compressed and expanded byte limit.
 - Selected single-scope AWS CUR, Azure MCA actual cost, FOCUS, service statements and complete ungrouped daily OpenAI or Claude API cost responses have dedicated readers. See the [native fixtures](../evaluation/native93/example) and [provider examples](../evaluation/multi95/example). Product names alone cannot establish compatibility. PDFs, signed adjustments, multi-service allocations, multipart exports and unsupported layouts stay out of this workflow.
-- For [eligible AWS costs](../evaluation/invoice94/example) or Azure costs, use **Check invoice** with the matching invoice JSON up to 200,000 bytes. Only the latest period is checked. The AWS example leaves USD 2,400, Azure leaves USD 9,000. Both are pretax differences to investigate. Invoice tax and differences never get added to usage. A matching amount alone cannot establish identity, authenticity or payment.
+- For [eligible AWS costs](../evaluation/invoice94/example) or Azure costs, use **Check invoice** with the matching uncompressed invoice JSON up to 200,000 bytes. Only the latest period is checked. The AWS example leaves USD 2,400, Azure leaves USD 9,000. Both are pretax differences to investigate. Invoice tax and differences never get added to usage. A matching amount alone cannot establish identity, authenticity or payment.
 - Use the underlying source to resolve holds. Keep every date. Never pad missing evidence with zero, strip credits to make an unsupported ledger pass or round a discrepancy away. Compare equal numbers of complete, nonoverlapping days. The app checks known identities. You still need to confirm scope. A provider appearing in only one file has no confirmed activity level in the other.
 - **Check budget** is a snapshot using the device's UTC date, a confirmed full scope, USD daily totals expressible in cents and the actual cycle end. The 95% threshold concerns recorded spend. Estimates and their crossing dates are conditional. Refresh evidence through yesterday and check again after any correction. Closed or stale periods do not yield a live warning. No polling, background alerts, enforcement or bank connections.
 - **Agent capacity** models one complete workload log against one dedicated credit pool. It cannot run jobs, verify a contract or change a bill. Use the [team demo](demo.md) for scheduling, permissions and shared history.
