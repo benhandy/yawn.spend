@@ -61,6 +61,9 @@ def main():
                     assert all(response.getheader(k) == v for k, v in demo.HEADERS.items())
                     assert response.getheader("Set-Cookie") is None
                     client.close()
+                # Keep the raw range checks above. Then exercise the player under
+                # the HTTP 200 full-body behaviour observed on static Pages.
+                server.ignore_ranges = True
                 subprocess.run(["node", "public/demo-check.cjs", str(server.server_port)], check=True, timeout=180)
             finally:
                 server.shutdown()

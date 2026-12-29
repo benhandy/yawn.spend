@@ -3,6 +3,63 @@ const assert = require('node:assert/strict');
 const engine = process.env.DEMO_BROWSER || 'chromium';
 const origin = 'https://127.0.0.1:' + process.argv[2];
 assert(/^\d+$/.test(process.argv[2]));
+async function film(p) {
+  const raw = await p.request.get(origin+'/mobile.mp4',{headers:{Range:'bytes=0-1'}});
+  assert.equal(raw.status(),200);
+  assert((await raw.body()).length>2);
+  const clips = [];
+  p.on('request', request => {
+    const path = new URL(request.url()).pathname;
+    if (/^\/(desktop|mobile)\.(mp4|webm)(\.js)?$/.test(path)) clips.push(path);
+  });
+  const picture = p.locator('#film video');
+  // WebKit's waitForFunction evaluates strings, forbidden by this CSP.
+  const until = async (test,arg) => {
+    for (let i=0; i<100; ++i) {
+      if (await picture.evaluate(test,arg)) return;
+      await p.waitForTimeout(50);
+    }
+    assert.fail('Unexpected playback state at '+(arg || 'Play'));
+  };
+  const playing = () => until(v=>v.currentTime>.05 && !v.paused);
+  const at = (width,second) => until((v,[w,t])=>
+    v.videoWidth===w && v.paused && !v.seeking && Math.abs(v.currentTime-t)<.1,[width,second]);
+  await p.setViewportSize({width:1440,height:900});
+  await p.goto(origin+'/');
+  assert.deepEqual(clips,[]);
+  await p.locator('a[href="#example"]').click();
+  await playing();
+  assert.match(await picture.getAttribute('src'),/^blob:/);
+  await p.locator('#play').click();
+  await p.locator('#seek').press('End');
+  await at(1600,57);
+  await p.locator('#seek').press('Home');
+  await at(1600,0);
+  await p.locator('#film summary').press('Enter');
+  await p.locator('[data-second="35"]').press('Enter');
+  await at(1600,35);
+  await p.setViewportSize({width:390,height:844});
+  await at(780,35);
+  await p.locator('#replay').click();
+  await playing();
+  assert(await picture.evaluate(v=>v.currentTime<3));
+  assert.equal(clips.length,2);
+  assert.match(clips[0],/^\/desktop\.(mp4|webm)\.js$/);
+  assert.equal(clips[1],clips[0].replace('desktop','mobile'));
+
+  if (engine==='chromium') {
+    await p.emulateMedia({reducedMotion:'reduce'});
+    await p.route(origin+clips[1],route=>route.abort(),{times:1});
+    await p.goto(origin+'/');
+    await p.locator('a[href="#example"]').click();
+    assert.equal(clips.length,2);
+    await p.locator('#play').click();
+    await p.getByText(/Film unavailable/).waitFor();
+    await p.locator('#play').click();
+    await playing();
+  }
+}
+
 (async () => {
   const browser = await require('playwright')[engine].launch();
   try {
@@ -12,6 +69,9 @@ assert(/^\d+$/.test(process.argv[2]));
     await p.route('**/*', route => {
       const request = route.request();
       if (request.url().startsWith(origin + '/') && request.method() === 'GET') return route.continue();
+      // WebKit intercepts even local media blobs as requests.
+      if (request.url().startsWith('blob:' + origin + '/') && ['media','other'].includes(request.resourceType()) &&
+          request.method() === 'GET') return route.continue();
       errors.push('Unexpected request');
       return route.abort();
     });
@@ -88,6 +148,7 @@ assert(/^\d+$/.test(process.argv[2]));
     assert.equal(await p.isVisible('#orbit'),false);
     await p.goBack();
     assert(await p.isVisible('#orbit'));
+    await film(p);
     assert.deepEqual(await p.context().cookies(),[]);
     assert.deepEqual(errors,[]);
     console.log(engine,'80 layouts, 16 axe scans and both account destinations passed');
