@@ -67,6 +67,14 @@ async function verify(browser) {
   await capture('scope');
   await confirm('312,000');
   await capture('result',true);
+  await page.setViewportSize({width:1280,height:720});
+  await enter('plan');
+  assert(await find('back').evaluate(el=>el.getBoundingClientRect().top>=0));
+  assert(await page.locator('#planner h1').evaluate(el=>el===document.activeElement));
+  if(process.env.DESKTOP_SHOTS) await page.screenshot({path:path.join(process.env.DESKTOP_SHOTS,'capacity1280.png')});
+  await enter('back');
+  assert.equal(await find('total').innerText(),'USD 312,000');
+  await page.setViewportSize({width:1366,height:768});
   await enter('trace');
   await capture('providers');
   await page.getByRole('button',{name:/17 Mar 2026 .*Row 50/}).press('Enter');

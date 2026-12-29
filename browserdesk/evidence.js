@@ -16,7 +16,8 @@ function focusOn(el) {
   const anchor = el.id==='total' || el.closest('#scope') ? by('review') : el;
   // Keep the workspace identity and Clear within reach when returning from evidence.
   if (matchMedia('(min-width: 781px)').matches &&
-      (anchor===by('review') || ['problem','status','choose'].includes(el.id) || el.closest('#start'))) {
+      (anchor===by('review') || ['problem','status','choose'].includes(el.id) ||
+       el.closest('#start') || el.matches('#planner h1'))) {
     window.scrollTo(0,0);
   } else anchor.scrollIntoView({block:'start'});
 }
