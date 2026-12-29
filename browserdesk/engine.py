@@ -299,6 +299,23 @@ def _capacity(request):
                 basis=agent_sensitivity.basis(through, end, utc().date()))
 
 
+def _offset(analysis):
+    """Only describe a net offset if every provider is observed in both periods."""
+    drivers = analysis["drivers"]
+    if (len(drivers) < 2 or not analysis["change"] or
+            any("Absent" in (d["before"], d["after"]) for d in drivers)):
+        return None
+    def units(value):
+        return (-1 if value.startswith("-") else 1) * money(value.lstrip("+-"), aggregate=True)
+    net = units(analysis["change"])
+    lead = units(drivers[0]["change"])
+    others = sum(units(d["change"]) for d in drivers[1:])
+    _require(lead + others == net, "Check provider totals before comparing.")
+    if net * others < 0 and all(units(d["change"]) != lead for d in drivers[1:]):
+        return display(abs(others))
+    return None
+
+
 def _review(request):
     files = request["files"]
     _require(isinstance(files, list) and 1 <= len(files) <= 2, "Choose one or two billing exports.")
@@ -324,7 +341,7 @@ def _review(request):
         _require(len({r["date"] for r in first["rows"]}) == len({r["date"] for r in latest["rows"]}),
                  "Choose two periods with the same number of calendar days.")
     analysis = finance.review(latest, bills[0] if len(bills) == 2 and not needs_scope else None, include_match=True)
-    result = dict(bills=bills, analysis=analysis, needsScope=needs_scope, order=order)
+    result = dict(bills=bills, analysis=analysis, needsScope=needs_scope, order=order, offset=_offset(analysis))
     if request.get("invoice") is not None:
         result["invoice"] = _invoice(inputs[-1], request["invoice"])
     if request.get("budget") is not None:

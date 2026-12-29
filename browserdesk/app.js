@@ -156,6 +156,9 @@ by('recover').onclick = ()=>{
   else if (task==='capacity') focusOn(by('planner').querySelector('h1'));
   else focusOn(by('budgetForm').querySelector('h2'));
 };
+by('proof').ontoggle = ()=>{
+  if (active && !pending && by('proof').open && !by('proof').querySelector('div').childElementCount) sources();
+};
 by('cite').onclick = ()=>{sources();reveal('proof');};
 by('trace').onclick = ()=>reveal('charges');
 by('prepare').onclick = ()=>reveal('report');

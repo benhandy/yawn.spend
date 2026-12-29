@@ -46,6 +46,8 @@ class Daily(TestCase):
         answer = item["analysis"]
         self.assertEqual(answer, finance.review(a, b, include_match=True))
         self.assertEqual(answer["change"], "+64000.00")
+        self.assertEqual(item["offset"], "14000")
+        self.assertIsNone(review(*inputs)["offset"])
         self.assertEqual(answer["match"]["change"], "+18000.00")
         self.assertEqual([r["number"] for r in answer["match"]["rows"]], [50, 50])
 

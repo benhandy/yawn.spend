@@ -28,15 +28,15 @@
       <div>
         <p class="eyebrow">Private review &nbsp; / &nbsp; On this device</p>
         <h1 tabindex="-1">Where did your AI spend go?</h1>
-        <p class="intro">Choose a billing export to see what you spent. Add a second period to find what changed.</p>
+        <p class="intro">See your team’s AI costs by provider. Add a second bill to see what changed.</p>
       </div>
       <div>
         <div id="drop">
           <svg width="40" height="48" viewBox="0 0 40 48" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M5 2h19l11 11v32H5z M24 2v11h11 M12 22h16 M12 29h16 M12 36h8"/></svg>
-          <h2>One or two bills</h2>
-          <p>CSV, XLSX, TSV or JSON · 1 MB each</p>
+          <h2>Daily billing files</h2>
+          <p>CSV, XLSX, TSV, JSON · 1 MB each</p>
           <button id="choose" class="primary">Choose files <span aria-hidden="true">→</span></button>
-          <p class="quiet">Or drop them here. Files stay in this tab.</p>
+          <p class="quiet">Drop up to two de-identified files here. No uploads.</p>
         </div>
         <details id="formats">
           <summary>Which exports work?</summary>
@@ -44,8 +44,8 @@
           <pre>date,provider,amount,currency
 2026-03-01,South,1200.25,USD
 2026-03-02,South,900.50,USD</pre>
-          <button id="template">Download CSV example ↓</button>
-          <p>UTF-8 CSV or TSV, flat JSON arrays, or one values-only XLSX sheet. A final Total row is optional. Single gzip files work for CSV, TSV and JSON. Both compressed and expanded limits are 1 MB.</p>
+          <button id="template">Download fictional CSV ↓</button>
+          <p>UTF-8 CSV or TSV, flat JSON arrays, or one values-only XLSX sheet (8 MB expanded) named Charges, Daily charges or Sheet1. A final Total row is optional. Single gzip files work for CSV, TSV and JSON. Both compressed and expanded limits are 1 MB.</p>
           <p>Selected daily OpenAI and Claude API cost exports, AWS CUR, Azure MCA, FOCUS and service statements also work. Use one account and service. Multi-service reports, multipart files, PDFs and subscriptions without daily charges need a different review.</p>
           <p>For an eligible AWS or Azure CSV, add the corresponding invoice JSON after opening the bill.</p>
         </details>
@@ -67,11 +67,12 @@
             <p id="label"></p>
             <h1 id="total" tabindex="-1"></h1>
             <p id="change"></p>
-            <button id="cite">Check totals [1]</button>
+            <button id="cite">Source rows [1]</button>
           </div>
           <div>
             <p id="finding"></p>
             <p id="next"></p>
+            <p class="quiet" id="limitNote">The bill shows the change. Check usage logs to confirm why.</p>
             <button id="trace">See charges [2]</button>
           </div>
         </div>
