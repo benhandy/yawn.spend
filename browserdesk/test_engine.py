@@ -212,6 +212,14 @@ class Native(TestCase):
             self.assertEqual({r["provider"] for r in bill["rows"]}, {issuer})
             self.assertNotRegex(json.dumps(report), "222222222222|111111111111|CEDAR-427|ba01|statement_hash")
 
+    def test_document_identity_survives_case_changes(self):
+        first = (self.usage / "statement.csv").read_bytes()
+        later = first.replace(b"2025-04", b"2025-06")
+        for ref in (b"B1", b"b1"):
+            result = review(source(first), source(later.replace(b",B1,", b"," + ref + b",")), sameScope=True)
+            self.assertIn("same document reference", result["error"])
+        self.assertTrue(review(source(first), source(later.replace(b",B1,", b",B2,")), sameScope=True)["ok"])
+
     def test_scope_continuity_and_source_cycle_not_overridable(self):
         first = (self.usage / "cur.csv").read_bytes()
         # Compare two distinct complete 30-day months. A user switch cannot

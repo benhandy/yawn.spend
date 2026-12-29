@@ -297,7 +297,10 @@ def _review(request):
         first = bills[0]
         _require(first["profile"] == latest["profile"] and inputs[0].scope == inputs[1].scope,
                  "The cost basis, account, issuer, service or source layout differs. Review the exports separately.")
-        _require(not inputs[0].reference or inputs[0].reference != inputs[1].reference,
+        # Match duplicate document IDs as in close_math, without relaxing
+        # case-sensitive joins on account, service or issuer.
+        references = [(item.reference or "").casefold() for item in inputs]
+        _require(not references[0] or references[0] != references[1],
                  "These periods repeat the same document reference. Check the original records.")
         _require(all(not b["cycleEnd"] or b["end"] == b["cycleEnd"] for b in bills),
                  "Use every day in both reported billing cycles before comparing them.")
