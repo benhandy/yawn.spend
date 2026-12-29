@@ -122,6 +122,7 @@ function importFiles(selected,mode) {
 }
 function accept(data,input) {
   if (data.restored) {
+    task = 'saved';
     input = {op:'review',files:data.restored};
     delete data.restored;
   }
@@ -139,7 +140,8 @@ function accept(data,input) {
     return;
   }
   if (data.budgetError && task==='budget') return problem(data.budgetError);
-  active = {request:input,data};
+  const reopened = Boolean(task==='saved' || (active?.reopened && ['budget','invoice'].includes(task)));
+  active = {request:input,data,reopened};
   pending = null;
   screen('review');
   showReview();
@@ -197,6 +199,18 @@ by('recover').onclick = ()=>{
   else if (task==='capacity') focusOn(by('planner').querySelector('h1'));
   else focusOn(by('budgetForm').querySelector('h2'));
 };
+// A collapsed panel yields its place to its original citation.
+for (const button of document.querySelectorAll('#accepted button[aria-controls]')) {
+  const panel = by(button.getAttribute('aria-controls'));
+  panel.querySelector('summary').addEventListener('click',event=>{
+    if (panel.open) {
+      event.preventDefault();
+      panel.open = false;
+      button.focus();
+    }
+  });
+  panel.addEventListener('toggle',()=>button.setAttribute('aria-expanded',String(panel.open)));
+}
 by('proof').ontoggle = ()=>{
   if (active && !pending && by('proof').open && !by('proof').querySelector('div').childElementCount) sources();
 };
@@ -204,8 +218,16 @@ by('cite').onclick = ()=>openSources(null,active.data.bills.at(-1));
 by('trace').onclick = ()=>reveal('charges');
 by('prepare').onclick = ()=>reveal('report');
 by('template').onclick = ()=>download(by('formats').querySelector('pre').textContent+'\n','example.csv','text/csv');
+by('executive').onclick = ()=>download(brief(active,false).summary+'\n','spend-summary.txt');
 by('download').onclick = ()=>download(brief(active).full,'spend-review.txt');
-by('save').onclick = ()=>download(JSON.stringify({version:1,files:active.request.files}),'billing-sources.yawn','application/json');
+by('save').onclick = ()=>{
+  download(JSON.stringify({version:1,files:active.request.files}),'billing-sources.yawn','application/json');
+  const latest = active.data.bills.at(-1);
+  const count = new Set(latest.rows.map(row=>row.date)).size;
+  const step = active.data.bills.length===2 ? 'Compare next period' : 'Compare another bill';
+  by('savedNote').textContent = 'Check your downloads for billing-sources.yawn. Next time, open the saved review and choose '+
+    step+'. Use '+count+(count===1?' complete day':' complete days')+' for the same accounts and services.';
+};
 function printReport() {
   by('summary').textContent = brief(active).full;
   by('report').open = true;
@@ -290,7 +312,7 @@ function clear() {
   active = pending = retry = null;
   task = 'open';
   busy('');
-  for (const id of ['scopeBills','period','total','label','change','finding','next','projection','invoice','scenario','summary','latest']) by(id).replaceChildren();
+  for (const id of ['scopeBills','period','total','label','change','finding','next','projection','invoice','scenario','summary','latest','savedNote']) by(id).replaceChildren();
   for (const id of ['charges','proof']) by(id).querySelector('div').replaceChildren();
   for (const form of document.forms) form.reset();
   for (const detail of document.querySelectorAll('details')) detail.open = false;

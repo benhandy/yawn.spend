@@ -210,3 +210,20 @@ table td.figure{white-space:nowrap;overflow-wrap:normal}
 }
 #proof :is(th,td):first-child{padding-left:10px}
 #proof :is(th,td):last-child{padding-right:10px}
+
+#resumed,#savedNote{margin-bottom:16px}
+#savedNote:empty{margin:0}
+#keep button{margin-block:6px}
+#report pre{font-size:16px;line-height:1.55;max-width:82ch}
+@media screen and (min-width:1024px){
+ #report[open]::details-content{display:grid;grid-template-columns:minmax(0,1.8fr) minmax(0,1fr);column-gap:5%;align-items:start}
+ #report pre{grid-row:1 / span 2}
+ #report pre::first-line{font-size:22px;font-weight:570;letter-spacing:-.045em}
+ #report p{margin-top:20px}
+ #report .actions{display:grid;justify-items:start;align-self:start}
+}
+#report .quiet{max-width:78ch}
+#report summary,#charges summary,#proof summary{font-size:18px}
+@media screen {
+ #accepted>:is(#report,#charges,#proof):not([open]){display:none}
+}

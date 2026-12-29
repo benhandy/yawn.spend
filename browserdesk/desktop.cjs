@@ -83,6 +83,10 @@ async function verify(browser) {
   assert.equal(await page.locator('#proof td').count(),672);
   await enter('prepare');
   await capture('brief');
+  const short = (await download('executive')).buffer.toString();
+  assert.match(short,/17 Mar 2026 · Row 50/);
+  assert.match(short,/matched by the reviewer/);
+  assert.doesNotMatch(short,/2026-03-17 · South|Provider evidence/);
   const original = await download('download');
   assert.match(original.buffer.toString(),/Row 50 · 2026-03-17 · South/);
   await page.locator('#keep summary').press('Enter');

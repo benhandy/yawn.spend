@@ -72,21 +72,21 @@
             <p id="label"></p>
             <h1 id="total" aria-describedby="period label change" tabindex="-1"></h1>
             <p id="change"></p>
-            <button id="cite">Source rows [1]</button>
+            <button id="cite" aria-controls="proof">Source rows [1]</button>
           </div>
           <div>
             <p id="finding"></p>
             <p id="next"></p>
             <p class="quiet" id="limitNote">The bill shows the change. Check usage logs to confirm why.</p>
-            <button id="trace">See charges [2]</button>
+            <button id="trace" aria-controls="charges">See charges [2]</button>
           </div>
         </div>
         <div class="actions" id="steps">
           <button id="useOwn" class="primary" hidden>Review my files →</button>
+          <button id="prepare" aria-controls="report">Finance brief ↓</button>
           <button id="another" class="primary">Compare another bill →</button>
           <button id="setLimit">Check budget</button>
           <button id="checkInvoice" hidden>Check invoice</button>
-          <button id="prepare">Finance brief ↓</button>
         </div>
         <div id="invoice" class="notice" tabindex="-1" hidden></div>
         <section id="budget" class="lined" hidden>
@@ -102,17 +102,19 @@
           </form>
           <div id="projection" tabindex="-1" hidden></div>
         </section>
+        <p id="resumed" class="quiet" hidden>Reopened from the original exports. Recheck any budget or invoice separately.</p>
         <details id="keep"><summary>Save for next month</summary>
-          <p>Save a .yawn file on this device. It contains the original billing exports, including any extra fields, without encryption. Store it privately. Reopening rechecks each file and asks again about scope. Budgets, separate invoices and simulations are excluded.</p>
+          <p>A .yawn file contains the original exports, including unused fields, without encryption. Keep it private. Save the brief separately for budget or invoice checks. Simulations are excluded.</p>
           <button id="save">Save source files ↓</button>
+          <p id="savedNote" role="status"></p>
         </details>
         <details id="charges"><summary>By provider [2]</summary><div></div></details>
         <details id="proof"><summary>Source records [1]</summary><div></div></details>
         <details id="report">
           <summary>Finance brief</summary>
           <pre id="summary"></pre>
-          <p class="quiet">Downloads and printouts include every charge, provider, date and source reference, plus any invoice check and budget forecast. Share only with authorized readers.</p>
-          <div class="actions"><button id="download" class="primary">Download brief · TXT ↓</button><button id="print">Print or save PDF</button></div>
+          <p class="quiet">The summary includes amounts, provider names and references. Full evidence and printouts include every charge. Share only with authorized readers.</p>
+          <div class="actions"><button id="executive" class="primary">Download summary · TXT ↓</button><button id="download">Full evidence · TXT ↓</button><button id="print">Print full review</button></div>
         </details>
       </div>
     </section>

@@ -21,6 +21,7 @@ function focusOn(el) {
   } else anchor.scrollIntoView({block:'start'});
 }
 function reveal(id) {
+  for (const other of ['charges','proof','report']) if (other!==id) by(other).open = false;
   const group = by(id);
   group.open = true;
   focusOn(group.querySelector('summary'));
@@ -256,6 +257,12 @@ function invoiceCheck(invoice) {
     'Tax '+money(invoice.tax)+' · Invoice total '+money(invoice.total)+'.',
     delta==='0'?'Agreement cannot verify payment or authenticity.':'Invoice less export. Check the difference with the issuer before approving.'];
 }
+function references({analysis,bills,peak}) {
+  const ref = (r,i)=>day(r.date)+' · '+position(bills[i])+' '+r.number;
+  if (analysis.match) return analysis.match.provider+' · '+analysis.match.rows.map(ref).join(' / ');
+  if (peak) return peak.provider+' · '+ref(peak,bills.length-1);
+  return bills.map(b=>period(b)+' · '+b.profile+' · '+b.rows.length+' charges').join(' / ');
+}
 function brief({data,request}, includeRows=true) {
   const {analysis:a,bills} = data;
   const lines = ['yawn.spend · Financial review · '+bills[0].currency,''];
@@ -267,6 +274,7 @@ function brief({data,request}, includeRows=true) {
   if (bills.length===2) lines.push((request.example?'Same fictional account.':'Scope matched by the reviewer.')+' Absent means no entry, not confirmed zero.');
   if (data.invoice) lines.push('','Invoice check · USD',...invoiceCheck(data.invoice));
   if (data.budget) lines.push('','Budget review · estimates are separate from charges',...projection(data,request.budget));
+  lines.push('','Evidence · '+references(data));
   const summary = lines.join('\n');
   if (!includeRows) return {summary};
   lines.push('','Provider evidence');
@@ -286,6 +294,10 @@ function showReview() {
   const example = Boolean(input.example);
   by('period').textContent = (example?'Fictional · Aster Studio':latest.profile)+' · '+period(latest);
   by('useOwn').hidden = !example;
+  by('resumed').hidden = !active.reopened;
+  by('savedNote').replaceChildren();
+  by('another').classList.toggle('primary',bills.length===1);
+  by('prepare').classList.toggle('primary',!example && bills.length===2);
   for (const id of ['another','keep','replace']) by(id).hidden = example;
   by('total').textContent = currency+' '+money(latest.total);
   by('total').setAttribute('aria-label',by('total').textContent);
