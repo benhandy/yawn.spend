@@ -57,17 +57,21 @@ function download(text,name,type='text/plain') {
   link.click();
   setTimeout(()=>{ URL.revokeObjectURL(url); links.delete(url); },10000);
 }
+const acceptedFiles = by('files').accept;
 function select(mode) {
   task = mode;
   const input = by('files');
   input.value = '';
   input.multiple = mode==='open';
-  input.accept = mode==='invoice'?'.json':mode==='saved'?'.yawn':'.csv,.tsv,.xlsx,.json,.gz,.yawn';
+  input.accept = mode==='invoice'?'.json':mode==='saved'?'.yawn':acceptedFiles;
   input.click();
 }
 async function read(file) {
   const format = file.name.toLowerCase().match(/\.(csv\.gz|tsv\.gz|json\.gz|csv|tsv|json|xlsx)$/)?.[1];
-  if (!format) throw new InputError('Choose CSV, TSV, XLSX or JSON. Check the supported formats below.');
+  if (!format) throw new InputError('Check the supported formats below and choose an original export.');
+  if (!acceptedFiles.includes('.xlsx') && (format==='xlsx' || format.endsWith('.gz'))) {
+    throw new InputError('Use an original uncompressed CSV, TSV or JSON export. This edition cannot open XLSX or gzip.');
+  }
   if (!file.size || file.size>1000000) throw new InputError('Choose a nonempty export up to 1 MB.');
   // Omit the filename, MIME hint, timestamps and filesystem details.
   const bytes = new Uint8Array(await file.arrayBuffer());

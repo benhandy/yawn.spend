@@ -13,7 +13,7 @@ import zipfile
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 OUT = ROOT / 'reports' / 'on-device.html'
-VERSION = '1.1.0-rc.1'
+VERSION = '1.1.0-rc.2'
 RUNTIME = HERE / 'node_modules/pyodide'
 DOWNLOAD = 'yawn-spend-offline.zip'
 # pyodide@314.0.8 from npm. No package manager or CDN runs in the app.
@@ -39,7 +39,9 @@ def encoded(data):
     return b64encode(data).decode('ascii')
 
 
-def sources():
+def sources(*, restricted=False):
+    yield 'browserdesk/policy.py', ('ALLOW_ARCHIVES = False\n' if restricted else
+                                    (HERE/'policy.py').read_text('utf-8'))
     # operations has a SQLite dependency. Only its clock is needed on this path.
     src = (ROOT / 'operations.py').read_text('utf-8')
     clock, = [f for f in ast.parse(src).body if isinstance(f, ast.FunctionDef) and f.name == 'utc']
@@ -56,7 +58,7 @@ def sources():
             yield path.as_posix(), text
 
 
-def bundle(runtime):
+def bundle(runtime, *, restricted=False):
     payload = {}
     for name, digest in DIGESTS.items():
         data = (runtime / name).read_bytes()
@@ -73,7 +75,7 @@ def bundle(runtime):
     ))
     archive = io.BytesIO()
     with zipfile.ZipFile(archive, 'w') as modules:
-        for path, source in sources():
+        for path, source in sources(restricted=restricted):
             modules.writestr(zipfile.ZipInfo(path), source)
     payload['engine.zip'] = archive.getvalue()
     return {name: encoded(gzip.compress(blob, compresslevel=6, mtime=0)) for name, blob in payload.items()}
@@ -93,33 +95,52 @@ def notices():
         ('Inter', ROOT / 'web/Inter-LICENSE.txt'),
         ('Pyodide · https://github.com/pyodide/pyodide/tree/314.0.8', HERE / 'licenses/pyodide.txt'),
         ('CPython · https://github.com/python/cpython/tree/v3.14.2', HERE / 'licenses/python.txt'),
+        ('Expat · https://github.com/libexpat/libexpat/tree/R_2_7_3', HERE / 'licenses/expat.txt'),
+        ('zlib · https://github.com/madler/zlib/tree/v1.3.1', HERE / 'licenses/zlib.txt'),
         ('Emscripten · https://github.com/emscripten-core/emscripten/tree/5.0.3',
          HERE / 'licenses/emscripten-core.txt'),
     ]
     return escape('\n\n'.join(title + '\n' + path.read_text('utf-8') for title, path in entries))
 
 
-def render(runtime=RUNTIME, *, hosted=False):
+def render(runtime=RUNTIME, *, hosted=False, restricted=False):
     template = (HERE / 'page.html').read_text('utf-8')
     style = (HERE / 'style.css').read_text('utf-8').replace('@fontdata', encoded((ROOT/'web/inter.woff2').read_bytes()))
     script = '\n'.join((HERE / name).read_text('utf-8') for name in
                        ('bytes.js', 'runtime.js', 'evidence.js', 'app.js'))
-    body = bundle(runtime)
+    if hosted and not restricted:
+        raise ValueError('Hosted builds require the distribution policy')
+    body = bundle(runtime, restricted=restricted)
+    if restricted:
+        formats = 'CSV, TSV, JSON'
+        accept = '.csv,.tsv,.json,.yawn'
+        guide = ('Choose an original uncompressed UTF-8 CSV, TSV or supported JSON export. '
+                 'XLSX and gzip are unavailable in this edition, including in saved reviews. '
+                 'A final Total row is optional for daily CSV or TSV files.')
+    else:
+        formats = 'CSV, XLSX, TSV, JSON'
+        accept = '.csv,.tsv,.xlsx,.json,.gz,.yawn'
+        guide = ('UTF-8 CSV or TSV, flat JSON arrays, or one values-only XLSX sheet (8 MB expanded) named '
+                 'Charges, Daily charges or Sheet1. A final Total row is optional. Single gzip files work for '
+                 'CSV, TSV and JSON. Both compressed and expanded limits are 1 MB.')
+    template = template.replace('@formats', formats).replace('@accept', accept).replace('@guide', guide)
     download = (f'<p id="offline"><a href="/{DOWNLOAD}" download>Use offline ↓</a> &nbsp; '
                 'Download the app only. Unzip and open on-device.html.</p>' if hosted else '')
     template = (template.replace('@version', VERSION).replace('@download', download)
-                .replace('@edition', 'Browser edition' if hosted else 'Offline edition'))
+                .replace('@edition', 'Browser edition' if hosted else ('Offline edition' if restricted else 'Local research edition')))
     return (template.replace('@policy', policy(script, style)).replace('@css', style)
             .replace('@mark', encoded((ROOT / 'web/mark.svg').read_bytes()))
             .replace('@notices', notices()).replace('@app', script).replace('@runtime', json.dumps(body, separators=(',', ':'))))
 
 
 def main():
-    runtime = Path(sys.argv[1]) if len(sys.argv) > 1 else RUNTIME
-    out = render(runtime).encode()
+    distribution = sys.argv[1:] == ['--distribution']
+    runtime = Path(sys.argv[1]) if len(sys.argv) > 1 and not distribution else RUNTIME
+    target = OUT.with_name('distribution.html') if distribution else OUT
+    out = render(runtime, restricted=distribution).encode()
     OUT.parent.mkdir(exist_ok=True)
-    OUT.write_bytes(out)
-    print(OUT.name, len(out), hashlib.sha256(out).hexdigest())
+    target.write_bytes(out)
+    print(target.name, len(out), hashlib.sha256(out).hexdigest())
 
 
 if __name__ == '__main__':
