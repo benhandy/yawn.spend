@@ -15,7 +15,7 @@
           <a href="#outlook-proof"><span>{{ d.label }}</span><strong>{{ d.selected }}</strong></a>
           {% if d.distinct %}<a href="#outlook-proof"><span>Recent {{ day.days }}-day pace</span><strong>{{ d.recent }}</strong></a>{% endif %}
         </div>
-        {% if not d.distinct %}
+        {% if not d.distinct or d.label == "Trend" and d.state == "over" and not day.batch and not d.schedule %}
           {% if day.prior and day.prior != r.pace %}
           <p class="day-reason">Daily average · {{ day.prior }} → {{ r.pace }}<br><small>Previous week vs last seven days</small></p>
           {% else %}<p class="day-reason">{{ r.pace }} a day over the last {{ day.days }} days.</p>{% endif %}
@@ -27,7 +27,7 @@
           <p class="day-job">If {{ day.work.reference }} {% if day.work.next %}runs once more{% else %}is finished{% endif %} · <strong>{{ day.batch.impact }}</strong><br>Owner assumption. Check for late charges and further runs.</p>
         {% elif day.work.hold %}<p>Workload comparison on hold. {{ day.work.hold }}</p>
         {% elif d.state == "split" %}<p>{{ d.why }}</p>{% endif %}
-        {% if d.distinct and d.state == "over" and not day.batch and not d.schedule %}<p class="day-reason">{% if d.label == "Trend" %}Will the increase last?{% else %}{{ d.why }}{% endif %}</p>{% endif %}
+        {% if d.distinct and d.state == "over" and d.label != "Trend" and not day.batch and not d.schedule %}<p class="day-reason">{{ d.why }}</p>{% endif %}
         {% if day.response.deadline %}
           <p class="day-date">{% if day.response.due %}Review now{% else %}Start by {{ day.response.deadline|billing_date|date:"j M" }}{% endif %} · May go over {{ day.response.crossing|billing_date|date:"j M" }} UTC</p>
         {% endif %}
@@ -74,7 +74,7 @@
           <p>{{ budget_stage }} · {{ budget_note|truncatechars:100 }}</p>
           {% if day.since %}
             {% if day.anchor == "comparison" %}
-            <p class="since-summary">{{ day.since.movement|default:day.since.summary }}{% if day.since.switched %} Forecast method changed.{% endif %}</p>
+            <p class="since-summary">{% if day.since.changed and not day.since.added %}Correction since review{% else %}Since review{% endif %} · {{ day.since.movement|default:day.since.summary }}{% if day.since.switched %} Forecast method changed.{% endif %}</p>
             {% endif %}
             <details class="decision-delta{% if day.anchor == 'comparison' %} review-change{% endif %}">
               {% if day.anchor == "comparison" %}
@@ -99,7 +99,7 @@
       {% endif %}
       <div class="actions">
         {% if day.closed and close_exception %}
-        <a class="primary day-action" href="{{ settlement.url|default:'/budget/close/' }}{% if settlement.count %}#close-result{% endif %}">Check against bill →</a>
+        <a class="primary day-action" href="{{ settlement.url|default:'/budget/close/' }}{% if settlement.count %}#close-result{% endif %}">{% if settlement.count %}View bill check{% else %}Check against bill{% endif %} →</a>
         <a href="/budget/#daily">Daily evidence</a>
         {% else %}
         {% if day.anchor != "comparison" or not budget_note %}<a class="primary day-action" href="/budget/#{{ day.anchor }}">{{ day.label }} →</a>{% endif %}
@@ -111,7 +111,7 @@
       {% if feed %}
         <p class="day-date"><a href="/budget/#source">Scheduled export · {{ feed.label }}</a>
           {% if feed.next_day and c.lag %}<br>Awaiting acceptance from {{ feed.next_day }} UTC{% endif %}
-          {% if feed.due and not p.paused %} · Next check {{ feed.due|date:"j M H:i" }} UTC{% endif %}</p>
+          {% if feed.due and not p.paused %} · Next check {{ feed.due|date:"j M Y H:i" }} UTC{% endif %}</p>
       {% endif %}
       {% if day.can_try %}
       <details class="day-try"><summary>Try a lower daily spend</summary>

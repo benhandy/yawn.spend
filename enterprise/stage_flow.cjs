@@ -164,6 +164,8 @@ async function view(p, label) {
     await until(p,/87,100/);
     await p.goto(base+'/');
     assert.match(await p.innerText('.day-facts'), /Estimated close[\s\S]+Trend[\s\S]+264,500/);
+    assert.match(await p.innerText('.day-reason'), /Daily average .*→ .8,000/);
+    assert.match(await p.innerText('.since-summary'), /Correction since review · Recorded spend fell .400\. Forecast method changed/);
     await view(p,'return');
     const evidence = p.locator('.day-facts summary');
     await evidence.first().press('Enter');
