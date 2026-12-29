@@ -356,7 +356,20 @@ def _peak(bills, analysis):
         return None
     amounts = [money(r["amount"], aggregate=True) for r in rows]
     highest = max(amounts)
-    return rows[amounts.index(highest)] if amounts.count(highest) == 1 else None
+    if amounts.count(highest) != 1:
+        return None
+    if pair:
+        # A recurring high is poor evidence for investigating an increase.
+        # Compare complete observed provider-days, never a single posting
+        # against an aggregate or two dates that the engine couldn't match.
+        previous = {}
+        for row in bills[0]["rows"]:
+            if row["provider"] == lead["provider"]:
+                day = row["date"]
+                previous[day] = previous.get(day, 0) + money(row["amount"], aggregate=True)
+        if set(previous) != {r["date"] for r in bills[0]["rows"]} or highest <= max(previous.values()):
+            return None
+    return rows[amounts.index(highest)]
 
 
 def _review(request):

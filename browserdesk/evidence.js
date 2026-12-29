@@ -164,7 +164,7 @@ function sources(filter,reference) {
     if (bills.length===2) jumps.append(action(last?'Latest rows':'Prior rows',go));
     const detail = (selected ? rows.length+' of '+bill.rows.length+' charges shown. Full export · '+whole :
       bill.rows.length+' charges')+' · '+bill.profile+' · '+bill.format+(bill.compressed?' .gz':'')+'. '+control(bill)+'.';
-    container.append(heading,node('p',detail));
+    container.append(heading,node('p',detail+(rows.length>10?' Scroll the table for more rows.':'')));
     if (!rows.length) {
       container.append(node('p','Absent from this file. Activity is unknown.'));
       continue;
@@ -261,6 +261,13 @@ function invoiceDirection(invoice) {
   const delta = money(invoice.delta);
   return 'The invoice is USD '+delta.replace(/^-/,'')+(delta.startsWith('-')?' lower':' higher')+' before tax.';
 }
+function coverageNote(analysis) {
+  const missing = analysis.drivers.filter(d=>d.before==='Absent'||d.after==='Absent');
+  if (!missing.length) return '';
+  const names = missing.slice(0,2).map(d=>d.provider+(d.before==='Absent'?' (latest only)':' (prior only)'));
+  if (missing.length>names.length) names.push('and '+(missing.length-names.length)+' more');
+  return 'Check coverage for '+names.join(', ')+'. A missing entry does not confirm zero spend.';
+}
 function references({analysis,bills,peak}) {
   const ref = (r,i)=>day(r.date)+' · '+position(bills[i])+' '+r.number;
   if (analysis.match) return analysis.match.provider+' · '+analysis.match.rows.map(ref).join(' / ');
@@ -276,6 +283,7 @@ function brief({data,request}, includeRows=true) {
   if (bills.length===2) lines.push('Change · '+money(a.change));
   lines.push('',copy.finding,copy.next,'Reported charges alone cannot establish cause, payment or savings.');
   if (bills.length===2) lines.push((request.example?'Same fictional account.':'Scope matched by the reviewer.')+' Absent means no entry, not confirmed zero.');
+  if (coverageNote(a)) lines.push(coverageNote(a));
   if (data.invoice) lines.push('','Invoice check · USD',...invoiceCheck(data.invoice));
   if (data.budget) lines.push('','Budget review · estimates are separate from charges',...projection(data,request.budget));
   lines.push('','Evidence · '+references(data));
@@ -320,6 +328,7 @@ function showReview() {
   by('next').textContent = copy.next;
   by('next').hidden = Boolean(data.invoice || data.budget);
   by('limitNote').hidden = bills.length===1;
+  by('limitNote').textContent = coverageNote(a) || 'The bill shows the change. Check usage logs to confirm why.';
   by('another').textContent = bills.length===1?'Compare another bill →':'Compare next period →';
   by('checkInvoice').hidden = !latest.invoiceEligible;
   by('checkInvoice').textContent = 'Check '+latest.invoiceEligible+' invoice';

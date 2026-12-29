@@ -63,6 +63,11 @@ class Daily(TestCase):
         self.assertEqual(result["peak"]["date"], "2026-10-02")
         self.assertEqual(result["peak"]["amount"], "7.000000000001")
         self.assertNotIn("match", result["analysis"])
+        for prior in (bill("09", "10", "1"), source(HEADER +
+                "2026-09-01,Fir,4,USD\n2026-09-01,Fir,6,USD\n2026-09-02,Fir,1,USD\n")):
+            repeated = review(prior, bill("10", "10", "8"), sameScope=True)
+            self.assertEqual(repeated["analysis"]["change"], "+7.00")
+            self.assertIsNone(repeated["peak"])
         for rows in ("01,Fir,10", "01,Fir,9\n02,Elm,2", "01,Fir,1\n01,Fir,3\n02,Fir,1",
                      "01,Fir,4\n02,Fir,1\n01,Elm,3\n02,Elm,2"):
             body = "".join(f"2026-10-{row},USD\n" for row in rows.splitlines())
