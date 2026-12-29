@@ -2,6 +2,14 @@
 
 The [public tour](https://yawn-spend-demo.pages.dev/) uses fictional data only. The **separate offline file** opens in a modern desktop browser. There is no account, installation or upload step for the person opening it. Use synthetic data for this local release candidate. A [two-origin local preview](browser-release.md) demonstrates the optional offline download. Read the [data and threat model](browser-trust.md). The repository contains the source and build recipe. No public analyzer download or personal-data service is enabled.
 
+## Choose the right edition
+
+The separate [Pages candidate and its offline ZIP](browser-release.md) accept original uncompressed CSV, TSV and supported JSON only. Saved reviews are rechecked. XLSX and gzip stay on hold pending the [runtime review](browser-runtime.md). Use **Which exports work?** then **Download fictional CSV** for a sample. Use the same supported profile for both periods. Original files stay on the device. A downloaded review contains unencrypted source data.
+
+For a three-period synthetic review in either edition choose [February CSV](../examples/enterprise-v1/previous.csv) and [March CSV](../browserdesk/fixtures/march.csv), confirm the same coverage and check USD 312,000. The March CSV mirrors all 86 rows of the fictional workbook. Save and reopen or choose Compare next period, then select [the next 28 days](../examples/enterprise-v1/next.csv) and expect USD 291,000. Never use the March CSV and March workbook together as two periods.
+
+The following workbook rehearsal and broader format list apply to the **local research edition** only. Use trusted synthetic examples there.
+
 ## A five-minute rehearsal
 
 1. Open **on-device.html** in a trusted browser. You can disconnect first. Choose [February CSV](../examples/enterprise-v1/previous.csv) and [March XLSX](../examples/enterprise-v1/current.xlsx) together. File order does not matter. Only confirm if both exports represent the same accounts, services and charge types.

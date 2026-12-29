@@ -41,6 +41,6 @@ For a [read-only browser tour](docs/interactive-review.md), run `python3 demo.py
 
 ## Your data
 
-The public demo uses fictional data. It accepts no files. For a private, single-tab review, [build the offline analyzer](docs/on-device.md). Use de-identified exports on a trusted machine. Saved reports and downloads can remain on disk. The team demo saves changes locally. Anyone on this computer can choose either role while it runs. Use fictional files only.
+The public demo uses fictional data. It accepts no files. For a private, single-tab rehearsal, [build the browser analyzer](docs/on-device.md). Use synthetic examples during release testing. Saved reports and downloads can remain on disk. The team demo saves changes locally. Anyone on this computer can choose either role while it runs. Use fictional files only.
 
 [Product guide](docs/guide.md) · [Supported files](docs/workspace.md#choose-the-evidence-you-have) · [Contributing](CONTRIBUTING.md) · [MIT license](LICENSE)
