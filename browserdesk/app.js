@@ -1,7 +1,6 @@
 // Hold new inputs separately until both revision and comparison checks succeed.
 let active = null, pending = null, task = 'open', retry = null;
 class InputError extends Error {}
-const valid = /^(?:xlsx|(?:csv|tsv|json)(?:\.gz)?)$/;
 const links = new Set();
 
 function dismissProblem() {
@@ -27,6 +26,7 @@ function problem(message) {
 }
 function screen(id) {
   for (const page of ['start','review','planner']) by(page).hidden = page!==id;
+  if (by('offline')) by('offline').hidden = id!=='start';
   by('back').hidden = id!=='planner';
   by('plan').hidden = id==='planner' || Boolean(pending);
   if (id!=='start') by('clear').hidden = false;
@@ -76,14 +76,9 @@ async function read(file) {
   return {format,data:btoa(binary)};
 }
 async function reopen(file) {
-  if (file.size<=2750000) {
-    let saved;
-    try { saved = JSON.parse(await file.text()); } catch {}
-    if (saved?.version===1 && Array.isArray(saved.files) && [1,2].includes(saved.files.length)
-      && saved.files.every(f=>typeof f?.data==='string' && typeof f.format==='string' && valid.test(f.format))) {
-      // Never restore decisions, markup or derived results from disk.
-      return saved.files.map(({format,data})=>({format,data}));
-    }
+  if (file.size && file.size<=2750000) {
+    const bytes = await file.arrayBuffer();
+    try { return {op:'reopen',saved:new TextDecoder('utf-8',{fatal:true}).decode(bytes)}; } catch {}
   }
   throw new InputError('This saved file could not be opened. Choose the original billing exports.');
 }
@@ -97,14 +92,19 @@ function importFiles(selected,mode) {
     if (!selected.length || selected.length>(mode==='open'?2:1)) throw new InputError('Choose one file per period, up to two periods.');
     if (selected.length===1 && /\.yawn$/i.test(selected[0].name)) {
       if (mode==='compare') throw new InputError('Choose the new billing export, not a saved review.');
-      return {op:'review',files:await reopen(selected[0])};
+      return reopen(selected[0]);
     }
+    if (mode==='saved') throw new InputError('Choose a .yawn file, or use Choose files for original exports.');
     const files = await Promise.all(selected.map(read));
     if (mode==='compare') files.unshift(active.request.files[active.data.order.at(-1)]);
     return {op:'review',files};
   }, accept);
 }
 function accept(data,input) {
+  if (data.restored) {
+    input = {op:'review',files:data.restored};
+    delete data.restored;
+  }
   if (data.needsScope) {
     pending = input;
     screen('review');
@@ -156,6 +156,9 @@ by('recover').onclick = ()=>{
   else if (pending) focusOn(by('scope').querySelector('h2'));
   else if (task==='capacity') focusOn(by('planner').querySelector('h1'));
   else focusOn(by('budgetForm').querySelector('h2'));
+};
+by('proof').ontoggle = ()=>{
+  if (active && !pending && by('proof').open && !by('proof').querySelector('div').childElementCount) sources();
 };
 by('cite').onclick = ()=>{sources();reveal('proof');};
 by('trace').onclick = ()=>reveal('charges');
@@ -221,6 +224,7 @@ by('capacityForm').onsubmit = e=>{
       'At 25% more credits per task, the plan would finish '+s.stress_balance_display+' credits '+s.stress_direction+'.',
       'Based on '+c.used+' credits for '+c.completed+' tasks through '+c.through+' UTC. Assumes the same task mix.'];
     const result = by('scenario');
+    result.dataset.checked = utcToday();
     result.replaceChildren(node('h2',s.balance+' credits '+s.direction),
       ...lines.filter(Boolean).map(x=>node('p',x)),action('Adjust workload',()=>{
         result.hidden = true;
@@ -247,6 +251,8 @@ function clear() {
   by('clear').hidden = true;
   by('total').removeAttribute('aria-label');
   by('files').value = '';
+  by('drop').classList.remove('hover');
+  delete by('scenario').dataset.checked;
   by('scenario').hidden = true;
   by('capacityForm').hidden = false;
   screen('start');
@@ -260,3 +266,11 @@ by('erase').onclose = ()=>{
   }
 };
 window.addEventListener('pagehide',clear);
+
+// A blocked or incomplete script must not leave a file picker that cannot work.
+if (window.Worker && window.WebAssembly && window.DecompressionStream && 'inert' in HTMLElement.prototype) {
+  by('startup').hidden = true;
+  document.querySelector('nav').hidden = by('work').hidden = false;
+} else {
+  by('startup').textContent = 'This browser cannot run the private analyzer. Try a current desktop browser with WebAssembly enabled.';
+}

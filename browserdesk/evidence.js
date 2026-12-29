@@ -43,7 +43,7 @@ function movement(d) {
   return money(d.change);
 }
 // Only restate facts supplied by the financial engine. Never rewrite provider names.
-function story(a,currency) {
+function story(a,currency,offset) {
   const leader = a.drivers[0];
   const price = raw => currency+' '+money(raw);
   let finding = a.finding, next = a.next_step;
@@ -69,6 +69,7 @@ function story(a,currency) {
       finding = lead.replace(currency+' '+leader.change,price(leader.change));
     }
   }
+  if (offset) finding += ' Other providers offset '+price(offset)+' of that change.';
   if (a.match) {
     const m = a.match;
     next = 'Compare '+m.provider+' usage and rates on '+day(m.earlier,m.earlier.slice(0,4)!==m.later.slice(0,4))+
@@ -95,26 +96,53 @@ function table(labels, caption) {
 }
 function line(table, values) {
   const row = table.insertRow();
-  for (const value of values) row.insertCell().append(value);
+  for (const value of values) {
+    const cell = row.insertCell();
+    if (typeof value==='string' && /^[+-]?[0-9,.]+$/.test(value)) {
+      cell.className = 'figure';
+      if (value.length>12) cell.classList.add('long');
+    }
+    cell.append(value);
+  }
 }
 function sources(filter) {
+  const {bills,analysis} = active.data;
+  const selected = filter && analysis.drivers.find(d=>d.provider===filter);
   const container = by('proof').querySelector('div');
-  container.replaceChildren();
-  if (filter) container.append(action('Show all providers', () => { sources(); reveal('proof'); }));
-  for (const bill of active.data.bills) {
-    const rows = bill.rows.filter(r => !filter || r.provider === filter);
-    const title = bill.currency+' '+money(bill.total)+' · '+period(bill);
-    container.append(node('h3',title),node('p',bill.profile+' · '+bill.format+(bill.compressed?' .gz':'')+
-      ' · '+bill.rows.length+' charges. '+control(bill)+'.'));
+  const jumps = node('div','');
+  jumps.className = 'jump';
+  container.replaceChildren(jumps);
+  if (selected) jumps.append(action('Show all providers', () => { sources(); reveal('proof'); }));
+  for (const [i,bill] of bills.entries()) {
+    const rows = bill.rows.filter(r => !selected || r.provider===filter);
+    const last = i===bills.length-1;
+    const whole = bill.currency+' '+money(bill.total);
+    const subtotal = selected && (last ? selected.after : selected.before);
+    const shown = selected ? filter+' · '+(rows.length ? bill.currency+' '+money(subtotal) : 'Absent') : whole;
+    const title = shown+' · '+period(bill);
+    const heading = node('h3',title);
+    heading.tabIndex = -1;
+    if (bills.length===2) jumps.append(action(last?'Latest rows':'Prior rows',()=>focusOn(heading)));
+    const detail = (selected ? rows.length+' of '+bill.rows.length+' charges shown. Full export · '+whole :
+      bill.rows.length+' charges')+' · '+bill.profile+' · '+bill.format+(bill.compressed?' .gz':'')+'. '+control(bill)+'.';
+    container.append(heading,node('p',detail));
     if (!rows.length) {
       container.append(node('p','Absent from this file. Activity is unknown.'));
       continue;
     }
     const grid = table([position(bill),'Date','Provider',bill.currency],title);
-    for (const row of rows) line(grid,[String(row.number),row.date,row.provider,money(row.amount)]);
+    for (const row of rows) {
+      // Keep full ISO dates when a reviewer copies individual source rows.
+      const date = node('time',row.date);
+      date.dateTime = row.date;
+      date.setAttribute('aria-label',day(row.date));
+      line(grid,[String(row.number),date,row.provider,money(row.amount)]);
+    }
     container.append(grid);
   }
-  container.append(node('p','Arithmetic cannot establish authenticity, payment or complete coverage. Dates and providers are as reported.'));
+  jumps.append(action('Back to summary',()=>focusOn(by('total'))));
+  container.append(node('p','Arithmetic cannot establish authenticity, payment or complete coverage. Dates and providers are as reported.'),
+    action('Back to summary',()=>focusOn(by('total'))));
 }
 function providers({analysis,bills}) {
   const container = by('charges').querySelector('div');
@@ -134,10 +162,15 @@ function providers({analysis,bills}) {
     container.append(node('h3',m.provider+' · '+money(m.change)),...refs.map(text=>node('p',text)));
   }
 }
+const utcToday = () => new Date().toISOString().slice(0,10);
+const expired = data => data.budget && data.asOf!==utcToday();
+const expiryTitle = 'Recheck the budget.';
 function projection({budget:b,decision:d,asOf},request) {
   if (!b) return [];
+  if (asOf!==utcToday()) return [expiryTitle,'The UTC date changed since '+asOf+'. Refresh your export through yesterday.'];
+  if (b.status==='closed') return [b.headline,b.detail,b.action];
   const lines = ['USD budget '+money(request.limit)+' through '+request.end+' · checked '+asOf+' UTC',
-    'Recorded '+b.used+' through '+b.through+' · Balance '+b.remaining];
+    'Recorded '+b.used+' through '+b.through+' · Budget left '+b.remaining];
   if (d?.title) {
     const method = {'Last 7 days':'7-day pace','Last 3 days':'3-day pace'}[d.label] || d.label;
     if (b.exhausted) lines.push('Budget exhausted.');
@@ -169,7 +202,7 @@ function brief({data,request}) {
   const {analysis:a,bills} = data;
   const lines = ['yawn.spend · Financial review · '+bills[0].currency,''];
   for (const bill of bills) lines.push(period(bill)+' · '+money(bill.total)+' · '+control(bill));
-  const copy = story(a,bills[0].currency);
+  const copy = story(a,bills[0].currency,data.offset);
   if (bills.length===2) lines.push('Change · '+money(a.change));
   lines.push('',copy.finding,copy.next,'Reported charges alone cannot establish cause, payment or savings.');
   if (bills.length===2) lines.push('Scope matched by the reviewer. Absent means no entry, not confirmed zero.');
@@ -202,29 +235,52 @@ function showReview() {
     by('total').replaceChildren(currency+' '+units,document.createElement('wbr'),node('span','.'+fraction));
   }
   by('label').textContent = bills.length===1?'Recorded spend':'Latest spend';
-  by('change').textContent = bills.length===2 ? money(a.change)+' vs '+period(bills[0]) : control(latest);
-  const copy = story(a,currency);
+  by('change').textContent = bills.length===2 ? money(a.change)+' vs '+money(bills[0].total)+' · '+period(bills[0]) : control(latest);
+  const copy = story(a,currency,data.offset);
   by('finding').textContent = copy.finding;
   by('next').textContent = copy.next;
+  by('limitNote').hidden = bills.length===1;
   by('another').textContent = bills.length===1?'Compare another bill →':'Compare next period →';
   by('checkInvoice').hidden = !latest.invoiceEligible;
   by('checkInvoice').textContent = 'Check '+latest.invoiceEligible+' invoice';
   by('invoice').hidden = !data.invoice;
   by('invoice').replaceChildren(...invoiceCheck(data.invoice).map((x,i)=>node(i?'p':'h2',x)));
   by('setLimit').hidden = currency!=='USD';
+  by('budgetForm').hidden = true;
+  showBudget(data,input);
+  providers(data);
+  // Build large evidence tables on demand. Never retain the preceding bill.
+  by('proof').querySelector('div').replaceChildren();
+  by('summary').textContent = brief(active).summary;
+  for (const section of by('accepted').querySelectorAll('details')) section.open = false;
+}
+
+function showBudget(data,input) {
   by('budget').hidden = !data.budget;
   by('projection').hidden = !data.budget;
-  by('budgetForm').hidden = true;
   by('projection').replaceChildren();
   if (data.budget) {
     const lines = projection(data,input.budget);
-    const title = data.decision?.title ?
+    const title = expired(data) ? expiryTitle : data.decision?.title ?
       (data.budget.exhausted ? 'Budget exhausted.' : data.decision.title) : data.budget.headline;
     by('projection').append(node('h2',title), ...lines.filter(x=>x!==title).map(x=>node('p',x)),
       action('Edit budget',editBudget),action('Remove budget',removeBudget));
   }
-  providers(data);
-  sources();
-  by('summary').textContent = brief(active).summary;
-  for (const section of by('accepted').querySelectorAll('details')) section.open = false;
 }
+
+// A static snapshot can become stale while the laptop sleeps. Never export
+// yesterday's advice as today's. The original accepted charges remain usable.
+function checkDate() {
+  if (active && expired(active.data)) {
+    if (by('budgetForm').hidden) showBudget(active.data,active.request);
+    by('summary').textContent = brief(active).summary;
+  }
+  if (by('scenario').dataset.checked && by('scenario').dataset.checked!==utcToday()) {
+    by('scenario').replaceChildren(node('p','A new UTC day has started. Update the log and estimate again.'));
+    by('capacityForm').hidden = false;
+    delete by('scenario').dataset.checked;
+  }
+}
+window.addEventListener('focus',checkDate);
+document.addEventListener('visibilitychange',checkDate);
+setInterval(checkDate,30000);

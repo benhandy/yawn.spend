@@ -120,6 +120,8 @@ async function run(browser) {
   assert.equal(await text('total'),'USD 312,000');
   assert.match(await text('change'),/\+64,000/);
   assert.match(await text('next'),/18,000 higher/);
+  assert.match(await text('finding'),/offset USD 14,000/);
+  assert.match(await text('change'),/248,000/);
   await inspect('review',true);
   await enter('trace');
   assert.match(await text('charges'),/Row 50/);
@@ -127,7 +129,14 @@ async function run(browser) {
   await p.locator('#charges button').first().click();
   await show('proof');
   assert.match(await text('proof'),/South/);
+  assert.equal(await p.getByRole('table',{name:/South · USD 122,000/}).count(),1);
+  assert.match(await text('proof'),/28 of 84 charges shown/);
+  assert.equal(await p.locator('#proof time').first().innerText(),'2026-02-01');
   await inspect('proof');
+  await p.getByRole('button',{name:'Latest rows'}).click();
+  assert.match(await p.evaluate(()=>document.activeElement.textContent),/South · USD 200,000/);
+  await p.getByText('Back to summary',{exact:true}).last().click();
+  assert.equal(await p.evaluate(()=>document.activeElement.id),'total');
   await enter('prepare');
   await inspect('brief');
   let saved;
@@ -190,6 +199,11 @@ async function run(browser) {
     if (i===0) {
       assert.match(await text('projection'),/Estimated cycle total · \$3,000/);
       await inspect('forecast');
+      // Simulate yesterday's still-open tab without changing the OS clock.
+      await p.evaluate(()=>{active.data.asOf='2001-01-01';window.dispatchEvent(new Event('focus'))});
+      assert.match(await text('projection'),/Recheck the budget/);
+      assert.doesNotMatch(await p.textContent('#summary'),/Estimated cycle total/);
+      assert.doesNotMatch(await p.evaluate(()=>brief(active).full),/Stay at or below/);
     }
   }
   const [[fractional]]=samples.filter(([job])=>job.files?.[0].format==='json');

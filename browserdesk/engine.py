@@ -6,9 +6,10 @@ forecast, row number or comparison as input, even when reopening a local file.
 from base64 import b64decode
 import csv
 from dataclasses import dataclass
-from io import StringIO
+from io import BytesIO, StringIO
 import json
 import re
+from zipfile import BadZipFile, ZipFile
 import zlib
 
 from enterprise import agent_math, agent_sensitivity, azure_invoice, close_math, native_cost
@@ -183,6 +184,20 @@ def _api(raw):
     return bill
 
 
+def _workbook(raw):
+    # The general-purpose CLI permits much larger workbooks. Bound expanded
+    # content before its XML reader runs in this memory-constrained worker.
+    _require(raw.startswith(b"PK\x03\x04") and raw.count(b"PK\x01\x02") <= 256,
+             "Choose one values-only XLSX sheet with up to 500 charges.")
+    try:
+        with ZipFile(BytesIO(raw)) as book:
+            _require(sum(entry.file_size for entry in book.infolist()) <= 8_000_000,
+                     "Workbook exceeds 8 MB expanded. Export the same daily charges as CSV.")
+    except (BadZipFile, OSError, NotImplementedError):
+        raise finance.Hold("Check the workbook. Choose an intact XLSX or export the daily rows as CSV.") from None
+    return finance.parse(raw, "xlsx")
+
+
 def _parse(item):
     raw, extension, compressed = _payload(item)
     if extension == "csv":
@@ -193,7 +208,7 @@ def _parse(item):
         page = raw.removeprefix(b"\xef\xbb\xbf").lstrip().startswith(b"{")
         item = _Input(_api(raw) if page else _flat(raw))
     else:
-        item = _Input(finance.parse(raw, extension))
+        item = _Input(_workbook(raw))
     bill = item.bill
     bill.update(format=extension.upper(), compressed=compressed)
     bill.setdefault("profile", "Daily charges")
@@ -222,7 +237,7 @@ def _invoice(source, payload):
                 cost=source.bill["total"], delta=delta)
 
 
-def _budget(bill, options):
+def _budget(bill, options, today):
     """Only complete UTC series in an explicitly confirmed USD cycle qualify."""
     _require(bill["currency"] == "USD", "The budget monitor requires USD. No exchange rates are applied.")
     _require(isinstance(options, dict) and options.get("matched") is True,
@@ -244,7 +259,7 @@ def _budget(bill, options):
     _require(all(re.fullmatch(r"[0-9]{1,12}(?:\.[0-9]{1,2})?", row[1]) for row in rows),
              "Budget checks need daily totals up to 12 digits in exact USD cents. Do not round source amounts.")
     try:
-        result = watch_math.evaluate(policy, rows, utc().date())
+        result = watch_math.evaluate(policy, rows, today)
     except ValueError as exc:
         raise finance.Hold(str(exc)) from None
     # The monitor emits exact money strings. Its integer risk bands can also
@@ -284,6 +299,23 @@ def _capacity(request):
                 basis=agent_sensitivity.basis(through, end, utc().date()))
 
 
+def _offset(analysis):
+    """Only describe a net offset if every provider is observed in both periods."""
+    drivers = analysis["drivers"]
+    if (len(drivers) < 2 or not analysis["change"] or
+            any("Absent" in (d["before"], d["after"]) for d in drivers)):
+        return None
+    def units(value):
+        return (-1 if value.startswith("-") else 1) * money(value.lstrip("+-"), aggregate=True)
+    net = units(analysis["change"])
+    lead = units(drivers[0]["change"])
+    others = sum(units(d["change"]) for d in drivers[1:])
+    _require(lead + others == net, "Check provider totals before comparing.")
+    if net * others < 0 and all(units(d["change"]) != lead for d in drivers[1:]):
+        return display(abs(others))
+    return None
+
+
 def _review(request):
     files = request["files"]
     _require(isinstance(files, list) and 1 <= len(files) <= 2, "Choose one or two billing exports.")
@@ -309,13 +341,14 @@ def _review(request):
         _require(len({r["date"] for r in first["rows"]}) == len({r["date"] for r in latest["rows"]}),
                  "Choose two periods with the same number of calendar days.")
     analysis = finance.review(latest, bills[0] if len(bills) == 2 and not needs_scope else None, include_match=True)
-    result = dict(bills=bills, analysis=analysis, needsScope=needs_scope, order=order)
+    result = dict(bills=bills, analysis=analysis, needsScope=needs_scope, order=order, offset=_offset(analysis))
     if request.get("invoice") is not None:
         result["invoice"] = _invoice(inputs[-1], request["invoice"])
     if request.get("budget") is not None:
         try:
-            result["budget"] = _budget(latest, request["budget"])
-            result["asOf"] = utc().date().isoformat()
+            today = utc().date()
+            result["budget"] = _budget(latest, request["budget"], today)
+            result["asOf"] = today.isoformat()
             result["decision"] = forecast_evidence.decision(
                 dict(kind="USD", limit=request["budget"]["limit"]), result["budget"])
         except finance.Hold as exc:
@@ -324,9 +357,30 @@ def _review(request):
     return result
 
 
+def _reopen(text):
+    # Decode inside the worker. Duplicate keys must never select a different
+    # source than the one the reviewer intended. Never restore a saved result.
+    message = "This saved file could not be opened. Choose the original billing exports."
+    _require(type(text) is str and 0 < len(text) <= 2_750_000, message)
+    try:
+        obj = json.loads(text, object_pairs_hook=_object,
+                         parse_constant=lambda _: _require(False, message))
+    except (ValueError, RecursionError):
+        raise finance.Hold(message) from None
+    _require(type(obj) is dict and type(obj.get("version")) is int and obj["version"] == 1, message)
+    files = obj.get("files")
+    _require(type(files) is list and 1 <= len(files) <= 2, message)
+    _require(all(type(f) is dict and type(f.get("format")) is str and type(f.get("data")) is str
+                 for f in files), message)
+    files = [dict(format=f["format"], data=f["data"]) for f in files]
+    return dict(_review(dict(files=files)), restored=files)
+
+
 def dispatch(request):
     """Only return fixed recovery advice or results built from checked rows."""
     try:
+        if request["op"] == "reopen":
+            return dict(ok=True, **_reopen(request["saved"]))
         if request["op"] == "capacity":
             return dict(ok=True, capacity=_capacity(request))
         _require(request["op"] == "review", "Choose a billing review.")

@@ -118,3 +118,41 @@ dialog::backdrop{background:#16161688}
  #scope h2{font-size:28px}
 }
 #total.precise span{display:inline-block}
+
+#limitNote{color:#d1d0cb;font-size:14px}
+#proof .jump{display:flex;flex-wrap:wrap;gap:2px 18px;border-bottom:1px solid var(--line)}
+#proof button{text-decoration:underline;text-underline-offset:4px}
+#proof table td{padding-block:8px}
+#proof time{font-variant-numeric:proportional-nums;white-space:nowrap}
+#proof h3{scroll-margin-top:16px}
+@media(max-width:420px){
+ .answer h1{font-size:clamp(30px,9.3vw,38px)}
+ #change{font-size:17px}
+ #finding{font-size:18px}
+ #next{font-size:15px}
+ #charges table td{padding-right:3px}
+ #proof th:nth-child(2){width:22%}
+ #proof th:last-child{width:30%}
+ .answer #limitNote{margin-top:8px}
+}
+
+#startup{margin:40px 0}
+@media(max-width:380px){
+ .spread{padding:22px 0 6px;gap:20px}
+ .spread h1{font-size:37px;margin-bottom:12px}
+ #drop{padding:18px}
+ #drop h2{font-size:25px}
+ #drop p{font-size:14px}
+ #drop .primary{margin:14px 0 8px}
+ .answer h1{margin:6px 0}
+ #period{max-width:64%;line-height:1.3}
+ .answer{gap:6px}
+}
+#charges>div,#proof>div{overflow-x:auto}
+table td.figure:not(.long){white-space:nowrap}
+#proof th:first-child{min-width:3ch}
+#proof table{table-layout:auto}
+#total:not(.precise){text-wrap:wrap}
+
+#offline{padding-top:16px;color:var(--muted);font-size:14px}
+#offline a{display:inline-block;color:var(--ink);font-weight:550;text-underline-offset:4px;line-height:44px}

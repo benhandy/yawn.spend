@@ -3,16 +3,36 @@ let worker, timer, sequence = 0, ready = false;
 const runtime = document.getElementById('assets').textContent;
 document.getElementById('assets').remove();
 
+// Terminating WebAssembly during compilation can crash Firefox. Before the
+// ready event only embedded code has been sent. Remove every job callback,
+// retire on readiness, and allow only one such code-only worker at a time.
+let warming, retirement;
+function retireBoot(instance) {
+  warming = instance;
+  const finish = () => {
+    if (warming!==instance) return;
+    clearTimeout(retirement);
+    warming = null;
+    instance.terminate();
+  };
+  instance.onmessage = instance.onerror = instance.onmessageerror = finish;
+  retirement = setTimeout(finish,30000);
+}
+
 function discardWorker() {
   ++sequence;
   clearTimeout(timer);
-  worker?.terminate();
+  timer = null;
+  if (worker) {
+    if (ready) worker.terminate();
+    else retireBoot(worker);
+  }
   worker = null;
   ready = false;
 }
 async function openWorker(id) {
   const assets = JSON.parse(runtime);
-  const compressed = Uint8Array.from(atob(assets.worker), c => c.charCodeAt(0));
+  const compressed = decodeBytes(assets.worker);
   delete assets.worker;
   const stream = new Response(compressed).body.pipeThrough(new DecompressionStream('gzip'));
   const source = new Blob([await new Response(stream).arrayBuffer()], {type:'text/javascript'});
@@ -26,10 +46,12 @@ async function openWorker(id) {
   }
 }
 async function request(job, accept) {
-  if (worker && !ready) discardWorker();
+  // Never reassign a worker awaiting an earlier reply to a new request.
+  if (timer || (worker && !ready)) discardWorker();
   const id = ++sequence;
   const fail = () => {
     if (sequence !== id) return;
+    if (worker) ready = true; // failed or timed-out boot cannot be reused
     discardWorker();
     problem('Could not finish on this device. Try again in a current browser with WebAssembly enabled.');
   };
@@ -38,6 +60,11 @@ async function request(job, accept) {
   try {
     const message = await job();
     if (id !== sequence) return;
+    if (warming) {
+      clearTimeout(retirement);
+      worker = warming;
+      warming = null;
+    }
     if (!worker) await openWorker(id);
     if (id !== sequence) return;
     const send = () => worker.postMessage(message);
@@ -51,6 +78,7 @@ async function request(job, accept) {
         return;
       }
       clearTimeout(timer);
+      timer = null;
       // Release the message closure even for holds and dismissed comparisons.
       worker.onmessage = worker.onerror = worker.onmessageerror = null;
       if (data.failed) return fail();
@@ -62,6 +90,7 @@ async function request(job, accept) {
   } catch (error) {
     if (sequence !== id) return;
     clearTimeout(timer);
+    timer = null;
     if (error instanceof InputError) problem(error.message);
     else fail();
   }

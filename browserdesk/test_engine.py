@@ -46,6 +46,8 @@ class Daily(TestCase):
         answer = item["analysis"]
         self.assertEqual(answer, finance.review(a, b, include_match=True))
         self.assertEqual(answer["change"], "+64000.00")
+        self.assertEqual(item["offset"], "14000")
+        self.assertIsNone(review(*inputs)["offset"])
         self.assertEqual(answer["match"]["change"], "+18000.00")
         self.assertEqual([r["number"] for r in answer["match"]["rows"]], [50, 50])
 
@@ -291,3 +293,30 @@ class Invoice(TestCase):
             self.assertFalse(review(source(matched), invoice=source(wrong, "json"))["ok"])
         first = source(HEADER + CHARGE)
         self.assertFalse(review(first, invoice=source(doc, "json"))["ok"])
+
+
+class Transport(TestCase):
+    def test_reopen_rechecks_sources_without_inheriting_scope_or_fields(self):
+        first = source(HEADER + CHARGE)
+        second = source(HEADER + CHARGE.replace("01-01", "01-02"))
+        saved = dict(version=1, files=[dict(first, name="untrusted"), second], sameScope=True,
+                     budget={"limit": "1"}, analysis={"total": "5"})
+        result = dispatch(dict(op="reopen", saved=json.dumps(saved)))
+        self.assertTrue(result["needsScope"])
+        self.assertEqual(result["restored"], [first, second])
+        self.assertNotIn("budget", result)
+        self.assertEqual(result["bills"][0]["total"], "2.10")
+        for bad in [dict(saved, version=True), dict(saved, files=[None]), dict(saved, files=[]),
+                    dict(saved, files=[dict(first, data="not-valid")])]:
+            self.assertFalse(dispatch(dict(op="reopen", saved=json.dumps(bad)))["ok"])
+        for bad in ['{"files":[],' + json.dumps(saved)[1:], '{"x":NaN,' + json.dumps(saved)[1:]]:
+            self.assertFalse(dispatch(dict(op="reopen", saved=bad))["ok"])
+
+    def test_expanded_workbook_budget(self):
+        from io import BytesIO
+        from zipfile import ZipFile, ZIP_DEFLATED
+        sample = BytesIO()
+        with ZipFile(sample, "w", ZIP_DEFLATED) as z:
+            z.writestr("xl/test.xml", b" " * 8_000_001)
+        result = review(source(sample.getvalue(), "xlsx"))
+        self.assertIn("8 MB expanded", result["error"])

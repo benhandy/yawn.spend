@@ -51,9 +51,16 @@ jobs:
       - name: Exercise the standalone browser engine with the network disabled
         run: |
           npm ci --prefix browserdesk --ignore-scripts --no-audit --no-fund
-          python3 -m unittest browserdesk.test_engine
+          npm audit --prefix browserdesk --audit-level=high
+          python3 -m unittest browserdesk.test_engine browserdesk.test_release
           python3 -m browserdesk.build
+          python3 -m browserdesk.release
+          python3 -m browserdesk.release --check
+          cmp reports/on-device.html reports/analyzer-release/on-device.html
           node browserdesk/check.cjs
+          python3 -m browserdesk.rehearse
+          ./node_modules/.bin/playwright install --with-deps firefox
+          python3 -m browserdesk.rehearse --browser firefox
       - name: Check synthetic warning timing against late corrections
         run: |
           python3 -m evaluation.reliability88.verify
