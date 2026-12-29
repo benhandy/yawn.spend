@@ -4,9 +4,9 @@ async function boot(assets) {
   // Inflate each pinned asset once, only as the runtime needs it.
   function consume(name) {
     if (!Object.hasOwn(assets,name)) throw new Error('Unavailable dependency');
-    const bytes = decodeBytes(assets[name]);
+    const bytes = assets[name];
     delete assets[name];
-    return new Response(bytes).body.pipeThrough(new DecompressionStream('gzip'));
+    return bytes.stream().pipeThrough(new DecompressionStream('gzip'));
   }
   // Serve only the two embedded binaries expected by the loader. No network fallback.
   self.fetch = async url => {

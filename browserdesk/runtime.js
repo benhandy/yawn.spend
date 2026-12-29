@@ -1,6 +1,16 @@
 // The only persistent state is bundled application code. A worker is created on demand.
 let worker, timer, sequence = 0, ready = false;
-const runtime = document.getElementById('assets').textContent;
+let runtime = document.getElementById('assets').textContent;
+// Keep only immutable compressed code blobs after first use. Worker startup
+// can share those bytes without cloning a multi-megabyte base64 string.
+function binaries() {
+  if (typeof runtime==='string') {
+    const assets = JSON.parse(runtime);
+    for (const key of Object.keys(assets)) assets[key] = new Blob([decodeBytes(assets[key])]);
+    runtime = assets;
+  }
+  return runtime;
+}
 document.getElementById('assets').remove();
 
 // Terminating WebAssembly during compilation can crash Firefox. Before the
@@ -40,10 +50,8 @@ function discardWorker() {
   ready = false;
 }
 async function openWorker(id) {
-  const assets = JSON.parse(runtime);
-  const compressed = decodeBytes(assets.worker);
-  delete assets.worker;
-  const stream = new Response(compressed).body.pipeThrough(new DecompressionStream('gzip'));
+  const {worker:code, ...assets} = binaries();
+  const stream = code.stream().pipeThrough(new DecompressionStream('gzip'));
   const source = new Blob([await new Response(stream).arrayBuffer()], {type:'text/javascript'});
   if (sequence !== id) return;
   const url = URL.createObjectURL(source);
