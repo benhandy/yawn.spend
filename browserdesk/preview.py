@@ -1,0 +1,110 @@
+"""Two isolated, loopback-only previews. Never write a modified public demo."""
+import argparse
+from contextlib import contextmanager
+import gzip
+from http.server import BaseHTTPRequestHandler
+from pathlib import Path
+import ssl
+import subprocess
+from tempfile import TemporaryDirectory
+from threading import Event, Thread
+
+from public import demo, serve
+from . import build, release
+
+
+class Analyzer(BaseHTTPRequestHandler):
+    timeout = 10
+
+    def do_HEAD(self):
+        self.do_GET()
+
+    def do_GET(self):
+        path = self.path.partition("?")[0]
+        target = {"/": "index.html", "/" + build.DOWNLOAD: build.DOWNLOAD}.get(path)
+        body = self.server.files.get(target, release.MISSING)
+        self.send_response(200 if target else 404)
+        for key, value in self.server.policy.items():
+            self.send_header(key, value)
+        if target == build.DOWNLOAD:
+            self.send_header("Content-Type", "application/zip")
+        else:
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+        if target == "index.html":
+            self.send_header("Vary", "Accept-Encoding")
+            if "gzip" in self.headers.get("Accept-Encoding", "").split(", "):
+                body = self.server.compressed
+                self.send_header("Content-Encoding", "gzip")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        if self.command == "GET":
+            try:
+                self.wfile.write(body)
+            except (BrokenPipeError, ConnectionResetError):
+                pass
+
+    def log_message(self, *args):
+        pass
+
+
+def overlay(directory, origin):
+    """Only the two analyzer destinations change in this ephemeral demo copy."""
+    assets = demo.contents("https://yawn-spend-demo.pages.dev")
+    links = {
+        "index.html": ('class="primary" href="/review"', f'class="primary" href="{origin}/"'),
+        "review.html": ('<section id="more">', '<section id="private-review"><h2>Your own bill</h2>'
+                        '<div><p>Use a separate tab for your exports. The files stay on your device.</p>'
+                        f'<a class="primary" href="{origin}/" target="_blank" rel="noopener noreferrer">'
+                        'Analyze your bill →</a></div></section><section id="more">'),
+    }
+    for name, (before, after) in links.items():
+        if assets[name].count(before.encode()) != 1:
+            raise ValueError("Review the public transition before continuing")
+        assets[name] = assets[name].replace(before.encode(), after.encode())
+    for name, content in assets.items():
+        target = directory / name
+        target.parent.mkdir(exist_ok=True, parents=True)
+        target.write_bytes(content)
+
+
+@contextmanager
+def preview(output=release.OUTPUT, *, ports=(0, 0), tls=False):
+    release.check(output)
+    files = {name: (output / 'site' / name).read_bytes() for name in release.FILES}
+    with TemporaryDirectory() as stage, serve.Preview(("127.0.0.1", ports[1]), Analyzer) as desk:
+        path = Path(stage)
+        desk.files = files
+        desk.compressed = gzip.compress(files['index.html'], mtime=0)
+        desk.policy = release.headers(files["index.html"].decode())
+        protocol = "https" if tls else "http"
+        origin = f"{protocol}://127.0.0.1:{desk.server_port}"
+        overlay(path / "demo", origin)
+        with serve.preview(ports[0], path / "demo", serve.Demo) as tour:
+            if tls:
+                cert, key = str(path / 'cert.pem'), str(path / 'key.pem')
+                subprocess.run(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes",
+                                "-subj", "/CN=127.0.0.1", "-addext", "subjectAltName=IP:127.0.0.1",
+                                "-days", "1", "-keyout", key, "-out", cert], check=True, capture_output=True)
+                ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+                ctx.load_cert_chain(cert, key)
+                for server in (tour, desk):
+                    server.socket = ctx.wrap_socket(server.socket, server_side=True)
+            threads = [Thread(target=s.serve_forever, daemon=True) for s in (tour, desk)]
+            for thread in threads:
+                thread.start()
+            try:
+                yield f"{protocol}://127.0.0.1:{tour.server_port}", origin
+            finally:
+                for server in (tour, desk):
+                    server.shutdown()
+                for thread in threads:
+                    thread.join()
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--output', type=Path, default=release.OUTPUT)
+    args = parser.parse_args()
+    with preview(args.output, ports=(8790, 8791)) as sites:
+        print('Demo preview and analyzer', *sites, flush=True)
+        Event().wait()
