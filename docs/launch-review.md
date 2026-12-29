@@ -1,6 +1,6 @@
 # Launch decision · make the monthly check worth repeating
 
-**Use the product locally. Seek approval for the standalone demonstration first. Keep accounts private.** A finance owner with several AI accounts can use one workflow to identify a risk, preserve an intervention and reconcile what was billed. A single account with a straightforward limit may be better served by its existing alerts. A genuine comparison of staff time and willingness to pay is outstanding.
+**Share the [fictional demo](static-decision.md). Keep accounts and the analyzer private.** A finance owner with several AI accounts can use one workflow to identify a risk, preserve an intervention and reconcile what was billed. A single account with a straightforward limit may be better served by its existing alerts. A genuine comparison of staff time and willingness to pay is outstanding.
 
 ## What a controller can check now
 
@@ -24,13 +24,13 @@ The [independent synthetic warning panel](../evaluation/quiet107/README.md) flag
 
 ## Decision register
 
-GO permits the stated local use only. Every online stage remains HOLD. Monthly USD are planning cases from [the line items and exclusions](stage-economics.md), not vendor commitments. Static delivery can start at $0 under [Pages static pricing](https://developers.cloudflare.com/pages/functions/pricing/) and [asset limits](https://developers.cloudflare.com/pages/platform/limits/). Domain, support, private access, independent custody and professional review need separate budgets.
+Only the demo has a public release. GO elsewhere permits the stated local use only. Monthly USD are planning cases from [the line items and exclusions](stage-economics.md), not vendor commitments. Static delivery can start at $0 under [Pages static pricing](https://developers.cloudflare.com/pages/functions/pricing/) and [asset limits](https://developers.cloudflare.com/pages/platform/limits/). Domain, support, private access, independent custody and professional review need separate budgets.
 
 | Stage | Decision · modeled monthly cost | Blocker and consequence | Required action, owner approval and proof |
 | --- | --- | --- | --- |
 | Local product | GO · $0 incremental infrastructure | Any local operator can select a fixture identity | Trusted device and synthetic files only. Repeat the [clean exercise](controlled-stage.md) after updates. |
-| Public website | HOLD · $0 static plus domain | Reserved origin, unreviewed public claims and host behaviour | Approve domain, operator, privacy copy and publication separately. Rebuild from the approved SHA. Verify routes, errors, redirects, headers, caching, TLS, metadata and rollback at the approved origin. |
-| Interactive demo | HOLD · $0 shared static | Device playback and the public destination for accounts are unproved | Approve fictional-only copy and the offline route. Verify actual iOS and Android focus, motion, media ranges, charge links, downloads and absence of account calls with the app offline. Use [this archive procedure](demo-release.md). |
+| Public website | LIVE · USD 0 static | Limited to demo pages on pages.dev | [Verify release and rollback](static-decision.md) |
+| Interactive demo | LIVE · USD 0 shared static | Fictional data only | Confirm physical mobile playback before wider promotion |
 | Synthetic hosted staging | HOLD · $62 plus quotes | Hosted entrypoint is disabled. Fixture sign-in, local key files and local receipts cannot protect a shared service | Approve a region, isolated project, named operators, monthly ceiling and destruction date. Implement the private adapters below. Witness a negative-access test, worker restart and isolated restore before admitting testers. |
 | Invitation beta | HOLD · $137 for ten plus review | Real bill compatibility, lawful handling and independent external assurance remain open | Approve named testers, approved redaction and purpose, retention, support and response terms. Require a genuine matched invoice, managed revocation, isolation review and verified exit. |
 | Open free registration | HOLD · $209 for 100 plus abuse reserve | Trial identities do not demonstrate abuse control or sustainable service cost | Approve eligibility, caps and a stop-loss. Load test enrollment, upload quotas, delivery limits, concurrent access, recovery and deletion. Measure support cost per active business in the capped cohort. |
