@@ -21,7 +21,6 @@ function focusOn(el) {
   } else anchor.scrollIntoView({block:'start'});
 }
 function reveal(id) {
-  for (const other of ['charges','proof','report']) if (other!==id) by(other).open = false;
   const group = by(id);
   group.open = true;
   focusOn(group.querySelector('summary'));

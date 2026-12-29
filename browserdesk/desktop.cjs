@@ -83,6 +83,8 @@ async function verify(browser) {
   assert.equal(await page.locator('#proof td').count(),672);
   await enter('prepare');
   await capture('brief');
+  // A controller can cross-check the brief against the evidence they opened.
+  assert.equal(await page.locator('#proof tr:visible').count(),170);
   const short = (await download('executive')).buffer.toString();
   assert.match(short,/17 Mar 2026 · Row 50/);
   assert.match(short,/matched by the reviewer/);
