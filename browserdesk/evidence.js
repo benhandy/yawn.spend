@@ -24,7 +24,7 @@ function reveal(id) {
 function money(value) {
   if (value === 'Absent') return 'Absent';
   const [units, fraction] = value.split('.');
-  const decimals = fraction && !/^0+$/.test(fraction) ? '.'+fraction : '';
+  const decimals = fraction && !/^0+$/.test(fraction) ? '.'+fraction.padEnd(2,'0') : '';
   return units.replace(/\B(?=(\d{3})+(?!\d))/g, ',') + decimals;
 }
 function day(iso, year=true) {
@@ -175,7 +175,7 @@ function projection({budget:b,decision:d,asOf},request) {
     const method = {'Last 7 days':'7-day pace','Last 3 days':'3-day pace'}[d.label] || d.label;
     if (b.exhausted) lines.push('Budget exhausted.');
     else if (b.reached) lines.push('95% of budget reached.');
-    lines.push(d.title,'Estimated cycle total · '+b.outlook+' ('+d.selected+') · '+method+'.');
+    lines.push(d.title,'Estimated cycle total · '+b.outlook+' ('+d.selected+') · '+method+'.',b.action);
     if (b.outlook_risk && b.outlook_crossing) lines.push('Could exceed budget on '+day(b.outlook_crossing)+'.');
     if (d.distinct) {
       lines.push('At the recent pace · '+b.projected+' ('+d.recent+').');
@@ -187,7 +187,7 @@ function projection({budget:b,decision:d,asOf},request) {
   } else {
     lines.push(b.headline,b.detail);
   }
-  lines.push(b.action);
+  if (!d?.title) lines.push(b.action);
   return lines.filter(Boolean);
 }
 function invoiceCheck(invoice) {
@@ -201,11 +201,12 @@ function invoiceCheck(invoice) {
 function brief({data,request}, includeRows=true) {
   const {analysis:a,bills} = data;
   const lines = ['yawn.spend · Financial review · '+bills[0].currency,''];
+  if (request.example) lines.unshift('Fictional example · Aster Studio');
   for (const bill of bills) lines.push(period(bill)+' · '+money(bill.total)+' · '+control(bill));
   const copy = story(a,bills[0].currency,data.offset);
   if (bills.length===2) lines.push('Change · '+money(a.change));
   lines.push('',copy.finding,copy.next,'Reported charges alone cannot establish cause, payment or savings.');
-  if (bills.length===2) lines.push('Scope matched by the reviewer. Absent means no entry, not confirmed zero.');
+  if (bills.length===2) lines.push((request.example?'Same fictional account.':'Scope matched by the reviewer.')+' Absent means no entry, not confirmed zero.');
   if (data.invoice) lines.push('','Invoice check · USD',...invoiceCheck(data.invoice));
   if (data.budget) lines.push('','Budget review · estimates are separate from charges',...projection(data,request.budget));
   const summary = lines.join('\n');
@@ -224,7 +225,10 @@ function showReview() {
   const {data,request:input} = active;
   const {bills,analysis:a} = data;
   const latest = bills.at(-1), currency = latest.currency;
-  by('period').textContent = latest.profile+' · '+period(latest);
+  const example = Boolean(input.example);
+  by('period').textContent = (example?'Fictional · Aster Studio':latest.profile)+' · '+period(latest);
+  by('useOwn').hidden = !example;
+  for (const id of ['another','keep','replace']) by(id).hidden = example;
   by('total').textContent = currency+' '+money(latest.total);
   by('total').setAttribute('aria-label',by('total').textContent);
   by('total').classList.toggle('long',by('total').textContent.length>12);
@@ -235,7 +239,7 @@ function showReview() {
     const [units,fraction] = amount.split('.');
     by('total').replaceChildren(currency+' '+units,document.createElement('wbr'),node('span','.'+fraction));
   }
-  by('label').textContent = bills.length===1?'Recorded spend':'Latest spend';
+  by('label').textContent = example?'Fictional spend':bills.length===1?'Recorded spend':'Latest spend';
   by('change').textContent = bills.length===2 ? money(a.change)+' vs '+money(bills[0].total)+' · '+period(bills[0]) : control(latest);
   const copy = story(a,currency,data.offset);
   by('finding').textContent = copy.finding;
@@ -272,6 +276,7 @@ function showBudget(data,input) {
 // A static snapshot can become stale while the laptop sleeps. Never export
 // yesterday's advice as today's. The original accepted charges remain usable.
 function checkDate() {
+  if (active && !by('budgetForm').hidden) budgetGuidance(active.data.bills.at(-1));
   if (active && expired(active.data)) {
     if (by('budgetForm').hidden) showBudget(active.data,active.request);
     by('summary').textContent = brief(active,false).summary;

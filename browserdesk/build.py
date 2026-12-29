@@ -133,10 +133,13 @@ def render(runtime=RUNTIME, *, hosted=False, restricted=False):
     style = (HERE / 'style.css').read_text('utf-8').replace('@fontdata', encoded((ROOT/'web/inter.woff2').read_bytes()))
     script = '\n'.join((HERE / name).read_text('utf-8') for name in
                        ('bytes.js', 'runtime.js', 'evidence.js', 'app.js'))
+    example = [encoded(path.read_bytes()) for path in
+               (ROOT/'examples/enterprise-v1/previous.csv', HERE/'fixtures/march.csv')]
+    script = script.replace('@fictionalBills', json.dumps(example))
     if hosted and not restricted:
         raise ValueError('Hosted builds require the distribution policy')
     body = bundle(runtime, restricted=restricted)
-    formats = 'CSV, XLSX, TSV, JSON'
+    formats = 'CSV, XLSX, TSV, JSON, gzip'
     accept = '.csv,.tsv,.xlsx,.json,.gz,.yawn'
     guide = ('UTF-8 CSV or TSV, flat JSON arrays, or one values-only XLSX sheet (8 MB expanded) named '
              'Charges, Daily charges, Daily costs or Sheet1. A final Total row is optional. Single gzip files work for '

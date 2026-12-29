@@ -21,7 +21,7 @@ function problem(message) {
   by('problem').hidden = false;
   by('problem').firstElementChild.textContent = active ? 'Your existing review is unchanged.' : 'Check this before continuing.';
   by('problem').querySelector('p').textContent = message;
-  by('recover').textContent = retry ? 'Try another file' : 'Review inputs';
+  by('recover').textContent = task==='example' ? 'Back to example' : retry ? 'Try another file' : 'Review inputs';
   focusOn(by('problem'));
 }
 function screen(id) {
@@ -69,9 +69,6 @@ function select(mode) {
 async function read(file) {
   const format = file.name.toLowerCase().match(/\.(csv\.gz|tsv\.gz|json\.gz|csv|tsv|json|xlsx)$/)?.[1];
   if (!format) throw new InputError('Check the supported formats below and choose an original export.');
-  if (!acceptedFiles.includes('.xlsx') && (format==='xlsx' || format.endsWith('.gz'))) {
-    throw new InputError('Use an original uncompressed CSV, TSV or JSON export. This edition cannot open XLSX or gzip.');
-  }
   if (!file.size || file.size>1000000) throw new InputError('Choose a nonempty export up to 1 MB.');
   // Omit the filename, MIME hint, timestamps and filesystem details.
   const bytes = new Uint8Array(await file.arrayBuffer());
@@ -127,6 +124,19 @@ function accept(data,input) {
   else if (data.budgetError) problem(data.budgetError);
   else focusOn(by('total'));
 }
+// Only this fixed pair has known common scope. Never append to it, save it
+// as a user's review, or restore its scope from a file.
+by('example').onclick = ()=>{
+  task = 'example';
+  retry = null;
+  const files = @fictionalBills.map(data=>({format:'csv',data}));
+  request(()=>({op:'review',files,sameScope:true,example:true}),accept);
+};
+by('useOwn').onclick = ()=>{
+  clear();
+  focusOn(by('choose'));
+  select('open');
+};
 by('files').onchange = e=>{
   const files = [...e.target.files];
   e.target.value = '';
@@ -157,6 +167,7 @@ by('stop').onclick = ()=>{
 by('recover').onclick = ()=>{
   dismissProblem();
   if (retry) select(retry);
+  else if (task==='example') focusOn(by('example'));
   else if (pending) focusOn(by('scope').querySelector('h2'));
   else if (task==='capacity') focusOn(by('planner').querySelector('h1'));
   else focusOn(by('budgetForm').querySelector('h2'));
@@ -178,6 +189,13 @@ window.onbeforeprint = ()=>{if (active && !pending && !by('review').hidden) prin
 window.onafterprint = ()=>{if (active) by('summary').textContent = brief(active).summary;};
 by('print').onclick = ()=>window.print();
 
+function budgetGuidance(bill) {
+  const yesterday = new Date(Date.now()-86400000).toISOString().slice(0,10);
+  const guidance = bill.cycleEnd===bill.end ? 'This cycle is complete. Check actual spend against your budget.'
+    : bill.end<yesterday ? 'You can check recorded spend. A current forecast needs charges through '+day(yesterday)+' UTC.'
+    : 'Use the actual cycle end. Estimates use completed UTC days and your device clock.';
+  by('latest').textContent = 'Reported through '+day(bill.end)+'. '+guidance;
+}
 function editBudget() {
   dismissProblem();
   const bill = active.data.bills.at(-1);
@@ -186,7 +204,7 @@ function editBudget() {
   form.elements.limit.value = active.request.budget?.limit || '';
   form.elements.end.value = bill.cycleEnd || active.request.budget?.end || '';
   form.elements.end.min = bill.end;
-  by('latest').textContent = 'Latest bill · '+period(bill)+'. Use your actual cycle end. One check runs now, based on the device clock.';
+  budgetGuidance(bill);
   by('projection').hidden = true;
   by('budget').hidden = form.hidden = false;
   focusOn(form.querySelector('h2'));

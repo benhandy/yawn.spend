@@ -34,7 +34,14 @@ h2{font-size:clamp(28px,3.2vw,44px);margin-bottom:18px}
 #drop .quiet,.answer #label,.answer #next{color:#d1d0cb}
 #drop h2{margin:26px 0 10px}
 details,.lined,.notice,#problem{border-top:1px solid var(--line);padding:10px 0}
-#formats{border:0;padding:0}
+.shortcuts{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0 14px}
+#example{text-decoration:underline;text-underline-offset:4px}
+#formats{padding:0;margin-top:6px}
+#formats summary{font-size:14px;color:var(--muted)}
+@media(max-width:460px){
+ .shortcuts button{font-size:14px}
+ .shortcuts{gap:0 8px}
+}
 #privacy{margin-top:24px}
 details[open]>summary{margin-bottom:10px}
 pre{font:inherit;white-space:pre-wrap;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
@@ -143,6 +150,7 @@ dialog::backdrop{background:#16161688}
  #drop{padding:18px}
  #drop h2{font-size:25px}
  #drop p{font-size:14px}
+ #drop h2+p{font-size:13px}
  #drop .primary{margin:14px 0 8px}
  .answer h1{margin:6px 0}
  #period{max-width:64%;line-height:1.3}
