@@ -312,7 +312,7 @@ function clear() {
   active = pending = retry = null;
   task = 'open';
   busy('');
-  for (const id of ['scopeBills','period','total','label','change','finding','next','projection','invoice','scenario','summary','latest','savedNote']) by(id).replaceChildren();
+  for (const id of ['scopeBills','period','total','label','change','finding','next','projection','invoice','scenario','summary','latest','savedNote','exceptions']) by(id).replaceChildren();
   for (const id of ['charges','proof']) by(id).querySelector('div').replaceChildren();
   for (const form of document.forms) form.reset();
   for (const detail of document.querySelectorAll('details')) detail.open = false;

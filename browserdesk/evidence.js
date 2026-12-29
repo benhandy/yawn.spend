@@ -255,7 +255,12 @@ function invoiceCheck(invoice) {
   return [delta==='0'?'Pretax amounts agree.':'Pretax difference · USD '+delta,
     'Invoice before tax '+money(invoice.before)+' · Export '+money(invoice.cost)+'.',
     'Tax '+money(invoice.tax)+' · Invoice total '+money(invoice.total)+'.',
-    delta==='0'?'Agreement cannot verify payment or authenticity.':'Invoice less export. Check the difference with the issuer before approving.'];
+    delta==='0'?'Agreement cannot verify payment or authenticity.':
+      invoiceDirection(invoice)+' Check the difference with the issuer before approving.'];
+}
+function invoiceDirection(invoice) {
+  const delta = money(invoice.delta);
+  return 'The invoice is USD '+delta.replace(/^-/,'')+(delta.startsWith('-')?' lower':' higher')+' before tax.';
 }
 function references({analysis,bills,peak}) {
   const ref = (r,i)=>day(r.date)+' · '+position(bills[i])+' '+r.number;
@@ -314,6 +319,7 @@ function showReview() {
   const copy = story(a,currency,data.offset,data.peak);
   by('finding').textContent = copy.finding;
   by('next').textContent = copy.next;
+  by('next').hidden = Boolean(data.invoice || data.budget);
   by('limitNote').hidden = bills.length===1;
   by('another').textContent = bills.length===1?'Compare another bill →':'Compare next period →';
   by('checkInvoice').hidden = !latest.invoiceEligible;
@@ -330,16 +336,51 @@ function showReview() {
   for (const section of by('accepted').querySelectorAll('details')) section.open = false;
 }
 
+function budgetTitle(data) {
+  if (expired(data)) return expiryTitle;
+  if (!data.decision?.title) return data.budget.headline;
+  return data.budget.exhausted ? 'Budget exhausted.' : data.decision.title;
+}
+// Keep recorded exceptions and model estimates separate, even on return from a sleeping tab.
+function decisions(data) {
+  const list = by('exceptions');
+  list.replaceChildren();
+  if (data.invoice) {
+    const text = money(data.invoice.delta)==='0' ? 'Pretax amounts agree.' : invoiceDirection(data.invoice);
+    list.append(action(text,()=>focusOn(by('invoice'))));
+  }
+  if (data.budget) {
+    list.append(action(budgetTitle(data),()=>focusOn(by('budgetForm').hidden ?
+      by('projection') : by('budgetForm').querySelector('h2'))));
+  }
+  list.hidden = !list.childElementCount;
+}
 function showBudget(data,input) {
+  decisions(data);
   by('budget').hidden = !data.budget;
   by('projection').hidden = !data.budget;
   by('projection').replaceChildren();
   if (data.budget) {
     const lines = projection(data,input.budget);
-    const title = expired(data) ? expiryTitle : data.decision?.title ?
-      (data.budget.exhausted ? 'Budget exhausted.' : data.decision.title) : data.budget.headline;
-    by('projection').append(node('h2',title), ...lines.filter(x=>x!==title).map(x=>node('p',x)),
-      action('Edit budget',editBudget),action('Remove budget',removeBudget));
+    const title = budgetTitle(data);
+    const main = node('div',''), detail = node('div','');
+    main.append(node('h2',title));
+    const live = !expired(data) && data.decision?.title;
+    for (const text of lines) {
+      if (text===title) continue;
+      const context = live && (text===data.decision.why || text.startsWith('Recent daily average') ||
+        text.startsWith('USD budget') || text.startsWith('Recorded ') || text.startsWith('Scenario range'));
+      (context ? detail : main).append(node('p',text));
+    }
+    const tools = node('div','');
+    tools.className = 'actions';
+    tools.append(action('Edit budget',editBudget),action('Remove budget',removeBudget));
+    main.append(tools);
+    by('projection').append(main);
+    if (detail.childElementCount) {
+      detail.prepend(node('h3','Forecast basis'));
+      by('projection').append(detail);
+    }
   }
 }
 
@@ -349,6 +390,7 @@ function checkDate() {
   if (active && !by('budgetForm').hidden) budgetGuidance(active.data.bills.at(-1));
   if (active && expired(active.data)) {
     if (by('budgetForm').hidden) showBudget(active.data,active.request);
+    else decisions(active.data);
     by('summary').textContent = brief(active,false).summary;
   }
   if (by('scenario').dataset.checked && by('scenario').dataset.checked!==utcToday()) {
