@@ -6,9 +6,10 @@ forecast, row number or comparison as input, even when reopening a local file.
 from base64 import b64decode
 import csv
 from dataclasses import dataclass
-from io import StringIO
+from io import BytesIO, StringIO
 import json
 import re
+from zipfile import BadZipFile, ZipFile
 import zlib
 
 from enterprise import agent_math, agent_sensitivity, azure_invoice, close_math, native_cost
@@ -183,6 +184,20 @@ def _api(raw):
     return bill
 
 
+def _workbook(raw):
+    # The general-purpose CLI permits much larger workbooks. Bound expanded
+    # content before its XML reader runs in this memory-constrained worker.
+    _require(raw.startswith(b"PK\x03\x04") and raw.count(b"PK\x01\x02") <= 256,
+             "Choose one values-only XLSX sheet with up to 500 charges.")
+    try:
+        with ZipFile(BytesIO(raw)) as book:
+            _require(sum(entry.file_size for entry in book.infolist()) <= 8_000_000,
+                     "Workbook exceeds 8 MB expanded. Export the same daily charges as CSV.")
+    except (BadZipFile, OSError, NotImplementedError):
+        raise finance.Hold("Check the workbook. Choose an intact XLSX or export the daily rows as CSV.") from None
+    return finance.parse(raw, "xlsx")
+
+
 def _parse(item):
     raw, extension, compressed = _payload(item)
     if extension == "csv":
@@ -193,7 +208,7 @@ def _parse(item):
         page = raw.removeprefix(b"\xef\xbb\xbf").lstrip().startswith(b"{")
         item = _Input(_api(raw) if page else _flat(raw))
     else:
-        item = _Input(finance.parse(raw, extension))
+        item = _Input(_workbook(raw))
     bill = item.bill
     bill.update(format=extension.upper(), compressed=compressed)
     bill.setdefault("profile", "Daily charges")
@@ -324,9 +339,30 @@ def _review(request):
     return result
 
 
+def _reopen(text):
+    # Decode inside the worker. Duplicate keys must never select a different
+    # source than the one the reviewer intended. Never restore a saved result.
+    message = "This saved file could not be opened. Choose the original billing exports."
+    _require(type(text) is str and 0 < len(text) <= 2_750_000, message)
+    try:
+        obj = json.loads(text, object_pairs_hook=_object,
+                         parse_constant=lambda _: _require(False, message))
+    except (ValueError, RecursionError):
+        raise finance.Hold(message) from None
+    _require(type(obj) is dict and type(obj.get("version")) is int and obj["version"] == 1, message)
+    files = obj.get("files")
+    _require(type(files) is list and 1 <= len(files) <= 2, message)
+    _require(all(type(f) is dict and type(f.get("format")) is str and type(f.get("data")) is str
+                 for f in files), message)
+    files = [dict(format=f["format"], data=f["data"]) for f in files]
+    return dict(_review(dict(files=files)), restored=files)
+
+
 def dispatch(request):
     """Only return fixed recovery advice or results built from checked rows."""
     try:
+        if request["op"] == "reopen":
+            return dict(ok=True, **_reopen(request["saved"]))
         if request["op"] == "capacity":
             return dict(ok=True, capacity=_capacity(request))
         _require(request["op"] == "review", "Choose a billing review.")

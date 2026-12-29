@@ -1,7 +1,6 @@
 // Hold new inputs separately until both revision and comparison checks succeed.
 let active = null, pending = null, task = 'open', retry = null;
 class InputError extends Error {}
-const valid = /^(?:xlsx|(?:csv|tsv|json)(?:\.gz)?)$/;
 const links = new Set();
 
 function dismissProblem() {
@@ -76,14 +75,9 @@ async function read(file) {
   return {format,data:btoa(binary)};
 }
 async function reopen(file) {
-  if (file.size<=2750000) {
-    let saved;
-    try { saved = JSON.parse(await file.text()); } catch {}
-    if (saved?.version===1 && Array.isArray(saved.files) && [1,2].includes(saved.files.length)
-      && saved.files.every(f=>typeof f?.data==='string' && typeof f.format==='string' && valid.test(f.format))) {
-      // Never restore decisions, markup or derived results from disk.
-      return saved.files.map(({format,data})=>({format,data}));
-    }
+  if (file.size && file.size<=2750000) {
+    const bytes = await file.arrayBuffer();
+    try { return {op:'reopen',saved:new TextDecoder('utf-8',{fatal:true}).decode(bytes)}; } catch {}
   }
   throw new InputError('This saved file could not be opened. Choose the original billing exports.');
 }
@@ -97,14 +91,19 @@ function importFiles(selected,mode) {
     if (!selected.length || selected.length>(mode==='open'?2:1)) throw new InputError('Choose one file per period, up to two periods.');
     if (selected.length===1 && /\.yawn$/i.test(selected[0].name)) {
       if (mode==='compare') throw new InputError('Choose the new billing export, not a saved review.');
-      return {op:'review',files:await reopen(selected[0])};
+      return reopen(selected[0]);
     }
+    if (mode==='saved') throw new InputError('Choose a .yawn file, or use Choose files for original exports.');
     const files = await Promise.all(selected.map(read));
     if (mode==='compare') files.unshift(active.request.files[active.data.order.at(-1)]);
     return {op:'review',files};
   }, accept);
 }
 function accept(data,input) {
+  if (data.restored) {
+    input = {op:'review',files:data.restored};
+    delete data.restored;
+  }
   if (data.needsScope) {
     pending = input;
     screen('review');
