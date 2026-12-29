@@ -1,0 +1,97 @@
+"""Synthetic input and CPython reference controls for the on-device worker."""
+from base64 import b64encode
+import json
+from pathlib import Path
+from unittest import TestCase
+
+from pilot import finance
+from browserdesk.engine import dispatch
+
+ROOT = Path(__file__).resolve().parents[1]
+HEADER = "date,provider,amount,currency\n"
+CHARGE = "2025-01-01,North,2.10,USD\n"
+
+
+def source(raw, extension="csv"):
+    if isinstance(raw, str):
+        raw = raw.encode()
+    return {"data": b64encode(raw).decode(), "format": extension}
+
+
+def review(*files, **kwargs):
+    result = dispatch(dict(op="review", files=list(files), **kwargs))
+    return json.loads(json.dumps(result, allow_nan=False))
+
+
+class Daily(TestCase):
+    def test_reference_two_periods_reverse_order_and_scope(self):
+        files = ROOT / "examples/enterprise-v1"
+        first, last = (files / "previous.csv").read_bytes(), (files / "current.xlsx").read_bytes()
+        inputs = [source(last, "xlsx"), source(first)]
+        a, b = finance.parse(first, "csv"), finance.parse(last, "xlsx")
+        for scope in (False, 1, "true"):
+            item = review(*inputs, sameScope=scope)
+            self.assertTrue(item["needsScope"])
+            self.assertEqual(item["analysis"], finance.review(b))
+        item = review(*inputs, sameScope=True)
+        self.assertFalse(item["needsScope"])
+        for observed, expected in zip(item["bills"], (a, b), strict=True):
+            self.assertEqual({k: observed[k] for k in expected}, expected)
+        answer = item["analysis"]
+        self.assertEqual(answer, finance.review(a, b, include_match=True))
+        self.assertEqual(answer["change"], "+64000.00")
+        self.assertEqual(answer["match"]["change"], "+18000.00")
+        self.assertEqual([r["number"] for r in answer["match"]["rows"]], [50, 50])
+
+    def test_exact_json_tokens_and_tsv(self):
+        raw = ('[{"date":"2025-01-01","provider":"First","amount":999999999999999.123456789012,"currency":"USD"},'
+               '{"currency":"USD","date":"2025-01-01","provider":"Second","amount":"0.000000000001"},'
+               '{"date":"","provider":"Total","amount":999999999999999.123456789013,"currency":"USD"}]')
+        bill = review(source(raw, "json"))["bills"][0]
+        self.assertEqual(bill["total"], "999999999999999.123456789013")
+        self.assertEqual([row["number"] for row in bill["rows"]], [1, 2])
+        self.assertEqual(bill["control"], 3)
+        tsv = (HEADER + CHARGE).replace(",", "\t")
+        self.assertEqual(review(source(tsv, "tsv"))["analysis"], finance.review(finance.parse(
+            (HEADER + CHARGE).encode(), "csv")))
+
+    def test_never_accept_ambiguous_types_or_repeated_keys(self):
+        row = '{"date":"2025-01-01","provider":"First","amount":2.1,"currency":"USD"}'
+        for change in ['2.1,"amount":2.1', '2.1e1', 'NaN', 'false', '[2.1]', 'null', '2.1000000000001']:
+            result = review(source("[" + row.replace("2.1", change) + "]", "json"))
+            self.assertFalse(result["ok"], change)
+        result = review(source("[" + row + "," + row + "]", "json"))
+        self.assertIn("JSON item 2.", result["error"])
+
+    def test_fail_closed_without_returning_partial_rows_or_untrusted_text(self):
+        sample = HEADER + CHARGE
+        for item in [
+            sample + CHARGE.replace("2.10", "2.1"),
+            sample + CHARGE.replace("01-01", "01-03"),
+            sample + CHARGE.replace("USD", "EUR"),
+            sample + ",Total,2.11,USD",
+            sample.replace("amount", "currency"),
+            sample.replace("North", "OpenAI credits"),
+            sample.replace("North", "=1+private-token"),
+            sample.replace("2.10", "-2.10"),
+            sample.replace("2025", "9999"),
+            sample.replace("2.10", "1" * 1_000_001),
+        ]:
+            result = review(source(item))
+            self.assertEqual(set(result), {"ok", "error"})
+            self.assertFalse(result["ok"])
+            self.assertNotIn("private-token", result["error"])
+        self.assertFalse(review()["ok"])
+        self.assertFalse(review(*([source(sample)] * 3))["ok"])
+        self.assertFalse(review({"format": "csv", "data": "!"})["ok"])
+
+    def test_incompatible_pairs_and_absent_provider(self):
+        original = source(HEADER + CHARGE)
+        second = CHARGE.replace("01-01", "01-08")
+        for raw in [CHARGE, second.replace("USD", "EUR"), second + second.replace("01-08", "01-09"),
+                    second.replace("North", "NORTH")]:
+            self.assertFalse(review(original, source(HEADER + raw), sameScope=True)["ok"])
+        updated = source(HEADER + second.replace("North", "South"))
+        answer = review(original, updated, sameScope=True)["analysis"]
+        self.assertEqual({r["provider"]: (r["before"], r["after"]) for r in answer["drivers"]},
+                         {"North": ("2.10", "Absent"), "South": ("Absent", "2.10")})
