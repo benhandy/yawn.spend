@@ -37,7 +37,7 @@ class Hold(ValueError):
 CHARGE_TABS = ('charges', 'daily charges', 'sheet1')
 
 
-def _read(raw, extension, workbook_reader, titles):
+def _read(raw, extension, workbook_reader=tables.read, titles=CHARGE_TABS):
     if not raw or extension not in ('csv', 'xlsx'):
         raise Hold(FORMAT)
     if len(raw) > MAX_BYTES:
