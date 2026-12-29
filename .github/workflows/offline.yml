@@ -60,6 +60,7 @@ jobs:
           python3 -m browserdesk.build --distribution
           cmp reports/distribution.html reports/analyzer-release/on-device.html
           node browserdesk/check.cjs
+          node browserdesk/mobile.cjs chromium
           python3 -m browserdesk.rehearse
           ./node_modules/.bin/playwright install --with-deps firefox
           python3 -m browserdesk.rehearse --browser firefox
