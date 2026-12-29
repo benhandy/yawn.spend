@@ -3,6 +3,7 @@ from base64 import b64encode
 import ast
 import gzip
 import hashlib
+from html import escape
 import io
 import json
 from pathlib import Path
@@ -83,6 +84,18 @@ def policy(script, style):
             + pin(script) + "; style-src " + pin(style))
 
 
+def notices():
+    entries = [
+        ('yawn.spend', ROOT / 'LICENSE'),
+        ('Inter', ROOT / 'web/Inter-LICENSE.txt'),
+        ('Pyodide · https://github.com/pyodide/pyodide/tree/314.0.8', HERE / 'licenses/pyodide.txt'),
+        ('CPython · https://github.com/python/cpython/tree/v3.14.2', HERE / 'licenses/python.txt'),
+        ('Emscripten · https://github.com/emscripten-core/emscripten/tree/5.0.3',
+         HERE / 'licenses/emscripten-core.txt'),
+    ]
+    return escape('\n\n'.join(title + '\n' + path.read_text('utf-8') for title, path in entries))
+
+
 def render(runtime):
     template = (HERE / 'page.html').read_text('utf-8')
     style = (HERE / 'style.css').read_text('utf-8').replace('@fontdata', encoded((ROOT/'web/inter.woff2').read_bytes()))
@@ -91,11 +104,11 @@ def render(runtime):
     body = bundle(runtime)
     return (template.replace('@policy', policy(script, style)).replace('@css', style)
             .replace('@mark', encoded((ROOT / 'web/mark.svg').read_bytes()))
-            .replace('@app', script).replace('@runtime', json.dumps(body, separators=(',', ':'))))
+            .replace('@notices', notices()).replace('@app', script).replace('@runtime', json.dumps(body, separators=(',', ':'))))
 
 
 def main():
-    runtime = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / 'node_modules/pyodide'
+    runtime = Path(sys.argv[1]) if len(sys.argv) > 1 else HERE / 'node_modules/pyodide'
     out = render(runtime).encode()
     OUT.parent.mkdir(exist_ok=True)
     OUT.write_bytes(out)
