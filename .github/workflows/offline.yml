@@ -54,6 +54,8 @@ jobs:
           python3 -m browserdesk.build
           python3 -m browserdesk.release
           python3 -m browserdesk.release --check
+          python3 -m browserdesk.device
+          node browserdesk/device.cjs
           node browserdesk/runtime-check.cjs
           python3 -m browserdesk.build --distribution
           cmp reports/distribution.html reports/analyzer-release/on-device.html
