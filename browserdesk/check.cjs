@@ -198,6 +198,11 @@ async function run(browser) {
     if (i===0) {
       assert.match(await text('projection'),/Estimated cycle total · \$3,000/);
       await inspect('forecast');
+      // Simulate yesterday's still-open tab without changing the OS clock.
+      await p.evaluate(()=>{active.data.asOf='2001-01-01';window.dispatchEvent(new Event('focus'))});
+      assert.match(await text('projection'),/Recheck the budget/);
+      assert.doesNotMatch(await p.textContent('#summary'),/Estimated cycle total/);
+      assert.doesNotMatch(await p.evaluate(()=>brief(active).full),/Stay at or below/);
     }
   }
   const [[fractional]]=samples.filter(([job])=>job.files?.[0].format==='json');

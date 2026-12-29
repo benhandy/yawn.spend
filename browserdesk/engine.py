@@ -237,7 +237,7 @@ def _invoice(source, payload):
                 cost=source.bill["total"], delta=delta)
 
 
-def _budget(bill, options):
+def _budget(bill, options, today):
     """Only complete UTC series in an explicitly confirmed USD cycle qualify."""
     _require(bill["currency"] == "USD", "The budget monitor requires USD. No exchange rates are applied.")
     _require(isinstance(options, dict) and options.get("matched") is True,
@@ -259,7 +259,7 @@ def _budget(bill, options):
     _require(all(re.fullmatch(r"[0-9]{1,12}(?:\.[0-9]{1,2})?", row[1]) for row in rows),
              "Budget checks need daily totals up to 12 digits in exact USD cents. Do not round source amounts.")
     try:
-        result = watch_math.evaluate(policy, rows, utc().date())
+        result = watch_math.evaluate(policy, rows, today)
     except ValueError as exc:
         raise finance.Hold(str(exc)) from None
     # The monitor emits exact money strings. Its integer risk bands can also
@@ -346,8 +346,9 @@ def _review(request):
         result["invoice"] = _invoice(inputs[-1], request["invoice"])
     if request.get("budget") is not None:
         try:
-            result["budget"] = _budget(latest, request["budget"])
-            result["asOf"] = utc().date().isoformat()
+            today = utc().date()
+            result["budget"] = _budget(latest, request["budget"], today)
+            result["asOf"] = today.isoformat()
             result["decision"] = forecast_evidence.decision(
                 dict(kind="USD", limit=request["budget"]["limit"]), result["budget"])
         except finance.Hold as exc:

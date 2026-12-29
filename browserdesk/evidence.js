@@ -161,8 +161,12 @@ function providers({analysis,bills}) {
     container.append(node('h3',m.provider+' · '+money(m.change)),...refs.map(text=>node('p',text)));
   }
 }
+const utcToday = () => new Date().toISOString().slice(0,10);
+const expired = data => data.budget && data.asOf!==utcToday();
+const expiryTitle = 'Recheck the budget.';
 function projection({budget:b,decision:d,asOf},request) {
   if (!b) return [];
+  if (asOf!==utcToday()) return [expiryTitle,'The UTC date changed since '+asOf+'. Refresh your export through yesterday.'];
   if (b.status==='closed') return [b.headline,b.detail,b.action];
   const lines = ['USD budget '+money(request.limit)+' through '+request.end+' · checked '+asOf+' UTC',
     'Recorded '+b.used+' through '+b.through+' · Budget left '+b.remaining];
@@ -241,20 +245,41 @@ function showReview() {
   by('invoice').hidden = !data.invoice;
   by('invoice').replaceChildren(...invoiceCheck(data.invoice).map((x,i)=>node(i?'p':'h2',x)));
   by('setLimit').hidden = currency!=='USD';
-  by('budget').hidden = !data.budget;
-  by('projection').hidden = !data.budget;
   by('budgetForm').hidden = true;
-  by('projection').replaceChildren();
-  if (data.budget) {
-    const lines = projection(data,input.budget);
-    const title = data.decision?.title ?
-      (data.budget.exhausted ? 'Budget exhausted.' : data.decision.title) : data.budget.headline;
-    by('projection').append(node('h2',title), ...lines.filter(x=>x!==title).map(x=>node('p',x)),
-      action('Edit budget',editBudget),action('Remove budget',removeBudget));
-  }
+  showBudget(data,input);
   providers(data);
   // Build large evidence tables on demand. Never retain the preceding bill.
   by('proof').querySelector('div').replaceChildren();
   by('summary').textContent = brief(active).summary;
   for (const section of by('accepted').querySelectorAll('details')) section.open = false;
 }
+
+function showBudget(data,input) {
+  by('budget').hidden = !data.budget;
+  by('projection').hidden = !data.budget;
+  by('projection').replaceChildren();
+  if (data.budget) {
+    const lines = projection(data,input.budget);
+    const title = expired(data) ? expiryTitle : data.decision?.title ?
+      (data.budget.exhausted ? 'Budget exhausted.' : data.decision.title) : data.budget.headline;
+    by('projection').append(node('h2',title), ...lines.filter(x=>x!==title).map(x=>node('p',x)),
+      action('Edit budget',editBudget),action('Remove budget',removeBudget));
+  }
+}
+
+// A static snapshot can become stale while the laptop sleeps. Never export
+// yesterday's advice as today's. The original accepted charges remain usable.
+function checkDate() {
+  if (active && expired(active.data)) {
+    if (by('budgetForm').hidden) showBudget(active.data,active.request);
+    by('summary').textContent = brief(active).summary;
+  }
+  if (by('scenario').dataset.checked && by('scenario').dataset.checked!==utcToday()) {
+    by('scenario').replaceChildren(node('p','A new UTC day has started. Update the log and estimate again.'));
+    by('capacityForm').hidden = false;
+    delete by('scenario').dataset.checked;
+  }
+}
+window.addEventListener('focus',checkDate);
+document.addEventListener('visibilitychange',checkDate);
+setInterval(checkDate,30000);

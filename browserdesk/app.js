@@ -223,6 +223,7 @@ by('capacityForm').onsubmit = e=>{
       'At 25% more credits per task, the plan would finish '+s.stress_balance_display+' credits '+s.stress_direction+'.',
       'Based on '+c.used+' credits for '+c.completed+' tasks through '+c.through+' UTC. Assumes the same task mix.'];
     const result = by('scenario');
+    result.dataset.checked = utcToday();
     result.replaceChildren(node('h2',s.balance+' credits '+s.direction),
       ...lines.filter(Boolean).map(x=>node('p',x)),action('Adjust workload',()=>{
         result.hidden = true;
@@ -250,6 +251,7 @@ function clear() {
   by('total').removeAttribute('aria-label');
   by('files').value = '';
   by('drop').classList.remove('hover');
+  delete by('scenario').dataset.checked;
   by('scenario').hidden = true;
   by('capacityForm').hidden = false;
   screen('start');
