@@ -258,12 +258,14 @@ function clear() {
   screen('start');
 }
 by('clear').onclick = ()=>by('erase').showModal();
-by('erase').onclose = ()=>{
-  if (by('erase').returnValue==='clear') {
-    by('erase').returnValue = '';
-    clear();
-    focusOn(by('choose'));
-  }
+// Cancel a pending import before the next task can deliver its result.
+// The dialog close event fires later, even if the start screen is visible.
+by('erase').querySelector('form').onsubmit = event=>{
+  if (event.submitter?.value!=='clear') return;
+  event.preventDefault();
+  clear();
+  by('erase').close();
+  focusOn(by('choose'));
 };
 window.addEventListener('pagehide',clear);
 
