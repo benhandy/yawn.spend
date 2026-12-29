@@ -1,8 +1,12 @@
 """Synthetic input and CPython reference controls for the on-device worker."""
 from base64 import b64encode
 import json
+from datetime import datetime, timezone
 from pathlib import Path
 from unittest import TestCase
+from unittest.mock import patch
+
+from enterprise import agent_math, watch_math
 
 from pilot import finance
 from browserdesk.engine import dispatch
@@ -95,3 +99,73 @@ class Daily(TestCase):
         answer = review(original, updated, sameScope=True)["analysis"]
         self.assertEqual({r["provider"]: (r["before"], r["after"]) for r in answer["drivers"]},
                          {"North": ("2.10", "Absent"), "South": ("Absent", "2.10")})
+
+
+class Budget(TestCase):
+    options = dict(limit="200", end="2025-01-10", matched=True)
+
+    def test_all_providers_daily_and_reference_forecast(self):
+        raw = HEADER + "".join(
+            f"2025-01-0{day},{provider},{value},USD\n"
+            for day in (2, 1, 3) for provider, value in [("East", "11.003"), ("West", "9.997")]
+        )
+        today = datetime(2025, 1, 4, tzinfo=timezone.utc)
+        with patch("browserdesk.engine.utc", return_value=today):
+            result = review(source(raw), budget=self.options)["budget"]
+        policy = dict(threshold=95, scope="Checked", freshness=0, kind="USD",
+                      start="2025-01-01", end="2025-01-10", limit="200")
+        expected = watch_math.evaluate(policy, [[f"2025-01-0{i}", "21"] for i in range(1, 4)], today.date())
+        self.assertEqual(result, expected)
+        self.assertEqual((result["used"], result["pace"], result["excess"], result["crossing"]),
+                         ("$63", "$21", "$10", "2025-01-10"))
+
+    def test_stale_missing_closed_and_budget_mismatch(self):
+        bill = source(HEADER + CHARGE)
+        with patch("browserdesk.engine.utc", return_value=datetime(2025, 1, 2, tzinfo=timezone.utc)):
+            self.assertEqual(review(bill, budget=self.options)["budget"]["status"], "missing")
+        stale = review(bill, budget=self.options)["budget"]
+        self.assertEqual((stale["status"], stale["outlook"]), ("stale", ""))
+        closed = review(bill, budget=dict(limit="2.10", matched=True, end="2025-01-01"))["budget"]
+        self.assertEqual((closed["status"], closed["remaining"]), ("closed", "$0"))
+        for item, options in [
+            (CHARGE.replace("2.10", "2.101"), {}),
+            (CHARGE.replace("USD", "EUR"), {}),
+            (CHARGE, dict(limit="10.001")), (CHARGE, dict(limit="1e200")),
+            (CHARGE, dict(end="private-token")), (CHARGE, dict(end="2024-12-31")),
+            (CHARGE, dict(matched=1)),
+        ]:
+            result = review(source(HEADER + item), budget=self.options | options)
+            self.assertTrue(result["ok"])
+            self.assertNotIn("budget", result)
+            self.assertNotIn("private-token", result["budgetError"])
+
+
+class Capacity(TestCase):
+    def simulate(self, growth, **edits):
+        plan = agent_math.ASTER | {"matched": True} | edits
+        return json.loads(json.dumps(dispatch(dict(op="capacity", plan=plan, growth=growth))))
+
+    def test_exact_plan_parity_and_credit_intensity(self):
+        for growth in range(-100, 101, 5):
+            result = self.simulate(growth)["capacity"]
+            reference = agent_math.calculate(agent_math.ASTER, growth)
+            for field in ("unit_exact", "tasks_left", "days_left", "baseline"):
+                self.assertEqual(result[field], reference[field])
+            case = result["scenario"]
+            self.assertEqual({k: case[k] for k in reference["scenario"]}, reference["scenario"])
+        case = self.simulate(50)["capacity"]["scenario"]
+        self.assertEqual((case["tasks_day"], case["excess"], case["cost"], case["first_over"]),
+                         ("900", "96,000", "2,400.00", "29 Apr 2026"))
+        self.assertEqual(case["stress_cost"], "6,450.00")
+        self.assertEqual(self.simulate(25)["capacity"]["scenario"]["balance"], "12,000")
+        self.assertIsNone(self.simulate(50, price="")["capacity"]["scenario"]["cost"])
+
+    def test_hold_missing_scope_excess_precision_and_bad_dates(self):
+        for growth in (True, 5.0, 7, -101, 110):
+            self.assertFalse(self.simulate(growth)["ok"])
+        for edits in (dict(used="0"), dict(allowance="0"), dict(price="1e-20"), dict(completed="0"),
+                      dict(used="0.1234567"), dict(matched=1), dict(through="2026-04-30"),
+                      dict(through="private-token"), dict(end="2027-04-30")):
+            result = self.simulate(0, **edits)
+            self.assertFalse(result["ok"])
+            self.assertNotIn("private-token", result["error"])

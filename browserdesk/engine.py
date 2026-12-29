@@ -9,6 +9,10 @@ from io import StringIO
 import json
 import re
 
+from enterprise import agent_math, agent_sensitivity, watch_math
+from evidence.ingest import display, money
+from forecast import iso_day
+from operations import utc
 from opportunities import intake
 from pilot import finance
 
@@ -98,6 +102,62 @@ def _parse(item):
     return dict(bill, format=extension.upper(), profile="Daily charges", cycleEnd="")
 
 
+def _budget(bill, options):
+    """Only complete UTC series in an explicitly confirmed USD cycle qualify."""
+    _require(bill["currency"] == "USD", "The budget monitor requires USD. No exchange rates are applied.")
+    _require(isinstance(options, dict) and options.get("matched") is True,
+             "Confirm that the export covers the entire budget scope from the first day of the cycle.")
+    try:
+        end = iso_day(options.get("end"))
+    except ValueError:
+        raise finance.Hold("Choose the last UTC date of this billing cycle.") from None
+    _require(str(end) >= bill["end"], "The budget ends before the last reported day.")
+    _require(not bill["cycleEnd"] or str(end) == bill["cycleEnd"],
+             "Use the cycle end printed in the source export.")
+    policy = dict(kind="USD", scope="Selected export", start=bill["start"], end=str(end),
+                  threshold=95, freshness=0, limit=options.get("limit"))
+    totals = {}
+    for row in bill["rows"]:
+        day = row["date"]
+        totals[day] = totals.get(day, 0) + money(row["amount"])
+    rows = [[day, display(value)] for day, value in sorted(totals.items())]
+    _require(all(re.fullmatch(r"[0-9]{1,12}(?:\.[0-9]{1,2})?", row[1]) for row in rows),
+             "Budget checks need daily totals up to 12 digits in exact USD cents. Do not round source amounts.")
+    try:
+        return watch_math.evaluate(policy, rows, utc().date())
+    except ValueError as exc:
+        raise finance.Hold(str(exc)) from None
+
+
+def _capacity(request):
+    """Mirror the private form limits. Keep user-entered simulation inputs out of bills."""
+    plan, growth = request["plan"], request.get("growth", 0)
+    _require(isinstance(plan, dict) and plan.get("matched") is True,
+             "Confirm a complete log for one dedicated workload and credit pool.")
+    _require(type(growth) is int and growth in range(-100, 101, 5),
+             "Choose a workload change from −100% to +100% in steps of 5%.")
+    try:
+        start, through, end = (iso_day(plan.get(k)) for k in ("start", "through", "end"))
+    except ValueError:
+        raise finance.Hold("Choose valid UTC dates for the cycle and task log.") from None
+    _require(start <= through < end and (end - start).days < 366,
+             "Allow a complete day and a future day in a cycle of up to 366 days.")
+    for field in ("allowance", "used"):
+        value = plan.get(field)
+        _require(isinstance(value, str) and re.fullmatch(r"[0-9]{1,12}(?:\.[0-9]{1,6})?", value)
+                 and value.strip("0."), "Use positive credit amounts up to 12 digits with at most six decimals.")
+    price = plan.get("price", "")
+    _require(price == "" or (isinstance(price, str) and re.fullmatch(r"[0-9]{1,12}(?:\.[0-9]{1,9})?", price)),
+             "Use USD per excess credit with up to nine decimals, or leave the price blank if unknown.")
+    _require(isinstance(plan.get("completed"), str) and re.fullmatch(r"[1-9][0-9]{0,11}", plan["completed"]),
+             "Enter a positive whole number of completed tasks up to 12 digits.")
+    inputs = dict(plan, price=price)
+    result = agent_math.calculate(inputs, growth)
+    agent_sensitivity.stress(inputs, {growth: result["scenario"]})
+    return dict(result, start=str(start), through=str(through), end=str(end),
+                basis=agent_sensitivity.basis(through, end, utc().date()))
+
+
 def _review(request):
     files = request["files"]
     _require(isinstance(files, list) and 1 <= len(files) <= 2, "Choose one or two billing exports.")
@@ -111,12 +171,21 @@ def _review(request):
         _require(len({r["date"] for r in first["rows"]}) == len({r["date"] for r in latest["rows"]}),
                  "Choose two periods with the same number of calendar days.")
     analysis = finance.review(latest, bills[0] if len(bills) == 2 and not needs_scope else None, include_match=True)
-    return dict(bills=bills, analysis=analysis, needsScope=needs_scope)
+    result = dict(bills=bills, analysis=analysis, needsScope=needs_scope)
+    if request.get("budget") is not None:
+        try:
+            result["budget"] = _budget(latest, request["budget"])
+        except finance.Hold as exc:
+            # A withheld forecast does not invalidate an independently valid bill.
+            result["budgetError"] = str(exc)
+    return result
 
 
 def dispatch(request):
     """Only return fixed recovery advice or results built from checked rows."""
     try:
+        if request["op"] == "capacity":
+            return dict(ok=True, capacity=_capacity(request))
         _require(request["op"] == "review", "Choose a billing review.")
         return dict(ok=True, **_review(request))
     except (finance.Hold, intake.Invalid) as error:
