@@ -237,3 +237,40 @@ class Native(TestCase):
         held = review(source(json.dumps(data), "json"))
         self.assertFalse(held["ok"])
         self.assertNotIn("private-token", held["error"])
+
+
+class Invoice(TestCase):
+    case = ROOT / "evaluation/invoice94/example"
+    azure = ROOT / "evaluation/multi95/example"
+
+    def test_bound_aws_pre_tax_discrepancy_never_changes_usage(self):
+        costs, doc = (self.case / "cost.csv").read_bytes(), (self.case / "invoice.json").read_bytes()
+        result = review(source(costs), invoice=source(doc, "json"),
+                        budget=dict(matched=True, end="2025-04-30", limit="250000"))
+        self.assertEqual(result["bills"][0]["invoiceEligible"], "AWS")
+        self.assertEqual(result["invoice"], dict(before="242400", tax="19392", total="261792",
+                                                cost="240000.00", delta="2400"))
+        self.assertEqual(result["budget"]["remaining"], "$10,000")
+        self.assertNotRegex(json.dumps(result), "111111111111|9000000425")
+        for wrong in (doc.replace(b"9000000425", b"9000000426"), doc.replace(b"111111111111", b"222222222222"),
+                      doc.replace(b"261792", b"261793"), doc.replace(b"2025", b"2024")):
+            self.assertFalse(review(source(costs), invoice=source(wrong, "json"))["ok"])
+        partial = source(b"\n".join(costs.splitlines()[:-1]))
+        self.assertFalse(review(partial)["bills"][0]["invoiceEligible"])
+        self.assertFalse(review(partial, invoice=source(doc, "json"))["ok"])
+
+    def test_equal_totals_still_require_azure_profile_invoice_and_month(self):
+        costs = (self.azure / "azure.csv").read_bytes()
+        doc = (self.azure / "azure.json").read_bytes()
+        matched = costs.replace(b",5500\n", b",14500\n", 1)
+        self.assertEqual(review(source(costs), invoice=source(doc, "json"))["invoice"]["delta"], "9000")
+        result = review(source(matched), invoice=source(doc, "json"))
+        self.assertEqual(result["bills"][0]["invoiceEligible"], "Azure")
+        self.assertEqual(result["invoice"]["delta"], "0")
+        self.assertFalse(result["bills"][0]["checked"])
+        for wrong in (doc.replace(b"BP-444", b"BP-445"), doc.replace(b"CEDAR-427", b"CEDAR-428"),
+                      doc.replace(b"G95000425", b"G95000426"), doc.replace(b"2025", b"2024"),
+                      doc.replace(b'"value": 0', b'"value": 10', 1)):
+            self.assertFalse(review(source(matched), invoice=source(wrong, "json"))["ok"])
+        first = source(HEADER + CHARGE)
+        self.assertFalse(review(first, invoice=source(doc, "json"))["ok"])

@@ -5,13 +5,14 @@ forecast, row number or comparison as input, even when reopening a local file.
 """
 from base64 import b64decode
 import csv
+from dataclasses import dataclass
 from io import StringIO
 import json
 import re
 import zlib
 
 from enterprise import agent_math, agent_sensitivity, azure_invoice, close_math, native_cost
-from enterprise import provider_cost, service_statement, watch_math
+from enterprise import invoice_math, provider_cost, provider_json, service_statement, watch_math
 from evidence.ingest import display, money
 from forecast import iso_day
 from operations import utc
@@ -114,6 +115,15 @@ def _native_rows(rows, provider, expected):
     return bill
 
 
+@dataclass(frozen=True)
+class _Input:
+    """Only the minimized bill crosses the worker boundary."""
+    bill: dict
+    scope: tuple = ()
+    reference: str | None = None
+    cost: dict | None = None
+
+
 def _csv(raw):
     # Match only known signatures. Never retry a held native file under a
     # different layout or return invoice, account or subscription IDs to the DOM.
@@ -127,7 +137,7 @@ def _csv(raw):
             bill.pop("service")
             bill.pop("statement_hash")
             bill.update(profile="Service statement", cycleEnd=bill["end"])
-            return bill, (identity["account"], identity["scope"]), identity["document"]
+            return _Input(bill, (identity["account"], identity["scope"]), identity["document"])
     elif azure_invoice.REQUIRED <= {name.lower() for name in fields}:
         try:
             report = azure_invoice.read_cost(raw)
@@ -135,9 +145,9 @@ def _csv(raw):
             raise finance.Hold(str(error)) from None
         rows = ((line["day"], line["amount"]) for line in report["lines"])
         bill = _native_rows(rows, "Microsoft Azure", report["cost"])
-        bill.update(profile="Azure MCA · actual cost", cycleEnd=report["end"])
+        bill.update(profile="Azure MCA · actual cost", cycleEnd=report["end"], invoiceEligible="Azure")
         scope = tuple(report[k] for k in ("payer", "profile", "subscription", "service"))
-        return bill, scope, report["ref"]
+        return _Input(bill, scope, report["ref"], report)
     elif set(native_cost.CUR) <= set(fields) or set(native_cost.FOCUS) <= set(fields):
         try:
             report = native_cost.project(raw)
@@ -147,8 +157,12 @@ def _csv(raw):
         bill = _native_rows(rows, report["provider"], report["total"])
         bill.update(profile=report["profile"], cycleEnd=report["end"])
         scope = tuple(report[k] for k in ("rule", "schema", "label", "entity", "seller"))
-        return bill, scope, report["invoice"]
-    return finance.parse(raw, "csv"), (), None
+        if (report["profile"] == native_cost.AWS and report["account"] == report["payer"]
+                and report["through"] == report["end"] and report["invoice"]
+                and report["invoice"].casefold() not in {"none", "unknown", "null", "n/a", "pending"}):
+            bill["invoiceEligible"] = "AWS"
+        return _Input(bill, scope, report["invoice"], report)
+    return _Input(finance.parse(raw, "csv"))
 
 
 def _api(raw):
@@ -171,19 +185,41 @@ def _api(raw):
 
 def _parse(item):
     raw, extension, compressed = _payload(item)
-    scope, reference = (), None
     if extension == "csv":
-        bill, scope, reference = _csv(raw)
+        item = _csv(raw)
     elif extension == "tsv":
-        bill = _tsv(raw)
+        item = _Input(_tsv(raw))
     elif extension == "json":
-        bill = _api(raw) if raw.removeprefix(b"\xef\xbb\xbf").lstrip().startswith(b"{") else _flat(raw)
+        page = raw.removeprefix(b"\xef\xbb\xbf").lstrip().startswith(b"{")
+        item = _Input(_api(raw) if page else _flat(raw))
     else:
-        bill = finance.parse(raw, extension)
+        item = _Input(finance.parse(raw, extension))
+    bill = item.bill
     bill.update(format=extension.upper(), compressed=compressed)
     bill.setdefault("profile", "Daily charges")
     bill.setdefault("cycleEnd", "")
-    return bill, scope, reference
+    bill.setdefault("invoiceEligible", "")
+    return item
+
+
+def _invoice(source, payload):
+    issuer = source.bill["invoiceEligible"]
+    _require(issuer, "Choose one eligible complete AWS CUR or Azure MCA billing period first.")
+    raw, extension, _ = _payload(payload)
+    _require(extension == "json" and len(raw) <= 200_000, "Choose an original invoice JSON up to 200 KB.")
+    try:
+        if issuer == "AWS":
+            doc = invoice_math.read(raw)
+            delta = invoice_math.compare(doc, source.cost)
+        else:
+            doc = azure_invoice.invoice(provider_json.decode(raw), raw)
+            delta = azure_invoice.match(doc, source.cost)
+    except ValueError as error:
+        raise finance.Hold(str(error)) from None
+    # A discrepancy is a result. Never spread it across dates, include tax in
+    # exported usage, or turn arithmetic agreement into proof of payment.
+    return dict(before=doc["before"], tax=doc["tax"], total=doc["total"],
+                cost=source.bill["total"], delta=delta)
 
 
 def _budget(bill, options):
@@ -245,15 +281,15 @@ def _capacity(request):
 def _review(request):
     files = request["files"]
     _require(isinstance(files, list) and 1 <= len(files) <= 2, "Choose one or two billing exports.")
-    inputs = sorted(map(_parse, files), key=lambda entry: entry[0]["start"])
-    bills = [entry[0] for entry in inputs]
+    inputs = sorted(map(_parse, files), key=lambda entry: entry.bill["start"])
+    bills = [entry.bill for entry in inputs]
     latest = bills[-1]
     needs_scope = len(bills) == 2 and request.get("sameScope") is not True
     if len(bills) == 2:
         first = bills[0]
-        _require(first["profile"] == latest["profile"] and inputs[0][1] == inputs[1][1],
+        _require(first["profile"] == latest["profile"] and inputs[0].scope == inputs[1].scope,
                  "The cost basis, account, issuer, service or source layout differs. Review the exports separately.")
-        _require(not inputs[0][2] or inputs[0][2] != inputs[1][2],
+        _require(not inputs[0].reference or inputs[0].reference != inputs[1].reference,
                  "These periods repeat the same document reference. Check the original records.")
         _require(all(not b["cycleEnd"] or b["end"] == b["cycleEnd"] for b in bills),
                  "Use every day in both reported billing cycles before comparing them.")
@@ -263,6 +299,8 @@ def _review(request):
                  "Choose two periods with the same number of calendar days.")
     analysis = finance.review(latest, bills[0] if len(bills) == 2 and not needs_scope else None, include_match=True)
     result = dict(bills=bills, analysis=analysis, needsScope=needs_scope)
+    if request.get("invoice") is not None:
+        result["invoice"] = _invoice(inputs[-1], request["invoice"])
     if request.get("budget") is not None:
         try:
             result["budget"] = _budget(latest, request["budget"])
