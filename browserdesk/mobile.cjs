@@ -43,6 +43,33 @@ async function review(browser, width) {
   await p.tap('button[value=clear]');
   await check('start');
   assert(await p.evaluate(()=>!active && !pending && !worker));
+  if (width===320 || width===390) {
+    const cost = (month,value)=>({name:'daily.csv',mimeType:'text/csv',buffer:Buffer.from(
+      'date,provider,amount,currency\n2026-'+month+'-01,South,'+value+',USD\n')});
+    const [picker] = await Promise.all([p.waitForEvent('filechooser'),p.tap('#choose')]);
+    await picker.setFiles([cost('02','553.94567321'),cost('03','890.12345678')]);
+    await check('confirm');
+    await p.tap('#confirm');
+    await check('total');
+    await p.tap('#trace');
+    await check('charges');
+    await p.locator('#charges>div').focus();
+    for (const orientation of [[width,700],[700,width]]) {
+      await p.setViewportSize({width:orientation[0],height:orientation[1]});
+      for (const scale of [1,1.5]) {
+        await p.evaluate(size=>document.querySelector('#charges table').style.fontSize=size+'em',scale);
+        const cells = await p.locator('#charges td.figure').evaluateAll(nodes=>nodes.map(cell=>{
+          const range = document.createRange();
+          range.selectNodeContents(cell);
+          const rect = range.getBoundingClientRect();
+          return {text:cell.textContent,left:rect.left,right:rect.right,lines:range.getClientRects().length};
+        }));
+        assert.equal(cells.length,3);
+        assert(cells.every((c,i)=>c.lines===1 && (!i || c.left-cells[i-1].right>=7)),JSON.stringify(cells));
+        await check('charges');
+      }
+    }
+  }
   assert.deepEqual(faults,[]);
   await p.close();
   console.log(engine,width,'touch, comparison, sources, archive hold, third period and Clear passed');
@@ -51,6 +78,6 @@ async function review(browser, width) {
 (async()=>{
   const browser = await require('playwright')[engine].launch();
   try {
-    for (const width of [320,390,430,768]) await review(browser,width);
+    for (const width of [320,375,390,430,768]) await review(browser,width);
   } finally {await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

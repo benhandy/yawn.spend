@@ -70,7 +70,8 @@ th:last-child,td:last-child{text-align:right}
 #proof th:last-child{width:26%}
 #proof th:nth-child(2){width:25%}
 #charges button{text-decoration:underline;text-underline-offset:3px}
-#charges td{max-width:24vw}
+#charges td:first-child{max-width:24vw}
+#charges td:not(:first-child),#charges th:not(:first-child),#proof td:last-child{padding-left:12px}
 #charges table td:not(:first-child){text-align:right}
 #charges table th:not(:first-child){text-align:right}
 #charges tr td{padding-block:3px}
@@ -137,7 +138,7 @@ dialog::backdrop{background:#16161688}
  #change{font-size:17px}
  #finding{font-size:18px}
  #next{font-size:15px}
- #charges table td{padding-right:3px}
+ #charges table td{padding-right:0}
  #proof th:nth-child(2){width:22%}
  #proof th:last-child{width:30%}
  .answer #limitNote{margin-top:8px}
@@ -157,7 +158,7 @@ dialog::backdrop{background:#16161688}
  .answer{gap:6px}
 }
 #charges>div,#proof>div{overflow-x:auto}
-table td.figure:not(.long){white-space:nowrap}
+table td.figure{white-space:nowrap;overflow-wrap:normal}
 #proof th:first-child{min-width:3ch}
 #proof table{table-layout:auto}
 #total:not(.precise){text-wrap:wrap}

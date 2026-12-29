@@ -46,6 +46,10 @@ function returnToReview() {
   pending = null;
   screen(active?'review':'start');
   if (active) showReview();
+  else if (by('scenario').hidden && !by('capacityForm').querySelector('input:checked') &&
+           !Array.from(by('capacityForm').querySelectorAll('input:not([type=checkbox])')).some(field=>field.value)) {
+    by('clear').hidden = true;
+  }
   focusOn(active ? by('total') : by('start').querySelector('h1'));
 }
 function download(text,name,type='text/plain') {
