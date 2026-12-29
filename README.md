@@ -15,15 +15,17 @@ We built **yawn.spend** to see where our AI budget goes and forecast the bill wh
 
 [Read the walkthrough](docs/walkthrough.md) · 58s MP4 for [desktop](https://raw.githubusercontent.com/benhandy/yawn.spend/main/public/desktop.mp4) or [mobile](https://raw.githubusercontent.com/benhandy/yawn.spend/main/public/mobile.mp4)
 
-## What changed?
+## Review a bill on your computer
 
-Compare two billing exports. See which provider moved the bill, open the original charges and send finance a brief with the dates worth checking.
+[Build the offline analyzer](docs/on-device.md) for a local rehearsal with fictional files. Check one export against a budget or compare two equal-length periods with the same scope. Follow the largest change to the original rows, download a short finance brief and save the source files for next time.
 
-## Will we go over budget?
+The public demo accepts no files. The analyzer runs in one tab without an account or uploads. Saved copies are unencrypted. Clear removes the open review. Downloads stay on disk.
 
-[Schedule daily updates](docs/budget-monitor.md#schedule-a-local-file) from a local export. Review the warning before the cycle closes. If you run agents, [check how much work fits](docs/agent-capacity.md) before adding another batch. Forecasts don’t enforce limits.
+## Track a budget over time
 
-## Run the demo
+The browser review is a snapshot. For ongoing monitoring, [schedule local updates](docs/budget-monitor.md#schedule-a-local-file) from an export. [Check how much agent work fits](docs/agent-capacity.md) before adding a batch. Forecasts cannot enforce limits.
+
+## Run the team demo
 
 For the team workspace, use Apple silicon or x86-64 Linux. The first run needs internet access and Python 3.11–3.14 with venv. The launcher sets up its own PostgreSQL. No Docker or account required.
 
@@ -39,8 +41,6 @@ For a [read-only browser tour](docs/interactive-review.md), run `python3 demo.py
 
 [Monthly cloud review](docs/monthly-review.md) · [Two-cycle practice](docs/validation-guide.md) · [Controlled local staging](docs/controlled-stage.md) · [Budget monitoring and warnings](docs/budget-monitor.md) · [Setup, supported systems and reset](docs/demo.md) · [Forecast guide](docs/guide.md#open-the-local-dashboard)
 
-## Your data
-
-The public demo uses fictional data. It accepts no files. For a private, single-tab rehearsal, [build the browser analyzer](docs/on-device.md). Use synthetic examples during release testing. Saved reports and downloads can remain on disk. The team demo saves changes locally. Anyone on this computer can choose either role while it runs. Use fictional files only.
+The team demo saves changes locally. Anyone on this computer can choose either role while it runs. Use fictional files only.
 
 [Product guide](docs/guide.md) · [Supported files](docs/workspace.md#choose-the-evidence-you-have) · [Contributing](CONTRIBUTING.md) · [MIT license](LICENSE)

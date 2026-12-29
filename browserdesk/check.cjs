@@ -109,6 +109,12 @@ async function run(browser) {
           const issues=await p.evaluate(async()=>(await axe.run({runOnly:['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22aa']}))
             .violations.map(v=>[v.id,v.nodes[0].target]));
           assert.deepEqual(issues,[],name+' '+width+' '+JSON.stringify(issues));
+          if (['charges','proof'].includes(name)) {
+            const order = await p.evaluate(async()=>(await axe.run({
+              runOnly:{type:'rule',values:['heading-order']}
+            })).violations.map(v=>v.id));
+            assert.deepEqual(order,[]);
+          }
           scans++;
         }
       }
@@ -236,6 +242,14 @@ async function run(browser) {
     await inspect(directory);
     await clear();
   }
+  // The delta comes from the engine as an exact signed string. Approval and
+  // authenticity limits survive both the concise and detailed outputs.
+  assert.deepEqual(await p.evaluate(()=>['0','3','-3.000000000001'].map(delta=>
+    invoiceCheck({before:'10',cost:'10',total:'10',tax:'0',delta}).at(-1))),[
+    'Agreement cannot verify payment or authenticity.',
+    'The invoice is USD 3 higher before tax. Check the difference with the issuer before approving.',
+    'The invoice is USD 3.000000000001 lower before tax. Check the difference with the issuer before approving.'
+  ]);
   const budgets=samples.filter(([job])=>job.budget);
   for (const [i,title] of ['Projected over budget.','Budget exhausted.','95% of budget reached.'].entries()) {
     const [{files,budget}]=budgets[i];
@@ -251,10 +265,12 @@ async function run(browser) {
     assert((await p.textContent('#summary')).includes(title));
     if (i===0) {
       assert.match(await text('projection'),/Estimated cycle total · \$3,000/);
+      assert.match(await text('exceptions'),/Projected over budget/);
       await inspect('forecast');
       // Simulate yesterday's still-open tab without changing the OS clock.
       await p.evaluate(()=>{active.data.asOf='2001-01-01';window.dispatchEvent(new Event('focus'))});
       assert.match(await text('projection'),/Recheck the budget/);
+      assert.match(await text('exceptions'),/Recheck the budget/);
       assert.doesNotMatch(await p.textContent('#summary'),/Estimated cycle total/);
       assert.doesNotMatch(await p.evaluate(()=>brief(active).full),/Stay at or below/);
     }

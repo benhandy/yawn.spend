@@ -14,7 +14,12 @@ function action(text, run) {
 function focusOn(el) {
   el.focus({preventScroll:true});
   const anchor = el.id==='total' || el.closest('#scope') ? by('review') : el;
-  anchor.scrollIntoView({block:'start'});
+  // Keep the workspace identity and Clear within reach when returning from evidence.
+  if (matchMedia('(min-width: 781px)').matches &&
+      (anchor===by('review') || ['problem','status','choose'].includes(el.id) ||
+       el.closest('#start') || el.matches('#planner h1'))) {
+    window.scrollTo(0,0);
+  } else anchor.scrollIntoView({block:'start'});
 }
 function reveal(id) {
   const group = by(id);
@@ -43,7 +48,7 @@ function movement(d) {
   return money(d.change);
 }
 // Only restate facts supplied by the financial engine. Never rewrite provider names.
-function story(a,currency,offset) {
+function story(a,currency,offset,peak) {
   const leader = a.drivers[0];
   const price = raw => currency+' '+money(raw);
   let finding = a.finding, next = a.next_step;
@@ -53,9 +58,7 @@ function story(a,currency,offset) {
     } else if (finding.startsWith(leader.provider+' accounts for ')) {
       finding = leader.provider+' accounts for '+price(leader.after)+'.';
     }
-    const peak = next.match(/ on (\d{4}-\d{2}-\d{2}) against the statement\. The export shows [A-Z]{3} ([0-9.]+) that day\.$/);
-    if (peak) next = 'Check '+leader.provider+' on '+day(peak[1])+' against the statement'+
-      (leader.after===peak[2]?'':'. That day accounts for '+price(peak[2]))+'.';
+    if (next.startsWith('Check ')) next = 'Check the provider totals against your statement.';
   } else if (finding.startsWith('Recorded spend ')) {
     const lead = finding.slice(finding.indexOf('. ')+2);
     if (lead===leader.provider+' contributed '+currency+' '+leader.change+'.') {
@@ -75,6 +78,10 @@ function story(a,currency,offset) {
     next = 'Compare '+m.provider+' usage and rates on '+day(m.earlier,m.earlier.slice(0,4)!==m.later.slice(0,4))+
       ' and '+day(m.later)+'. The later day was '+price(m.change.replace(/^[+-]/,''))+
       (m.change.startsWith('-')?' lower.':' higher.');
+  }
+  if (peak) {
+    next = peak.provider+' reached '+price(peak.amount)+' on '+day(peak.date)+
+      ', its highest daily charge this period. Check usage and rates for that date.';
   }
   return {finding,next};
 }
@@ -106,7 +113,7 @@ function scrollable(grid, label) {
   return view;
 }
 function line(table, values) {
-  const row = table.insertRow();
+  const row = (table.tBodies[0] || table.createTBody()).insertRow();
   for (const value of values) {
     const cell = row.insertCell();
     if (typeof value==='string' && /^[+-]?[0-9,.]+$/.test(value)) {
@@ -116,14 +123,31 @@ function line(table, values) {
     cell.append(value);
   }
 }
-function sources(filter) {
+// Keep both tables in chronological order for reading and copying. A citation
+// targets the relevant bill or the exact source object, never a matching amount.
+function openSources(filter, reference) {
+  const target = sources(filter,reference);
+  reveal('proof');
+  if (target) {
+    focusOn(target.heading);
+    if (target.row) {
+      const view = target.grid.parentElement;
+      view.scrollTop = target.row.offsetTop - target.grid.tHead.offsetHeight;
+      target.row.classList.add('marked');
+      target.row.tabIndex = -1;
+      target.row.focus({preventScroll:true});
+    }
+  }
+}
+function sources(filter,reference) {
   const {bills,analysis} = active.data;
   const selected = filter && analysis.drivers.find(d=>d.provider===filter);
   const container = by('proof').querySelector('div');
+  let target;
   const jumps = node('div','');
   jumps.className = 'jump';
   container.replaceChildren(jumps);
-  if (selected) jumps.append(action('Show all providers', () => { sources(); reveal('proof'); }));
+  if (selected) jumps.append(action('Show all providers', ()=>openSources()));
   for (const [i,bill] of bills.entries()) {
     const rows = bill.rows.filter(r => !selected || r.provider===filter);
     const last = i===bills.length-1;
@@ -131,12 +155,17 @@ function sources(filter) {
     const subtotal = selected && (last ? selected.after : selected.before);
     const shown = selected ? filter+' · '+(rows.length ? bill.currency+' '+money(subtotal) : 'Absent') : whole;
     const title = shown+' · '+period(bill);
-    const heading = node('h3',title);
+    const heading = node('h2',title);
     heading.tabIndex = -1;
-    if (bills.length===2) jumps.append(action(last?'Latest rows':'Prior rows',()=>focusOn(heading)));
+    const go = ()=>{
+      const ledger = heading.nextElementSibling.nextElementSibling;
+      if (ledger?.classList.contains('ledger')) ledger.scrollTop = 0;
+      focusOn(heading);
+    };
+    if (bills.length===2) jumps.append(action(last?'Latest rows':'Prior rows',go));
     const detail = (selected ? rows.length+' of '+bill.rows.length+' charges shown. Full export · '+whole :
       bill.rows.length+' charges')+' · '+bill.profile+' · '+bill.format+(bill.compressed?' .gz':'')+'. '+control(bill)+'.';
-    container.append(heading,node('p',detail));
+    container.append(heading,node('p',detail+(rows.length>10?' Scroll the table for more rows.':'')));
     if (!rows.length) {
       container.append(node('p','Absent from this file. Activity is unknown.'));
       continue;
@@ -149,18 +178,28 @@ function sources(filter) {
       date.setAttribute('aria-label',day(row.date));
       line(grid,[String(row.number),date,row.provider,money(row.amount)]);
     }
-    container.append(scrollable(grid,'Source charges · '+period(bill)));
+    const view = scrollable(grid,'Source charges · '+period(bill));
+    container.append(view);
+    view.onfocus = ()=>focusLedger(heading,view);
+    if (reference===bill) target = {heading};
+    const index = rows.indexOf(reference);
+    if (index!==-1) target = {heading,grid,row:grid.rows[index+1]};
   }
   jumps.append(action('Back to summary',()=>focusOn(by('total'))));
   container.append(node('p','Arithmetic cannot establish authenticity, payment or complete coverage. Dates and providers are as reported.'),
     action('Back to summary',()=>focusOn(by('total'))));
+  return target;
 }
-function providers({analysis,bills}) {
+function focusLedger(heading,view) {
+  if (matchMedia('(min-width:781px)').matches) heading.scrollIntoView({block:'start'});
+  else view.scrollIntoView({block:'nearest'});
+}
+function providers({analysis,bills,peak}) {
   const container = by('charges').querySelector('div');
   const pair = bills.length===2;
   const grid = table(pair ? ['Provider','Prior','Latest','Change'] : ['Provider','Spend'],'Recorded charges');
   for (const d of analysis.drivers) {
-    const link = action(d.provider,()=>{sources(d.provider);reveal('proof');});
+    const link = action(d.provider,()=>openSources(d.provider));
     line(grid,pair ? [link,money(d.before),money(d.after),movement(d)] : [link,money(d.after)]);
   }
   container.replaceChildren(node('p',bills[0].currency+' · Choose a provider to inspect its records.'),scrollable(grid,'Provider amounts'));
@@ -169,8 +208,17 @@ function providers({analysis,bills}) {
   }
   if (analysis.match) {
     const m = analysis.match;
-    const refs = m.rows.map((r,i)=>r.date+' · '+position(bills[i])+' '+r.number+' · '+money(r.amount));
-    container.append(node('h3',m.provider+' · '+money(m.change)),...refs.map(text=>node('p',text)));
+    container.append(node('h2',m.provider+' · Matched day change '+money(m.change)));
+    for (const [i,row] of m.rows.entries()) {
+      const source = bills[i].rows.find(r=>r.number===row.number && r.provider===m.provider && r.date===row.date);
+      const label = day(row.date)+' · '+position(bills[i])+' '+row.number+' · '+money(row.amount);
+      container.append(source ? action(label,()=>openSources(m.provider,source)) : node('p',label));
+    }
+  } else if (peak) {
+    const source = bills.at(-1).rows.find(r=>r.number===peak.number && r.provider===peak.provider && r.date===peak.date);
+    if (source) container.append(node('h2',peak.provider+' · Highest day in this bill'),
+      action(day(peak.date)+' · '+position(bills.at(-1))+' '+peak.number+' · '+money(peak.amount),
+        ()=>openSources(peak.provider,source)));
   }
 }
 const utcToday = () => new Date().toISOString().slice(0,10);
@@ -207,19 +255,39 @@ function invoiceCheck(invoice) {
   return [delta==='0'?'Pretax amounts agree.':'Pretax difference · USD '+delta,
     'Invoice before tax '+money(invoice.before)+' · Export '+money(invoice.cost)+'.',
     'Tax '+money(invoice.tax)+' · Invoice total '+money(invoice.total)+'.',
-    delta==='0'?'Agreement cannot verify payment or authenticity.':'Invoice less export. Check the difference with the issuer before approving.'];
+    delta==='0'?'Agreement cannot verify payment or authenticity.':
+      invoiceDirection(invoice)+' Check the difference with the issuer before approving.'];
+}
+function invoiceDirection(invoice) {
+  const delta = money(invoice.delta);
+  return 'The invoice is USD '+delta.replace(/^-/,'')+(delta.startsWith('-')?' lower':' higher')+' before tax.';
+}
+function coverageNote(analysis) {
+  const missing = analysis.drivers.filter(d=>d.before==='Absent'||d.after==='Absent');
+  if (!missing.length) return '';
+  const names = missing.slice(0,2).map(d=>d.provider+(d.before==='Absent'?' (latest only)':' (prior only)'));
+  if (missing.length>names.length) names.push('and '+(missing.length-names.length)+' more');
+  return 'Check coverage for '+names.join(', ')+'. A missing entry does not confirm zero spend.';
+}
+function references({analysis,bills,peak}) {
+  const ref = (r,i)=>day(r.date)+' · '+position(bills[i])+' '+r.number;
+  if (analysis.match) return analysis.match.provider+' · '+analysis.match.rows.map(ref).join(' / ');
+  if (peak) return peak.provider+' · '+ref(peak,bills.length-1);
+  return bills.map(b=>period(b)+' · '+b.profile+' · '+b.rows.length+' charges').join(' / ');
 }
 function brief({data,request}, includeRows=true) {
   const {analysis:a,bills} = data;
   const lines = ['yawn.spend · Financial review · '+bills[0].currency,''];
   if (request.example) lines.unshift('Fictional example · Aster Studio');
   for (const bill of bills) lines.push(period(bill)+' · '+money(bill.total)+' · '+control(bill));
-  const copy = story(a,bills[0].currency,data.offset);
+  const copy = story(a,bills[0].currency,data.offset,data.peak);
   if (bills.length===2) lines.push('Change · '+money(a.change));
   lines.push('',copy.finding,copy.next,'Reported charges alone cannot establish cause, payment or savings.');
   if (bills.length===2) lines.push((request.example?'Same fictional account.':'Scope matched by the reviewer.')+' Absent means no entry, not confirmed zero.');
+  if (coverageNote(a)) lines.push(coverageNote(a));
   if (data.invoice) lines.push('','Invoice check · USD',...invoiceCheck(data.invoice));
   if (data.budget) lines.push('','Budget review · estimates are separate from charges',...projection(data,request.budget));
+  lines.push('','Evidence · '+references(data));
   const summary = lines.join('\n');
   if (!includeRows) return {summary};
   lines.push('','Provider evidence');
@@ -239,6 +307,10 @@ function showReview() {
   const example = Boolean(input.example);
   by('period').textContent = (example?'Fictional · Aster Studio':latest.profile)+' · '+period(latest);
   by('useOwn').hidden = !example;
+  by('resumed').hidden = !active.reopened;
+  by('savedNote').replaceChildren();
+  by('another').classList.toggle('primary',bills.length===1);
+  by('prepare').classList.toggle('primary',!example && bills.length===2);
   for (const id of ['another','keep','replace']) by(id).hidden = example;
   by('total').textContent = currency+' '+money(latest.total);
   by('total').setAttribute('aria-label',by('total').textContent);
@@ -252,10 +324,12 @@ function showReview() {
   }
   by('label').textContent = example?'Fictional spend':bills.length===1?'Recorded spend':'Latest spend';
   by('change').textContent = bills.length===2 ? money(a.change)+' vs '+money(bills[0].total)+' · '+period(bills[0]) : control(latest);
-  const copy = story(a,currency,data.offset);
+  const copy = story(a,currency,data.offset,data.peak);
   by('finding').textContent = copy.finding;
   by('next').textContent = copy.next;
+  by('next').hidden = Boolean(data.invoice || data.budget);
   by('limitNote').hidden = bills.length===1;
+  by('limitNote').textContent = coverageNote(a) || 'The bill shows the change. Check usage logs to confirm why.';
   by('another').textContent = bills.length===1?'Compare another bill →':'Compare next period →';
   by('checkInvoice').hidden = !latest.invoiceEligible;
   by('checkInvoice').textContent = 'Check '+latest.invoiceEligible+' invoice';
@@ -271,16 +345,51 @@ function showReview() {
   for (const section of by('accepted').querySelectorAll('details')) section.open = false;
 }
 
+function budgetTitle(data) {
+  if (expired(data)) return expiryTitle;
+  if (!data.decision?.title) return data.budget.headline;
+  return data.budget.exhausted ? 'Budget exhausted.' : data.decision.title;
+}
+// Keep recorded exceptions and model estimates separate, even on return from a sleeping tab.
+function decisions(data) {
+  const list = by('exceptions');
+  list.replaceChildren();
+  if (data.invoice) {
+    const text = money(data.invoice.delta)==='0' ? 'Pretax amounts agree.' : invoiceDirection(data.invoice);
+    list.append(action(text,()=>focusOn(by('invoice'))));
+  }
+  if (data.budget) {
+    list.append(action(budgetTitle(data),()=>focusOn(by('budgetForm').hidden ?
+      by('projection') : by('budgetForm').querySelector('h2'))));
+  }
+  list.hidden = !list.childElementCount;
+}
 function showBudget(data,input) {
+  decisions(data);
   by('budget').hidden = !data.budget;
   by('projection').hidden = !data.budget;
   by('projection').replaceChildren();
   if (data.budget) {
     const lines = projection(data,input.budget);
-    const title = expired(data) ? expiryTitle : data.decision?.title ?
-      (data.budget.exhausted ? 'Budget exhausted.' : data.decision.title) : data.budget.headline;
-    by('projection').append(node('h2',title), ...lines.filter(x=>x!==title).map(x=>node('p',x)),
-      action('Edit budget',editBudget),action('Remove budget',removeBudget));
+    const title = budgetTitle(data);
+    const main = node('div',''), detail = node('div','');
+    main.append(node('h2',title));
+    const live = !expired(data) && data.decision?.title;
+    for (const text of lines) {
+      if (text===title) continue;
+      const context = live && (text===data.decision.why || text.startsWith('Recent daily average') ||
+        text.startsWith('USD budget') || text.startsWith('Recorded ') || text.startsWith('Scenario range'));
+      (context ? detail : main).append(node('p',text));
+    }
+    const tools = node('div','');
+    tools.className = 'actions';
+    tools.append(action('Edit budget',editBudget),action('Remove budget',removeBudget));
+    main.append(tools);
+    by('projection').append(main);
+    if (detail.childElementCount) {
+      detail.prepend(node('h3','Forecast basis'));
+      by('projection').append(detail);
+    }
   }
 }
 
@@ -290,6 +399,7 @@ function checkDate() {
   if (active && !by('budgetForm').hidden) budgetGuidance(active.data.bills.at(-1));
   if (active && expired(active.data)) {
     if (by('budgetForm').hidden) showBudget(active.data,active.request);
+    else decisions(active.data);
     by('summary').textContent = brief(active,false).summary;
   }
   if (by('scenario').dataset.checked && by('scenario').dataset.checked!==utcToday()) {

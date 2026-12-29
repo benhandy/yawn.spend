@@ -27,6 +27,30 @@ jobs:
       - name: Open the fictional review, brief and film without packages
         run: python scripts/check_demo.py --tour-only
 
+  windows-browsers:
+    name: Desktop file review in Chrome and Edge
+    runs-on: windows-2025
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.14.11'
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24.24.0'
+          package-manager-cache: false
+      - name: Open the standalone file with both installed browsers
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm install --ignore-scripts --no-audit --no-fund --no-save --package-lock=false playwright@1.62.1
+          npm ci --prefix browserdesk --ignore-scripts --no-audit --no-fund
+          python -m browserdesk.build --distribution
+          node browserdesk/desktop.cjs reports/distribution.html chrome msedge
+
   browser:
     name: Browser distribution and recovery
     runs-on: ubuntu-24.04

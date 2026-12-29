@@ -4,9 +4,9 @@ The [public tour](https://yawn-spend-demo.pages.dev/) uses fictional data only. 
 
 ## First minute
 
-Choose **Try fictional bills** to compare two known Aster Studio periods without a download. See the net change, the largest movement and an offset. Open **See charges**, then a provider to verify the exact rows. The brief identifies the example. **Review my files** clears it before opening the picker. The example cannot be saved as a business review or compared with another file.
+Choose **Try fictional bills** to compare two known Aster Studio periods without a download. See the net change, the largest movement and an offset. Follow the total to its source. Open **See charges**, then choose a provider and a dated reference to verify the rows. The brief identifies the example. **Review my files** clears it before opening the picker. The example cannot be saved as a business review or compared with another file.
 
-For your own rehearsal, choose one or two de-identified synthetic exports. **Check budget** explains how current the evidence needs to be before you enter anything. A stale open cycle can still show a recorded overage. It cannot support a live estimate.
+Choose one fictional export for a budget check. To compare two, use equal numbers of days, the same currency and the same scope. For January and February, use matching windows from the source. Never trim out charges to force a match. **Check budget** explains how current the evidence needs to be before you enter anything. A stale open cycle can still show a recorded overage. It cannot support a live estimate.
 
 Use the [Pages candidate or its offline ZIP](browser-release.md) for testing. Both use [bounded readers](browser-runtime.md). Keep the research edition private. Originals stay on the device. A downloaded review contains unencrypted source data.
 
@@ -16,7 +16,7 @@ For a three-period synthetic review in either edition choose [February CSV](../e
 
 1. Open **on-device.html** in a trusted browser. You can disconnect first. Choose [February CSV](../examples/enterprise-v1/previous.csv) and [March XLSX](../examples/enterprise-v1/current.xlsx) together. File order does not matter. Only confirm if both exports represent the same accounts, services and charge types.
 2. Expect USD 312,000 for 1–28 March, up 64,000. Choose **See charges**. South rose 78,000. The two other providers offset part of that rise. Compare row 50 of each export. The difference between the two 17ths was 18,000. Check usage and rates before attributing cause.
-3. Choose **Finance brief** to review, print or download the text with source references. The brief includes dates, providers and amounts. Treat it as sensitive.
+3. Open **Finance brief**. **Download summary** gives you a short decision record without a full ledger. Use **Full evidence** or print for all charge rows, even if you filtered the table. Treat both versions as sensitive.
 4. Use **Save for next month** only if you want a local copy. The unencrypted .yawn file contains the original exports, including hidden or unused fields. It excludes invoice attachments, budgets and simulations. Open it again and reconfirm the scope. **Compare next period** with [the third bill](../examples/enterprise-v1/next.csv). The new pair is March and the 28 days through 25 April. USD 291,000 is a decline of 21,000. Its cause is unknown.
 5. **Clear** drops the review and plan and stops the worker. A failed replacement leaves the last accepted review intact. Clear cannot erase your original files, downloads, printed pages, operating system memory or backups.
 
