@@ -148,10 +148,14 @@ def projections():
     """A public, non-persistent subset of the private planner's 5% stops."""
     values = {}
     for growth in range(0, 101, 5):
-        scenario = calculate(ASTER, growth)["scenario"]
+        projection = calculate(ASTER, growth)
+        scenario = projection["scenario"]
         item = {k: scenario[k] for k in ("tasks_day", "tasks", "outside", "growth", "balance", "direction", "cost", "first_over")}
         demand = int(scenario["exact_total"]) - int(ASTER["used"])
         item["demand"] = f"{demand:,}"
+        if item["direction"] == "left":
+            reserve = int(projection["tasks_left"].replace(",", "")) - int(item["tasks"].replace(",", ""))
+            item["reserve"] = f"{reserve:,}"
         values[item["tasks_day"].replace(",", "")] = item
     if [k for k, v in values.items() if v["direction"] == "left"][-1] != "750":
         raise ValueError("Recheck Aster's highest fitting workload step")

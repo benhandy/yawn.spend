@@ -208,6 +208,7 @@ const out = process.env.FILM_SHOTS;
       assert.match(await phone.innerText('#estimate'),/2,400.*29 Apr/);
       await phone.getByText('750 · Fits').tap();
       assert.match(await phone.innerText('#balance'),/12,000 credits left/);
+      assert.match(await phone.innerText('#estimate'),/Room for 200 more similar tasks/);
       await phone.close();
     }
     await p.emulateMedia({reducedMotion:'reduce'});
