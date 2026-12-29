@@ -92,10 +92,22 @@ async function inspect(browser) {
   assert.equal(await p.innerText('#total'),'USD 58,913.17');
   await p.click('#cite');
   assert((await p.innerText('#proof')).includes(marker));
+  assert.equal(await p.locator('#files').getAttribute('accept'),'.csv,.tsv,.json,.yawn');
+  // A saved review bypasses the picker filter. The compiled worker must
+  // hold the source before attempting to decompress or read any workbook.
+  for (const format of ['xlsx','csv.gz']) {
+    const files=[{format,data:csv('72641.28').buffer.toString('base64')}];
+    await submit({name:'prior.yawn',mimeType:'application/json',
+      buffer:Buffer.from(JSON.stringify({version:1,files}))});
+    await show('problem');
+    assert.match(await p.innerText('#problem'),/uncompressed/);
+    assert.equal(await p.innerText('#total'),'USD 58,913.17');
+  }
   const invalid=csv('72641.28');
   invalid.buffer=Buffer.concat([invalid.buffer,Buffer.from(',Total,1,USD\n')]);
   await submit(invalid);
   await show('problem');
+  assert.match(await p.innerText('#problem'),/72641.28/);
   assert.equal(await p.innerText('#total'),'USD 58,913.17');
   await p.click('#clear');
   await p.locator('button[value=clear]').click();

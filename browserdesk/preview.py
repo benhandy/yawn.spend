@@ -68,7 +68,7 @@ def overlay(directory, origin):
         ) + '<section><h2>Review the evidence</h2>'),
         "guide.html": ('<section id="formats">', transition(
             'For a personal review, choose one or two de-identified daily exports in the separate analyzer. '
-            'CSV, TSV, JSON and XLSX are supported for selected layouts. The steps below cover the team demo.'
+            'Use uncompressed CSV, TSV or JSON in a supported layout. The steps below cover the team demo.'
         ) + '<section id="formats">'),
         "trust.html": ('<section><h2>What stays here?</h2>', transition(
             'The separate analyzer processes bills in your browser. The host can see page and software '

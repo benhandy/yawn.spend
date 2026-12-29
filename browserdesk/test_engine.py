@@ -320,3 +320,31 @@ class Transport(TestCase):
             z.writestr("xl/test.xml", b" " * 8_000_001)
         result = review(source(sample.getvalue(), "xlsx"))
         self.assertIn("8 MB expanded", result["error"])
+
+
+@patch("browserdesk.engine.ALLOW_ARCHIVES", False)
+class DistributionPolicy(TestCase):
+    def test_hold_before_decompression_including_restore_and_invoice(self):
+        cost = source((ROOT / "evaluation/invoice94/example/cost.csv").read_bytes())
+        files = [source((ROOT / "examples/enterprise-v1/current.xlsx").read_bytes(), "xlsx")]
+        files += [source(gzip.compress((HEADER + CHARGE).encode()), ext + ".gz")
+                  for ext in ("csv", "tsv", "json")]
+        with patch("browserdesk.engine._workbook") as workbook, patch("zlib.decompressobj") as inflate:
+            for item in files:
+                saved = json.dumps(dict(version=1, files=[item]))
+                results = (review(item, allowArchives=True), review(cost, invoice=item),
+                           dispatch(dict(op="reopen", saved=saved)), review(dict(item, format="csv")))
+                for result in results:
+                    self.assertFalse(result["ok"])
+                    self.assertIn("uncompressed", result["error"])
+            workbook.assert_not_called()
+            inflate.assert_not_called()
+
+    def test_valid_csv_and_saved_pair_still_require_confirmation(self):
+        files = [source(HEADER + CHARGE), source(HEADER + CHARGE.replace("01-01", "01-02"))]
+        saved = json.dumps(dict(version=1, files=files))
+        result = dispatch(dict(op="reopen", saved=saved))
+        self.assertTrue(result["needsScope"])
+        self.assertEqual(result["analysis"]["change"], "")
+        self.assertIsNone(result["offset"])
+        self.assertTrue(review(*files, sameScope=True)["ok"])

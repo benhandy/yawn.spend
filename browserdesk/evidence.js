@@ -198,7 +198,7 @@ function invoiceCheck(invoice) {
     'Tax '+money(invoice.tax)+' · Invoice total '+money(invoice.total)+'.',
     delta==='0'?'Agreement cannot verify payment or authenticity.':'Invoice less export. Check the difference with the issuer before approving.'];
 }
-function brief({data,request}) {
+function brief({data,request}, includeRows=true) {
   const {analysis:a,bills} = data;
   const lines = ['yawn.spend · Financial review · '+bills[0].currency,''];
   for (const bill of bills) lines.push(period(bill)+' · '+money(bill.total)+' · '+control(bill));
@@ -209,6 +209,7 @@ function brief({data,request}) {
   if (data.invoice) lines.push('','Invoice check · USD',...invoiceCheck(data.invoice));
   if (data.budget) lines.push('','Budget review · estimates are separate from charges',...projection(data,request.budget));
   const summary = lines.join('\n');
+  if (!includeRows) return {summary};
   lines.push('','Provider evidence');
   for (const d of a.drivers) {
     lines.push('Provider · '+d.provider+' · '+(bills.length===2?money(d.before)+' → ':'')+money(d.after)+(d.change?' ('+movement(d)+')':''));
@@ -251,7 +252,7 @@ function showReview() {
   providers(data);
   // Build large evidence tables on demand. Never retain the preceding bill.
   by('proof').querySelector('div').replaceChildren();
-  by('summary').textContent = brief(active).summary;
+  by('summary').textContent = brief(active,false).summary;
   for (const section of by('accepted').querySelectorAll('details')) section.open = false;
 }
 
@@ -273,7 +274,7 @@ function showBudget(data,input) {
 function checkDate() {
   if (active && expired(active.data)) {
     if (by('budgetForm').hidden) showBudget(active.data,active.request);
-    by('summary').textContent = brief(active).summary;
+    by('summary').textContent = brief(active,false).summary;
   }
   if (by('scenario').dataset.checked && by('scenario').dataset.checked!==utcToday()) {
     by('scenario').replaceChildren(node('p','A new UTC day has started. Update the log and estimate again.'));

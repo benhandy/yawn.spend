@@ -1,12 +1,30 @@
 // The only persistent state is bundled application code. A worker is created on demand.
 let worker, timer, sequence = 0, ready = false;
-const runtime = document.getElementById('assets').textContent;
+let runtime = document.getElementById('assets').textContent;
+// Keep only compressed code bytes after first use. Worker startup
+// copies binary data without retaining or decoding the full base64 again.
+function binaries() {
+  if (typeof runtime==='string') {
+    const assets = JSON.parse(runtime);
+    for (const key of Object.keys(assets)) assets[key] = decodeBytes(assets[key]);
+    runtime = assets;
+  }
+  return runtime;
+}
 document.getElementById('assets').remove();
 
 // Terminating WebAssembly during compilation can crash Firefox. Before the
 // ready event only embedded code has been sent. Remove every job callback,
 // retire on readiness, and allow only one such code-only worker at a time.
-let warming, retirement;
+let warming, retirement, idle;
+// The review lives in the UI. A quiescent Python heap is disposable.
+function releaseIdle(instance) {
+  if (worker===instance && ready && !timer) discardWorker();
+}
+function scheduleRelease() {
+  clearTimeout(idle);
+  if (worker && ready) idle = setTimeout(releaseIdle,60000,worker);
+}
 function retireBoot(instance) {
   warming = instance;
   const finish = () => {
@@ -21,6 +39,7 @@ function retireBoot(instance) {
 
 function discardWorker() {
   ++sequence;
+  clearTimeout(idle);
   clearTimeout(timer);
   timer = null;
   if (worker) {
@@ -31,10 +50,8 @@ function discardWorker() {
   ready = false;
 }
 async function openWorker(id) {
-  const assets = JSON.parse(runtime);
-  const compressed = decodeBytes(assets.worker);
-  delete assets.worker;
-  const stream = new Response(compressed).body.pipeThrough(new DecompressionStream('gzip'));
+  const {worker:code, ...assets} = binaries();
+  const stream = new Response(code).body.pipeThrough(new DecompressionStream('gzip'));
   const source = new Blob([await new Response(stream).arrayBuffer()], {type:'text/javascript'});
   if (sequence !== id) return;
   const url = URL.createObjectURL(source);
@@ -48,6 +65,7 @@ async function openWorker(id) {
 async function request(job, accept) {
   // Never reassign a worker awaiting an earlier reply to a new request.
   if (timer || (worker && !ready)) discardWorker();
+  clearTimeout(idle);
   const id = ++sequence;
   const fail = () => {
     if (sequence !== id) return;
@@ -81,6 +99,7 @@ async function request(job, accept) {
       timer = null;
       // Release the message closure even for holds and dismissed comparisons.
       worker.onmessage = worker.onerror = worker.onmessageerror = null;
+      scheduleRelease();
       if (data.failed) return fail();
       if (!data.ok) return problem(data.error);
       busy('');
@@ -91,7 +110,10 @@ async function request(job, accept) {
     if (sequence !== id) return;
     clearTimeout(timer);
     timer = null;
-    if (error instanceof InputError) problem(error.message);
+    if (error instanceof InputError) {
+      scheduleRelease();
+      problem(error.message);
+    }
     else fail();
   }
 }

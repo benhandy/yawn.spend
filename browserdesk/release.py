@@ -58,8 +58,8 @@ def archive(files):
 
 
 def assets():
-    offline = build.render().encode()
-    hosted = build.render(hosted=True)
+    offline = build.render(restricted=True).encode()
+    hosted = build.render(hosted=True, restricted=True)
     rules = headers(hosted)
     config = '/*\n' + ''.join(f'  {name}: {value}\n' for name, value in rules.items())
     files = {'index.html': hosted.encode(), '404.html': MISSING,
@@ -74,12 +74,12 @@ def inventory(files, offline):
     lock = json.loads((build.HERE / 'package-lock.json').read_bytes())
     packages = {key.removeprefix('node_modules/'): {k: item[k] for k in ('version', 'integrity', 'license')}
                 for key, item in lock['packages'].items() if key}
-    return dict(version=build.VERSION, algorithm='SHA-256',
+    return dict(version=build.VERSION, algorithm='SHA-256', billingFormats=['csv', 'tsv', 'json'],
                 files={k: dict(bytes=len(v), sha256=digest(v)) for k, v in files.items()},
                 offline=digest(offline), npm=packages, runtimeAssets=build.DIGESTS,
-                modules={path: digest(code.encode()) for path, code in build.sources()},
+                modules={path: digest(code.encode()) for path, code in build.sources(restricted=True)},
                 shipped=['Pyodide 314.0.8', 'CPython 3.14.2', 'Emscripten 5.0.3',
-                         'Inter', 'yawn.spend'], buildOnly=['@types/emscripten', 'ws'])
+                         'Expat 2.7.3', 'zlib 1.3.1', 'Inter', 'yawn.spend'], buildOnly=['@types/emscripten', 'ws'])
 
 
 def verify(root, expected):

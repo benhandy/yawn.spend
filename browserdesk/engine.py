@@ -12,6 +12,7 @@ import re
 from zipfile import BadZipFile, ZipFile
 import zlib
 
+from browserdesk.policy import ALLOW_ARCHIVES
 from enterprise import agent_math, agent_sensitivity, azure_invoice, close_math, native_cost
 from enterprise import forecast_evidence, invoice_math, provider_cost, provider_json, service_statement, watch_math
 from evidence.ingest import display, money
@@ -28,12 +29,20 @@ def _require(value, message):
 
 def _payload(item):
     extension, encoded = item["format"], item["data"]
+    # Both original imports and restored sources (and invoice attachments)
+    # pass through here before any workbook reader or decompressor runs.
+    if not ALLOW_ARCHIVES:
+        _require(extension in ("csv", "tsv", "json"),
+                 "Use an original uncompressed CSV, TSV or JSON export. This edition cannot open XLSX or gzip.")
     compressed = extension in ("csv.gz", "tsv.gz", "json.gz")
     _require(compressed or extension in ("csv", "xlsx", "tsv", "json"), "Choose CSV, TSV, XLSX or JSON.")
     _require(isinstance(encoded, str) and len(encoded) <= 4 * ((finance.MAX_BYTES + 2) // 3),
              "Choose a file up to 1,000,000 bytes.")
     raw = b64decode(encoded, validate=True)
     _require(0 < len(raw) <= finance.MAX_BYTES, "Choose a nonempty file up to 1,000,000 bytes.")
+    if not ALLOW_ARCHIVES:
+        _require(not raw.startswith((b"PK\x03\x04", b"\x1f\x8b")),
+                 "Choose an original uncompressed export. Renaming a file does not change its format.")
     if compressed:
         # Read a single CRC-checked gzip member in memory. Never trust the size or name
         # in a header, extract to disk, concatenate reports or ignore trailing content.

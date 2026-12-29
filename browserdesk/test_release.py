@@ -40,6 +40,13 @@ class Distribution(TestCase):
             with self.assertRaises(ValueError):
                 release.package(output)
 
+    def test_distribution_is_always_restricted(self):
+        with self.assertRaises(ValueError):
+            build.render(hosted=True)
+        self.assertEqual(dict(build.sources(restricted=True))['browserdesk/policy.py'],
+                         'ALLOW_ARCHIVES = False\n')
+        self.assertNotEqual(dict(build.sources()), dict(build.sources(restricted=True)))
+
     def test_runtime_pin(self):
         with TemporaryDirectory() as tmp:
             (Path(tmp) / 'pyodide.js').write_text('unexpected')
