@@ -22,7 +22,10 @@ class Analyzer(BaseHTTPRequestHandler):
     def do_GET(self):
         path = self.path.partition("?")[0]
         target = {"/": "index.html", "/" + build.DOWNLOAD: build.DOWNLOAD}.get(path)
-        body = self.server.files.get(target, release.MISSING)
+        files = self.server.files
+        if target not in files:
+            target = None
+        body = files[target] if target else files['404.html']
         self.send_response(200 if target else 404)
         for key, value in self.server.policy.items():
             self.send_header(key, value)
@@ -30,7 +33,7 @@ class Analyzer(BaseHTTPRequestHandler):
             self.send_header("Content-Type", "application/zip")
         else:
             self.send_header("Content-Type", "text/html; charset=utf-8")
-        if target == "index.html":
+        if target == "index.html" and build.DOWNLOAD in files:
             self.send_header("Vary", "Accept-Encoding")
             if "gzip" in self.headers.get("Accept-Encoding", "").split(", "):
                 body = self.server.compressed
@@ -48,14 +51,29 @@ class Analyzer(BaseHTTPRequestHandler):
 
 
 def overlay(directory, origin):
-    """Only the two analyzer destinations change in this ephemeral demo copy."""
+    """Keep the original hero intact and explain the boundary in supporting pages."""
     assets = demo.contents("https://yawn-spend-demo.pages.dev")
+    action = (f'<a class="primary" href="{origin}/" target="_blank" rel="noopener noreferrer">'
+              'Analyze your bill →</a>')
+    def transition(copy):
+        return ('<section id="private-review"><h2>On your device</h2>'
+                f'<div><p>{copy}</p>{action}</div></section>')
     links = {
         "index.html": ('class="primary" href="/review"', f'class="primary" href="{origin}/"'),
-        "review.html": ('<section id="more">', '<section id="private-review"><h2>Your own bill</h2>'
-                        '<div><p>Use a separate tab for your exports. The files stay on your device.</p>'
-                        f'<a class="primary" href="{origin}/" target="_blank" rel="noopener noreferrer">'
-                        'Analyze your bill →</a></div></section><section id="more">'),
+        "review.html": ('<section id="more">', transition(
+            'Ready to check your own figures? Open the separate analyzer. Your files stay on this device.'
+        ) + '<section id="more">'),
+        "access.html": ('<section><h2>Review the evidence</h2>', transition(
+            'For a personal review, choose files in the browser analyzer. No account or team workspace required.'
+        ) + '<section><h2>Review the evidence</h2>'),
+        "guide.html": ('<section id="formats">', transition(
+            'For a personal review, choose one or two de-identified daily exports in the separate analyzer. '
+            'CSV, TSV, JSON and XLSX are supported for selected layouts. The steps below cover the team demo.'
+        ) + '<section id="formats">'),
+        "trust.html": ('<section><h2>What stays here?</h2>', transition(
+            'The separate analyzer processes bills in your browser. The host can see page and software '
+            'requests. Clear removes the open review. Saved files are unencrypted and remain on your device.'
+        ) + '<section><h2>What stays here?</h2>'),
     }
     for name, (before, after) in links.items():
         if assets[name].count(before.encode()) != 1:
@@ -94,7 +112,7 @@ def preview(output=release.OUTPUT, *, ports=(0, 0), tls=False):
             for thread in threads:
                 thread.start()
             try:
-                yield f"{protocol}://127.0.0.1:{tour.server_port}", origin, cert
+                yield f"{protocol}://127.0.0.1:{tour.server_port}", origin, cert, desk
             finally:
                 for server in (tour, desk):
                     server.shutdown()

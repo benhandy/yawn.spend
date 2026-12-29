@@ -42,6 +42,11 @@ async function inspect(browser) {
         (await caches.keys()).length,(await navigator.serviceWorker.getRegistrations()).length]),[0,0,0]);
     }
   };
+  for (const path of ['/trust','/access','/guide']) {
+    await p.goto(tour+path);
+    assert.equal(await p.locator('#private-review a').getAttribute('href'),app+'/');
+    assert.equal(await p.locator('input[type=file]').count(),0);
+  }
   await p.goto(tour);
   assert.equal(await p.locator('input[type=file]').count(),0);
   await p.locator('a.inspect').click();

@@ -15,6 +15,17 @@ FILES = frozenset({'index.html', build.DOWNLOAD, '404.html', '_headers'})
 MISSING = (b'<!doctype html><html lang="en"><meta charset="utf-8"><title>Page unavailable</title>'
            b'<h1>Page unavailable</h1><a href="/">Open the analyzer</a></html>')
 
+def withdrawal():
+    """A first launch has no safe predecessor. Remove the app and the download."""
+    page = (b'<!doctype html><html lang="en"><meta charset="utf-8"><title>Review paused</title>'
+            b'<h1>Review paused</h1><p>The analyzer is unavailable. Do not open earlier '
+            b'downloads until you have checked the project release notes.</p></html>')
+    return {'index.html': page, '404.html': page,
+            '_headers': (b"/*\n  Cache-Control: no-store\n  Referrer-Policy: no-referrer\n"
+                         b"  Content-Security-Policy: default-src 'none'; frame-ancestors 'none'; "
+                         b"base-uri 'none'; form-action 'none'\n")}
+
+
 def digest(blob):
     return sha256(blob).hexdigest()
 
@@ -96,13 +107,15 @@ def package(output=OUTPUT):
         (stage / build.OUT.name).write_bytes(offline)
         (stage / 'inventory.json').write_text(json.dumps(inventory(files, offline), indent=2, sort_keys=True)+'\n')
         (stage / 'site.zip').write_bytes(archive(files))
+        (stage / 'withdraw.zip').write_bytes(archive(withdrawal()))
         stage.rename(output)
 
 
 def check(output=OUTPUT):
     files, offline = assets()
     verify(output / 'site', files)
-    if ((output / build.OUT.name).read_bytes() != offline or
+    if ((output / 'withdraw.zip').read_bytes() != archive(withdrawal()) or
+            (output / build.OUT.name).read_bytes() != offline or
             json.loads((output / 'inventory.json').read_bytes()) != inventory(files, offline) or
             (output / 'site.zip').read_bytes() != archive(files)):
         raise ValueError('Release does not match this source tree')
