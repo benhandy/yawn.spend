@@ -37,6 +37,7 @@ class Daily(TestCase):
         for scope in (False, 1, "true"):
             item = review(*inputs, sameScope=scope)
             self.assertTrue(item["needsScope"])
+            self.assertEqual(item["order"], [1, 0])
             self.assertEqual(item["analysis"], finance.review(b))
         item = review(*inputs, sameScope=True)
         self.assertFalse(item["needsScope"])

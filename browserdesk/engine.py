@@ -12,7 +12,7 @@ import re
 import zlib
 
 from enterprise import agent_math, agent_sensitivity, azure_invoice, close_math, native_cost
-from enterprise import invoice_math, provider_cost, provider_json, service_statement, watch_math
+from enterprise import forecast_evidence, invoice_math, provider_cost, provider_json, service_statement, watch_math
 from evidence.ingest import display, money
 from forecast import iso_day
 from operations import utc
@@ -287,7 +287,9 @@ def _capacity(request):
 def _review(request):
     files = request["files"]
     _require(isinstance(files, list) and 1 <= len(files) <= 2, "Choose one or two billing exports.")
-    inputs = sorted(map(_parse, files), key=lambda entry: entry.bill["start"])
+    parsed = list(map(_parse, files))
+    order = sorted(range(len(parsed)), key=lambda i: parsed[i].bill["start"])
+    inputs = [parsed[i] for i in order]
     bills = [entry.bill for entry in inputs]
     latest = bills[-1]
     needs_scope = len(bills) == 2 and request.get("sameScope") is not True
@@ -304,12 +306,15 @@ def _review(request):
         _require(len({r["date"] for r in first["rows"]}) == len({r["date"] for r in latest["rows"]}),
                  "Choose two periods with the same number of calendar days.")
     analysis = finance.review(latest, bills[0] if len(bills) == 2 and not needs_scope else None, include_match=True)
-    result = dict(bills=bills, analysis=analysis, needsScope=needs_scope)
+    result = dict(bills=bills, analysis=analysis, needsScope=needs_scope, order=order)
     if request.get("invoice") is not None:
         result["invoice"] = _invoice(inputs[-1], request["invoice"])
     if request.get("budget") is not None:
         try:
             result["budget"] = _budget(latest, request["budget"])
+            result["asOf"] = utc().date().isoformat()
+            result["decision"] = forecast_evidence.decision(
+                dict(kind="USD", limit=request["budget"]["limit"]), result["budget"])
         except finance.Hold as exc:
             # A withheld forecast does not invalidate an independently valid bill.
             result["budgetError"] = str(exc)
