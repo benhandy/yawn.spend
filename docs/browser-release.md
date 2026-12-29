@@ -9,7 +9,7 @@ Read the [current verification results and open gates](browser-validation.md) be
 | Dimension | Standalone HTML | Static HTTPS | Recommended hybrid |
 | --- | --- | --- | --- |
 | First use and access | Download, unzip, open locally | One navigation, no install | Open directly or keep a copy |
-| Desktop and mobile | Desktop file handling is simpler than mobile previews | Easier mobile entry | Prefer HTTPS on mobile, offer offline on compatible devices |
+| Desktop and mobile | Desktop file handling is simpler than mobile previews | Easier mobile entry | Initial scope is desktop only. Phone support is deferred |
 | Trust | Verify once, pin a copy, no host on reopen | Trust each served revision and host | Published revision and separately verifiable offline option |
 | Network and performance | Local reads after download | Full engine at every cold load | Same first load, optional second download |
 | Isolation | Browser file-origin constraints | Dedicated origin, response controls | Separate from tour and accounts, no remote financial service |
@@ -54,24 +54,28 @@ After verifying the release, run `python3 -m browserdesk.device` once in a clean
 
 Use the actual release for the [manual return visit](browser-validation.md#reproduce-the-change) on each target. Record device, OS, browser, exact artifact digest, cold and repeat times and last successful step. Check cancellation, background and resume, reload, the system picker, download destination and saved review reopening. Include a wrong file and verify the previous brief survives. A diagnostic pass alone cannot confirm system file handling or memory limits.
 
-## Candidate 1.1.0-rc.4
+## Desktop coverage
 
-The following SHA-256 values identify one local build of the browser code at commit 237ff8d6b613eb300413965d35f1bd51c01fe463. These bytes must match the approved release. Packaging can change with the compressor or toolchain. Compare a second clean build using the same tools. A mismatch requires review.
+Run `node browserdesk/desktop.cjs reports/analyzer-release/on-device.html chrome` with installed Chrome. Repeat with `msedge` on Windows. This exercises the browser picker event, real downloads and reopening. It cannot certify OS dialogs, extensions, policies or device trust. Record actual browser versions. Keep Safari outside advertised support until independently verified with native file handling. Existing small-screen tests remain regressions. Phones are outside this release.
+
+## Candidate 1.1.0-rc.5
+
+The following SHA-256 values identify one local build of the browser code at commit 60d0f8aee129f3def848a270c08fc603cb8f3deb. These bytes must match the approved release. Packaging can change with the compressor or toolchain. Compare a second clean build using the same tools. A mismatch requires review.
 
 | Item | SHA-256 |
 | --- | --- |
-| site.zip | `778265c90673f278713e2442ac4eeaaf2a20b19fbe90f4936fc45fa0916165a3` |
-| site/index.html | `e241fc1c18d06cf4257d1063537a4ade8231bb66805993aa73b3ff7c07d2e5e1` |
-| site/yawn-spend-offline.zip | `221bcd5f2ce4081ed168e8775089f3002941475008461153fe5af0670695415f` |
-| on-device.html | `d2295c71c2d9afaea61ac1a73acf403f365c3553a8571b3f216dc02829632f22` |
-| inventory.json | `5dff6c73b7b28da070cc44d3aed08622eb30b7583490e539313d060361b57712` |
+| site.zip | `969048c8fa55b44ee7feb142f50f9eb1a42d8e1fedabfb54de5d0906ded62c38` |
+| site/index.html | `8ecafc05271d90bfd4188f06e60c7dfec99051d5be1d7aac450737acccd0a139` |
+| site/yawn-spend-offline.zip | `90b2b738e7e64070140ee015859c365e0178906a833b86d9e6feb18c682ac102` |
+| on-device.html | `be3c40791fb5fda0abe2b1ba3b48be108e3764e2c9c4b7ac772ef166d46ce597` |
+| inventory.json | `6ef10b782a5b5861690bf59e77fc104e9a8fb384d2f29904e1d4a58b60148819` |
 | withdraw.zip | `44edd165a1282cda0a8f0dff4fcd3e130bd93593fb4aa037c5ac65dc8607024d` |
 
 For a downloaded copy, confirm the version under **What stays on my device?** Compare the archive before opening it, then the HTML before selecting any files. On macOS use `shasum -a 256 on-device.html`. On Windows use `Get-FileHash -Algorithm SHA256 on-device.html`. Use this record at an independently trusted Git revision or an operator-approved signed release record. A digest beside the download cannot establish authenticity. There is no signing service or automatic update channel in this release. An attacker controlling both the project and distribution could replace both records.
 
 ## Release procedure after separate authorization
 
-1. The repository owner [@benhandy](https://github.com/benhandy) controls release, withdrawal and restoration. No delegates or automated deployments are authorized. Use the [reporting route](../SECURITY.md). Confirm availability, private reporting and access to the free project before release. A public issue is only for a request for private contact. Never post incident details, files or identifiers. Review dependency notices, the scope of the privacy explanation, a real Safari and mobile smoke test, and accessibility evidence. Verify checks against the actual merge. Approve a specific digest, origin, incident process and audience. No confidential finance rollout on the strength of an AI review.
+1. The repository owner [@benhandy](https://github.com/benhandy) controls release, withdrawal and restoration. No delegates or automated deployments are authorized. Use the [reporting route](../SECURITY.md). Confirm availability, private reporting and access to the free project before release. A public issue is only for a request for private contact. Never post incident details, files or identifiers. Review dependency notices, the scope of the privacy explanation, selection, cancellation, download and reopening in each advertised desktop browser, and accessibility evidence. Verify checks against the actual merge. Approve a specific digest, origin, incident process and audience. No confidential finance rollout on the strength of an AI review.
 2. Use a new, dedicated [Pages Direct Upload](https://developers.cloudflare.com/pages/get-started/direct-upload/) Free project without a Git connection. No shared authentication, custom domain, analytics, injected scripts, HTML rewriting, Functions, billing, object storage or cookies. Check the operator and plan privately. Stop for costs or an unexpected hostname. Never reuse the demo project. Keep credentials out of builds, logs, arguments and commits.
 3. Rebuild and check the inventory. Upload **only** reports/analyzer-release/site from a clean Wrangler tooling directory without Functions or configuration. The only entries are index.html, 404.html, _headers and yawn-spend-offline.zip. The dashboard can accept the reviewed site.zip. Never upload the parent, withdrawal package, release report, repository or local data. Verify Cloudflare actually applied [the header rules](https://developers.cloudflare.com/pages/configuration/headers/).
 4. Check production and deployment URLs separately after propagation. Require trusted TLS, exact decoded HTML and ZIP, correct MIME types, no unexpected cookies or injections, denied framing, no-store, absent private routes and a real 404. Use synthetic charges only. Verify download and reopen, local evidence, Clear, no unexpected requests, mobile interaction and disabled scripting. Host error reporting and access logs are outside the app. Stop on any discrepancy.

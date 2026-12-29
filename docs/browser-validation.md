@@ -1,8 +1,14 @@
-# Browser validation · 1.1.0-rc.4
+# Browser validation · 1.1.0-rc.5
 
-**Decision.** Keep the analyzer local. The [identified distribution](browser-release.md) restores useful comparisons while keeping the original native input paths disabled. The public tour stays fictional. Before external release verify native Safari, physical phones and response coverage, review the [dependency disposition](browser-runtime.md) and approve the exact digest and isolated origin. Source integration authorizes no deployment.
+The [candidate](browser-release.md) is for local desktop evaluation. Publication needs a separate owner decision on the exact bytes, isolated origin, [dependency maintenance](browser-runtime.md), advertised browsers and incident coverage. The public tour remains fictional. Native Safari file handling is unverified. Phones are outside the scope of this release.
 
-## Current distribution
+## Desktop review
+
+Test one bill, a comparable pair and a return visit. Check a mismatched scope, a missing provider and a failed replacement. Follow the amount and a dated source from the summary, open the finance brief and confirm the original evidence remains available. An intermediate replay caught a regression here. The desktop test now checks that opening the brief preserves the charge rows. Compare both text downloads, then reopen the saved sources, confirm scope and advance the period. Always use fictional files for testing.
+
+The browser checks use real downloaded bytes. They automate the browser boundary and do not confirm operating system dialogs. Run the [desktop checks](browser-release.md#desktop-coverage) separately from the browser engine matrix and device diagnostic.
+
+## Previous distribution · rc.4
 
 The rc.4 offline digest in the [release record](browser-release.md) reproduced all three financial panels below, including the two exclusions. The corrected replay is reuse of known examples. An independent AI reviewer separately froze twelve synthetic scenarios covering cent differences, reversed order, saved data, source rows and failed replacement. Both rc.3 and rc.4 passed those twelve. A separate directed check exposed an earlier file returning the old pair through **Compare next period**. The corrected path holds it and preserves the accepted brief. Intentional replacement remains available. No sample demonstrates actual customer outcomes.
 

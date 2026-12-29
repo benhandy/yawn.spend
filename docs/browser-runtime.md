@@ -2,7 +2,7 @@
 
 ## Release boundary
 
-The local 1.1.0-rc.4 distribution keeps ALLOW_ARCHIVES false. The operator has **not** approved publishing. The embedded runtime still contains the versions below. The deployment build replaces the two held billing paths. It does not patch, re-enable or claim to clear the original readers. Only trusted synthetic evidence belongs in the separate native research build.
+The local 1.1.0-rc.5 distribution keeps ALLOW_ARCHIVES false. The operator has **not** approved publishing. The embedded runtime still contains the versions below. The deployment build replaces the two held billing paths. It does not patch, re-enable or claim to clear the original readers. Only trusted synthetic evidence belongs in the separate native research build.
 
 ## Workbook maintenance
 
