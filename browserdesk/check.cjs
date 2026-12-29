@@ -14,6 +14,21 @@ const held = {name:'sensitive.csv',mimeType:'text/csv',
 
 async function parity(p) {
   // Use the actual, already started worker. No input switches or test APIs in the app.
+  // The distributed reader and CPython can prescribe different recovery
+  // steps. Both must withhold all results on these broken sources.
+  const gzip = require('node:zlib').gzipSync(fs.readFileSync(folder+'previous.csv'));
+  const workbook = fs.readFileSync(folder+'current.xlsx');
+  const wrongCRC = Buffer.from(gzip);
+  wrongCRC[wrongCRC.length-8] ^= 1;
+  const damaged = [
+    ['csv.gz', wrongCRC], ['csv.gz', gzip.subarray(0,-2)],
+    ['csv.gz', Buffer.concat([gzip,Buffer.alloc(1)])],
+    ['csv.gz', require('node:zlib').gzipSync(Buffer.alloc(1000001,32))],
+    ['xlsx', workbook.subarray(0,-5)], ['csv', workbook], ['json', gzip]
+  ].flatMap(([format,bytes])=>{
+    const files = [{format,data:bytes.toString('base64')}];
+    return [{op:'review',files},{op:'reopen',saved:JSON.stringify({version:1,files})}];
+  });
   const actual = await p.evaluate(async requests => {
     const out = [];
     for (const input of requests) {
@@ -27,7 +42,12 @@ async function parity(p) {
       }));
     }
     return out;
-  },samples.map(([input])=>input));
+  },samples.map(([input])=>input).concat(damaged));
+  for (const item of actual.slice(samples.length)) {
+    assert.equal(item.ok,false);
+    assert.equal(typeof item.error,'string');
+    assert.deepEqual(Object.keys(item).sort(),['error','ok']);
+  }
   for (const [i,[,expected]] of samples.entries()) assert.deepEqual(actual[i],expected,'Runtime case '+i);
 }
 
