@@ -148,7 +148,9 @@
 #include-plans:hover { text-decoration:underline; text-underline-offset:4px }
 #selection .note { margin-block:8px 0 }
 #print { padding: 12px 0; background: none }
-#copy { font-variant-numeric:tabular-nums; margin-top:20px }
+#copy { font-variant-numeric:tabular-nums }
+#report .note + .note { margin-top:-12px }
+#report .actions { margin-top:10px }
 #copy > div { white-space:pre-line; line-height:1.55; font-size:16px; max-width:50ch }
 #copy pre { font:14px/1.55 Inter,sans-serif; border:0; padding:0; margin:0 }
 #copy summary { font-size:15px }

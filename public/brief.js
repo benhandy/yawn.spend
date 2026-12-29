@@ -27,6 +27,8 @@
     text.querySelector('pre').replaceChildren(output);
     const selection = document.getElementById('selection');
     const bill = document.createElement('strong');
+    // The full date range and change are already in the visible brief.
+    bill.className = 'sr';
     bill.textContent = document.querySelector('#choices [aria-pressed=true]').textContent + ' · ' +
       pair.querySelector('h2').textContent;
     const separate = document.createElement('p');
