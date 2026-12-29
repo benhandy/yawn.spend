@@ -1,7 +1,7 @@
 """Synthetic input and CPython reference controls for the on-device worker."""
 from base64 import b64encode
 import json
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import gzip
 from pathlib import Path
 from unittest import TestCase
@@ -129,6 +129,14 @@ class Budget(TestCase):
         self.assertEqual(result, expected)
         self.assertEqual((result["used"], result["pace"], result["excess"], result["crossing"]),
                          ("$63", "$21", "$10", "2025-01-10"))
+
+    def test_extreme_budget_ratios_do_not_round_across_json_parse(self):
+        start = datetime(2024, 1, 1)
+        raw = HEADER + "".join(
+            f"{(start + timedelta(days=n)).date()},East,999999999999.99,USD\n" for n in range(366))
+        result = review(source(raw), budget=dict(limit="0.01", end="2024-12-31", matched=True))["budget"]
+        self.assertEqual(result["used"], "$365,999,999,999,996.34")
+        self.assertEqual(result["risk_band"], "365999999999996340")
 
     def test_stale_missing_closed_and_budget_mismatch(self):
         bill = source(HEADER + CHARGE)

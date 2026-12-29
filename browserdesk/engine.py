@@ -244,9 +244,15 @@ def _budget(bill, options):
     _require(all(re.fullmatch(r"[0-9]{1,12}(?:\.[0-9]{1,2})?", row[1]) for row in rows),
              "Budget checks need daily totals up to 12 digits in exact USD cents. Do not round source amounts.")
     try:
-        return watch_math.evaluate(policy, rows, utc().date())
+        result = watch_math.evaluate(policy, rows, utc().date())
     except ValueError as exc:
         raise finance.Hold(str(exc)) from None
+    # The monitor emits exact money strings. Its integer risk bands can also
+    # exceed JavaScript's safe range for large totals against tiny limits.
+    for key in ("risk_band", "outlook_band"):
+        if result[key] > 2**53 - 1:
+            result[key] = str(result[key])
+    return result
 
 
 def _capacity(request):
