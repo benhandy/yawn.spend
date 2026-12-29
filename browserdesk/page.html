@@ -13,17 +13,17 @@
 <body>
 <header>
   <strong><img width="30" height="28" alt="" src="data:image/svg+xml;base64,@mark">yawn.spend</strong>
-  <nav aria-label="Tools">
+  <nav aria-label="Tools" hidden>
     <button id="back" hidden>Bill review</button>
     <button id="plan">Agent capacity</button>
     <button id="clear" hidden>Clear</button>
   </nav>
 </header>
-<noscript>Enable JavaScript to check a bill in this browser.</noscript>
+<p id="startup" role="status">Loading the private analyzer… If this stays here, reopen the complete file in a current browser with JavaScript and WebAssembly enabled.</p>
 <main>
   <div id="status" role="status" tabindex="-1"><span></span> <button id="stop" hidden>Cancel</button></div>
   <div id="problem" role="alert" tabindex="-1" hidden><strong></strong><p></p><button id="recover">Try another file</button></div>
-  <div id="work">
+  <div id="work" hidden>
     <section id="start" class="spread">
       <div>
         <p class="eyebrow">Private review &nbsp; / &nbsp; On this device</p>
@@ -100,7 +100,7 @@
         <details id="report">
           <summary>Finance brief</summary>
           <pre id="summary"></pre>
-          <p class="quiet">Includes provider names, dates, amounts and source references. Check before sharing.</p>
+          <p class="quiet">Downloads and printouts include every charge, provider, date and source reference, plus any invoice check and budget forecast. Share only with authorized readers.</p>
           <div class="actions"><button id="download" class="primary">Download brief · TXT ↓</button><button id="print">Print or save PDF</button></div>
         </details>
         <details><summary>Save for next month</summary>

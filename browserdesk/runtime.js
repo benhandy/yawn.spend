@@ -6,13 +6,14 @@ document.getElementById('assets').remove();
 function discardWorker() {
   ++sequence;
   clearTimeout(timer);
+  timer = null;
   worker?.terminate();
   worker = null;
   ready = false;
 }
 async function openWorker(id) {
   const assets = JSON.parse(runtime);
-  const compressed = Uint8Array.from(atob(assets.worker), c => c.charCodeAt(0));
+  const compressed = decodeBytes(assets.worker);
   delete assets.worker;
   const stream = new Response(compressed).body.pipeThrough(new DecompressionStream('gzip'));
   const source = new Blob([await new Response(stream).arrayBuffer()], {type:'text/javascript'});
@@ -26,7 +27,8 @@ async function openWorker(id) {
   }
 }
 async function request(job, accept) {
-  if (worker && !ready) discardWorker();
+  // Never reassign a worker awaiting an earlier reply to a new request.
+  if (timer || (worker && !ready)) discardWorker();
   const id = ++sequence;
   const fail = () => {
     if (sequence !== id) return;
@@ -51,6 +53,7 @@ async function request(job, accept) {
         return;
       }
       clearTimeout(timer);
+      timer = null;
       // Release the message closure even for holds and dismissed comparisons.
       worker.onmessage = worker.onerror = worker.onmessageerror = null;
       if (data.failed) return fail();
@@ -62,6 +65,7 @@ async function request(job, accept) {
   } catch (error) {
     if (sequence !== id) return;
     clearTimeout(timer);
+    timer = null;
     if (error instanceof InputError) problem(error.message);
     else fail();
   }

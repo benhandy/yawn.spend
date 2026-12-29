@@ -66,7 +66,7 @@ def bundle(runtime):
     glue = glue.replace(b'export default _createPyodideModule;', b'')
     payload['worker'] = b'\n'.join((
         b'self.importScripts = () => { throw new Error("No external scripts"); };',
-        payload.pop('pyodide.js'), glue, (HERE / 'worker.js').read_bytes(),
+        payload.pop('pyodide.js'), glue, (HERE / 'bytes.js').read_bytes(), (HERE / 'worker.js').read_bytes(),
     ))
     archive = io.BytesIO()
     with zipfile.ZipFile(archive, 'w') as modules:
@@ -100,7 +100,7 @@ def render(runtime):
     template = (HERE / 'page.html').read_text('utf-8')
     style = (HERE / 'style.css').read_text('utf-8').replace('@fontdata', encoded((ROOT/'web/inter.woff2').read_bytes()))
     script = '\n'.join((HERE / name).read_text('utf-8') for name in
-                       ('runtime.js', 'evidence.js', 'app.js'))
+                       ('bytes.js', 'runtime.js', 'evidence.js', 'app.js'))
     body = bundle(runtime)
     return (template.replace('@policy', policy(script, style)).replace('@css', style)
             .replace('@mark', encoded((ROOT / 'web/mark.svg').read_bytes()))

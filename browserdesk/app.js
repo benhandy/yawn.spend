@@ -246,6 +246,7 @@ function clear() {
   by('clear').hidden = true;
   by('total').removeAttribute('aria-label');
   by('files').value = '';
+  by('drop').classList.remove('hover');
   by('scenario').hidden = true;
   by('capacityForm').hidden = false;
   screen('start');
@@ -259,3 +260,11 @@ by('erase').onclose = ()=>{
   }
 };
 window.addEventListener('pagehide',clear);
+
+// A blocked or incomplete script must not leave a file picker that cannot work.
+if (window.Worker && window.WebAssembly && window.DecompressionStream && 'inert' in HTMLElement.prototype) {
+  by('startup').hidden = true;
+  document.querySelector('nav').hidden = by('work').hidden = false;
+} else {
+  by('startup').textContent = 'This browser cannot run the private analyzer. Try a current desktop browser with WebAssembly enabled.';
+}

@@ -1,9 +1,7 @@
 // Runs in its own disposable, memory-backed environment. No user text is executed.
 const root = 'https://embedded.invalid/';
 async function inflate(text) {
-  const data = atob(text);
-  const compressed = new Uint8Array(data.length);
-  for (let i=0; i<data.length; i++) compressed[i] = data.charCodeAt(i);
+  const compressed = decodeBytes(text);
   const stream = new Response(compressed).body.pipeThrough(new DecompressionStream('gzip'));
   return new Response(stream).arrayBuffer();
 }
