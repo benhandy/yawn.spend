@@ -11,6 +11,7 @@
 <style>@css</style>
 </head>
 <body>
+<button id="skip" hidden>Skip to file selection</button>
 <header>
   <strong><img width="30" height="28" alt="" src="data:image/svg+xml;base64,@mark">yawn.spend</strong>
   <nav aria-label="Tools" hidden>
@@ -26,17 +27,17 @@
   <div id="work" hidden>
     <section id="start" class="spread">
       <div>
-        <p class="eyebrow">Private review &nbsp; / &nbsp; On this device</p>
+        <p class="eyebrow">Private review &nbsp; / &nbsp; Desktop</p>
         <h1 tabindex="-1">What changed on your AI bill?</h1>
-        <p class="intro">See spend by provider. Compare two periods to find the biggest changes.</p>
+        <p class="intro">Check a bill against your budget. Compare two equal-length periods to see which providers moved the total.</p>
       </div>
       <div>
         <div id="drop">
-          <svg width="40" height="48" viewBox="0 0 40 48" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M5 2h19l11 11v32H5z M24 2v11h11 M12 22h16 M12 29h16 M12 36h8"/></svg>
-          <h2>Daily charges</h2>
-          <p>@formats · 1 MB each</p>
-          <button id="choose" class="primary">Choose files <span aria-hidden="true">→</span></button>
-          <p class="quiet">Up to two de-identified files. Nothing is uploaded.</p>
+          <p class="quiet">On this device · Nothing is uploaded</p>
+          <h2>Drop daily exports here</h2>
+          <p id="fileHint">One de-identified file per period. Standard tables need date, provider, amount and currency.</p>
+          <button id="choose" class="primary" aria-describedby="fileHint fileLimits">Choose files <span aria-hidden="true">→</span></button>
+          <p class="quiet" id="fileLimits">@formats · 1–2 files · 1 MB and 500 charges each</p>
         </div>
         <div class="shortcuts">
           <button id="example">Try fictional bills →</button>
@@ -44,13 +45,13 @@
         </div>
         <details id="formats">
           <summary>Which exports work?</summary>
-          <p>Use up to 500 daily charges. Use a consistent provider alias such as North or North-2 across periods. Include every date, one currency and no credits, payments or tax. Only include a zero when you know there was no spend.</p>
+          <p>For a standard table, use these headings and consistent provider names. Include every date, one currency and no credits, payments or tax. Only include a zero when you know there was no spend.</p>
           <pre>date,provider,amount,currency
 2026-03-01,South,1200.25,USD
 2026-03-02,South,900.50,USD</pre>
           <button id="template">Download fictional CSV ↓</button>
           <p>@guide</p>
-          <p>Selected daily OpenAI and Claude API cost exports, AWS CUR, Azure MCA, FOCUS and service statements also work. Use one account and service. Multi-service reports, multipart files, PDFs and subscriptions without daily charges need a different review.</p>
+          <p>Selected native layouts work without these headings. Daily OpenAI and Claude API cost exports, AWS CUR, Azure MCA, FOCUS and service statements are supported for specific layouts. Use one account and service. Multi-service reports, multipart files, PDFs and subscriptions without daily charges need a different review.</p>
           <p>For an eligible AWS or Azure CSV, add the corresponding invoice JSON after opening the bill.</p>
         </details>
       </div>
@@ -61,7 +62,8 @@
       <div id="scope" hidden>
         <h1 tabindex="-1">Do these cover the same accounts?</h1>
         <div id="scopeBills"></div>
-        <p>Compare only if both exports cover the same services, accounts and types of charges.</p>
+        <p id="scopeNote" class="quiet"></p>
+        <p>Confirm the same accounts, services and charge types. Matching dates or totals alone cannot verify coverage.</p>
         <div class="actions"><button class="primary" id="confirm">Yes, compare bills →</button><button id="reject">Cancel comparison</button></div>
       </div>
       <div id="accepted">

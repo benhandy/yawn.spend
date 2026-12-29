@@ -10,6 +10,7 @@ function dismissProblem() {
 function busy(text) {
   dismissProblem();
   if (text) by('clear').hidden = false;
+  by('skip').disabled = Boolean(text);
   by('status').firstElementChild.textContent = text;
   by('work').inert = Boolean(text);
   by('plan').disabled = by('back').disabled = Boolean(text);
@@ -20,18 +21,23 @@ function problem(message) {
   busy('');
   by('problem').hidden = false;
   by('problem').firstElementChild.textContent = active ? 'Your existing review is unchanged.' : 'Check this before continuing.';
+  if (message==='Choose two periods with the same number of calendar days.') {
+    message += ' Review different-length months separately or request comparable periods. Never trim or pad the records.';
+  }
   by('problem').querySelector('p').textContent = message;
   by('recover').textContent = task==='example' ? 'Back to example' : retry ? 'Try another file' : 'Review inputs';
   focusOn(by('problem'));
 }
 function screen(id) {
   for (const page of ['start','review','planner']) by(page).hidden = page!==id;
+  by('skip').hidden = id!=='start';
   if (by('offline')) by('offline').hidden = id!=='start';
   by('back').hidden = id!=='planner';
   by('plan').hidden = id==='planner' || Boolean(pending);
   if (id!=='start') by('clear').hidden = false;
   if (!pending) {
     by('scopeBills').replaceChildren();
+    by('scopeNote').replaceChildren();
     by('period').replaceChildren();
     by('budgetForm').reset();
     by('budgetForm').elements.end.removeAttribute('min');
@@ -124,6 +130,11 @@ function accept(data,input) {
     screen('review');
     by('period').textContent = 'Check coverage · '+data.bills[0].profile;
     by('scopeBills').replaceChildren(...data.bills.map(b=>node('p',period(b)+' · '+b.currency+' '+money(b.total))));
+    const count = new Set(data.bills[0].rows.map(row=>row.date)).size;
+    const advance = task==='compare' && active.data.bills.length===2;
+    by('scopeNote').textContent = count+(count===1?' day':' days')+' in each file. '+
+      (advance?'This moves the comparison forward. Cancel to keep the current pair.':
+       task==='saved'?'Reopened from source files. Confirm coverage again.':'');
     focusOn(by('scope').querySelector('h1'));
     return;
   }
@@ -150,6 +161,7 @@ by('useOwn').onclick = ()=>{
   focusOn(by('choose'));
   select('open');
 };
+by('skip').onclick = ()=>focusOn(by('choose'));
 by('files').onchange = e=>{
   const files = [...e.target.files];
   e.target.value = '';
@@ -307,7 +319,7 @@ window.addEventListener('pagehide',clear);
 // A blocked or incomplete script must not leave a file picker that cannot work.
 if (window.Worker && window.WebAssembly && window.DecompressionStream && 'inert' in HTMLElement.prototype) {
   by('startup').hidden = true;
-  document.querySelector('nav').hidden = by('work').hidden = false;
+  document.querySelector('nav').hidden = by('work').hidden = by('skip').hidden = false;
 } else {
   by('startup').textContent = 'This browser cannot run the private analyzer. Try a current desktop browser with WebAssembly enabled.';
 }

@@ -168,3 +168,25 @@ table td.figure{white-space:nowrap;overflow-wrap:normal}
 
 #offline{padding-top:16px;color:var(--muted);font-size:14px}
 #offline a{display:inline-block;color:var(--ink);font-weight:550;text-underline-offset:4px;line-height:44px}
+
+#skip{position:absolute;left:var(--space);top:0;background:var(--paper);padding:12px;z-index:1}
+#skip:not(:focus){clip-path:inset(50%);width:1px;height:1px;padding:0;overflow:hidden}
+#drop .quiet:first-child{font-weight:500}
+#fileHint{max-width:44ch}
+#scopeNote{margin:0 0 8px}
+#scopeBills{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));max-width:880px;border-block:1px solid var(--line)}
+#scopeBills p{font-variant-numeric:tabular-nums;margin:18px 0;padding-right:16px}
+#scopeBills p:before{display:block;color:var(--muted);font-size:14px;margin-bottom:5px;content:"Earlier period"}
+#scopeBills p+p:before{content:"Latest period"}
+@media(min-width:781px){
+ .spread{padding-block:clamp(40px,7svh,95px);grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}
+ #drop{padding:clamp(26px,3vw,42px)}
+ #drop h2{font-size:clamp(31px,2.9vw,42px);margin-top:22px}
+ #fileLimits{font-size:13px}
+ #scope h1{max-width:26ch}
+}
+@media(max-width:780px){
+ #scopeBills{grid-template-columns:1fr}
+ #scopeBills p{margin:8px 0}
+ #drop h2{margin-top:10px}
+}

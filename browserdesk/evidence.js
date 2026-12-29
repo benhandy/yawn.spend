@@ -14,7 +14,11 @@ function action(text, run) {
 function focusOn(el) {
   el.focus({preventScroll:true});
   const anchor = el.id==='total' || el.closest('#scope') ? by('review') : el;
-  anchor.scrollIntoView({block:'start'});
+  // Keep the workspace identity and Clear within reach when returning from evidence.
+  if (matchMedia('(min-width: 781px)').matches &&
+      (anchor===by('review') || ['problem','status','choose'].includes(el.id) || el.closest('#start'))) {
+    window.scrollTo(0,0);
+  } else anchor.scrollIntoView({block:'start'});
 }
 function reveal(id) {
   const group = by(id);

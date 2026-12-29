@@ -13,7 +13,7 @@ import zipfile
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 OUT = ROOT / 'reports' / 'on-device.html'
-VERSION = '1.1.0-rc.4'
+VERSION = '1.1.0-rc.5'
 RUNTIME = HERE / 'node_modules/pyodide'
 DOWNLOAD = 'yawn-spend-offline.zip'
 # pyodide@314.0.8 from npm. No package manager or CDN runs in the app.
@@ -139,7 +139,7 @@ def render(runtime=RUNTIME, *, hosted=False, restricted=False):
     if hosted and not restricted:
         raise ValueError('Hosted builds require the distribution policy')
     if not restricted:
-        template = template.replace('Private review &nbsp; / &nbsp; On this device',
+        template = template.replace('Private review &nbsp; / &nbsp; Desktop',
                                     'Research build · Synthetic test files only')
     body = bundle(runtime, restricted=restricted)
     formats = 'CSV, XLSX, TSV, JSON, gzip'
