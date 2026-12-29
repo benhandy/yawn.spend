@@ -48,18 +48,16 @@ def render():
     return f"""<section id="orbit" aria-label="Orbit · Two separate fictional accounts">
 <div><p class="label">Orbit Production · Fictional USD · 26 Feb – 25 Mar 2025</p>
 <h2>${int(pair['difference']):,} unexplained</h2>
-<p>The bill is ${int(pair['statement']['total']):,}. Recorded usage is ${int(pair['usage']['total']):,}.
-Only 25 March differs.</p>
-<p class="note">Ask for itemised usage before disputing the charge. The gap alone doesn’t prove an error.</p>
-<details><summary>Compare row 29 in both files</summary>
-<p>25 March · Line L27 · Harbor bills $9,400 (statement3). Recorded usage across providers is $7,000 (usage3). Both files show $7,000 a day on rows 2–28.</p>
-<p>Service charges only. The usage total can’t attribute the difference to Harbor.</p></details></div>
+<p>Only 25 March differs. Request itemised usage before approving payment.</p>
+<details><summary>Statement and usage</summary>
+<p>Service charges · ${int(pair['statement']['total']):,} billed, ${int(pair['usage']['total']):,} recorded.</p>
+<p>25 March · row 29 · L27<br>Harbor billed $9,400 (statement3). Usage across all providers was $7,000 (usage3).</p>
+<p>Rows 2–28 agree. The combined usage file cannot establish that Harbor caused the gap.</p></details></div>
 <div><p class="label">Orbit Research · Fictional USD · 1–30 April 2026</p>
-<h2>Budget still at risk</h2>
-<p>A $400 correction cuts recorded spend through 14 April from {old['used']} to {new['used']}.</p>
-<p class="note">Both forecasts exceed the $180,000 budget. Check the next planned run.</p>
-<details><summary>Trace the correction and both forecasts</summary>
-<p>1 April · Row 2 changed from $4,500 to $4,100. Days 2–7 cost $4,500 each and days 8–14 cost $8,000 each.</p>
-<p>At $8,000 a day for 16 more days, the original {old['projected']} estimate becomes {new['projected']}.</p>
-<p>The revised 14-day trend projects {new['outlook']}. It starts at $8,650 on 15 April and adds $325 a day. A single jump can look like continuing growth.</p></details></div>
+<h2>Budget at risk</h2>
+<p>Both forecasts still exceed the $180,000 budget after a $400 correction. Check the next scheduled run.</p>
+<details><summary>Correction and forecasts</summary>
+<p>Through 14 April · recorded spend fell from {old['used']} to {new['used']}.</p>
+<p>1 April · row 2 changed from $4,500 to $4,100. Daily charges stayed at $4,500 on 2–7 April and $8,000 on 8–14 April.</p>
+<p>The original estimate was {old['projected']}. Recent pace now suggests {new['projected']}. The selected method switched to Trend, projecting {new['outlook']}. A single jump can look like sustained growth.</p></details></div>
 </section>"""

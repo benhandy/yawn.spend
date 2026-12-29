@@ -33,12 +33,12 @@ work=$(mktemp -d)
 bash scripts/film_capture.sh "$work/frames"
 python -m pip install --target "$work/lib" Pillow==13.0.0 fonttools==4.69.1 Brotli==1.2.1 imageio-ffmpeg==0.8.2
 for size in desktop mobile; do
-  PYTHONPATH="$work/lib" python scripts/film.py "$work/frames" "$size"
+  PYTHONPATH="$work/lib" python -m scripts.film "$work/frames" "$size"
 done
 echo "$work"
 ```
 
-Review every PNG proof and play both exports through a complete loop before copying only desktop and mobile MP4, WebM and WebP files to `public/`. The capture script creates a fresh cluster and uses Aster Studio exclusively. It downloads the real brief. The renderer uses 2× screenshots, recorded element bounds, edited pointer paths, camera moves, on-screen captions and a typeset excerpt from the actual brief. This is an edited walkthrough. It does not measure task duration. Framing depends on the application layout. Check crop coordinates, labels, controls and the anonymised brief after UI changes. Keep captions, the transcript, duration and build-time financial checks in sync. Never use captures from an active business.
+Review every PNG proof and play both exports through a complete loop. Copy only desktop and mobile MP4, WebM and static WebP files to `public/`. Copy `readme-{desktop,mobile}.webp` to `docs/readme/` without the `readme-` prefix. These looping previews use the same edit. Keep the static posters for reduced motion. The capture script creates a fresh cluster and uses Aster Studio exclusively. It downloads the real brief. The renderer uses 2× screenshots, recorded element bounds, edited pointer paths and on-screen captions. The opening frame uses the March preview after the February import. The film crops the matched preview and Save control from the same import. The owner confirms account scope off camera. The brief excerpt at 28 seconds quotes the public sample, with line breaks for mobile. The renderer checks the wording against the generated sample and the underlying rows against the downloaded private brief. This is an edited walkthrough. It does not measure task duration. Framing depends on the application layout. Check crop coordinates, labels, controls and the anonymised brief after UI changes. Keep captions, the transcript, duration and build-time financial checks in sync. Never use captures from an active business.
 
 The page selects one composition, with an alternate portrait edit at up to 640px. H.264 is preferred where offered, VP9 otherwise. Only the poster loads above the fold. Playback requires the complete picture and caption rail in view (99.5% threshold for fractional layout) and pauses on exit. The range control supports touch and keyboard seeking. Manual pause persists through scrolling, media preference changes and rotation. Reduced motion requires deliberate playback. Serve the allowlisted build with correct media types and byte ranges. Keep the 320,000-byte cold-load check, review file sizes and avoid fetching both encodings. No external assets, identity calls or private data are needed for playback.
 
@@ -50,13 +50,14 @@ Use the [workspace guide](business.md), [design notes](workspace-design.md) and 
 
 ### Editorial checks
 
-- At 0–11s confirm the two four-week windows and USD 248,000 → 312,000. The provider changes reconcile to +78,000 − 9,000 − 5,000 = +64,000.
-- At 11–20s follow South to row 50 on the two 17ths. The USD 18,000 difference is partial evidence. Verify that the caption leaves cause open.
-- At 20–35s reproduce the result with the February CSV and March values-only XLSX. The amount and period remain in view for confirmation and download. The brief keeps row references and omits provider names.
-- At 35–45s verify the independent April triage log, 552,000 credits remaining, and the cost of 60 credits per comparable task. Keep the chart and workload control on matching browser states at each 5% step. Distinguish the dated forecast from today's balance.
-- At 45–58s check 900 tasks per day × 12 days × 60 credits, then projected excess of 96,000 credits at a conditional USD 0.025 per credit. The closing lockup comes from the actual workspace header. The next frame should return smoothly to the opening ledger.
+- At 0–8s check the March XLSX preview against its printed total. The account confirmation must precede Save. February’s CSV is already saved.
+- At 8–17s the two 28-day periods differ by USD 64,000. The provider link opens the table. Only South increased.
+- At 17–28s the third citation leads to row 50 in the two exports. The largest change for South falls on 17 March. Leave the cause open.
+- At 28–35s check the public sample excerpt against the March brief, including its request for usage and rates. A01 is the public example code for South. Private briefs use comparison-specific numbering. The link to workload planning opens a separate allowance.
+- At 35–51s the agent plan tests 900 tasks per day. Check the first overage date of 29 April and conditional USD 2,400 estimate against the fixed log. Keep formula explanations out of the picture and preserve the condition in the caption.
+- At 51–58s the actual Fits control returns to 750 tasks per day, the highest tested 5% step within the allowance. No workload is scheduled. End on the decision, then return to the March preview.
 
-Verify both cuts at normal speed, inspect the last frame before and the first half second after each cut, check the seek control with keyboard and touch, rotate while paused, test reduced motion and check transcript recovery. Preserve the full hero regression and historical hashes. The only heading beneath the artwork identifies the fiction.
+Verify both cuts at normal speed, inspect the last frame before and the first half second after each cut, check the seek control with keyboard and touch, rotate while paused, test reduced motion and check transcript recovery. Preserve the full hero regression and historical hashes. The heading describes the two tasks and duration. Both cuts identify Aster Studio as fictional throughout. The same disclosure appears in the accessible video name and transcript.
 
 With the public preview running, `bash scripts/film_capture.sh "$work/journey" journey` runs a separate ten-size browser rehearsal using an isolated temporary database and a random private port. Set `DEMO_RECORD=1` instead for a continuous Chromium recording at 1440. Repeat with `DEMO_RECORD=1 DEMO_DEVICE=mobile` for a fresh instance at 390. The harness redirects the loopback login link to this disposable instance. It never signs in to a running workspace. Use `DEMO_BROWSER=firefox` or `webkit` with matching Playwright builds for additional checks.
 

@@ -1,10 +1,12 @@
 .demo .sheet + .sheet { border-top:1px solid var(--line); margin-top:22px }
 .demo h2 { font-size:clamp(23px,2vw,28px) }
-.demo h2 + p { margin-top:6px }
-.demo .actions { margin-top:10px; gap:4px 22px }
+.demo .actions { margin-top:22px; gap:4px 20px }
 .demo .actions + .actions { margin-top:4px }
-.demo .sheet + .note { margin-top:24px }
-.demo .note { max-width:50ch }
+.demo-choice { display:grid; grid-template-columns:minmax(0,1fr) fit-content(43%); align-items:baseline; gap:0 16px }
+.demo-choice button { text-align:left; justify-self:start }
+.demo-choice button + button { color:var(--muted); font-size:14px; text-align:right }
+.demo-choice + .demo-choice { border-top:1px solid var(--line) }
+.demo .note { max-width:42ch; margin-top:24px }
 .demo-import { margin-top:16px; padding-block:16px; border-block:1px solid var(--line) }
 .demo-import .actions { margin-top:4px; gap:0 20px }
 .demo-import .actions a { display:inline-flex; align-items:center; min-height:44px }

@@ -163,7 +163,21 @@ async function run(browser, width, height) {
   await get('#capacity-outlook').scrollIntoViewIfNeeded();
   assert.match(await p.innerText('#capacity-outlook'),/2,400.00/);
   assert.match(await p.innerText('#capacity-outlook'),/Projected at 30 Apr 2026[\s\S]*96,000 credits over/);
-  assert.match(await p.innerText('#capacity-outlook'),/96,000 excess credits × USD 0.025 if allowed/);
+  const outlook = await p.innerText('#capacity-outlook');
+  assert.match(outlook,/If permitted at USD 0.025 per excess credit/);
+  assert.doesNotMatch(outlook,/[×÷]/);
+  // Preserve the exact rate check behind the private evidence control.
+  const audit = p.getByText('Check the exact balance and rate', {exact:true});
+  const evidence = p.getByText('Evidence and assumptions', {exact:true});
+  assert(!await audit.isVisible());
+  await evidence.press('Enter');
+  await audit.press('Enter');
+  const rate = p.locator('details[open] > p').filter({hasText:'96,000 excess credits'});
+  assert(await rate.isVisible());
+  assert.match(await rate.innerText(),/96,000 excess credits × USD 0.025 if allowed/);
+  await audit.press('Enter');
+  await evidence.press('Enter');
+  await get('#capacity-outlook').scrollIntoViewIfNeeded();
   await view('forecast');
   await click('[value=save]');
   await p.waitForURL(base+"/capacity/");

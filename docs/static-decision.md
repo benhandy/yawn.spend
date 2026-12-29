@@ -1,4 +1,4 @@
-# Decision requested · anonymous example only
+# Static publication plan · on hold
 
 **Hold external publication until the owner authorizes it.** A private workspace, managed identities and live financial data are excluded. No external project was created.
 
@@ -21,7 +21,7 @@ shasum -a 256 reports/demo.zip
 (cd reports/demo && find . -type f -exec shasum -a 256 {} \; | LC_ALL=C sort -k2)
 ```
 
-Candidate SHA-256 is `457e4eafeeff06c3b7c49f2ac71c9fe3c8a4682350addf3c5991b3c1ce5089d2`. Stop if anything differs, including origin or policy. A different hostname needs a clean rebuild, fresh verification and a renewed release decision. Never upload a test-origin build, source checkout, evidence report, local data, controller kit or previous archive.
+Candidate SHA-256 is `28f0dd19af69afd5a9586020acbd2210d50bc77d1f5e9d8ed2ba70e16a273816`. Stop if anything differs, including origin or policy. A different hostname needs a clean rebuild, fresh verification and a renewed release decision. Never upload a test-origin build, source checkout, evidence report, local data, controller kit or previous archive.
 
 ## Operator procedure after explicit approval only
 
@@ -33,7 +33,7 @@ wrangler pages project create yawn-spend-demo --production-branch main
 wrangler pages project list
 # Confirm the assigned hostname, operator, free plan and incident contact before continuing.
 python -m public.rehearse --built
-echo '457e4eafeeff06c3b7c49f2ac71c9fe3c8a4682350addf3c5991b3c1ce5089d2  reports/demo.zip' | shasum -a 256 -c -
+echo '28f0dd19af69afd5a9586020acbd2210d50bc77d1f5e9d8ed2ba70e16a273816  reports/demo.zip' | shasum -a 256 -c -
 wrangler pages deploy reports/demo --project-name yawn-spend-demo --branch main
 ```
 

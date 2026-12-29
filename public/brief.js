@@ -11,24 +11,28 @@
     document.getElementById('brief-map').textContent = pair.querySelector('.story').dataset.key;
     const sections = [pair.dataset.brief.trim()];
     if (include) sections.push('Separate scenarios · Excluded from the bill. Do not add these estimates together.', plan, tasks);
-    const lines = sections.join('\n\n').split('\n');
+    // Preview the same decision that leads the download. Keep source records printable.
+    const [summary, appendix] = sections.join('\n\n').split('\n\nSource records\n');
+    text.firstElementChild.textContent = summary + '\n\n';
+    const lines = appendix.split('\n');
     const output = document.createDocumentFragment();
-    for (const [index, line] of lines.entries()) {
-      if (index) output.append('\n');
+    for (const line of lines) {
+      output.append('\n');
       if (/^(Net change|Aster Studio|Separate |A0[123] · Provider [123]   )/.test(line)) {
         const heading = document.createElement('b');
         heading.textContent = line;
         output.append(heading);
       } else output.append(line);
     }
-    text.replaceChildren(output);
+    text.querySelector('pre').replaceChildren(output);
     const selection = document.getElementById('selection');
     const bill = document.createElement('strong');
     bill.textContent = document.querySelector('#choices [aria-pressed=true]').textContent + ' · ' +
       pair.querySelector('h2').textContent;
     const separate = document.createElement('p');
     separate.className = 'note';
-    separate.textContent = !include ? 'Bill comparison only.' : 'Separate scenarios in this brief · Credit overage estimate ' +
+    separate.hidden = !include;
+    separate.textContent = 'Separate forecasts · Credit overage estimate ' +
       document.getElementById('pace-cost').textContent + ' · Agent plan ' +
       document.getElementById('count').textContent + ' tasks/day. Neither changes the bill.';
     selection.replaceChildren(bill, separate);
@@ -49,7 +53,7 @@
     setTimeout(() => URL.revokeObjectURL(a.href), 30000);
   });
   document.getElementById('print').addEventListener('click', () => window.print());
-  const preview = text.closest('details');
+  const preview = text.querySelector('details');
   let wasOpen;
   window.addEventListener('beforeprint', () => {
     wasOpen = preview.open;

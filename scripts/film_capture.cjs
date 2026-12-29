@@ -8,6 +8,9 @@ assert(!fs.existsSync('.git') && /^\d+$/.test(process.argv[2]));
 const base = 'http://127.0.0.1:' + process.argv[2];
 
 const targets = {
+  billPair:'.bill-pair', providerLink:'a[href="#provider-charges"]', contribution:'.contribution',
+  fits:'.capacity-shortcuts button[data-growth="25"]', cost:'#capacity-outlook [data-value="cost"]',
+  keyLine:'.planning-link', capacityLink:'.planning-link a',
   header:'header', brand:'.brand', label:'main .label', headline:'h1', lead:'.lead',
   sheet:'.sheet', upload:'#upload', file:'#file', precheck:'#precheck', submit:'#upload button',
   choose:'a[href="#file"]', status:'main .note', scope:'[name=scope]', save:'form[action="/save/"] button',
@@ -80,6 +83,8 @@ const targets = {
       await capture(ext==='csv'?'saved':'comparison');
     }
     assert.match((await p.innerText('main')).replaceAll(',',''),/64000[\s\S]*78000/);
+    await p.click(targets.providerLink);
+    await p.waitForSelector('#provider-charges:visible');
     await p.click(targets.trace);
     await capture('matched');
     for (const summary of await p.locator('#evidence summary').all()) await summary.click();
@@ -88,7 +93,7 @@ const targets = {
     const [brief] = await Promise.all([p.waitForEvent('download'),p.click(targets.brief)]);
     assert.match(fs.readFileSync(await brief.path(),'utf8'),/Net change.*64000/);
     await brief.saveAs(output+'/brief.txt');
-    await p.goto(base+'/capacity/?example=aster');
+    await p.click(targets.capacityLink);
     await p.waitForSelector(targets.growth);
     await p.locator('#cycle-table summary').click();
     await capture('capacity');
@@ -99,6 +104,10 @@ const targets = {
       await capture('growth'+growth);
     }
     assert.match(await p.innerText(targets.outlook),/2,400/);
+    await p.click(targets.fits);
+    assert.equal(await p.inputValue(targets.growth),'25');
+    assert.match(await p.innerText(targets.outlook),/12,000 credits left/);
+    await capture('fit');
   } finally {
     await browser.close();
   }

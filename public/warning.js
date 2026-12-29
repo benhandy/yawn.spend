@@ -10,6 +10,7 @@
   function show(stage) {
     for (const detail of all('details[open]')) detail.open = false;
     choose('stage', 'snapshot', stage);
+    for (const note of all('[data-basis]')) note.hidden = note.dataset.basis !== stage;
     choose('delay', 'impact', null);
   }
   for (const button of all('[data-stage]')) {

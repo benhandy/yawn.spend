@@ -1,24 +1,19 @@
-# What should we change before the bill closes?
-
-Baseline 893d0ff. This is an engineering assessment using fictional records.
-
-* Founders and CFOs can already see a $64,000 increase. They need to know whether waiting another week will cost money. Surface the existing credit planner next to the review, with a separate contract and date. There is no invoice budget in the three exports.
-* Controllers can trace March to rows. Give the third bill the same treatment and let them see why even a cent can stop acceptance.
-* Administrators and IT can identify the day to investigate. Procurement still needs dated usage and contract rates to distinguish price from volume. Preserve that uncertainty in the export.
-* Operations can estimate credit demand but can easily mistake supported tasks for requested tasks. Show the difference in both planners.
-* Engineering and security reviewers need a portable example with a closed inventory. A public review cannot prove identity, tenant controls or delivery of alerts.
-
-Prioritize these decisions over adding more destinations. A visitor should be able to compare any two bills, test a delayed intervention, change task volume and take away the selected numbers without uploading anything. Keep the full team workflow separate.
-
-## Run a two-minute review
+# Review a bill in your browser
 
 Open the generated **yawn-spend.html** directly in a browser. No server, account or network is required. For the homepage and recording use the [static profile](demo-release.md). To build just the file from a checkout, run `python3 -m public.portable` and open `reports/yawn-spend.html`. Do not host the portable file as the site.
 
-1. Open South. The two Tuesday charges on row 50 differ by $18,000. They explain part of the $78,000 change. Ask for dated usage and contract rates.
-2. Switch to Mar → Apr. The $21,000 decrease leaves the third bill $43,000 above February. Check Feb → Apr. Open the one-cent question to see why a changed total would block a replacement.
-3. Choose Forecast. The separate April 2025 plan has 6,400 credits left for 16 days. At 520 per day the first excess occurs on 27 April. Compare **400 today** with **400 in a week**. Waiting uses an extra 840 credits at $0.06 each.
-4. Choose Agent tasks and **Try +50%**. The separate 2026 workload needs 10,800 tasks. Only 9,200 fit. Check the task log, then test +25%.
-5. Download or print the brief. Codes A01–A03 stay fixed across fictional reports even when contribution order changes. Reset closes evidence and restores initial assumptions. Downloads remain on disk. Comparison links retain the pair, not scenario settings. A new browser session starts with the default scenarios.
+## Present one decision
+
+1. Start with the February and March bills. Open **See providers**. South accounts for the increase. The other providers offset some of it.
+2. Choose **Check 17 Mar**. Compare the charges directly in **Source [3]**. The bill shows a difference. Only a usage log and the agreed unit rate can resolve the question.
+3. Return to the review and open the brief. It asks for dated evidence. Expand **Source records** for the references. The download and printout include those records. A01–A03 stay fixed across the fictional bills even if their order changes.
+4. On return, choose **Mar → Apr**. The bill fell. Whether any action saved money remains open.
+
+## Use only the relevant follow-up
+
+Choose **Invoice check** when a reviewer needs to challenge a charge. For a workload decision choose **Agent capacity**. Use **Try +50%** and **Try +25%** to see which volume fits. These are separate examples with separate scopes. No provider setting changes.
+
+Credit and capacity forecasts enter the brief only when selected. A shared link retains the comparison and step. Scenario changes stay in the current page. Reset closes the evidence and restores initial assumptions. Downloads remain on disk.
 
 ## Implementation and checks
 

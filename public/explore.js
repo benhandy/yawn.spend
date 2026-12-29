@@ -19,7 +19,7 @@
     const forward = pair.querySelector('.forward');
     pair.querySelector('.report-link').href = '#report-' + pair.dataset.pair + '-' + (step + 1);
     forward.hidden = false;
-    forward.textContent = ['See South →','See dates →','Open brief →'][step];
+    forward.textContent = ['See providers →','Check ' + pair.querySelector('.story').dataset.day + ' →','Open brief →'][step];
     const back = pair.querySelector('.back');
     back.hidden = false;
     back.disabled = step === 0;
@@ -35,7 +35,8 @@
       history.pushState({pair:id,step}, '', '#bills-'+id+'-'+(step+1));
       showStep(pair,step);
       const story = pair.querySelector('.story');
-      if (story.getBoundingClientRect().top < 0) story.scrollIntoView();
+      const {top,bottom} = story.getBoundingClientRect();
+      if (top < 0 || bottom > innerHeight) story.scrollIntoView();
     };
     pair.querySelector('.stops').addEventListener('keydown', event => {
       const delta = {ArrowLeft:-1, ArrowRight:1}[event.key];
@@ -93,7 +94,7 @@
     if (brief) {
       select(brief[1], Number(brief[2]) - 1);
       showChapter('');
-      root.querySelector('#prepare details').open = true;
+      root.querySelector('#prepare details').open = false;
       reveal(document.getElementById('report'));
       return;
     }

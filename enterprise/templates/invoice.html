@@ -45,10 +45,10 @@
 <p>{{ row.doc.issuer }} · {{ row.doc.ref }}<br>Account {{ row.doc.payer }}</p>
 <dl><dt>Before tax</dt><dd>{{ row.doc.before|amount }}</dd><dt>Tax</dt><dd>{{ row.doc.tax|amount }}</dd>
 <dt>Invoice total · USD</dt><dd>{{ row.doc.total|amount }}</dd></dl>
-<p class="note">The two amounts add to the issuer’s total. This does not verify authenticity, payment, daily charges or savings.</p>
+<p class="note">The invoice totals agree. Authenticity, payment, daily charges and savings remain unverified.</p>
 <details><summary>Invoice source · JSON</summary>
 <p>InvoiceSummaries[0] · BaseCurrencyAmount</p>
-<p>TotalAmountBeforeTax + AmountBreakdown.Taxes.TotalAmount = TotalAmount</p>
+<p>TotalAmountBeforeTax · AmountBreakdown.Taxes.TotalAmount · TotalAmount</p>
 <p>Original SHA-256<br><code>{{ row.doc.digest }}</code></p></details>
 {% if report %}{% include "native_lines.html" %}{% endif %}
 {% if decision_close %}</div><div>{% endif %}
@@ -59,7 +59,8 @@
 {% if adjacent and not candidate %}<h2>Previous month</h2>
 <p>{{ adjacent.prior_ref }} · {{ adjacent.days.0 }} days versus {{ adjacent.days.1 }} days now.</p>
 <p>Reported cost changed by USD {{ adjacent.change|amount }}. Pretax invoice change was USD {{ adjacent.pretax|amount }}.</p>
-<p>Average daily cost was {{ adjacent.direction }}. Compare USD {{ adjacent.previous|amount }} ÷ {{ adjacent.days.0 }} with USD {{ row.cost|amount }} ÷ {{ adjacent.days.1 }}. No days were removed or added.</p>{% endif %}
+<p>Average daily cost was {{ adjacent.direction }} across the full periods.</p>
+<p class="note">Previous · USD {{ adjacent.previous|amount }}<br>Current · USD {{ row.cost|amount }}</p>{% endif %}
 </div></div>
 {% endwith %}
 {% elif not pdf %}

@@ -14,7 +14,7 @@
 <p>{% if reading.api == "Claude API" %}The report gives cents after discounts and before credits. Commitment fees may be separate.{% else %}Uses the reported amount in dollars. ChatGPT subscriptions are separate.{% endif %} List prices are excluded.</p>
 <p>This file cannot confirm the account, filters, tax or final invoice. Compare it with the provider’s billing page. Nothing enters saved reviews, forecasts or alerts.</p>
 <details><summary>Daily costs · {{ reading.lines|length }} days</summary>
-<p>JSON · {% if reading.api == "Claude API" %}cost.amount ÷ 100{% else %}results[0].amount.value{% endif %}</p>
+<p>JSON · {% if reading.api == "Claude API" %}cost.amount in cents{% else %}results[0].amount.value{% endif %}</p>
 {% for line in reading.lines %}<p>{{ line.day }} · USD {{ line.amount }} · data[{{ line.number }}]</p>{% endfor %}
 <code>{{ reading.digest }}</code></details>
 {% elif row %}
@@ -37,7 +37,7 @@
 <dl><dt>Before tax</dt><dd>{{ d.before|amount }}</dd><dt>Tax</dt><dd>{{ d.tax|amount }}</dd><dt>Total · USD</dt><dd>{{ d.total|amount }}</dd></dl>
 <details><summary>Trace both sources · {{ r.lines|length }} rows</summary>
 <p>Account {{ d.payer }} · Profile {{ d.profile }} · Subscription {{ r.subscription }}</p>
-<p>Invoice JSON · properties<br>subTotal + taxAmount = totalAmount</p><code>{{ d.digest }}</code>
+<p>Invoice JSON · properties<br>subTotal · taxAmount · totalAmount</p><code>{{ d.digest }}</code>
 <p>Actual costs CSV · costInBillingCurrency</p><code>{{ r.digest }}</code>
 {% for line in r.lines %}<p>Row {{ line.number }} · {{ line.day }} · {{ line.meter }} · USD {{ line.amount }}</p>{% endfor %}</details>
 {% if prior %}<h2>Since {{ prior.start }}</h2><p>{{ prior.difference|amount }} USD change in exported usage. Prior USD {{ prior.cost|amount }} · {{ prior.ref }} v{{ prior.version }}. Comparing {{ prior.days.0 }} and {{ prior.days.1 }} days.</p>{% endif %}

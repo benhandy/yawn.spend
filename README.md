@@ -15,21 +15,17 @@ We built **yawn.spend** to see where our AI budget goes and forecast the bill wh
 
 [Read the walkthrough](docs/walkthrough.md) · 58s MP4 for [desktop](https://raw.githubusercontent.com/benhandy/yawn.spend/main/public/desktop.mp4) or [mobile](https://raw.githubusercontent.com/benhandy/yawn.spend/main/public/mobile.mp4)
 
-## Where did the money go?
+## What changed?
 
-Compare two billing exports by provider and date. Trace a change to the original spreadsheet rows and download a brief for finance.
-
-At Aster Studio, charges from one provider rose **$78,000**. Two others fell by **$14,000** combined. That accounts for the **$64,000** increase. To find out why, check usage and rates.
-
-The next bill fell to **$291,000**. Open Aster Studio to see what changed.
+Compare two billing exports. See which provider moved the bill, open the original charges and send finance a brief with the dates worth checking.
 
 ## Will we go over budget?
 
-Schedule a [local daily export](docs/budget-monitor.md#schedule-a-local-file) to see when spending or credit use could exceed your budget. Warnings appear in the workspace. With a task log, [estimate how many agent tasks fit your plan](docs/agent-capacity.md) and what extra work could cost. You decide what to change. The forecast doesn’t enforce a spending limit.
+[Schedule daily updates](docs/budget-monitor.md#schedule-a-local-file) from a local export. Review the warning before the cycle closes. If you run agents, [check how much work fits](docs/agent-capacity.md) before adding another batch. Forecasts don’t enforce limits.
 
 ## Run the demo
 
-Start with five fictional bills across two businesses. Fresh installs also include [Cedar’s two-cycle practice](docs/validation-guide.md). The first run needs internet access and Python with venv. The launcher sets up its own PostgreSQL. No Docker or account required.
+The first run needs internet access and Python with venv. The launcher sets up its own PostgreSQL. No Docker or account required.
 
 ```sh
 git clone --depth 1 https://github.com/benhandy/yawn.spend.git
@@ -37,12 +33,11 @@ cd yawn.spend
 python3 demo.py
 ```
 
-For a [monthly cloud review](docs/monthly-review.md), choose **Cedar Research → Open monthly review**. Follow three fictional bills from source charges to an invoice gap and a corrected brief.
-Choose **Compare bills** under Aster Studio. Select **Feb → Mar** to replay the $64,000 increase. Sign out to switch roles. Press Ctrl+C in the terminal to stop.
+Choose **Compare bills** at Aster Studio. Follow the change to a charge, then open the brief. Sign out to switch roles. Press Ctrl+C in the terminal to stop.
 
-For a [three-bill review and overage forecast](docs/interactive-review.md) in your browser, run `python3 demo.py --tour` after cloning. For a quick terminal forecast, run `python3 forecast.py --demo`.
+For a [read-only browser tour](docs/interactive-review.md), run `python3 demo.py --tour` instead. For a terminal forecast, run `python3 forecast.py --demo`.
 
-[Controlled local staging](docs/controlled-stage.md) · [Budget monitoring and warnings](docs/budget-monitor.md) · [Setup, supported systems and reset](docs/demo.md) · [Forecast guide](docs/guide.md#open-the-local-dashboard)
+[Monthly cloud review](docs/monthly-review.md) · [Two-cycle practice](docs/validation-guide.md) · [Controlled local staging](docs/controlled-stage.md) · [Budget monitoring and warnings](docs/budget-monitor.md) · [Setup, supported systems and reset](docs/demo.md) · [Forecast guide](docs/guide.md#open-the-local-dashboard)
 
 ## Your data
 

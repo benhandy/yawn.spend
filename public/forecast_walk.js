@@ -21,16 +21,18 @@ function exercise(){
   decision='';
   const r=stories[index].snapshot;
   desk.innerHTML='<p class="label">Fictional · Northstar · Case '+(index+1)+' of '+stories.length+' · '+(r.through+1)+' April 2026 · UTC</p>'+
-    '<h1 tabindex="-1">Would you investigate?</h1>'+
-    '<p class="intro">Your team needs three days to act. Decide using only complete days through '+r.through+' April. The cycle ends 30 April.</p>'+
-    '<section><h2>'+r.used+' of $180,000</h2><p>'+amounts(r.recorded)+'</p>'+
-    metric('Spreadsheet at current average',r.sheet)+metric('Workspace outlook',r.outlook)+
+    '<h1 tabindex="-1">'+r.used+' of $180,000 spent</h1>'+
+    '<p class="intro">Through '+r.through+' April. Your team needs three days to act.</p>'+
+    '<section><h2>April forecasts</h2>'+
+    metric('Spreadsheet · straight-line pace',r.sheet)+metric('Workspace outlook',r.outlook)+
     '<p class="verdict"><strong>'+r.priority+'</strong> · '+r.message+'</p>'+
-    '<details><summary>Check the arithmetic</summary><p>'+r.math+' = '+r.sheet+'.</p><p>'+r.method+'</p><p>'+r.assumption+'</p>'+
-    '<p>Workspace review policy · '+r.rationale+' The recent pace can also trigger review.</p></details>'+
-    '<p>Signals so far · '+(r.signals.join(', ')||'None')+'. The provider reference triggers at '+r.threshold+'% of actual spend.</p>'+
     '<div class="actions"><button id="check">Investigate now</button><button class="light" id="wait">Recheck tomorrow</button></div>'+
-    '<p><small>This rehearsal keeps your decision in this tab. It cannot change charges or enforce a limit.</small></p></section>';
+    '<details><summary>Charges and forecast methods</summary><p>'+amounts(r.recorded)+'</p>'+
+    '<p>The spreadsheet projects the average so far through 30 April.</p>'+
+    '<p>'+r.method+'</p>'+
+    '<p>Signals so far · '+(r.signals.join(', ')||'None')+'. The provider reference triggers at '+r.threshold+'% of budget.</p>'+
+    '<p>'+r.rationale+' Recent pace can also trigger review.</p></details>'+
+    '<p><small>Simulation only. No limits or charges change.</small></p></section>';
   for(const id of ['check','wait']) el(id).onclick=()=>{decision=el(id).textContent;closeReview()};
   focusStep();
 }
@@ -50,20 +52,21 @@ function closeReview(){
   }).join('');
   desk.innerHTML='<p class="label">Fictional · Northstar · Case '+(index+1)+' · 1 May 2026 · UTC</p>'+
     '<h1 tabindex="-1">'+r.close+' at close</h1><p class="intro">'+r.summary+(r.crossing===null?'':' First over on '+(r.crossing+1)+' April.')+'</p>'+
-    '<p class="verdict"><strong>'+decision+'</strong> · '+verdict+' This measures time, not savings.</p>'+
-    '<section><h2>Which estimate was closer?</h2>'+
+    '<p class="verdict"><strong>'+decision+'</strong> · '+verdict+' Savings remain unknown.</p>'+
+    '<section><h2>First signal and time to spare</h2>'+timing+
+    '<p><small>Assumes instant delivery at midnight UTC and a three-day response.</small></p>'+
+    '<details><summary>Forecast accuracy and charges</summary>'+
     '<p>Absolute error from the '+(s.through+1)+' April review.</p>'+
     metric('Spreadsheet · '+s.sheet,r.sheetError)+metric('Workspace · '+s.outlook,r.outlookError)+
-    '<h3>First signal and time to spare</h3>'+timing+
-    '<p><small>Each method sees full days at midnight with instant delivery. We subtract three days from the time to the start of the crossing day. Spreadsheet pace signals at 100% after three days. The workspace also checks a 95% actual threshold. Provider reference · '+s.threshold+'%.</small></p>'+
-    '<details><summary>Check the complete ledger</summary><p>'+amounts(r.daily)+'</p></details>'+
+    '<p>Spreadsheet pace signals at 100% after three days. The workspace also checks a 95% actual threshold. Provider reference · '+s.threshold+'%.</p>'+
+    '<p>'+amounts(r.daily)+'</p></details>'+
     '<div class="actions"><button id="may">Open next cycle →</button><button class="light" id="again">Next case</button></div></section>';
   el('again').onclick=nextCase;
   el('may').onclick=()=>{
     desk.innerHTML='<p class="label">Fictional · Northstar · 2 May 2026 · UTC</p><h1 tabindex="-1">A new cycle.</h1>'+
-      '<p class="intro">May starts with its own $180,000 budget. Only one complete day is available. Wait for two more before forecasting.</p>'+
+      '<p class="intro">May has a separate $180,000 budget. Two more complete days are needed for a forecast.</p>'+
       metric('1 May · Recorded','$4,500')+metric('May · Remaining','$175,500')+
-      '<section><h2>Follow up</h2><p>April closed at '+r.close+'. Your decision was “'+decision+'”. Reconcile the statement and ask the workload owner what changed. Keep April charges out of May.</p>'+
+      '<section><h2>April follow-up</h2><p>Compare the statement with the recorded '+r.close+'. Your decision was “'+decision+'”.</p>'+
       '<button id="again">Next case →</button></section>';
     el('again').onclick=nextCase;
     focusStep();
