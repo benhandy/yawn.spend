@@ -56,11 +56,15 @@ jobs:
           python3 -m browserdesk.build
           python3 -m browserdesk.release
           python3 -m browserdesk.release --check
-          cmp reports/on-device.html reports/analyzer-release/on-device.html
+          node browserdesk/runtime-check.cjs
+          python3 -m browserdesk.build --distribution
+          cmp reports/distribution.html reports/analyzer-release/on-device.html
           node browserdesk/check.cjs
           python3 -m browserdesk.rehearse
           ./node_modules/.bin/playwright install --with-deps firefox
           python3 -m browserdesk.rehearse --browser firefox
+          ./node_modules/.bin/playwright install --with-deps webkit
+          python3 -m browserdesk.rehearse --browser webkit
       - name: Check synthetic warning timing against late corrections
         run: |
           python3 -m evaluation.reliability88.verify
