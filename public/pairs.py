@@ -61,10 +61,11 @@ def comparison_brief(before, after, result):
     verb = "fell" if driver["change"].startswith("-") else "rose"
     amount = _money(abs(Decimal(driver["change"])))
     change = _money(result["change"], signed=True)
+    matched = _money(match["change"], signed=True)
     summary = (f"Aster Studio · Fictional review · USD {change}\n"
                f"{_day(before['start'])} – {_day(before['end'])} vs "
                f"{_day(after['start'])} – {_day(after['end'])} 2026\n\n"
-               f"{code} {verb} ${amount}. The other providers partly offset the change.\n"
+               f"{code} {verb} ${amount}. On {dates[1]} vs {dates[0]} alone, USD {matched}.\n"
                f"Request {code}’s usage and unit rates for {dates[0]} and {dates[1]}. "
                "The cause remains unconfirmed.")
     return (summary + "\n\nSource records\n" + text +
@@ -202,7 +203,7 @@ def narrative(key, before, after, result):
 <div class="turn">
 <button class="back" aria-label="Previous finding" hidden>←</button>
 <button class="forward primary" hidden>See provider →</button>
-<a class="source-link" href="#south-{key}" aria-label="{dates[1]} [3] · South, row 50 in both files">{dates[1]} [3]</a>
+<a class="source-link" href="#south-{key}" aria-label="Row 50 [3] · South, {dates[0]} and {dates[1]}">Row 50 [3]</a>
 <a class="report-link" href="#report" aria-label="Finance brief">Brief ↓</a>
 </div></div>
 <div class="ledger" id="ledger-{key}">
