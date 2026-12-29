@@ -158,7 +158,7 @@ def narrative(key, before, after, result):
          "A lower bill alone can’t prove savings." if lower else "Check usage and rates before approval."),
         (f"South {movement}", lead["change"],
          [d["provider"] for d in result["drivers"]], [d["change"] for d in result["drivers"]],
-         "North and Harbor partly offset it.", f"South’s largest change was on {dates[1]}."),
+         f"North and Harbor offset ${_money(abs(offset))}.", f"South’s largest change was on {dates[1]}."),
         (f"South on {dates[1]}", match["change"], dates, [r["amount"] for r in match["rows"]],
          f"Ask South for usage and unit rates on {dates[0]} and {dates[1]}.",
          f"Other days · ${_money(abs(other_days))} {other_movement} across the period."),
@@ -184,8 +184,8 @@ def narrative(key, before, after, result):
         tag = "p" if index else "h2"
         citation = ""
         if index < 2:
-            target, description = [("checks", "Check both file totals"), ("provider", "Inspect South’s charges")][index]
-            citation = f' <a class="cite" href="#{target}-{key}" aria-label="{description} [{index+1}]">[{index+1}]</a>'
+            target, title = [("checks", "File totals"), ("provider", "South’s charges")][index]
+            citation = f' <a class="cite" href="#{target}-{key}">{title} [{index+1}]</a>'
         scenes.append(f"""<div class="scene"{hidden}>
 <div><p class="subject">{label}{citation}</p>
 <{tag} class="amount"><span class="sr">Change </span>{figure[0]}${figure[1:]}</{tag}>
@@ -202,7 +202,7 @@ def narrative(key, before, after, result):
 <div class="turn">
 <button class="back" aria-label="Previous finding" hidden>←</button>
 <button class="forward primary" hidden>See provider →</button>
-<a class="source-link" href="#south-{key}" aria-label="Source [3] · Row 50 · South on {dates[0]} and {dates[1]}">Source [3]</a>
+<a class="source-link" href="#south-{key}" aria-label="{dates[1]} [3] · South, row 50 in both files">{dates[1]} [3]</a>
 <a class="report-link" href="#report" aria-label="Finance brief">Brief ↓</a>
 </div></div>
 <div class="ledger" id="ledger-{key}">
