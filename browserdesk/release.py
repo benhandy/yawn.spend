@@ -114,6 +114,10 @@ def package(output=OUTPUT):
 
 
 def check(output=OUTPUT):
+    expected = {'site', build.OUT.name, 'site.zip', 'withdraw.zip', 'inventory.json'}
+    if (output.is_symlink() or not output.is_dir() or {p.name for p in output.iterdir()} != expected
+            or any(p.is_symlink() or not p.is_file() for p in output.iterdir() if p.name != 'site')):
+        raise ValueError('Unexpected release envelope')
     files, offline = assets()
     verify(output / 'site', files)
     if ((output / 'withdraw.zip').read_bytes() != archive(withdrawal()) or
