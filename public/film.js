@@ -11,6 +11,11 @@ let visible = false;
 let intent = null; // null follows the OS. Explicit Play or Pause survives scrolling.
 let request = 0;
 let resumeAt = null;
+let loadingCut = null;
+let clipURL;
+const retries = new Map();
+const wantsPlay = () => visible && !document.hidden && (intent ?? !reduce.matches);
+const playing = () => !video.paused || (loadingCut && wantsPlay());
 
 const rail = document.querySelector('.transport');
 let idle;
@@ -22,7 +27,7 @@ function showControls() {
   }
 }
 function reflectPlayback() {
-  play.title = video.paused || video.error ? 'Play' : 'Pause';
+  play.title = !playing() || video.error ? 'Play' : 'Pause';
   play.setAttribute('aria-label', play.title);
   if (video.paused) showControls();
   else if (intent === null) rail.classList.add('quiet');
@@ -42,12 +47,60 @@ function source() {
 function pause() {
   request++;
   video.pause();
+  if (loadingCut) reflectPlayback();
 }
 
 function selectCut() {
   const format = video.canPlayType('video/mp4; codecs="avc1.640028"') ? '.mp4' : '.webm';
   seek.disabled = true;
-  video.src = source() + format;
+  const path = source() + format;
+  if (!video.hasAttribute('data-whole-clip')) {
+    video.src = path;
+    return;
+  }
+  if (loadingCut?.path === path) return;
+  // Static Pages may return the entire movie for every byte-range request.
+  // Decode only the selected clip and let the browser seek in its local Blob.
+  releaseClip();
+  const job = loadingCut = {path};
+  reflectPlayback();
+  showLoading();
+  loadClip(job, format);
+}
+
+function releaseClip() {
+  loadingCut = null;
+  if (!clipURL) return;
+  video.removeAttribute('src');
+  video.load();
+  URL.revokeObjectURL(clipURL);
+  clipURL = null;
+}
+addEventListener('pagehide', event => {
+  if (!event.persisted) releaseClip();
+});
+
+async function loadClip(job, format) {
+  const retry = retries.get(job.path) || 0;
+  try {
+    // A failed module import can remain cached. Change the local fragment on retry.
+    const clip = await import(job.path + '.js' + (retry ? '#' + retry : ''));
+    if (job !== loadingCut) return; // rotation or navigation superseded the load
+    const data = atob(clip.default);
+    const bytes = new Uint8Array(data.length);
+    for (let i=0; i<data.length; ++i) bytes[i] = data.charCodeAt(i);
+    clipURL = URL.createObjectURL(new Blob([bytes], {type:'video/' + format.slice(1)}));
+    video.src = clipURL;
+  } catch {
+    if (job !== loadingCut) return;
+    retries.set(job.path, retry + 1);
+    loadingCut = null;
+    failed();
+    return;
+  }
+  loadingCut = null;
+  clearLoading();
+  sync();
 }
 
 // A short network delay should not flash a status beneath the controls.
@@ -57,12 +110,13 @@ function clearLoading() {
   clearTimeout(waiting);
   if (notice.textContent === loading) notice.textContent = '';
 }
-video.addEventListener('waiting', () => {
+function showLoading() {
   clearLoading();
   waiting = setTimeout(() => {
-    if (!video.paused && !video.error && !notice.textContent) notice.textContent = loading;
+    if ((loadingCut || !video.paused) && !video.error && !notice.textContent) notice.textContent = loading;
   }, 1500);
-});
+}
+video.addEventListener('waiting', showLoading);
 video.addEventListener('playing', clearLoading);
 video.addEventListener('pause', clearLoading);
 
@@ -78,6 +132,7 @@ async function start() {
   const id = ++request;
   notice.textContent = '';
   if (!video.src || video.error) selectCut();
+  if (loadingCut) return;
   try {
     await video.play();
   } catch {
@@ -88,7 +143,8 @@ async function start() {
 }
 
 function sync() {
-  if (!visible || document.hidden || !(intent ?? !reduce.matches)) pause();
+  if (!wantsPlay()) pause();
+  else if (loadingCut) reflectPlayback();
   else if (video.paused) start();
 }
 
@@ -101,7 +157,7 @@ video.addEventListener('loadedmetadata', () => {
 video.poster = source() + '.webp';
 narrow.addEventListener('change', () => {
   video.poster = source() + '.webp';
-  if (!video.src) return;
+  if (!video.src && !loadingCut) return;
   resumeAt = resumeAt ?? video.currentTime;
   pause();
   // Restore the same evidence even if the user rotated while paused.
@@ -121,7 +177,7 @@ function watch() {
 }
 
 function togglePlayback() {
-  if (video.paused || video.error) watch();
+  if (!playing() || video.error) watch();
   else {
     intent = false;
     pause();

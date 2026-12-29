@@ -15,9 +15,9 @@ class StaticRollback(TestCase):
             root = demo.package(site)
             prior = Path(work)/"prior.zip"
 
-            def write(**overrides):
+            def write(files=demo.FILES, **overrides):
                 with ZipFile(prior, "w") as bundle:
-                    for name in demo.FILES | overrides.keys():
+                    for name in files | overrides.keys():
                         bundle.writestr(name, overrides[name] if name in overrides else (root / name).read_bytes())
                 return sha256(prior.read_bytes()).hexdigest()
 
@@ -32,5 +32,11 @@ class StaticRollback(TestCase):
                     self.assertRaisesRegex(ValueError, reason, rollback.rehearse, prior, changed, site)
             old = write(**{"review.html": b"Earlier rehearsal"})
             self.assertRaisesRegex(ValueError, "release record", rollback.rehearse, prior, digest, site)
+            rollback.rehearse(prior, old, site)
+            direct = demo.policy(demo.DIRECT_HEADERS).encode()
+            for files, headers in [(demo.DIRECT_FILES, (root / "_headers").read_bytes()), (demo.FILES, direct)]:
+                digest = write(files, _headers=headers)
+                self.assertRaisesRegex(ValueError, "header policy", rollback.rehearse, prior, digest, site)
+            old = write(demo.DIRECT_FILES, _headers=direct)
             rollback.rehearse(prior, old, site)
             demo.verify(root, site)
