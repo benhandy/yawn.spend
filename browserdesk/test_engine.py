@@ -324,6 +324,16 @@ class Transport(TestCase):
 
 @patch("browserdesk.engine.ALLOW_ARCHIVES", False)
 class PortableBoundary(TestCase):
+    def test_daily_costs_is_a_specific_browser_title_only(self):
+        from pilot.test_finance import workbook
+        raw = workbook(title="Daily costs")
+        with self.assertRaises(finance.Hold):
+            finance.parse(raw, "xlsx")
+        with patch("browserdesk.engine.ALLOW_ARCHIVES", True):
+            self.assertTrue(review(source(raw, "xlsx"))["ok"])
+            for title in ("Daily costs (cents)", "Daily costs forecast", "Outstanding costs", "Payments"):
+                self.assertFalse(review(source(workbook(title=title), "xlsx"))["ok"])
+
     def test_matching_invoice_cannot_arrive_compressed(self):
         path = ROOT / "evaluation/invoice94/example"
         cost = source((path / "cost.csv").read_bytes())

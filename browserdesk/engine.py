@@ -201,16 +201,17 @@ def _workbook(raw):
     # content before its XML reader runs in this memory-constrained worker.
     _require(raw.startswith(b"PK\x03\x04") and raw.count(b"PK\x01\x02") <= 256,
              "Choose one values-only XLSX sheet with up to 500 charges.")
+    titles = finance.CHARGE_TABS + ("daily costs",)
     if PORTABLE:
         from browserdesk.portable import read
-        return finance.parse(raw, "xlsx", workbook_reader=read)
+        return finance.parse(raw, "xlsx", workbook_reader=read, titles=titles)
     try:
         with ZipFile(BytesIO(raw)) as book:
             _require(sum(entry.file_size for entry in book.infolist()) <= 8_000_000,
                      "Workbook exceeds 8 MB expanded. Export the same daily charges as CSV.")
     except (BadZipFile, OSError, NotImplementedError):
         raise finance.Hold("Check the workbook. Choose an intact XLSX or export the daily rows as CSV.") from None
-    return finance.parse(raw, "xlsx")
+    return finance.parse(raw, "xlsx", titles=titles)
 
 
 def _parse(item):

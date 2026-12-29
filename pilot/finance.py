@@ -34,7 +34,10 @@ class Hold(ValueError):
     """Only fixed remediation, row numbers and checked figures can cross this boundary."""
 
 
-def _read(raw, extension, workbook_reader):
+CHARGE_TABS = ('charges', 'daily charges', 'sheet1')
+
+
+def _read(raw, extension, workbook_reader, titles):
     if not raw or extension not in ('csv', 'xlsx'):
         raise Hold(FORMAT)
     if len(raw) > MAX_BYTES:
@@ -61,7 +64,7 @@ def _read(raw, extension, workbook_reader):
     if len(sheets) != 1:
         raise Hold('Choose a daily charge export with just one worksheet.')
     _, sheet = sheets[0]
-    if sheet.tab_title.casefold() not in ('charges', 'daily charges', 'sheet1'):
+    if sheet.tab_title.casefold() not in titles:
         detail = advice(sheet[0][1] if sheet else [], 'Use a single Charges tab with daily charges in major units.')
         raise Hold('Check the worksheet scope. ' + detail)
     if len(sheet) > MAX_ROWS + 2:
@@ -93,10 +96,10 @@ def _summary(rows):
     return summary
 
 
-def parse(raw: bytes, extension: str, *, workbook_reader=tables.read) -> dict:
+def parse(raw: bytes, extension: str, *, workbook_reader=tables.read, titles=CHARGE_TABS) -> dict:
     """Minimize a preview to exact daily charges, coordinates and one optional control."""
     try:
-        header, records = _read(raw, extension, workbook_reader)
+        header, records = _read(raw, extension, workbook_reader, titles)
         labels = [intake.ALIASES.get(intake.header(label)) for label in header]
         if set(labels) != set(intake.FIELDS):
             raise Hold(advice(header, HEADINGS))

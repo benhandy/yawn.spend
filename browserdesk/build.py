@@ -139,7 +139,7 @@ def render(runtime=RUNTIME, *, hosted=False, restricted=False):
     formats = 'CSV, XLSX, TSV, JSON'
     accept = '.csv,.tsv,.xlsx,.json,.gz,.yawn'
     guide = ('UTF-8 CSV or TSV, flat JSON arrays, or one values-only XLSX sheet (8 MB expanded) named '
-             'Charges, Daily charges or Sheet1. A final Total row is optional. Single gzip files work for '
+             'Charges, Daily charges, Daily costs or Sheet1. A final Total row is optional. Single gzip files work for '
              'CSV, TSV and JSON. Both compressed and expanded limits are 1 MB.')
     template = template.replace('@formats', formats).replace('@accept', accept).replace('@guide', guide)
     download = (f'<p id="offline"><a href="/{DOWNLOAD}" download>Use offline ↓</a> &nbsp; '

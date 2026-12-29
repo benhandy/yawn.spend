@@ -39,7 +39,7 @@ def cases():
         yield review(fixture(base + name + ".csv"), invoice=fixture(base + invoice + ".json"))
         yield review(fixture(base + name + ".csv"),
                      invoice=source(gzip.compress((ROOT / (base + invoice + ".json")).read_bytes()), "json.gz"))
-    for book in [workbook(), workbook(formula="<f>1</f>"), workbook(title="Payments"), workbook(second=True)]:
+    for book in [workbook(), workbook(title="Daily costs"), workbook(formula="<f>1</f>"), workbook(title="Payments"), workbook(second=True)]:
         yield review(source(book, "xlsx"))
     yield dict(op="reopen", saved=json.dumps(dict(version=1, files=[latest, first])))
     yield dict(op="reopen", saved=json.dumps(dict(version=1, files=[source(gz, "csv.gz")])))
