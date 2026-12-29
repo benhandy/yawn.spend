@@ -204,11 +204,19 @@ const out = process.env.FILM_SHOTS;
       await phone.waitForSelector('#play[aria-label=Pause]');
       await phone.locator('#question a').tap();
       await phone.waitForSelector('#capacity:visible');
+      await phone.evaluate(()=>document.fonts.ready);
       await phone.getByText('Try 900').tap();
       assert.match(await phone.innerText('#estimate'),/2,400.*29 Apr/);
+      // The result and its assumptions need to fit alongside the controls, even on a short phone.
+      const fits = () => phone.evaluate(()=>['#capacity h2','#estimate','#basis'].every(selector=>{
+        const rect = document.querySelector(selector).getBoundingClientRect();
+        return rect.top >= 0 && rect.bottom <= innerHeight;
+      }));
+      assert(await fits());
       await phone.getByText('750 · Fits').tap();
       assert.match(await phone.innerText('#balance'),/12,000 credits left/);
       assert.match(await phone.innerText('#estimate'),/Room for 200 more similar tasks/);
+      assert(await fits());
       await phone.close();
     }
     await p.emulateMedia({reducedMotion:'reduce'});

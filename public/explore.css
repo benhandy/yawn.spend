@@ -170,3 +170,13 @@
   #copy pre { font-size: 9pt; line-height: 1.32; color: black }
   #copy b { font-size: 10pt; letter-spacing: -.02em; font-weight: 650 }
 }
+@media (max-width: 800px) and (max-height: 740px) {
+  .review #capacity { scroll-margin-top: 10px; padding-top: 12px }
+  #capacity h2, #capacity .label { margin-bottom: 6px }
+  #capacity > div + div { margin-top: 12px }
+  #capacity #pace output { margin-top: 4px }
+  #capacity .projection { margin-top: 4px; padding-block: 10px }
+  #capacity #demand { margin-bottom: 6px }
+  #capacity #balance { font-size: 19px; line-height: 1.25 }
+  #capacity #estimate { margin-top: 4px; font-size: 16px }
+}
