@@ -12,6 +12,29 @@ let intent = null; // null follows the OS. Explicit Play or Pause survives scrol
 let request = 0;
 let resumeAt = null;
 
+const rail = document.querySelector('.transport');
+let idle;
+function showControls() {
+  clearTimeout(idle);
+  rail.classList.remove('quiet');
+  if (!video.paused) {
+    idle = setTimeout(() => rail.classList.add('quiet'), 1800);
+  }
+}
+function reflectPlayback() {
+  play.title = video.paused || video.error ? 'Play' : 'Pause';
+  play.setAttribute('aria-label', play.title);
+  if (video.paused) showControls();
+  else if (intent === null) rail.classList.add('quiet');
+  else showControls();
+}
+// The toggle is always available. Pausing keeps seek and replay on screen.
+rail.addEventListener('focusin', showControls);
+rail.addEventListener('pointerdown', showControls);
+document.querySelector('#film').addEventListener('pointermove', event => {
+  if (event.pointerType !== 'touch') showControls();
+});
+
 function source() {
   return narrow.matches ? '/mobile' : '/desktop';
 }
@@ -27,10 +50,28 @@ function selectCut() {
   video.src = source() + format;
 }
 
+// A short network delay should not flash a status beneath the controls.
+let waiting;
+const loading = 'Loading film…';
+function clearLoading() {
+  clearTimeout(waiting);
+  if (notice.textContent === loading) notice.textContent = '';
+}
+video.addEventListener('waiting', () => {
+  clearLoading();
+  waiting = setTimeout(() => {
+    if (!video.paused && !video.error && !notice.textContent) notice.textContent = loading;
+  }, 1500);
+});
+video.addEventListener('playing', clearLoading);
+video.addEventListener('pause', clearLoading);
+
 function failed() {
+  clearLoading();
+  if (video.error) seek.disabled = true;
   intent = false;
-  play.textContent = 'Play';
-  notice.textContent = 'Film unavailable. Try again or read the walkthrough.';
+  reflectPlayback();
+  notice.textContent = 'Film unavailable. Try again or open the transcript.';
 }
 
 async function start() {
@@ -79,25 +120,28 @@ function watch() {
   sync();
 }
 
-play.addEventListener('click', () => {
+function togglePlayback() {
   if (video.paused || video.error) watch();
   else {
     intent = false;
     pause();
   }
-});
+}
+play.addEventListener('click', togglePlayback);
+video.addEventListener('click', togglePlayback);
 replay.addEventListener('click', () => {
   resumeAt = null;
   if (video.src && !video.error) video.currentTime = 0;
   watch();
 });
 
-video.addEventListener('play', () => { play.textContent = 'Pause'; });
-video.addEventListener('pause', () => { play.textContent = 'Play'; });
+video.addEventListener('play', reflectPlayback);
+video.addEventListener('pause', reflectPlayback);
 function position(seconds) {
   time.textContent = '0:' + String(Math.floor(seconds)).padStart(2, '0');
   seek.style.setProperty('--played', (100 * Math.min(seconds / seek.max, 1)) + '%');
-  seek.setAttribute('aria-valuetext', Math.floor(seconds) + ' seconds of 58');
+  const whole = Math.floor(seconds);
+  seek.setAttribute('aria-valuetext', whole + (whole === 1 ? ' second' : ' seconds') + ' of 58');
 }
 seek.addEventListener('input', () => {
   video.currentTime = seek.valueAsNumber;
@@ -118,6 +162,7 @@ chapters.addEventListener('click', event => {
   if (!chapter) return;
   intent = false;
   pause();
+  notice.textContent = '';
   const second = Number(chapter.dataset.second);
   if (!video.src || video.error || !video.readyState) {
     resumeAt = second;
@@ -132,7 +177,7 @@ chapters.addEventListener('click', event => {
   play.focus({preventScroll:true});
   video.scrollIntoView({block:'center'});
 });
-document.querySelector('.transport').hidden = false;
+rail.hidden = false;
 document.addEventListener('visibilitychange', sync);
 
 // Both the picture and its bottom caption must fit. Allow rounding at the edges.

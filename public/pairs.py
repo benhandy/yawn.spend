@@ -61,10 +61,11 @@ def comparison_brief(before, after, result):
     verb = "fell" if driver["change"].startswith("-") else "rose"
     amount = _money(abs(Decimal(driver["change"])))
     change = _money(result["change"], signed=True)
+    matched = _money(match["change"], signed=True)
     summary = (f"Aster Studio · Fictional review · USD {change}\n"
                f"{_day(before['start'])} – {_day(before['end'])} vs "
                f"{_day(after['start'])} – {_day(after['end'])} 2026\n\n"
-               f"{code} {verb} ${amount}. The other providers partly offset the change.\n"
+               f"{code} {verb} ${amount}. On {dates[1]} vs {dates[0]} alone, USD {matched}.\n"
                f"Request {code}’s usage and unit rates for {dates[0]} and {dates[1]}. "
                "The cause remains unconfirmed.")
     return (summary + "\n\nSource records\n" + text +
@@ -158,7 +159,7 @@ def narrative(key, before, after, result):
          "A lower bill alone can’t prove savings." if lower else "Check usage and rates before approval."),
         (f"South {movement}", lead["change"],
          [d["provider"] for d in result["drivers"]], [d["change"] for d in result["drivers"]],
-         "North and Harbor partly offset it.", f"South’s largest change was on {dates[1]}."),
+         f"North and Harbor offset ${_money(abs(offset))}.", f"South’s largest change was on {dates[1]}."),
         (f"South on {dates[1]}", match["change"], dates, [r["amount"] for r in match["rows"]],
          f"Ask South for usage and unit rates on {dates[0]} and {dates[1]}.",
          f"Other days · ${_money(abs(other_days))} {other_movement} across the period."),
@@ -184,8 +185,8 @@ def narrative(key, before, after, result):
         tag = "p" if index else "h2"
         citation = ""
         if index < 2:
-            target, description = [("checks", "Check both file totals"), ("provider", "Inspect South’s charges")][index]
-            citation = f' <a class="cite" href="#{target}-{key}" aria-label="{description} [{index+1}]">[{index+1}]</a>'
+            target, title = [("checks", "File totals"), ("provider", "Charges")][index]
+            citation = f' <a class="cite" href="#{target}-{key}">{title} [{index+1}]</a>'
         scenes.append(f"""<div class="scene"{hidden}>
 <div><p class="subject">{label}{citation}</p>
 <{tag} class="amount"><span class="sr">Change </span>{figure[0]}${figure[1:]}</{tag}>
@@ -193,7 +194,7 @@ def narrative(key, before, after, result):
 <div class="bars">{"".join(bars)}</div></div>""")
     mapping = " · ".join(f"{i} {d['provider']} ({CODES[d['provider']]})"
                          for i, d in enumerate(result["drivers"], 1))
-    return f"""<div class="story" id="story-{key}" data-day="{dates[1]}" data-key="{escape(mapping)}">
+    return f"""<div class="story" id="story-{key}" data-key="{escape(mapping)}">
 <div class="stops" role="group" aria-label="Review steps" hidden>
 <button type="button" aria-pressed="true">1 · Bill</button>
 <button type="button" aria-pressed="false">2 · Providers</button>
@@ -202,7 +203,7 @@ def narrative(key, before, after, result):
 <div class="turn">
 <button class="back" aria-label="Previous finding" hidden>←</button>
 <button class="forward primary" hidden>See provider →</button>
-<a class="source-link" href="#south-{key}" aria-label="Source [3] · Row 50 · South on {dates[0]} and {dates[1]}">Source [3]</a>
+<a class="source-link" href="#south-{key}" aria-label="Row 50 [3] · South, {dates[0]} and {dates[1]}">Row 50 [3]</a>
 <a class="report-link" href="#report" aria-label="Finance brief">Brief ↓</a>
 </div></div>
 <div class="ledger" id="ledger-{key}">

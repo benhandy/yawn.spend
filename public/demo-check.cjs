@@ -29,7 +29,7 @@ assert(/^\d+$/.test(process.argv[2]));
           await p.locator('#next summary').press('Enter');
           assert.match(await p.innerText('#next'), /177,000/);
           await p.locator('[href="#capacity"]').click();
-          await p.getByText('Try +50%').click();
+          await p.getByText('Try 900').click();
           assert.match(await p.innerText('#estimate'),/2,400/);
           await p.locator('.ledger summary').first().press('Enter');
           assert(await p.locator('.peak').isVisible());

@@ -4,14 +4,14 @@ Open the generated **yawn-spend.html** directly in a browser. No server, account
 
 ## Present one decision
 
-1. Start with the February and March bills. Open **See providers**. South accounts for the increase. The other providers offset some of it.
-2. Choose **Check 17 Mar**. Compare the charges directly in **Source [3]**. The bill shows a difference. Only a usage log and the agreed unit rate can resolve the question.
+1. Start with the February and March bills. Use **File totals [1]** to check the exports. Open **See providers**. South accounts for the increase. The other providers offset some of it.
+2. Choose **See dates**. Compare the actual charges on **17 Mar [3]**. The bill shows a difference. Only a usage log and the agreed unit rate can resolve the question.
 3. Return to the review and open the brief. It asks for dated evidence. Expand **Source records** for the references. The download and printout include those records. A01–A03 stay fixed across the fictional bills even if their order changes.
 4. On return, choose **Mar → Apr**. The bill fell. Whether any action saved money remains open.
 
 ## Use only the relevant follow-up
 
-Choose **Invoice check** when a reviewer needs to challenge a charge. For a workload decision choose **Agent capacity**. Use **Try +50%** and **Try +25%** to see which volume fits. These are separate examples with separate scopes. No provider setting changes.
+Choose **Invoice check** when a reviewer needs to challenge a charge. For a workload decision choose **Agent capacity**. Choose **Try 900** to test the proposed daily volume, then **750 · Fits** for the highest tested pace within the allowance. These are separate examples with separate scopes. No provider setting changes.
 
 Credit and capacity forecasts enter the brief only when selected. A shared link retains the comparison and step. Scenario changes stay in the current page. Reset closes the evidence and restores initial assumptions. Downloads remain on disk.
 

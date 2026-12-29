@@ -17,6 +17,7 @@ class TaskDemand(unittest.TestCase):
             over = max(credits - 552000, 0)
             self.assertEqual(case["tasks"], f"{tasks:,}")
             self.assertEqual(case["outside"], f"{max(tasks - 9200, 0):,}")
+            self.assertEqual(case.get("reserve"), None if over else f"{9200 - tasks:,}")
             self.assertEqual(case["demand"], f"{credits:,}")
             self.assertEqual(case["cost"], f"{over // 40:,}.00")
             self.assertEqual(case["first_over"], f"{19 + 9200 // daily} Apr 2026" if over else "Within allowance")

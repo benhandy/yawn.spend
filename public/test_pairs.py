@@ -12,6 +12,14 @@ def amount(cell):
 
 
 class ThirdBill(TestCase):
+    def test_match_is_scoped_to_the_selected_dates_before_the_appendix(self):
+        from . import build
+        rows, _, brief, story, _ = build.enterprise_sample()
+        self.assertIn("Row 50 [3]", story)
+        self.assertIn("17 Mar vs 17 Feb alone, USD +18,000", brief.split("Source records")[0])
+        self.assertIn("four Tuesdays rose $43,000", rows)
+        self.assertIn("rows 8, 29, 50 and 71", rows)
+
     def test_every_control_matches_the_charge_sum_in_the_right_order(self):
         from . import build
         _, pages = build.render("https://app.studio.test", "https://studio.test")
@@ -37,10 +45,12 @@ class ThirdBill(TestCase):
             self.assertIn("cannot establish cause or realized savings", brief)
             self.assertEqual(brief.count("matches printed total on row 86"), 2)
             if key == "23":
+                self.assertIn("14 Apr vs 17 Mar alone, USD −11,000", brief.split("Source records")[0])
                 self.assertIn("Net change   USD -21000.00", brief)
                 self.assertIn("17 Mar<br>14 Apr</th><td>50</td><td>23,200</td><td>12,200</td><td>−11,000", ledger)
                 providers = (("South", 2, 200000, 177000), ("Harbor", 4, 45000, 46000), ("North", 3, 67000, 68000))
             else:
+                self.assertIn("14 Apr vs 17 Feb alone, USD +7,000", brief.split("Source records")[0])
                 self.assertIn("Net change   USD +43000.00", brief)
                 self.assertIn("17 Feb<br>14 Apr</th><td>50</td><td>5,200</td><td>12,200</td><td>+7,000", ledger)
                 providers = (("South", 2, 122000, 177000), ("North", 3, 76000, 68000), ("Harbor", 4, 50000, 46000))

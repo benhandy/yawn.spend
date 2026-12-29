@@ -21,16 +21,16 @@
 @pairs
 <section id="report">
 <div><p class="label">Aster Studio · Bill comparison</p><h2>Finance brief</h2>
-<p>Only the codes appear in the brief.</p>
+<p class="note">The brief uses provider codes.</p>
 <p id="brief-map" class="note">1 South (A01) · 2 North (A02) · 3 Harbor (A03)</p>
-<a href="#bills">Return to the bills ↑</a></div>
+<a href="#bills">Back to review ↑</a></div>
 <div>
 <div id="prepare" hidden>
 <div id="selection" role="status"></div>
+<div id="copy"><div></div><details><summary>Source records</summary><pre></pre></details></div>
 <button id="include-plans" type="button" aria-pressed="false">Include separate forecasts</button>
 <div class="actions"><button class="primary" id="save">Download brief · TXT ↓</button>
 <button id="print">Print or save PDF</button></div>
-<div id="copy"><div></div><details><summary>Source records</summary><pre></pre></details></div>
 </div>
 <p id="fallback">If the controls are unavailable, <a download href="/aster-enterprise.txt">download February to March · TXT ↓</a></p>
 </div></section>
@@ -53,21 +53,21 @@
 @forecast
 <section id="capacity">
 <div><h2>Agent capacity</h2>
-<p class="label">Inbox triage · April 2026 · Simulation</p>
+<p class="label">April 2026 · Inbox triage simulation</p>
 <p><strong>9,200 similar tasks fit</strong> in the remaining allowance.</p></div>
 <div>
 <div id="experiment" hidden>
 <label for="volume">Tasks per day for the next 12 days</label>
 <div id="pace"><output for="volume" id="count">600</output><span id="growth">Current pace</span></div>
 <input type="range" id="volume" min="600" max="1200" step="30" value="600" aria-describedby="basis">
-<div class="presets"><button data-pace="600">Current pace</button><button data-pace="750">Try +25%</button><button data-pace="900">Try +50%</button></div>
+<div class="presets"><button data-pace="600">600 · Current</button><button data-pace="750">750 · Fits</button><button data-pace="900">Try 900</button></div>
 <div role="status" aria-atomic="true" class="projection">
 <p id="demand"></p>
 <strong id="balance"></strong>
 <div id="estimate"></div></div>
 </div>
 <noscript><p>At 900 tasks a day, estimated overage is $2,400 if permitted.</p></noscript>
-<p id="basis" class="note">Assumes the same task mix and permitted overage. No jobs run.</p>
+<p id="basis" class="note">Separate from the bill. Assumes the same task mix and permitted overage. No jobs run.</p>
 <details class="inputs"><summary>Usage and contract terms</summary>
 <p class="note" id="working"></p>
 <p>T-04 · 60 credits per task across 10,800 tasks. S-04 · 1,200,000 dedicated credits, then $0.025 per credit. Separate from the bills and credit plan.</p>

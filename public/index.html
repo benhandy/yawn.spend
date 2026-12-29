@@ -1,33 +1,42 @@
 <section id="example" tabindex="-1" aria-labelledby="question">
-  <h2 id="question">Bill review and agent capacity · 58 seconds</h2>
+  <h2 id="question">Bill review · <a href="/review.html#capacity">Agent capacity →</a></h2>
   <figure id="film">
-    <video muted playsinline loop preload="none" aria-label="Fictional bill review and agent capacity at Aster Studio, silent with captions" aria-describedby="story"></video>
+    <details>
+      <summary>Transcript</summary>
+      <div id="story">
+        <div id="chapters" hidden role="group" aria-label="Jump to a scene and pause">
+          <button data-second="0">0:00 · March bill</button>
+          <button data-second="8">0:08 · Comparison</button>
+          <button data-second="17">0:17 · Source rows</button>
+          <button data-second="28">0:28 · Brief</button>
+          <button data-second="35">0:35 · Agent capacity</button>
+          <button data-second="51">0:51 · Workload</button>
+        </div>
+        <p>At fictional Aster Studio, the March export matches the printed total. Confirm it covers the same accounts as February, then save it.</p>
+        <p>Spend rose $64,000. South rose $78,000 while North and Harbor fell by $14,000 combined. Row 50 in each export shows South’s largest increase, $18,000 on 17 March. The sample brief asks for South’s usage and unit rates on 17 February and 17 March. The cause is unconfirmed.</p>
+        <p>April’s agent allowance is separate. At 900 tasks a day for the remaining 12 days, the team would go over on 29 April. If the contract allows overage, that could cost $2,400. Select Fits to see a plan for 750 tasks a day at the logged mix. The simulation leaves provider limits unchanged.</p>
+      </div>
+    </details>
+    <video muted playsinline loop preload="none" aria-label="Fictional bill review and agent capacity at Aster Studio, 58 seconds, silent with captions" aria-describedby="story"></video>
     <figcaption>
-      <div class="transport" hidden>
-        <button id="play" type="button">Play</button>
-        <button id="replay" type="button">Replay</button>
+      <div class="transport" role="group" aria-label="Film controls" hidden>
+        <button id="play" type="button" aria-label="Play" title="Play">
+          <svg width="18" height="18" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+            <path d="M5 3L17 10 5 17Z"/><path d="M4 3H8V17H4Z M12 3H16V17H12Z"/>
+          </svg>
+        </button>
+        <span class="length" aria-hidden="true">58s</span>
+        <button id="replay" type="button" aria-label="Replay" title="Replay">
+          <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+            <path d="M3 3V8H8 M3 8a7 7 0 1 1 0 5"/>
+          </svg>
+        </button>
         <input id="seek" type="range" min="0" max="57" step="1" value="0" disabled
                aria-label="Seek in review" aria-valuetext="0 seconds of 58">
         <time>0:00</time>
       </div>
-      <a class="inspect" href="/review.html">Open the review <span aria-hidden="true">→</span></a>
+      <a class="inspect" href="/review.html">Open review <span aria-hidden="true">→</span></a>
       <span role="status" id="notice"></span>
-      <details>
-        <summary>Read the walkthrough</summary>
-        <div id="story">
-          <div id="chapters" hidden role="group" aria-label="Jump to a scene and pause">
-            <button data-second="0">0:00 · March bill</button>
-            <button data-second="8">0:08 · Comparison</button>
-            <button data-second="17">0:17 · Source rows</button>
-            <button data-second="28">0:28 · Brief</button>
-            <button data-second="35">0:35 · Agent capacity</button>
-            <button data-second="51">0:51 · Workload</button>
-          </div>
-          <p>At fictional Aster Studio, the March export matches the printed total. Confirm it covers the same accounts as February, then save it.</p>
-          <p>Spend rose $64,000. South was the only increase. Row 50 in each export shows the largest change, on 17 March. The sample brief asks for South’s usage and unit rates on 17 February and 17 March. The cause remains open.</p>
-          <p>April’s agent allowance is separate. At 900 tasks a day, the team would go over on 29 April. If the contract allows overage, that could cost $2,400. Select Fits to see a plan for 750 tasks a day at the logged mix. The simulation leaves provider limits unchanged.</p>
-        </div>
-      </details>
       <noscript><a href="/desktop.mp4">Watch the captioned film</a></noscript>
     </figcaption>
   </figure>

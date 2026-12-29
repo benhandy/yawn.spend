@@ -19,7 +19,7 @@
     const forward = pair.querySelector('.forward');
     pair.querySelector('.report-link').href = '#report-' + pair.dataset.pair + '-' + (step + 1);
     forward.hidden = false;
-    forward.textContent = ['See providers →','Check ' + pair.querySelector('.story').dataset.day + ' →','Open brief →'][step];
+    forward.textContent = ['See providers →','See dates →','Open brief →'][step];
     const back = pair.querySelector('.back');
     back.hidden = false;
     back.disabled = step === 0;

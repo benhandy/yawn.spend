@@ -101,6 +101,7 @@ def enterprise_sample():
         name = driver["provider"]
         groups = [[r for r in p["rows"] if r["provider"] == name] for p in periods]
         evidence = []
+        tuesdays = {}
         for day, (before, after) in enumerate(zip(*groups, strict=True), 1):
             number = before["number"]
             if (number != after["number"] or before["date"] != f"2026-02-{day:02}"
@@ -110,6 +111,8 @@ def enterprise_sample():
             if peak and (number, before["amount"], after["amount"]) != (50, "5200.00", "23200.00"):
                 raise ValueError("Recheck Aster row 50")
             delta = Decimal(after["amount"]) - Decimal(before["amount"])
+            if name == "South" and day in (3, 10, 17, 24):
+                tuesdays[number] = delta
             evidence.append(f'<tr class="{"peak" if peak else ""}"><th scope="row">{day}</th>'
                             f'<td>{number}</td><td>{money(before["amount"])}</td>'
                             f'<td>{money(after["amount"])}</td><td>{money(delta, True)}</td></tr>')
@@ -118,10 +121,14 @@ def enterprise_sample():
         charges = (f"<table><caption>{name} · USD · Same row in both exports</caption>"
                    f"{headings}<tbody>{''.join(evidence)}</tbody></table>")
         if name == "South":
+            if list(tuesdays) != [8, 29, 50, 71] or sum(tuesdays.values()) != 43000:
+                raise ValueError("Recheck South’s four Tuesday changes")
             charges = (f'<table id="south-12"><caption>Largest change · Tuesday 17th</caption>{headings}'
                        f'<tbody>{evidence[16]}</tbody></table>'
                        '<p class="note">Check the usage log and unit rate for 17 March.</p>'
                        '<details class="all-days"><summary>Compare all 28 days</summary>'
+                       '<p class="note">Including the 17th, South’s four Tuesdays rose $43,000 in total. '
+                       'See rows 8, 29, 50 and 71 in both files.</p>'
                        + charges.replace('class="peak"', 'class="highlight"') + '</details>')
 
         # Some browsers cannot reveal a fragment inside closed details without JS.
@@ -141,10 +148,14 @@ def projections():
     """A public, non-persistent subset of the private planner's 5% stops."""
     values = {}
     for growth in range(0, 101, 5):
-        scenario = calculate(ASTER, growth)["scenario"]
+        projection = calculate(ASTER, growth)
+        scenario = projection["scenario"]
         item = {k: scenario[k] for k in ("tasks_day", "tasks", "outside", "growth", "balance", "direction", "cost", "first_over")}
         demand = int(scenario["exact_total"]) - int(ASTER["used"])
         item["demand"] = f"{demand:,}"
+        if item["direction"] == "left":
+            reserve = int(projection["tasks_left"].replace(",", "")) - int(item["tasks"].replace(",", ""))
+            item["reserve"] = f"{reserve:,}"
         values[item["tasks_day"].replace(",", "")] = item
     if [k for k, v in values.items() if v["direction"] == "left"][-1] != "750":
         raise ValueError("Recheck Aster's highest fitting workload step")

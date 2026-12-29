@@ -19,7 +19,7 @@ function update() {
   cost.textContent = '$' + item.cost.replace(/\.00$/, '');
   byId('estimate').replaceChildren(...(excess
     ? [cost, ' estimated overage · First over on ' + item.first_over]
-    : ['No projected overage']));
+    : ['Room for ' + item.reserve + ' more similar tasks']));
   const demand = item.demand + ' credits projected over 12 days.';
   byId('working').textContent = demand;
   panel.dataset.brief = [
