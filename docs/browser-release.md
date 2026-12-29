@@ -48,17 +48,23 @@ Install the corresponding Playwright browsers first. The preview pairs [the orig
 
 The HTTPS rehearsal starts two temporary ports. It uses a local certificate, pins its public key in an isolated Chromium process and trusts the test certificate in the local Python checks. Only the isolated Firefox and WebKit test contexts ignore the local certificate error. These tests do not verify real DNS, a public certificate or CDN behavior. The harness exercises navigation, the ZIP download in Chromium, cold cancellation, a corrected synthetic import, Clear while processing, reload and recovery. It switches the local listener to the exact withdrawal archive, checks the paused page, gzip, prior download and missing routes, then restores the exact site archive and compares response bytes. No external control endpoint.
 
-## Candidate 1.1.0-rc.3
+## Test on another device
 
-The following SHA-256 values identify one local build of the browser code at commit c32e8cab9ae2ce7328b04a6e6fcdedb2da2cd817. These bytes must match the approved release. Packaging can change with the compressor or toolchain. Compare a second clean build using the same tools. A mismatch requires review.
+After verifying the release, run `python3 -m browserdesk.device` once in a clean build directory. Run `node browserdesk/device.cjs` for the offline regression. Keep reports/device-check.html **outside** every upload. This test copy contains the offline analyzer with one additional pinned script, fictional bills and a simulated download destination. Open it directly in a browser, tap **Run check** and record the seven results or the first incomplete step. Record a document preview that cannot run scripts as an unavailable browser test.
+
+Use the actual release for the [manual return visit](browser-validation.md#reproduce-the-change) on each target. Record device, OS, browser, exact artifact digest, cold and repeat times and last successful step. Check cancellation, background and resume, reload, the system picker, download destination and saved review reopening. Include a wrong file and verify the previous brief survives. A diagnostic pass alone cannot confirm system file handling or memory limits.
+
+## Candidate 1.1.0-rc.4
+
+The following SHA-256 values identify one local build of the browser code at commit 237ff8d6b613eb300413965d35f1bd51c01fe463. These bytes must match the approved release. Packaging can change with the compressor or toolchain. Compare a second clean build using the same tools. A mismatch requires review.
 
 | Item | SHA-256 |
 | --- | --- |
-| site.zip | `7efcfc56a2442a9477ea42cd92e8658de5668c54091b1ac671364658d26d85f7` |
-| site/index.html | `92f04229d9d11491d22933dc38636f9ecd7bf2bf644fa9cb833859323a1db9f5` |
-| site/yawn-spend-offline.zip | `fdc72ab24999973ff9f4632687c1e04f86cc8e4451b0226b31b792d8f9862443` |
-| on-device.html | `9a7807a9a972b8bc87da94e0f567160b9c64d70ad7e09e5ee5b4e42ccc38efc8` |
-| inventory.json | `cfa7fd90747477bcc08735b9b806db488a53f73852afd9bb9a313ff5e3f41168` |
+| site.zip | `778265c90673f278713e2442ac4eeaaf2a20b19fbe90f4936fc45fa0916165a3` |
+| site/index.html | `e241fc1c18d06cf4257d1063537a4ade8231bb66805993aa73b3ff7c07d2e5e1` |
+| site/yawn-spend-offline.zip | `221bcd5f2ce4081ed168e8775089f3002941475008461153fe5af0670695415f` |
+| on-device.html | `d2295c71c2d9afaea61ac1a73acf403f365c3553a8571b3f216dc02829632f22` |
+| inventory.json | `5dff6c73b7b28da070cc44d3aed08622eb30b7583490e539313d060361b57712` |
 | withdraw.zip | `44edd165a1282cda0a8f0dff4fcd3e130bd93593fb4aa037c5ac65dc8607024d` |
 
 For a downloaded copy, confirm the version under **What stays on my device?** Compare the archive before opening it, then the HTML before selecting any files. On macOS use `shasum -a 256 on-device.html`. On Windows use `Get-FileHash -Algorithm SHA256 on-device.html`. Use this record at an independently trusted Git revision or an operator-approved signed release record. A digest beside the download cannot establish authenticity. There is no signing service or automatic update channel in this release. An attacker controlling both the project and distribution could replace both records.
