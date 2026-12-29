@@ -1,9 +1,10 @@
 """A closed, static Cloudflare Pages candidate. No account origin or API."""
+from base64 import b64encode
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import re
 
-from .build import ALLOW, PAGES, ROOT, asset_paths, render
+from .build import ALLOW, FILM, PAGES, ROOT, asset_paths, render
 from .surface import Links, checked_source, validate
 
 OUTPUT = ROOT / "reports/demo"
@@ -11,8 +12,10 @@ DEMO_PAGES = PAGES | {
     "trust": ("Trust and privacy", "How the fictional example works and what its figures can establish."),
     "access": ("Workspace access", "Explore three fictional bills or try the owner and reviewer roles locally."),
 }
-FILES = ALLOW | {"access.html", "robots.txt", "sitemap.xml", "_headers"}
-HEADERS = {
+DIRECT_FILES = ALLOW | {"access.html", "robots.txt", "sitemap.xml", "_headers"}
+CLIPS = {n for n in FILM if n.endswith((".mp4", ".webm"))}
+FILES = DIRECT_FILES | {name + ".js" for name in CLIPS}
+DIRECT_HEADERS = {
     "Content-Security-Policy": "default-src 'self'; frame-ancestors 'none'; form-action 'none'; "
                                "object-src 'none'; base-uri 'none'; connect-src 'none'",
     "X-Content-Type-Options": "nosniff",
@@ -20,6 +23,13 @@ HEADERS = {
     "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=()",
     "Cache-Control": "public, max-age=0, must-revalidate",
 }
+
+CSP = "Content-Security-Policy"
+HEADERS = DIRECT_HEADERS | {CSP: DIRECT_HEADERS[CSP] + "; media-src 'self' blob:"}
+
+
+def policy(headers):
+    return "/*\n" + "".join(f"  {key}: {value}\n" for key, value in headers.items())
 
 
 def route(name):
@@ -30,6 +40,13 @@ def standalone(name, html, site):
     # Preserve the complete hero. Only destinations change.
     html = html.replace('class="primary" href="@app/login/"', 'class="primary" href="/review"')
     html = html.replace('href="@app/login/"', 'href="/access"')
+    if name == "index":
+        html = html.replace("<video muted", "<video data-whole-clip muted")
+    else:
+        # Restrict other pages further. Pages merges matching _headers rules,
+        # so a second header just for / cannot relax default-src on the film.
+        html = html.replace("<head>", '<head>\n<meta http-equiv="Content-Security-Policy" '
+                            'content="media-src \'self\'">')
     if name == "review":
         html = html.replace("@start", '<p>Practice an import as the owner. Then switch to a read-only reviewer '
                             'and check the figures against the brief. The local demo uses fictional bills.</p>'
@@ -59,13 +76,18 @@ def contents(site):
     validate(pages, files, site)
     urls = "".join(f"<url><loc>{site}{path}</loc></url>\n" for path in pages if path not in ("/404", "/access"))
     generated.update({
-        "_headers": "/*\n" + "".join(f"  {key}: {value}\n" for key, value in HEADERS.items()),
+        "_headers": policy(HEADERS),
         "robots.txt": f"User-agent: *\nAllow: /\nSitemap: {site}/sitemap.xml\n",
         "sitemap.xml": f'<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n{urls}</urlset>\n',
     })
-    if files != asset_paths() or set(generated) != FILES - files.keys():
+    if files != asset_paths() or set(generated) != DIRECT_FILES - files.keys():
         raise ValueError("Unexpected demo inventory")
-    return {n: checked_source(p).read_bytes() for n, p in files.items()} | {n: s.encode() for n, s in generated.items()}
+    assets = {n: checked_source(p).read_bytes() for n, p in files.items()}
+    # The selected encoding loads on demand. Raw downloads remain available
+    # for the script-free fallback and archive verification.
+    for name in CLIPS:
+        assets[name + ".js"] = b'export default "' + b64encode(assets[name]) + b'";\n'
+    return assets | {n: s.encode() for n, s in generated.items()}
 
 
 def verify(root, site):

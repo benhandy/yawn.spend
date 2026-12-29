@@ -1,0 +1,262 @@
+// Hold new inputs separately until both revision and comparison checks succeed.
+let active = null, pending = null, task = 'open', retry = null;
+class InputError extends Error {}
+const valid = /^(?:xlsx|(?:csv|tsv|json)(?:\.gz)?)$/;
+const links = new Set();
+
+function dismissProblem() {
+  by('problem').hidden = true;
+  by('problem').querySelector('p').textContent = '';
+}
+function busy(text) {
+  dismissProblem();
+  if (text) by('clear').hidden = false;
+  by('status').firstElementChild.textContent = text;
+  by('work').inert = Boolean(text);
+  by('plan').disabled = by('back').disabled = Boolean(text);
+  by('stop').hidden = !text;
+  if (text) focusOn(by('status'));
+}
+function problem(message) {
+  busy('');
+  by('problem').hidden = false;
+  by('problem').firstElementChild.textContent = active ? 'Your existing review is unchanged.' : 'Check this before continuing.';
+  by('problem').querySelector('p').textContent = message;
+  by('recover').textContent = retry ? 'Try another file' : 'Review inputs';
+  focusOn(by('problem'));
+}
+function screen(id) {
+  for (const page of ['start','review','planner']) by(page).hidden = page!==id;
+  by('back').hidden = id!=='planner';
+  by('plan').hidden = id==='planner' || Boolean(pending);
+  if (id!=='start') by('clear').hidden = false;
+  if (!pending) {
+    by('scopeBills').replaceChildren();
+    by('period').replaceChildren();
+    by('budgetForm').reset();
+    by('budgetForm').elements.end.removeAttribute('min');
+    by('latest').replaceChildren();
+  }
+  by('scope').hidden = !pending;
+  by('accepted').hidden = Boolean(pending);
+  by('replace').hidden = Boolean(pending);
+  dismissProblem();
+}
+function returnToReview() {
+  pending = null;
+  screen(active?'review':'start');
+  if (active) showReview();
+  focusOn(active ? by('total') : by('start').querySelector('h1'));
+}
+function download(text,name,type='text/plain') {
+  const url = URL.createObjectURL(new Blob([text], {type:type+';charset=utf-8'}));
+  links.add(url);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = name;
+  link.click();
+  setTimeout(()=>{ URL.revokeObjectURL(url); links.delete(url); },10000);
+}
+function select(mode) {
+  task = mode;
+  const input = by('files');
+  input.value = '';
+  input.multiple = mode==='open';
+  input.accept = mode==='invoice'?'.json':mode==='saved'?'.yawn':'.csv,.tsv,.xlsx,.json,.gz,.yawn';
+  input.click();
+}
+async function read(file) {
+  const format = file.name.toLowerCase().match(/\.(csv\.gz|tsv\.gz|json\.gz|csv|tsv|json|xlsx)$/)?.[1];
+  if (!format) throw new InputError('Choose CSV, TSV, XLSX or JSON. Check the supported formats below.');
+  if (!file.size || file.size>1000000) throw new InputError('Choose a nonempty export up to 1 MB.');
+  // Omit the filename, MIME hint, timestamps and filesystem details.
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  let binary = '';
+  for (let i=0;i<bytes.length;i+=8192) binary+=String.fromCharCode(...bytes.subarray(i,i+8192));
+  return {format,data:btoa(binary)};
+}
+async function reopen(file) {
+  if (file.size<=2750000) {
+    let saved;
+    try { saved = JSON.parse(await file.text()); } catch {}
+    if (saved?.version===1 && Array.isArray(saved.files) && [1,2].includes(saved.files.length)
+      && saved.files.every(f=>typeof f?.data==='string' && typeof f.format==='string' && valid.test(f.format))) {
+      // Never restore decisions, markup or derived results from disk.
+      return saved.files.map(({format,data})=>({format,data}));
+    }
+  }
+  throw new InputError('This saved file could not be opened. Choose the original billing exports.');
+}
+function importFiles(selected,mode) {
+  retry = mode;
+  request(async()=>{
+    if (mode==='invoice') {
+      if (selected.length!==1 || selected[0].size>200000) throw new InputError('Choose a single invoice JSON up to 200 KB.');
+      return {...active.request,invoice:await read(selected[0])};
+    }
+    if (!selected.length || selected.length>(mode==='open'?2:1)) throw new InputError('Choose one file per period, up to two periods.');
+    if (selected.length===1 && /\.yawn$/i.test(selected[0].name)) {
+      if (mode==='compare') throw new InputError('Choose the new billing export, not a saved review.');
+      return {op:'review',files:await reopen(selected[0])};
+    }
+    const files = await Promise.all(selected.map(read));
+    if (mode==='compare') files.unshift(active.request.files[active.data.order.at(-1)]);
+    return {op:'review',files};
+  }, accept);
+}
+function accept(data,input) {
+  if (data.needsScope) {
+    pending = input;
+    screen('review');
+    by('period').textContent = 'Check coverage · '+data.bills[0].profile;
+    by('scopeBills').replaceChildren(...data.bills.map(b=>node('p',period(b)+' · '+b.currency+' '+money(b.total))));
+    focusOn(by('scope').querySelector('h2'));
+    return;
+  }
+  if (data.budgetError && task==='budget') return problem(data.budgetError);
+  active = {request:input,data};
+  pending = null;
+  screen('review');
+  showReview();
+  if (task==='budget') focusOn(by('projection'));
+  else if (task==='invoice') focusOn(by('invoice'));
+  else if (data.budgetError) problem(data.budgetError);
+  else focusOn(by('total'));
+}
+by('files').onchange = e=>{
+  const files = [...e.target.files];
+  e.target.value = '';
+  if (files.length) importFiles(files,task);
+};
+for (const [id,mode] of Object.entries({choose:'open',replace:'open',reopen:'saved',another:'compare',checkInvoice:'invoice'})) {
+  by(id).onclick = ()=>select(mode);
+}
+document.ondragover = document.ondrop = event=>event.preventDefault();
+by('drop').ondragover = ()=>by('drop').classList.add('hover');
+by('drop').ondragleave = ()=>by('drop').classList.remove('hover');
+by('drop').ondrop = event=>{
+  event.preventDefault();
+  by('drop').classList.remove('hover');
+  if (!by('start').hidden && !by('work').inert) importFiles([...event.dataTransfer.files],task='open');
+};
+by('confirm').onclick = ()=>{
+  retry = null;
+  request(()=>({...pending,sameScope:true}),accept);
+};
+by('reject').onclick = returnToReview;
+by('stop').onclick = ()=>{
+  discardWorker();
+  busy('');
+  if (task==='capacity') focusOn(by('planner').querySelector('h1'));
+  else returnToReview();
+};
+by('recover').onclick = ()=>{
+  dismissProblem();
+  if (retry) select(retry);
+  else if (pending) focusOn(by('scope').querySelector('h2'));
+  else if (task==='capacity') focusOn(by('planner').querySelector('h1'));
+  else focusOn(by('budgetForm').querySelector('h2'));
+};
+by('cite').onclick = ()=>{sources();reveal('proof');};
+by('trace').onclick = ()=>reveal('charges');
+by('prepare').onclick = ()=>reveal('report');
+by('template').onclick = ()=>download(by('formats').querySelector('pre').textContent+'\n','example.csv','text/csv');
+by('download').onclick = ()=>download(brief(active).full,'spend-review.txt');
+by('save').onclick = ()=>download(JSON.stringify({version:1,files:active.request.files}),'billing-sources.yawn','application/json');
+function printReport() {
+  by('summary').textContent = brief(active).full;
+  by('report').open = true;
+}
+window.onbeforeprint = ()=>{if (active && !pending && !by('review').hidden) printReport();};
+window.onafterprint = ()=>{if (active) by('summary').textContent = brief(active).summary;};
+by('print').onclick = ()=>window.print();
+
+function editBudget() {
+  dismissProblem();
+  const bill = active.data.bills.at(-1);
+  const form = by('budgetForm');
+  form.reset();
+  form.elements.limit.value = active.request.budget?.limit || '';
+  form.elements.end.value = bill.cycleEnd || active.request.budget?.end || '';
+  form.elements.end.min = bill.end;
+  by('latest').textContent = 'Latest bill · '+period(bill)+'. Use your actual cycle end. One check runs now, based on the device clock.';
+  by('projection').hidden = true;
+  by('budget').hidden = form.hidden = false;
+  focusOn(form.querySelector('h2'));
+}
+function removeBudget() {
+  const {budget,...rest} = active.request;
+  task = 'open';
+  retry = null;
+  request(()=>rest,accept);
+}
+by('setLimit').onclick = editBudget;
+by('cancelBudget').onclick = returnToReview;
+by('budgetForm').onsubmit = e=>{
+  e.preventDefault();
+  task = 'budget';
+  retry = null;
+  const budget = {...Object.fromEntries(new FormData(e.target)),matched:true};
+  request(()=>({...active.request,budget}),accept);
+};
+
+for (let i=-100; i<=100; i+=5) {
+  by('growth').add(new Option(i===0?'Current pace':(i>0?'+':'')+i+'%', String(i), i===0, i===0));
+}
+by('plan').onclick = ()=>{
+  screen('planner');
+  focusOn(by('planner').querySelector('h1'));
+};
+by('back').onclick = returnToReview;
+by('capacityForm').onsubmit = e=>{
+  e.preventDefault();
+  task = 'capacity';
+  retry = null;
+  const {growth,...plan} = Object.fromEntries(new FormData(e.target));
+  request(()=>({op:'capacity',growth:Number(growth),plan:{...plan,matched:true}}),({capacity:c})=>{
+    const s = c.scenario;
+    const lines = [c.basis,c.tasks_left+' similar tasks fit in the remaining allowance.',
+      s.tasks_day+' tasks a day for '+c.days_left+' days. '+s.timing,
+      s.cost===null ? 'No overage price supplied.' : 'Estimated overage if permitted · USD '+s.cost+'.',
+      'At 25% more credits per task, the plan would finish '+s.stress_balance_display+' credits '+s.stress_direction+'.',
+      'Based on '+c.used+' credits for '+c.completed+' tasks through '+c.through+' UTC. Assumes the same task mix.'];
+    const result = by('scenario');
+    result.replaceChildren(node('h2',s.balance+' credits '+s.direction),
+      ...lines.filter(Boolean).map(x=>node('p',x)),action('Adjust workload',()=>{
+        result.hidden = true;
+        by('capacityForm').hidden = false;
+        by('growth').focus();
+      }));
+    result.hidden = false;
+    by('capacityForm').hidden = true;
+    focusOn(result);
+  });
+};
+function clear() {
+  discardWorker();
+  for (const url of links) URL.revokeObjectURL(url);
+  links.clear();
+  active = pending = retry = null;
+  task = 'open';
+  busy('');
+  for (const id of ['scopeBills','period','total','label','change','finding','next','projection','invoice','scenario','summary','latest']) by(id).replaceChildren();
+  for (const id of ['charges','proof']) by(id).querySelector('div').replaceChildren();
+  for (const form of document.forms) form.reset();
+  for (const detail of document.querySelectorAll('details')) detail.open = false;
+  by('checkInvoice').textContent = 'Check invoice';
+  by('clear').hidden = true;
+  by('total').removeAttribute('aria-label');
+  by('files').value = '';
+  by('scenario').hidden = true;
+  by('capacityForm').hidden = false;
+  screen('start');
+}
+by('clear').onclick = ()=>by('erase').showModal();
+by('erase').onclose = ()=>{
+  if (by('erase').returnValue==='clear') {
+    by('erase').returnValue = '';
+    clear();
+    focusOn(by('choose'));
+  }
+};
+window.addEventListener('pagehide',clear);

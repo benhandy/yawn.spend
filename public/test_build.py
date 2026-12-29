@@ -41,6 +41,7 @@ class Release(TestCase):
                 html = page.read_text()
                 self.assertIn('href="https://app.studio.test/login/"', html)
                 self.assertIn('rel="canonical"', html)
+                self.assertNotIn("data-whole-clip", html)
                 self.assertNotRegex(html, r"localhost|127\.0\.0\.1|@app|type=.file")
             self.assertIn('href="https://app.studio.test/signup/"', (site / "review.html").read_text())
 
@@ -136,6 +137,7 @@ class PublicDemo(TestCase):
                 self.assertRaises(ValueError, demo.contents, "https://demo.studio.test")
 
     def test_reproducible_static_archive(self):
+        from base64 import b64encode
         from zipfile import ZipFile
         from . import archive, demo
 
@@ -146,8 +148,21 @@ class PublicDemo(TestCase):
             self.assertEqual(archive.archive(root, site, one), archive.archive(root, site, two))
             with ZipFile(one) as bundle:
                 self.assertEqual(set(bundle.namelist()), demo.FILES)
+                self.assertLessEqual(sum(i.file_size for i in bundle.infolist()), 16_000_000)
                 self.assertIn(b"form-action 'none'", bundle.read("_headers"))
+                self.assertIn(b"connect-src 'none'", bundle.read("_headers"))
+                self.assertNotIn("blob:", demo.policy(demo.DIRECT_HEADERS))
+                self.assertIn(b"media-src 'self' blob:", bundle.read("_headers"))
                 self.assertIn(b'href="/review"', bundle.read("index.html"))
+                self.assertIn(b'<noscript><a href="/desktop.mp4"', bundle.read("index.html"))
+                for page in demo.DEMO_PAGES:
+                    html = bundle.read(page + ".html")
+                    self.assertEqual(b"<video data-whole-clip" in html, page == "index")
+                    self.assertEqual(b"content=\"media-src 'self'\"" in html, page != "index")
+                for name in demo.CLIPS:
+                    raw = build.asset_paths()[name].read_bytes()
+                    self.assertEqual(bundle.read(name), raw)
+                    self.assertEqual(bundle.read(name + ".js"), b'export default "' + b64encode(raw) + b'";\n')
             self.assertRaises(ValueError, archive.archive, root, "https://other.test", Path(tmp)/"bad.zip")
 
 

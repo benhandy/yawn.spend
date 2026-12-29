@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="@policy">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex,nofollow">
+<title>Review a bill · yawn.spend</title>
+<link rel="icon" href="data:image/svg+xml;base64,@mark">
+<style>@css</style>
+</head>
+<body>
+<header>
+  <strong><img width="30" height="28" alt="" src="data:image/svg+xml;base64,@mark">yawn.spend</strong>
+  <nav aria-label="Tools">
+    <button id="back" hidden>Bill review</button>
+    <button id="plan">Agent capacity</button>
+    <button id="clear" hidden>Clear</button>
+  </nav>
+</header>
+<noscript>Enable JavaScript to check a bill in this browser.</noscript>
+<main>
+  <div id="status" role="status" tabindex="-1"><span></span> <button id="stop" hidden>Cancel</button></div>
+  <div id="problem" role="alert" tabindex="-1" hidden><strong></strong><p></p><button id="recover">Try another file</button></div>
+  <div id="work">
+    <section id="start" class="spread">
+      <div>
+        <p class="eyebrow">Private review &nbsp; / &nbsp; On this device</p>
+        <h1 tabindex="-1">Where did your AI spend go?</h1>
+        <p class="intro">Choose a billing export to see what you spent. Add a second period to find what changed.</p>
+      </div>
+      <div>
+        <div id="drop">
+          <svg width="40" height="48" viewBox="0 0 40 48" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M5 2h19l11 11v32H5z M24 2v11h11 M12 22h16 M12 29h16 M12 36h8"/></svg>
+          <h2>One or two bills</h2>
+          <p>CSV, XLSX, TSV or JSON · 1 MB each</p>
+          <button id="choose" class="primary">Choose files <span aria-hidden="true">→</span></button>
+          <p class="quiet">Or drop them here. Files stay in this tab.</p>
+        </div>
+        <details id="formats">
+          <summary>Which exports work?</summary>
+          <p>Use up to 500 daily charges. Include every date, one currency and no credits, payments or tax. Only include a zero when you know there was no spend.</p>
+          <pre>date,provider,amount,currency
+2026-03-01,South,1200.25,USD
+2026-03-02,South,900.50,USD</pre>
+          <button id="template">Download CSV example ↓</button>
+          <p>UTF-8 CSV or TSV, flat JSON arrays, or one values-only XLSX sheet. A final Total row is optional. Single gzip files work for CSV, TSV and JSON. Both compressed and expanded limits are 1 MB.</p>
+          <p>Selected daily OpenAI and Claude API cost exports, AWS CUR, Azure MCA, FOCUS and service statements also work. Use one account and service. Multi-service reports, multipart files, PDFs and subscriptions without daily charges need a different review.</p>
+          <p>For an eligible AWS or Azure CSV, add the corresponding invoice JSON after opening the bill.</p>
+        </details>
+        <button id="reopen">Open a saved review</button>
+      </div>
+    </section>
+
+    <section id="review" hidden>
+      <div class="topline"><p id="period"></p><button id="replace">Replace files</button></div>
+      <div id="scope" hidden>
+        <h2 tabindex="-1">Do these cover the same accounts?</h2>
+        <div id="scopeBills"></div>
+        <p>Compare only if both exports cover the same services, accounts and types of charges.</p>
+        <div class="actions"><button class="primary" id="confirm">Yes, compare bills →</button><button id="reject">Cancel comparison</button></div>
+      </div>
+      <div id="accepted">
+        <div class="answer">
+          <div>
+            <p id="label"></p>
+            <h1 id="total" tabindex="-1"></h1>
+            <p id="change"></p>
+            <button id="cite">Check totals [1]</button>
+          </div>
+          <div>
+            <p id="finding"></p>
+            <p id="next"></p>
+            <button id="trace">See charges [2]</button>
+          </div>
+        </div>
+        <div class="actions" id="steps">
+          <button id="another" class="primary">Compare another bill →</button>
+          <button id="setLimit">Check budget</button>
+          <button id="checkInvoice" hidden>Check invoice</button>
+          <button id="prepare">Finance brief ↓</button>
+        </div>
+        <div id="invoice" class="notice" tabindex="-1" hidden></div>
+        <section id="budget" class="lined" hidden>
+          <form id="budgetForm" autocomplete="off">
+            <h2 tabindex="-1">Will you stay in budget?</h2>
+            <p id="latest"></p>
+            <div class="fields">
+              <label>Budget · USD<input name="limit" inputmode="decimal" required maxlength="16" placeholder="e.g. 180000"></label>
+              <label>Cycle ends · UTC<input name="end" type="date" required></label>
+            </div>
+            <label class="consent"><input type="checkbox" name="matched" required>These charges cover the entire budget scope from the first day of the cycle.</label>
+            <div class="actions"><button class="primary">Check budget →</button><button id="cancelBudget" type="button">Cancel</button></div>
+          </form>
+          <div id="projection" tabindex="-1" hidden></div>
+        </section>
+        <details id="charges"><summary>By provider [2]</summary><div></div></details>
+        <details id="proof"><summary>Source records [1]</summary><div></div></details>
+        <details id="report">
+          <summary>Finance brief</summary>
+          <pre id="summary"></pre>
+          <p class="quiet">Includes provider names, dates, amounts and source references. Check before sharing.</p>
+          <div class="actions"><button id="download" class="primary">Download brief · TXT ↓</button><button id="print">Print or save PDF</button></div>
+        </details>
+        <details><summary>Save for next month</summary>
+          <p>Save a .yawn file on this device. It contains the original billing exports, including any extra fields, without encryption. Store it privately. Reopening rechecks each file and asks again about scope. Budgets, separate invoices and simulations are excluded.</p>
+          <button id="save">Save source files ↓</button>
+        </details>
+      </div>
+    </section>
+
+    <section id="planner" hidden>
+      <p class="eyebrow">Separate simulation &nbsp; / &nbsp; No jobs run</p>
+      <h1 tabindex="-1">How much work fits?</h1>
+      <form id="capacityForm" autocomplete="off">
+        <p>Use one allowance and the task log for its completed days. This plan stays separate from your bill.</p>
+        <div class="fields">
+          <label>Cycle starts<input name="start" type="date" required></label>
+          <label>Log through<input name="through" type="date" required></label>
+          <label>Cycle ends<input name="end" type="date" required></label>
+          <label>Credit allowance<input name="allowance" inputmode="decimal" maxlength="19" required></label>
+          <label>Credits used<input name="used" inputmode="decimal" maxlength="19" required></label>
+          <label>Completed tasks<input name="completed" inputmode="numeric" maxlength="12" required></label>
+          <label>USD per excess credit<input name="price" inputmode="decimal" placeholder="Optional" maxlength="22"></label>
+          <label>Daily workload change<select name="growth" id="growth"></select></label>
+        </div>
+        <label class="consent"><input type="checkbox" name="matched" required>One dedicated credit pool and a complete log for the same workload. Dates are UTC.</label>
+        <button class="primary">Estimate capacity →</button>
+      </form>
+      <div id="scenario" tabindex="-1" hidden></div>
+    </section>
+    <details id="privacy">
+      <summary>What stays on my device?</summary>
+      <p>This page runs its calculations here. It sends no billing files or results to a server and writes no review to browser storage. Clear or reload to discard this session. Downloads and printouts remain until you remove them.</p>
+      <p>Use de-identified files on a trusted device. Extensions, device backups and browser history are outside this page’s control. A web host can see ordinary page requests. No background monitoring or notifications.</p>
+      <details><summary>Software and licenses</summary>
+        <p>Pyodide loads from this file. Its module is linked into a local worker at build time. Source and build instructions are in browserdesk at github.com/benhandy/yawn.spend.</p>
+        <pre>@notices</pre>
+      </details>
+    </details>
+  </div>
+</main>
+<input hidden multiple id="files" type="file" accept=".csv,.tsv,.xlsx,.json,.gz,.yawn">
+<dialog id="erase"><h2>Clear this review?</h2><p>Removes the open bills and workload plan from this tab. Your files and downloads stay on disk.</p><form method="dialog" class="actions"><button value="cancel" autofocus>Keep review</button><button class="primary" value="clear">Clear now</button></form></dialog>
+<script type="application/json" id="assets">@runtime</script><script>@app</script>
+</body>
+</html>

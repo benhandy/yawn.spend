@@ -1,6 +1,6 @@
 # Public demonstration and free-account rehearsal
 
-**Release boundary** — Only the static fictional example is a candidate for a future public launch. No infrastructure, account service, tracking or mail sender is enabled. Do not use customer data. The [launch decision record](launch.md) covers approval gates and costs.
+The [fictional tour](https://yawn-spend-demo.pages.dev/) is live. Only its approved static profile is public. See the [release record](static-decision.md) for deployment identities, costs and rollback. The account service and [offline analyzer](on-device.md) remain separate. Use synthetic files only.
 
 ## Build the static candidate
 
@@ -36,7 +36,7 @@ Build the candidate as above. Retain the previous approved demo ZIP and its SHA-
 python -m public.rollback "$PREVIOUS_ZIP" "$PREVIOUS_SHA256"
 ```
 
-This starts a disposable loopback server. It checks the entire current candidate, switches to the prior artifact, then restores the candidate. Each pass checks every route against that version’s bytes, including the protected header file’s 404 response. The exercise requires a distinct archive with the same inventory, origin and header policy and at most 16 MB of uncompressed content. A changed policy or layout of files requires a separately reviewed recovery plan. The hash binds the prior bytes to the independent record. It cannot establish who approved them.
+This starts a disposable loopback server. It checks the entire current candidate, switches to the prior artifact, then restores the candidate. Each pass checks every route against that version’s bytes, including the protected header file’s 404 response. The exercise requires a distinct archive with the same origin and one of two approved inventory and header pairs (direct media or whole clips) and at most 16 MB of uncompressed content. Any other policy or layout of files requires a separately reviewed recovery plan. The hash binds the prior bytes to the independent record. It cannot establish who approved them.
 
 The HTTPS rehearsal checks extensionless page destinations, 308 redirects from known HTML and trailing-slash aliases, true 404s for unavailable account paths, media probes and response headers. Redirects in the local preview drop queries. Verify the host’s actual redirect codes, query handling, cache invalidation and rollback separately. Never treat an earlier local build as a previous live deployment. For the first publication, prepare to withdraw the site if the first release must be reversed.
 
@@ -44,7 +44,7 @@ The HTTPS rehearsal checks extensionless page destinations, 308 redirects from k
 
 1. The owner chooses a domain, operator, region, acceptable infrastructure costs, incident contact and privacy notice. Obtain approval for external testing and publication separately. Use a dedicated static origin with no workspace cookies or inherited scripts.
 2. Rebuild with the approved bare HTTPS origin. The candidate targets [Cloudflare Pages paths and 404 behavior](https://developers.cloudflare.com/pages/configuration/serving-pages/) and its [static header file](https://developers.cloudflare.com/pages/configuration/headers/). If choosing another host, implement matching extensionless paths, true 404s, byte ranges and headers there. Keep scripts, styles, media and fonts on the same origin. Disable analytics, third-party injection, forms, functions and automatic publishing.
-3. Verify CSP, no cookies, TLS chain and renewal, DNS, caching, no public directory listings, MIME types and GET/HEAD behavior on the approved host. Confirm 206 for a valid two-byte range and 416 out of bounds. Check playback, rotation, keyboard, screen reader and touch on real devices. Follow both hero links. Inspect the reviewer key in each brief and validate computed values with finance. Confirm that account paths and raw exports stay unavailable.
+3. Verify CSP, no cookies, TLS chain and renewal, DNS, caching, no public directory listings, MIME types and GET/HEAD behavior on the approved host. For a range-capable server confirm 206 for a valid two-byte range and 416 out of bounds. For Pages compare each 200 body to the complete film and verify seeking with both encodings. Check playback, rotation, keyboard, screen reader and touch on real devices. Follow both hero links. Inspect the reviewer key in each brief and validate computed values with finance. Confirm that account paths and raw exports stay unavailable.
 4. Keep the previous verified static artifact. If the wrong origin, cookie, tracking call, asset or claim appears, stop release, restore the prior complete version and recheck caches and all entry points. A new release never justifies changing hero references.
 
 ## Rehearse two private web processes

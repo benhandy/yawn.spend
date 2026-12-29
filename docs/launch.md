@@ -2,13 +2,13 @@
 
 [Standalone public demonstration and shared account rehearsal](demo-release.md) · Fictional data only.
 
-**Decision today — fictional data on a trusted machine only.** The public site is independently buildable. The app runs a real workflow against PostgreSQL. Its signup, mail, support, durability and network assumptions remain local. An offline preflight passing is no authorization to serve traffic.
+**The [fictional demo](static-decision.md) is public. The workspace remains local.** The app runs a real workflow against PostgreSQL. Its signup, mail, support, durability and network assumptions remain local. An offline preflight passing is no authorization to serve traffic.
 
 [Commercial decision and release gates](launch-review.md) · [Controlled local staging](controlled-stage.md) · [Release and approval gates](stage-release.md) · [Updated operating budget](stage-economics.md)
 
 ## The fourteen launch decisions
 
-1. **Publish today?** Hold. A static demo is closest. Verify the artifact at its approved origin with real response headers, DNS, HTTPS, media ranges, caching, privacy copy and a safe account destination. Never publish local login links or route to the rehearsal.
+1. **Publish today?** Only the approved static demo is live. Additional releases and any hosted analysis or login require separate approval.
 2. **Free registration?** Locally, yes. Generate a fictional address and open the simulated message in the same browser, or use a specific .test address and the file mailbox. No public accounts.
 3. **Actual software?** Yes. Create an empty workspace, correct and accept exports, inspect matched periods, download a brief, model agent demand and invite a reviewer.
 4. **Bring a real bill?** No. Require independent review of access, recovery and data handling plus written approval of the purpose, jurisdiction, retention, support and deletion terms first.

@@ -4,7 +4,7 @@ We rolled out ChatGPT across our company. We found out we’d gone over budget w
 
 We built **yawn.spend** to see where our AI budget goes and forecast the bill while there’s still time to act.
 
-[Run the team demo](#run-the-demo) · Python 3.11–3.14 · Apple silicon or x86-64 Linux
+[Try the fictional demo](https://yawn-spend-demo.pages.dev/) · No account or installation
 
 <picture>
   <source media="(max-width: 700px) and (prefers-reduced-motion: no-preference)" srcset="docs/readme/mobile.webp">
@@ -25,7 +25,7 @@ Compare two billing exports. See which provider moved the bill, open the origina
 
 ## Run the demo
 
-The first run needs internet access and Python with venv. The launcher sets up its own PostgreSQL. No Docker or account required.
+For the team workspace, use Apple silicon or x86-64 Linux. The first run needs internet access and Python 3.11–3.14 with venv. The launcher sets up its own PostgreSQL. No Docker or account required.
 
 ```sh
 git clone --depth 1 https://github.com/benhandy/yawn.spend.git
@@ -41,6 +41,6 @@ For a [read-only browser tour](docs/interactive-review.md), run `python3 demo.py
 
 ## Your data
 
-The offline tools process files on your computer. Use de-identified exports on a trusted machine. Saved reports and downloads can remain on disk. The demo saves changes locally. Anyone on this computer can choose either role while it runs. Use fictional files only.
+The public demo uses fictional data. It accepts no files. For a private, single-tab review, [build the offline analyzer](docs/on-device.md). Use de-identified exports on a trusted machine. Saved reports and downloads can remain on disk. The team demo saves changes locally. Anyone on this computer can choose either role while it runs. Use fictional files only.
 
 [Product guide](docs/guide.md) · [Supported files](docs/workspace.md#choose-the-evidence-you-have) · [Contributing](CONTRIBUTING.md) · [MIT license](LICENSE)

@@ -17,20 +17,26 @@ def previous(source, digest, site, destination):
     if sha256(data).hexdigest() != digest:
         raise ValueError("Previous archive does not match the independent release record")
     with ZipFile(BytesIO(data)) as bundle:
-        if (sorted(bundle.namelist()) != sorted(demo.FILES)
+        # The first published profile has no clip modules and the original,
+        # stricter CSP. Pin inventory and policy together, never a mix.
+        direct = sorted(bundle.namelist()) == sorted(demo.DIRECT_FILES)
+        files, headers = (demo.DIRECT_FILES, demo.DIRECT_HEADERS) if direct else (demo.FILES, demo.HEADERS)
+        if (sorted(bundle.namelist()) != sorted(files)
                 or sum(x.file_size for x in bundle.infolist()) > 16_000_000):
             raise ValueError("Unexpected previous static inventory or size")
         if (f'<link rel="canonical" href="{site}/">'.encode() not in bundle.read("index.html")
-                or bundle.read("_headers") != (demo.OUTPUT / "_headers").read_bytes()):
+                or bundle.read("_headers") != demo.policy(headers).encode()):
             raise ValueError("Previous origin or header policy differs")
         (destination / "home").mkdir(parents=True)
-        for name in demo.FILES:
+        for name in files:
             (destination / name).write_bytes(bundle.read(name))
+        return files, headers
 
 
-def check(server, root):
+def check(server, root, files, headers):
     server.directory = root
-    for name in sorted(demo.FILES):
+    server.policy = headers
+    for name in sorted(files):
         path = demo.route(name[:-5]) if name.endswith(".html") else "/" + name
         client = HTTPConnection(*server.server_address, timeout=10)
         try:
@@ -39,7 +45,7 @@ def check(server, root):
             private = name == "_headers"
             if (response.status != (404 if private else 200)
                     or response.read() != (root / ("404.html" if private else name)).read_bytes()
-                    or any(response.getheader(key) != value for key, value in demo.HEADERS.items())
+                    or any(response.getheader(key) != value for key, value in headers.items())
                     or response.getheader("Set-Cookie")):
                 raise ValueError(f"Unexpected response during rollback check at {path}")
         finally:
@@ -50,16 +56,18 @@ def rehearse(source, digest, site):
     demo.verify(demo.OUTPUT, site)
     with TemporaryDirectory() as temporary:
         prior = Path(temporary) / "prior"
-        previous(source, digest, site, prior)
-        if all((prior / n).read_bytes() == (demo.OUTPUT / n).read_bytes() for n in demo.FILES):
+        old_files, old_headers = previous(source, digest, site, prior)
+        if old_files == demo.FILES and all((prior / n).read_bytes() == (demo.OUTPUT / n).read_bytes()
+                                           for n in demo.FILES):
             raise ValueError("Choose a distinct previous release")
         with serve.preview(0, demo.OUTPUT, serve.Demo) as server:
             thread = Thread(target=server.serve_forever)
             thread.start()
             try:
-                for root in (demo.OUTPUT, prior, demo.OUTPUT):
-                    check(server, root)
-                    print(root.name, len(demo.FILES), "routes checked")
+                current = demo.OUTPUT, demo.FILES, demo.HEADERS
+                for root, files, headers in (current, (prior, old_files, old_headers), current):
+                    check(server, root, files, headers)
+                    print(root.name, len(files), "routes checked")
             finally:
                 server.shutdown()
                 thread.join()

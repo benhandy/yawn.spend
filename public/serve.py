@@ -4,12 +4,13 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from mimetypes import guess_type
 
 from .build import ALLOW, build
-from .demo import DEMO_PAGES, FILES, HEADERS, OUTPUT, route, verify
+from .demo import DEMO_PAGES, DIRECT_HEADERS, FILES, HEADERS, OUTPUT, route, verify
 
 
 class Preview(ThreadingHTTPServer):
     # A cold navigation may open simultaneous connections for fonts, scripts and art.
     request_queue_size = 32
+    ignore_ranges = False
 
 
 class Site(BaseHTTPRequestHandler):
@@ -17,7 +18,7 @@ class Site(BaseHTTPRequestHandler):
     demo = False
 
     def end_headers(self):
-        for key, value in HEADERS.items():
+        for key, value in self.server.policy.items():
             self.send_header(key, value)
         super().end_headers()
 
@@ -51,7 +52,7 @@ class Site(BaseHTTPRequestHandler):
         body = source.read_bytes()
         # Safari probes video availability with a short byte range.
         part = None
-        if name.endswith((".mp4", ".webm")) and "Range" in self.headers:
+        if not self.server.ignore_ranges and name.endswith((".mp4", ".webm")) and "Range" in self.headers:
             match = re.fullmatch(r"bytes=([0-9]{1,16})-([0-9]{0,16})", self.headers["Range"])
             if match:
                 first = int(match[1])
@@ -64,7 +65,7 @@ class Site(BaseHTTPRequestHandler):
                 part = f"bytes {first}-{last}/{len(body)}"
                 body = body[first:last+1]
         self.send_response(206 if part else status)
-        if name.endswith((".mp4", ".webm")):
+        if not self.server.ignore_ranges and name.endswith((".mp4", ".webm")):
             self.send_header("Accept-Ranges", "bytes")
         if part:
             self.send_header("Content-Range", part)
@@ -89,6 +90,7 @@ class Demo(Site):
 def preview(port, root, handler):
     server = Preview(("127.0.0.1", port), handler)
     server.directory = root
+    server.policy = HEADERS if handler.demo else DIRECT_HEADERS
     return server
 
 

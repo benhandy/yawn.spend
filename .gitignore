@@ -23,3 +23,7 @@ __pycache__/
 node_modules/
 .yawn-demo/
 .stage-tools/
+
+# Build inputs for the separate on-device analyzer
+!browserdesk/package.json
+!browserdesk/package-lock.json
