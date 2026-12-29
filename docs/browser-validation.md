@@ -25,7 +25,11 @@ The fresh panel froze 299 input files, its criteria, generator and oracle under 
 - The UI journeys retained accepted work after a discrepancy, rechecked saved evidence and bound the third-period brief to the newest two inputs. No outside requests or page errors observed in these journeys.
 - Independent source review identified a compressed invoice attachment path. The worker now checks the original JSON format before decoding. Directory entries must be empty. Neither change supplies evidence for a rejected charge.
 
+The first integration run caught a missing default in the shared worksheet reader. The private duplicate-inspection child could no longer call the two-argument interface. Restoring the original defaults preserved the private title policy and duplicate hold. A regression checks both source types. Packaging changed, so the operator record identifies the rebuilt artifact.
+
 ## First use and device limits
+
+Timing and memory samples below were taken before that interface repair. The browser had already supplied both arguments explicitly. Use the operator record for the final digests.
 
 The old no-file route required downloading and reselecting a sample. A single action now runs two labeled fictional exports through the worker. After the first action, the total, driver and next check appeared at 5.17 seconds on a 1366 × 768 laptop viewport and 5.82 seconds at 390 × 844 with touch emulation. The provider breakdown was open by 5.26 and 5.88 seconds. These are single automated offline Chromium trials from navigation. No reading time, real users or provider connection was measured.
 
