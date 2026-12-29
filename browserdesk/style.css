@@ -190,3 +190,23 @@ table td.figure{white-space:nowrap;overflow-wrap:normal}
  #scopeBills p{margin:8px 0}
  #drop h2{margin-top:10px}
 }
+
+#charges h3+button,#charges h3+button+button{margin-right:22px}
+#proof .ledger{position:relative;max-height:49svh;scroll-padding-top:52px;margin-bottom:24px;border-bottom:1px solid var(--line)}
+#proof .ledger table{margin-top:0;max-width:100%}
+#proof th{position:sticky;top:0;background:var(--paper);box-shadow:0 1px var(--line)}
+#proof .marked{background:var(--ink);color:var(--paper)}
+#proof .marked:focus{outline-offset:-2px}
+#proof .jump{background:var(--paper);gap:0 20px}
+@media(min-width:781px){
+ #proof .jump{position:sticky;top:0;z-index:1;border-bottom:1px solid var(--line)}
+ #proof h3{scroll-margin-top:64px}
+ #charges>div{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);align-content:start;column-gap:5%}
+ #charges>div>p,#charges .ledger{grid-column:1}
+ #charges .ledger{grid-row:2 / span 5}
+ #charges h3,#charges>div>button{grid-column:2;justify-self:start;margin:0}
+ #charges h3{grid-row:1;font-size:16px}
+ #charges .ledger+p{grid-row:7}
+}
+#proof :is(th,td):first-child{padding-left:10px}
+#proof :is(th,td):last-child{padding-right:10px}

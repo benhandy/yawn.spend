@@ -51,12 +51,17 @@ async function verify(browser) {
       await page.setViewportSize({width,height});
       await page.evaluate(()=>document.fonts.ready);
       assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),name+' '+width);
+      if(process.env.DESKTOP_SHOTS) await page.evaluate(()=>new Promise(ok=>requestAnimationFrame(()=>requestAnimationFrame(()=>ok()))));
       if(process.env.DESKTOP_SHOTS) await page.screenshot({path:path.join(process.env.DESKTOP_SHOTS,name+width+'.png')});
     }
     await page.setViewportSize({width:1366,height:768});
   };
   await page.goto(pathToFileURL(location).href);
   await capture('entry',true);
+  await page.keyboard.press('Tab');
+  assert.equal(await page.evaluate(()=>document.activeElement.id),'skip');
+  await page.keyboard.press('Enter');
+  assert.equal(await page.evaluate(()=>document.activeElement.id),'choose');
   await pick('choose',mar,feb);
   await find('confirm').waitFor();
   await capture('scope');
@@ -64,7 +69,16 @@ async function verify(browser) {
   await capture('result',true);
   await enter('trace');
   await capture('providers');
+  await page.getByRole('button',{name:/17 Mar 2026 .*Row 50/}).press('Enter');
+  assert.match(await page.locator('#proof .marked').innerText(),/2026-03-17.*South.*23,200/);
+  assert(await page.locator('#proof .marked').evaluate(el=>{
+    const view=el.closest('.ledger'), header=view.querySelector('thead th');
+    return el.getBoundingClientRect().top>=header.getBoundingClientRect().bottom-1 &&
+      el.getBoundingClientRect().bottom<=view.getBoundingClientRect().bottom+1;
+  }));
+  await capture('reference');
   await enter('cite');
+  assert.match(await page.evaluate(()=>document.activeElement.textContent),/312,000/);
   await capture('rows');
   assert.equal(await page.locator('#proof td').count(),672);
   await enter('prepare');

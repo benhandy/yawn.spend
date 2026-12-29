@@ -200,7 +200,7 @@ by('recover').onclick = ()=>{
 by('proof').ontoggle = ()=>{
   if (active && !pending && by('proof').open && !by('proof').querySelector('div').childElementCount) sources();
 };
-by('cite').onclick = ()=>{sources();reveal('proof');};
+by('cite').onclick = ()=>openSources(null,active.data.bills.at(-1));
 by('trace').onclick = ()=>reveal('charges');
 by('prepare').onclick = ()=>reveal('report');
 by('template').onclick = ()=>download(by('formats').querySelector('pre').textContent+'\n','example.csv','text/csv');
