@@ -123,6 +123,14 @@ async function run(browser) {
   assert.match(await text('finding'),/offset USD 14,000/);
   assert.match(await text('change'),/248,000/);
   await inspect('review',true);
+  // Reclaim idle Wasm without losing the review or mixing old and new jobs.
+  assert(await p.evaluate(()=>{
+    const old = worker;
+    const summary = brief(active,false);
+    if ('full' in summary || summary.summary!==brief(active).summary) return false;
+    releaseIdle(old);
+    return Boolean(old && !worker && active && !ready && brief(active).full.includes('312,000'));
+  }));
   await enter('trace');
   assert.match(await text('charges'),/Row 50/);
   await inspect('charges');

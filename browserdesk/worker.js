@@ -1,15 +1,13 @@
 // Runs in its own disposable, memory-backed environment. No user text is executed.
 const root = 'https://embedded.invalid/';
-async function inflate(text) {
-  const compressed = decodeBytes(text);
-  const stream = new Response(compressed).body.pipeThrough(new DecompressionStream('gzip'));
-  return new Response(stream).arrayBuffer();
-}
 async function boot(assets) {
-  const loaded = {};
-  for (const name of Object.keys(assets)) {
-    loaded[name] = await inflate(assets[name]);
+  // Inflate each pinned asset once, only as the runtime needs it. Stream Wasm
+  // directly into the browser loader instead of buffering a second module.
+  function consume(name) {
+    if (!Object.hasOwn(assets,name)) throw new Error('Unavailable dependency');
+    const bytes = decodeBytes(assets[name]);
     delete assets[name];
+    return new Response(bytes).body.pipeThrough(new DecompressionStream('gzip'));
   }
   // Serve only the two embedded binaries expected by the loader. No network fallback.
   self.fetch = async url => {
@@ -17,16 +15,14 @@ async function boot(assets) {
     const type = url === root+'pyodide.asm.wasm' ? 'application/wasm'
       : url === root+'python_stdlib.zip' ? 'application/zip' : null;
     if (!type) throw new Error('Unavailable dependency');
-    const bytes = loaded[url.slice(root.length)];
-    delete loaded[url.slice(root.length)];
-    return new Response(bytes, {headers:{'Content-Type':type}});
+    return new Response(consume(url.slice(root.length)), {headers:{'Content-Type':type}});
   };
   const py = await loadPyodide({
     indexURL:root, packageBaseUrl:root, createPyodideModule:_createPyodideModule,
-    lockFileContents:new TextDecoder().decode(loaded['pyodide-lock.json']),
+    lockFileContents:await new Response(consume('pyodide-lock.json')).text(),
     stdout:()=>{}, stderr:()=>{}
   });
-  py.unpackArchive(loaded['engine.zip'], 'zip');
+  py.unpackArchive(await new Response(consume('engine.zip')).arrayBuffer(), 'zip');
   return py.runPython(`
 import json
 from browserdesk.engine import dispatch
