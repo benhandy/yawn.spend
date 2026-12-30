@@ -3,11 +3,11 @@ from calendar import monthrange
 import csv
 from datetime import date, timedelta
 from hashlib import sha256
-from io import StringIO
 import re
 
 from evidence.ingest import check, display, money
 from .invoice_math import fields
+from .native_cost import cost_stream
 from .provider_json import decode, numeric
 
 RULE = "azure-mca-usd-v1"
@@ -150,10 +150,9 @@ def day(value):
 
 
 def read_cost(raw, *, max_rows=500):
-    check(type(max_rows) is int and 1 <= max_rows <= 4096, "Use a supported cost record limit.")
-    check(0 < len(raw) <= 1_000_000, "Use an uncompressed Azure actual cost CSV up to 1 MB.")
+    stream = cost_stream(raw, max_rows)
     try:
-        reader = csv.reader(StringIO(raw.decode("utf-8-sig"), newline=""), strict=True)
+        reader = csv.reader(stream, strict=True)
         headers = [h.lower() for h in next(reader, [])]
         check(len(set(headers)) == len(headers) and REQUIRED <= set(headers) <= REQUIRED | OPTIONAL | EMPTY,
               "Request Azure MCA actual costs with invoice, account, profile, subscription, meter, dates and USD charges. "
@@ -211,6 +210,8 @@ def read_cost(raw, *, max_rows=500):
             lines.append(dict(number=n, day=str(when), meter=meter, amount=display(cost)))
     except (UnicodeError, csv.Error):
         raise ValueError("Request the original UTF-8, comma-separated cost file.") from None
+    finally:
+        stream.close()
     check(lines, "No Azure usage rows found.")
     for i in range(end.day):
         expected = start + timedelta(days=i)
