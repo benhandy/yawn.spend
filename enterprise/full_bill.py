@@ -1,4 +1,5 @@
 """Read a USD cost delivery as reported. No daily budget or coverage inference."""
+from array import array
 import base64
 from hashlib import sha256
 import io
@@ -6,6 +7,7 @@ import json
 import zlib
 
 from evidence.ingest import check, display as standard_display
+from .evidence_index import PostingIds, SortedRecords
 from . import ea_cost, azure_invoice as az, native_cost as cur, service_rules as rules
 
 MAX_FILE = 160_000_000
@@ -48,23 +50,15 @@ def stream(source, name="report.csv", *, local=False):
     return delivery.read(source, name, collect, MAX_FILE, pair=local)
 
 
-def ordered_digest(hashes):
-    # Preserve legacy correction digests without building a second copy of all hashes.
-    hashes.sort()
-    result = sha256()
-    for h in hashes:
-        result.update(h)
-    hashes.clear()
-    return result.hexdigest()
-
-
 def interval_review(spans):
     """Union by account, service and UTC day. Concurrent usage can be legitimate."""
     gaps = overlaps = 0
     first = None
     for intervals in spans.values():
         through = 0
-        for start, end, number in sorted(intervals):
+        for packed in sorted(intervals):
+            times, number = divmod(packed, 1 << 24)
+            start, end = divmod(times, 1 << 17)
             if start > through:
                 gaps += 1
                 first = first or number
@@ -81,15 +75,16 @@ def seconds(instant):
 
 
 def accumulate(reader, digest, *, local=False):
-    max_rows, max_index = (500_000, 14_000_000) if local else (MAX_ROWS, MAX_INDEX)
+    max_rows, max_index = (1_000_000, 28_000_000) if local else (MAX_ROWS, MAX_INDEX)
     provider, headers, decode = layout(next(reader, []))
     ea = provider == ea_cost.PROVIDER
     display = ea_cost.display if ea else standard_display
-    seen, resources, groups, coverage = set(), {}, {}, {}
+    seen, resources, groups, coverage = PostingIds(), {}, {}, {}
     buckets = dict.fromkeys(CATEGORIES, 0)
     daily_ai = {}
     gross = count = index_size = 0
-    fingerprints, positions, pages, block = [], [], [], []
+    fingerprints, positions = SortedRecords(32), SortedRecords(32)
+    pages, block = [], []
     scope = None
     export_version = None
     spans = {}
@@ -136,10 +131,11 @@ def accumulate(reader, digest, *, local=False):
             resources[key] = bool(resource)
             # Drop full resource paths immediately. Any digest collision holds both rows.
             key = sha256(("\0".join(key) + "\0" + resource).encode()).digest()
-        elif account != scope[0]:
-            multi = True
-        check(key not in seen, f"Possible duplicate at row {n}. Compare the source references.")
-        seen.add(key)
+        else:
+            key = sha256(key.encode()).digest()
+            if account != scope[0]:
+                multi = True
+        seen.add(key, n)
         category = ea_cost.classify(service, kind) if ea else rules.classification(provider, service, kind)
         label = (account, service, kind, category)
         if label not in groups:
@@ -158,7 +154,11 @@ def accumulate(reader, digest, *, local=False):
             if provider == "AWS":
                 start = seconds(fields["lineItem/UsageStartDate"])
                 end = seconds(fields["lineItem/UsageEndDate"]) or 86400
-                spans.setdefault((group[0], day), []).append((start, end, n))
+                # 17 bits per second-of-day (including 86,400), 24 for the CSV row.
+                slot = (group[0], day)
+                if slot not in spans:
+                    spans[slot] = array("Q")
+                spans[slot].append((((start << 17) + end) << 24) + n)
         count += 1
         gross += value
         buckets[category] += value
@@ -184,6 +184,7 @@ def accumulate(reader, digest, *, local=False):
     check(count, "No charge rows were found.")
     if block:
         flush()
+    seen.verify()
     del seen, resources
     windows = interval_review(spans)
     del spans
@@ -206,11 +207,11 @@ def accumulate(reader, digest, *, local=False):
     exceptions = sum(g["count"] for g in lines if g["category"] == "exception")
     def digest_scope(parts):
         return sha256(json.dumps(sorted(parts)).encode()).hexdigest()
-    scopes = ordered_digest(positions)
+    scopes = positions.digest()
     return dict(measured_rows=measured_rows, namespace_conflict=namespace_conflict, meters=digest_scope(coverage), coverage=scopes + digest_scope(coverage.items()),
                 provider=provider, ref=ref, payer=payer, profile=profile, seller=seller, start=start, end=end,
                 count=count, total=display(gross), groups=lines, digest=digest, pages=pages,
-                fingerprint=ordered_digest(fingerprints), version=ea_cost.VERSION if ea else rules.VERSION,
+                fingerprint=fingerprints.digest(), version=ea_cost.VERSION if ea else rules.VERSION,
                 gaps=gaps, missing_days=missing_days, multi=multi, exceptions=exceptions, comparable=not (ea or gaps or exceptions or multi or windows["interval_gaps"]),
                 **windows,
                 **{k: display(v) for k, v in buckets.items()})

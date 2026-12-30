@@ -151,14 +151,16 @@ def unpack(part):
 
 
 class Expansion:
-    total = 0
+    def __init__(self, *, local=False):
+        self.total = 0
+        self.limit = 768_000_000 if local else MAX_EXPANDED
 
     def lines(self, part):
         buf = b""
         for data in unpack(part):
             self.total += len(data)
             part.expanded += len(data)
-            check(self.total <= MAX_EXPANDED and part.expanded <= max(1_000_000, part.size * 500), LIMIT)
+            check(self.total <= self.limit and part.expanded <= max(1_000_000, part.size * 500), LIMIT)
             *chunks, buf = (buf + data).split(b"\n")
             check(len(buf) <= 1_000_000, "A CSV row exceeds 1 MB.")
             for line in chunks:

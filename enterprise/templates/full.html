@@ -154,7 +154,7 @@
 </div><div><h2>Which export?</h2>
 <p>Azure MCA actual costs or finalized AWS legacy CUR. Include every service, in USD. Legacy Azure EA files show reported costs only.</p>
 <details><summary>File limits and evidence</summary>
-<p>Local demo · 32 parts plus a manifest, 160 MB uploaded, 320 MB expanded and up to 500,000 rows. Large evidence indexes may reach the limit sooner. Keep the original names and headers.</p><p>Don’t combine different deliveries. If a part is missing, return to the same export run. For corrections, use the new manifest and all revised parts.</p></details>
+<p>{% if local_pair %}Local workspace · 160 MB uploaded, 768 MB expanded, 1,000,000 records and 28 MB of indexed evidence. ZIP members must each fit 320 MB.{% else %}Shared rehearsal · 160 MB uploaded, 320 MB expanded, 100,000 records and 8 MB of indexed evidence.{% endif %} Processing limits may apply sooner. Keep the original names and headers.</p><p>Don’t combine different deliveries. If a part is missing, return to the same export run. For corrections, use the new manifest and all revised parts.</p></details>
 <p class="note">Preview lasts 15 minutes. Members see saved amounts, IDs, file names and source references. Uploaded files are discarded.</p>
 </div></div>{% if report %}</details>{% endif %}
 {% endif %}

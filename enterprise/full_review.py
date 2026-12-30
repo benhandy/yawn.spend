@@ -80,7 +80,10 @@ def persist(seat, query, summary, pages, old, invoice, post):
         check(post.get("corrected") == "yes" or invoice and not old.invoice and post.get("action") == "match",
               "Confirm the correction before replacing a saved result.")
     usage = query.aggregate(count=Count("pk"), size=Sum(Length(Cast("pages", TextField()))))
-    check(usage["count"] < 60 and (usage["size"] or 0) + sum(map(len, pages)) <= 32_000_000,
+    limit = 32_000_000 if getattr(settings, "SHARED_REHEARSAL", False) else 96_000_000
+    # Include JSON array punctuation and separators in the same unit as the stored pages.
+    cost = 2 + sum(len(page) + 2 for page in pages) + 2 * max(0, len(pages) - 1)
+    check(usage["count"] < 60 and (usage["size"] or 0) + cost <= limit,
           "This workspace has reached its local review storage limit. Existing evidence is unchanged.")
     watch, _ = BudgetWatch.objects.get_or_create(workspace=seat.workspace)
     summary = dict(summary, comparison=previous(query, summary).values_list("pk", flat=True).first())
@@ -263,8 +266,8 @@ def locked(request, seat, action, data, error):
                    account_count=len(accounts), service_count=len(services), report=summary, invoice=proof, movement=movement,
                    difference=history.compare_invoice(summary, proof) if proof else None)
         if not preview and request.GET.get("rows", "").isdigit():
-            number = request.GET["rows"][:6]
-            if number.isascii() and 2 <= int(number) <= summary["count"]+1:
+            number = request.GET["rows"]
+            if len(number) <= 7 and number.isascii() and 2 <= int(number) <= summary["count"]+1:
                 index = (int(number)-2)//250
                 page = query.filter(pk=old.pk).values_list(f"pages__{index}", flat=True).get()
                 lines = history.page_rows(page)

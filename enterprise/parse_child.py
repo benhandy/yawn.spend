@@ -30,7 +30,7 @@ def deny_network():
 def main():
     large = sys.argv[1] in ("full", "delivery")
     local = sys.argv[1] == "delivery"
-    resource.setrlimit(resource.RLIMIT_CPU, (45, 46) if local else (18, 19) if large else (4, 5))
+    resource.setrlimit(resource.RLIMIT_CPU, (80, 81) if local else (18, 19) if large else (4, 5))
     resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
     resource.setrlimit(resource.RLIMIT_FSIZE, (0, 0))
     if sys.platform == "linux":
