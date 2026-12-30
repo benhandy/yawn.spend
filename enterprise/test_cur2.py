@@ -147,3 +147,15 @@ class ManifestBounds(TestCase):
                     with self.assertRaisesRegex(ValueError, "Manifest exceeds 1,000,000"):
                         ledger(source | {name: json.dumps(doc).encode()})
                     decode.assert_not_called()
+
+    def test_large_gzip_trailer_can_only_hold(self):
+        from unittest.mock import patch
+        from evaluation.enterprise_finance.corpus import azure
+        content = azure("Mosaic", 4, 90)
+        with patch("enterprise.delivery_files.unpack") as unpack:
+            with self.assertRaisesRegex(ValueError, "expansion limit"):
+                ledger({"cost.csv.gz": content[:-4] + (800_000_000).to_bytes(4, "little")})
+            unpack.assert_not_called()
+        with self.assertRaises(ValueError):
+            ledger({"cost.csv.gz": content[:-4] + bytes(4)})
+        self.assertEqual(ledger({"cost.csv.gz": content})["count"], 90)

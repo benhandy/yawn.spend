@@ -16,6 +16,7 @@ def records(plan, sources, columns, *, local=False):
     headers = None
     cursor = 2
     expansion = Expansion(local=local)
+    expansion.preflight(plan)
     hashes = set()
     for part, expected in plan:
         digest = part.sha()

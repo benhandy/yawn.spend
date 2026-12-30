@@ -155,6 +155,19 @@ class Expansion:
         self.total = 0
         self.limit = 768_000_000 if local else MAX_EXPANDED
 
+    def preflight(self, plan):
+        # GZIP ISIZE gives a lower bound only (modulo 2**32). An over-limit
+        # value can reject early. Small or wrapped values cannot waive the
+        # streaming byte cap, integrity check or the single-stream rule.
+        minimum = 0
+        for part, _ in plan:
+            if part.encoding() == "GZIP" and part.size >= 18:
+                part.source.seek(part.offset + part.size - 4)
+                lower = int.from_bytes(part.source.read(4), "little")
+                check(lower <= max(1_000_000, part.size * 500), LIMIT)
+                minimum += lower
+        check(minimum <= self.limit, LIMIT)
+
     def lines(self, part):
         buf = b""
         for data in unpack(part):
