@@ -2,7 +2,11 @@
 {% block title %}Review unavailable{% endblock %}
 {% block content %}
 <p class="label">{{ business }}</p>
-{% if expired_delete %}
+{% if expired_access %}
+<h1>Review access again.</h1>
+<p class="lead">The workspace changed or your confirmation expired. This request changed no permissions.</p>
+<p><a href="/administration/">Review current access →</a></p>
+{% elif expired_delete %}
 <h1>Review the data again.</h1>
 <p class="lead">The workspace changed or your confirmation expired. This request deleted nothing.</p>
 <p><a href="/delete/">Review current data →</a></p>

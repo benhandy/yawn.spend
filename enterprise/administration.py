@@ -206,7 +206,7 @@ def administration(request):
         try:
             return _change(request, owner, inventory)
         except store.Conflict:
-            return render(request, "changed.html", ctx, status=409)
+            return render(request, "changed.html", {**ctx, "expired_access": True}, status=409)
     try:
         audit = _history(request, owner)
     except ValueError:

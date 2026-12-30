@@ -18,12 +18,13 @@ from django.views.decorators.http import require_GET, require_http_methods
 
 from pilot import store
 from pilot.views import _issue, _owner, _read
-from . import ops, retention
+from . import administration, ops, retention
 from .accounts import _identifier, retired_username
 from .managed import confirmed
 from .entitlements import seat_limit
 from .models import DirectoryWatermark, Invitation, Membership, Workspace
 
+DOWNLOAD_PURPOSE = "reviewer-downloads"
 REVIEW_DAYS = (30, 90, 180, 365)
 USER_SCHEMA = "urn:ietf:params:scim:schemas:core:2.0:User"
 
@@ -102,15 +103,26 @@ def sync_reviewer(owner, subject, resource, *, revision=None):
 @transaction.atomic
 def manage(request):
     owner = _owner(request)
-    workspace = store._workspace(owner, write=True)
-    reviewers = Membership.objects.filter(workspace=workspace, role="reviewer")
+    workspace = owner.workspace = store._workspace(owner, write=True)
     today = timezone.now().date()
     if request.method == "POST":
         if request.POST.getlist("workspace") != [str(workspace.pk)]:
             raise PermissionDenied
         action = request.POST.getlist("action")
         if action in (["allow"], ["block"]):
-            seat = get_object_or_404(reviewers, pk=_identifier(request, "membership"))
+            seat = get_object_or_404(Membership.objects.select_related("user"), workspace=workspace,
+                                     role="reviewer", pk=_identifier(request, "membership"))
+            if any(len(v) != 1 for _, v in request.POST.lists()) or not seat.user.is_active:
+                raise PermissionDenied
+            try:
+                fingerprint = _read(request, owner, DOWNLOAD_PURPOSE)[1]
+                if (seat.can_export == (action == ["allow"])
+                        or fingerprint != administration._inventory(owner)["fingerprint"]):
+                    raise store.Conflict
+            except store.Conflict:
+                return render(request, "changed.html", {
+                    "business": workspace.name, "owner": True, "expired_access": True,
+                }, status=409)
             seat.can_export = action == ["allow"]
             seat.save(update_fields=["can_export"])
             ops.audit(owner, "export.allowed" if seat.can_export else "export.blocked", subject=seat.pk)
@@ -127,10 +139,12 @@ def manage(request):
         else:
             raise PermissionDenied
         return redirect("/governance/")
+    inventory = administration._inventory(owner)
     return render(request, "governance.html", {
         "business": workspace.name, "workspace": workspace, "owner": True,
         "due": workspace.review_due and workspace.review_due <= today, "intervals": REVIEW_DAYS,
-        "reviewers": reviewers.select_related("user").order_by("pk"),
+        "reviewers": [m for m in inventory["members"] if m.role == "reviewer"],
+        "permission_token": _issue(request, owner, DOWNLOAD_PURPOSE, inventory["fingerprint"]),
     })
 
 

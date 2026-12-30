@@ -42,10 +42,13 @@
         <form method="post" class="sheet">
           {% csrf_token %}
           <input type="hidden" name="workspace" value="{{ workspace.pk }}">
+          <input type="hidden" name="token" value="{{ permission_token }}">
           <input type="hidden" name="membership" value="{{ seat.pk }}">
           <p class="recipient">{{ seat.user.username }} · {% if seat.can_export %}Allowed{% else %}Blocked{% endif %}</p>
           <div class="actions">
-            {% if seat.can_export %}
+            {% if not seat.user.is_active %}
+              <span>Account inactive</span>
+            {% elif seat.can_export %}
               <button name="action" value="block" aria-label="Block downloads for {{ seat.user.username }}">Block downloads</button>
             {% else %}
               <button name="action" value="allow" aria-label="Allow downloads for {{ seat.user.username }}">Allow downloads</button>
