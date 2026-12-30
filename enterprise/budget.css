@@ -540,3 +540,18 @@ body:has(dialog[open]) { overflow:hidden }
   .monitor .position { padding-top: 12pt }
   .monitor form, .monitor .tools, .monitor nav { display: none }
 }
+.review-print { display: none }
+@media print {
+  .financial-review .review-print {
+    display: block; margin: 0 0 10pt; padding: 0 0 8pt; border-bottom: 1pt solid;
+    color: black; font-size: 10pt; line-height: 1.45;
+  }
+  .financial-review .review-print strong { font-size: 13pt }
+  .financial-review a { text-decoration: none }
+  .financial-review :is(form, button, .tools, .offset-link, .shift-link, .monitor-head > a,
+    .return-summary, .forecast-shift > a, .forecast-basis small, .source-controls),
+  .financial-review details:not([open], .difference),
+  .financial-review details:has(> form) > summary { display: none !important }
+  .financial-review .difference, .financial-review figure, .financial-review dl { break-inside: avoid }
+  .financial-review :is(h1,h2,h3) { break-after: avoid }
+}

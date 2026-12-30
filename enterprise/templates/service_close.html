@@ -3,7 +3,8 @@
 {% block title %}Check the bill · {{ business }}{% endblock %}
 {% block extra_head %}<link rel="stylesheet" href="/budget.css">{% endblock %}
 {% block content %}
-<article class="monitor service">
+<article class="monitor financial-review service">
+<p class="review-print"><strong>yawn.spend　/　Service close</strong>　{% if pair %}Usage {{ record.usage }} · Statement {{ bill.pk }} v{{ bill.version }}{% else %}Unchecked{% endif %}<br>Working copy · Verify the current evidence before relying on these figures.</p>
 <p class="label">{{ business }} · Fictional data only</p>
 <nav class="links" aria-label="Billing reviews"><a href="/budget/">← Budget</a><a href="/">Spending</a></nav>
 {% if report %}<p class="account-line">{{ report.provider }} · {{ report.service }}<br>{{ policy.start|billing_date|date:"j M Y" }} – {{ policy.end|billing_date|date:"j M Y" }}&nbsp;UTC</p>

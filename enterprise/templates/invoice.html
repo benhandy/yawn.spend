@@ -3,7 +3,8 @@
 {% block title %}Monthly invoice · {{ business }}{% endblock %}
 {% block extra_head %}<link rel="stylesheet" href="/budget.css">{% endblock %}
 {% block content %}
-<article class="monitor service">
+<article class="monitor financial-review service">
+<p class="review-print"><strong>yawn.spend　/　Monthly invoice</strong>　{% if candidate %}Preview{% elif saved %}Version {{ saved.version }} · Budget import {{ saved.usage }} · {{ saved.saved|slice:':10' }} UTC{% else %}Unchecked{% endif %}<br>Working copy · Verify the current evidence before relying on these figures.</p>
 <p class="label">{{ business }} · Fictional data only</p>
 <nav class="links" aria-label="Billing reviews"><a href="/budget/">← Budget</a><a href="/budget/close/">Daily statement check ↗</a></nav>
 {% if error %}<p>No saved figures changed.</p>{% endif %}

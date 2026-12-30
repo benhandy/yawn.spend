@@ -3,7 +3,8 @@
 {% block title %}Budget monitor · {{ business }}{% endblock %}
 {% block extra_head %}<link rel="stylesheet" href="/budget.css">{% endblock %}
 {% block content %}
-<article class="monitor daily-monitor">
+<article class="monitor financial-review daily-monitor">
+<p class="review-print"><strong>yawn.spend　/　Budget review</strong>　{% if policy %}Revision {{ state.version }} · {{ state.at|slice:':10' }} UTC{% endif %}<br>Working copy · Verify the current evidence before relying on these figures.</p>
 <div class="monitor-head">
 <p class="label">{{ business }} · {% if owner %}Owner{% else %}Read-only{% endif %} · Fictional{% if policy.synthetic %}<br>Simulated feed · Rolling practice cycle, separate from saved bills and the April demo{% endif %}</p>
 {% if not policy %}<nav class="links" aria-label="Billing reviews"><a href="/budget/full/">Monthly review →</a><a href="/budget/providers/">Provider review →</a>{% if not policy or state.native %}<a href="/budget/invoice/">AWS invoice →</a>{% endif %}</nav>{% else %}<a href="/">← Overview</a>{% endif %}
