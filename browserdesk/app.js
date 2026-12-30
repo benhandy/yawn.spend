@@ -174,9 +174,15 @@ function importFiles(selected,mode) {
         const sameSource = active.request.files===input.files;
         const repeat = active.request.invoice.data===input.invoice.data;
         try {
-          data.invoice.revision = sameSource && (repeat ? prior.revision : compareInvoices(prior,data.invoice));
+          const issuerBound = data.bills.at(-1).invoiceIssuerBound;
+          data.invoice.revision = sameSource && issuerBound &&
+            (repeat ? prior.revision : compareInvoices(prior,data.invoice));
           data.invoice.repeated = sameSource && repeat;
-          data.invoice.withheld = !sameSource || (repeat ? prior.withheld : !data.invoice.revision);
+          if (!issuerBound) {
+            data.invoice.withheld = 'No comparison. The export does not identify the invoice issuer. Request an export with the invoicing entity.';
+          } else if (!sameSource || (repeat ? prior.withheld : !data.invoice.revision)) {
+            data.invoice.withheld = 'Invoice checked separately. No safe comparison available.';
+          }
         } catch {
           return problem('Could not compare these amounts safely. Check the original invoice.');
         }

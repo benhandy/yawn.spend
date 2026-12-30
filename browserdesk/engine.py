@@ -158,7 +158,8 @@ def _csv(raw):
             raise finance.Hold(str(error)) from None
         rows = ((line["day"], line["amount"]) for line in report["lines"])
         bill = _native_rows(rows, "Microsoft Azure", report["cost"])
-        bill.update(profile="Azure MCA · actual cost", cycleEnd=report["end"], invoiceEligible="Azure")
+        bill.update(profile="Azure MCA · actual cost", cycleEnd=report["end"], invoiceEligible="Azure",
+                    invoiceIssuerBound=True)
         scope = tuple(report[k] for k in ("payer", "profile", "subscription", "service"))
         return _Input(bill, scope, report["ref"], report)
     elif set(native_cost.CUR) <= set(fields) or set(native_cost.FOCUS) <= set(fields):
@@ -174,6 +175,9 @@ def _csv(raw):
                 and report["through"] == report["end"] and report["invoice"]
                 and report["invoice"].casefold() not in {"none", "unknown", "null", "n/a", "pending"}):
             bill["invoiceEligible"] = "AWS"
+            # CUR can omit the issuer. A single check still works, but only a
+            # named seller binds successive matched documents to one issuer.
+            bill["invoiceIssuerBound"] = bool(report.get("seller"))
         return _Input(bill, scope, report["invoice"], report)
     return _Input(finance.parse(raw, "csv"))
 

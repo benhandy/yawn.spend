@@ -285,7 +285,7 @@ function renderInvoice(invoice) {
   if (!invoice) return;
   if (invoice.repeated) panel.append(node('p','Same invoice file checked again.'+
     (invoice.revision?' Still comparing with the previous distinct file.':'')));
-  if (invoice.withheld) panel.append(node('p','Invoice checked separately. No safe comparison available.'));
+  if (invoice.withheld) panel.append(node('p',invoice.withheld));
   if (!invoice.revision) {
     panel.append(...invoiceCheck(invoice).map((x,i)=>node(i?'p':'h2',x)));
     const reference = node('p',invoice.reference);
@@ -393,7 +393,7 @@ function brief(review, includeRows=true) {
   if (data.invoice) {
     const inv = data.invoice;
     if (inv.repeated) lines.push('Same invoice file checked again.'+(inv.revision?' Comparison retained from the previous distinct file.':''));
-    if (inv.withheld) lines.push('Invoice checked separately. No safe comparison available.');
+    if (inv.withheld) lines.push(inv.withheld);
     if (inv.revision) {
       const story = revisionStory(inv);
       lines.push('',story.title+(inv.revision.directionChanged?' '+story.detail:'')+' '+story.totalNote);

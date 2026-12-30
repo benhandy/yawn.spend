@@ -90,6 +90,18 @@ async function run(browser) {
   await attach(a);await attach(invalid);await attach(c);await pair(1,2);
   await attach(invalid);await attach(c);await pair(1,3);
   assert.match(await report(),/USD 2,400.*resolved/);
+  const noSeller=fs.readFileSync(root+'cost.csv','utf8')
+    .replace(',bill/InvoicingEntity','').replaceAll(',"Amazon Web Services, Inc."','');
+  await pick('replace',{name:'source.csv',mimeType:'text/csv',buffer:Buffer.from(noSeller)});
+  const differentSeller={...c,buffer:Buffer.from(c.buffer.toString().replace('Amazon Web Services, Inc.','Another Seller'))};
+  await attach(a);await attach(differentSeller);
+  assert.match(await report(),/Pretax amounts agree/);
+  assert.doesNotMatch(await report(),/resolved|Compared with|Another Seller/);
+  assert.match(await report(),/issuer/);
+  assert.equal(await compare.count(),0);
+  await attach(differentSeller);
+  assert.match(await report(),/issuer/);
+  console.log(engine,'unbound AWS issuer withholds comparison while preserving individual checks');
   await click('clear');await p.click('[value=clear]');
   for (const id of ['invoice','summary','paper','previousNote']) assert.equal(await el(id).textContent(),'');
   assert.deepEqual(errors,[]);
