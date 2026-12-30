@@ -52,3 +52,5 @@ The team demo saves changes locally. Anyone on this computer can choose either r
 ## Review a full year
 
 [Trace twelve decisions and inspect corrections](docs/year-review.md) · [Verify a supplier delivery](docs/supplier-cycle.md) · [Release gates](docs/year-acceptance.md)
+
+[Annual release decision](docs/assurance.md) · [Identity and departure](docs/identity-check.md) · [Continuity and recovery](docs/year-operations.md)
