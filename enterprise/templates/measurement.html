@@ -1,1 +1,1 @@
-{% load ledger %}{% if measurement %}<br>Quantity {{ measurement.0|amount }}{% if demo_url %} · Rate{% else %} ×{% endif %} USD {{ measurement.2|amount }} per billing unit ({{ measurement.1 }}){% endif %}
+{% load ledger %}{% if measurement.interval %}<br>UTC interval · {{ measurement.interval.0 }} → {{ measurement.interval.1 }}{% elif measurement %}<br>Quantity {{ measurement.0|amount }}{% if demo_url %} · Rate{% else %} ×{% endif %} USD {{ measurement.2|amount }} per billing unit ({{ measurement.1 }}){% endif %}

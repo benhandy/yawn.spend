@@ -58,6 +58,28 @@ def ordered_digest(hashes):
     return result.hexdigest()
 
 
+def interval_review(spans):
+    """Union by account, service and UTC day. Concurrent usage can be legitimate."""
+    gaps = overlaps = 0
+    first = None
+    for intervals in spans.values():
+        through = 0
+        for start, end, number in sorted(intervals):
+            if start > through:
+                gaps += 1
+                first = first or number
+            overlaps += int(start < through)
+            through = max(end, through)
+        if through < 86400:
+            gaps += 1
+            first = first or number
+    return dict(interval_gaps=gaps, interval_row=first, overlapping_rows=overlaps)
+
+
+def seconds(instant):
+    return int(instant[11:13])*3600 + int(instant[14:16])*60 + int(instant[17:19])
+
+
 def accumulate(reader, digest, *, local=False):
     max_rows, max_index = (500_000, 14_000_000) if local else (MAX_ROWS, MAX_INDEX)
     provider, headers, decode = layout(next(reader, []))
@@ -69,6 +91,8 @@ def accumulate(reader, digest, *, local=False):
     gross = count = index_size = 0
     fingerprints, positions, pages, block = [], [], [], []
     scope = None
+    export_version = None
+    spans = {}
     multi = False
     measured_rows = 0
     namespace_conflict = None
@@ -97,6 +121,10 @@ def accumulate(reader, digest, *, local=False):
             raise ValueError(f"Row {n} · {exc}") from None
         if scope is None:
             scope = identity
+            export_version = fields.get("x-ReportVersion")
+        if provider == "AWS":
+            check(fields.get("x-ReportVersion") == export_version,
+                  f"Row {n} belongs to a different AWS report version. Request one complete delivery.")
         if scope != identity:
             fields_changed = [label for label, left, right in zip(
                 ("billing account", "billing profile", "invoice ID", "period start", "period end", "issuer"),
@@ -127,6 +155,10 @@ def accumulate(reader, digest, *, local=False):
         if kind == "Usage":
             unit = (account, service, meter if provider != "AWS" else "")
             coverage[unit] = coverage.get(unit, 0) | (1 << (day-1))
+            if provider == "AWS":
+                start = seconds(fields["lineItem/UsageStartDate"])
+                end = seconds(fields["lineItem/UsageEndDate"]) or 86400
+                spans.setdefault((group[0], day), []).append((start, end, n))
         count += 1
         gross += value
         buckets[category] += value
@@ -139,6 +171,10 @@ def accumulate(reader, digest, *, local=False):
         if measurement:
             block[-1].append(measurement)
             measured_rows += 1
+        elif provider == "AWS":
+            # Preserve the exact interval in addition to the original line ID.
+            # Avoid changing the charge fingerprint of pre-upgrade deliveries.
+            block[-1].append({"interval": [fields["lineItem/UsageStartDate"], fields["lineItem/UsageEndDate"]]})
         # AWS line IDs are unique within a delivery, not stable across reissues.
         position = [label, day, meter if provider != "AWS" else "", tag]
         positions.append(sha256(json.dumps(position).encode()).digest())
@@ -149,6 +185,8 @@ def accumulate(reader, digest, *, local=False):
     if block:
         flush()
     del seen, resources
+    windows = interval_review(spans)
+    del spans
     check(ea or abs(gross) < 10**32 and all(abs(v) < 10**32 for v in buckets.values()),
           "The aggregate exceeds the financial review limit.")
     payer, profile, ref, start, end, seller = scope
@@ -173,7 +211,8 @@ def accumulate(reader, digest, *, local=False):
                 provider=provider, ref=ref, payer=payer, profile=profile, seller=seller, start=start, end=end,
                 count=count, total=display(gross), groups=lines, digest=digest, pages=pages,
                 fingerprint=ordered_digest(fingerprints), version=ea_cost.VERSION if ea else rules.VERSION,
-                gaps=gaps, missing_days=missing_days, multi=multi, exceptions=exceptions, comparable=not (ea or gaps or exceptions or multi),
+                gaps=gaps, missing_days=missing_days, multi=multi, exceptions=exceptions, comparable=not (ea or gaps or exceptions or multi or windows["interval_gaps"]),
+                **windows,
                 **{k: display(v) for k, v in buckets.items()})
 
 

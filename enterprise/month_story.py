@@ -34,6 +34,8 @@ def findings(r, invoice, prior):
     follow_up = ""
     if r["gaps"]:
         risk.append("Missing usage days. Check date filters before comparing months.")
+    if r.get("interval_gaps"):
+        risk.append("Uncovered AWS intervals. Check UTC start and end times in the original delivery.")
     if r["multi"]:
         risk.append("Linked accounts. Confirm consolidated billing scope.")
     if r["exceptions"]:
