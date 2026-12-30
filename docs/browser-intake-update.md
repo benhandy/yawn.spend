@@ -17,13 +17,15 @@ A failed replacement keeps the previous result. A newly accepted replacement sta
 | Source | Boundaries |
 | --- | --- |
 | Standard daily export | Up to 500 charges. UTF-8 CSV or TSV, flat JSON or one values-only XLSX sheet in the supported layout. One currency, complete dates. Indistinguishable repeated charges require better source evidence. |
-| AWS legacy CUR | Up to 4,096 usage lines. One usage account, payer, service, invoice scope and UTC billing month. The line ID must identify one record. Equal amounts and concurrent intervals can represent independent usage. Review overlap and uncovered-interval warnings. One full payer month with a finalized invoice ID and compatible AWS entity can be checked against one AWS ListInvoiceSummaries response. CUR 2.0 is unsupported. |
-| FOCUS | Up to 4,096 USD usage lines in the supported schema. Distinct interval, cost, resource, SKU, price or region evidence is needed to separate records. AWS and FOCUS require consecutive reporting days from the start of the month and exact daily cent totals. Mixed report versions are held. |
-| Azure MCA | Up to 4,096 first-party, on-demand actual-cost rows in USD. One invoice, account, profile, subscription and meter category. Each day in the complete calendar month must have one row per meter. A repeated day and meter is held. Use a Microsoft Invoices Get response for the same invoice, account, profile and month. |
+| AWS legacy CUR | Up to 12,000 usage lines. One usage account, payer, service, invoice scope and UTC billing month. The line ID must identify one record. Equal amounts and concurrent intervals can represent independent usage. Review overlap and uncovered-interval warnings. One full payer month with a finalized invoice ID and compatible AWS entity can be checked against one AWS ListInvoiceSummaries response. For supported CUR 2.0 deliveries use the team monthly review. |
+| FOCUS | Up to 12,000 USD usage lines in the supported schema. Distinct interval, cost, resource, SKU, price or region evidence is needed to separate records. AWS and FOCUS require consecutive reporting days from the start of the month and exact daily cent totals. Mixed report versions are held. |
+| Azure MCA | Up to 12,000 first-party, on-demand actual-cost rows in USD. One invoice, account, profile, subscription and meter category. Each day in the complete calendar month must have one row per meter. A repeated day and meter is held. Use a Microsoft Invoices Get response for the same invoice, account, profile and month. |
 | Independent service detail | Two CSVs of up to 500 records and 200,000 bytes each. Closed UTC days, one USD service scope and distinct document references. No printed Total row in this pathway. |
 | Invoice | One original JSON response up to 200,000 bytes. Keep fees, discounts, credits, reservations, marketplace items and adjustments for separate review when unsupported. |
 
-Each original export must fit in 1,000,000 bytes. This applies before and after gzip decompression. A values-only workbook has an 8,000,000-byte expanded limit. The browser keeps source bytes, an encoded copy and parsed evidence in memory. Raising the native row limit accommodates denser CSVs without increasing the file allowance. Oversized, multipart, mixed-scope and unknown-column exports require a different workflow. Do not edit the originals. The native readers keep their 500-row default outside the browser unless the caller explicitly selects a higher bounded limit.
+One uncompressed native CSV can contain up to 12,000 rows and 4,000,000 bytes. See [measured capacity and source checks](browser-scale.md). All other exports must fit in 1,000,000 bytes before and after gzip decompression. Paired, compressed and saved native exports keep their 4,096-row limit per file. A values-only workbook has an 8,000,000-byte expanded limit. Oversized, multipart, mixed-scope and unknown-column exports require a different workflow. Do not edit the originals. The native readers keep their 500-row default unless the caller explicitly selects a higher bounded limit.
+
+Above 4,096 records or 1 MB, use the original CSV to reopen the review. Period comparison and saved sources are unavailable. Print gives a summary. Full evidence TXT includes all rows.
 
 ## Evidence and privacy
 
@@ -36,7 +38,7 @@ The optional unencrypted `.yawn` file contains the original source exports, incl
 From the repository root with its Python dependencies, pinned browser assets, Playwright Chromium and axe-core installed, run
 
 ```sh
-python3 -B -m unittest browserdesk.test_verified_intake browserdesk.test_engine browserdesk.test_revisions browserdesk.test_release
+python3 -B -m unittest browserdesk.test_verified_intake browserdesk.test_engine browserdesk.test_revisions browserdesk.test_release browserdesk.test_single_cost
 python3 -B -m browserdesk.build --distribution
 node browserdesk/intake.cjs reports/distribution.html
 node browserdesk/check.cjs chromium reports/distribution.html
