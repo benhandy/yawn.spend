@@ -250,6 +250,79 @@ function projection(data,request) {
   if (!d?.title) lines.push(b.action);
   return lines.filter(Boolean);
 }
+function revisionStory(invoice) {
+  const {rows,outcome,directionChanged,sizeChange} = invoice.revision;
+  const tax = rows[1].change, total = rows[2].change, delta = rows[3];
+  const usd = value=>'USD '+money(value).replace(/^-/,'');
+  const side = value=>usd(value)+(value.startsWith('-')?' lower':' higher');
+  const movement = value=>(value.startsWith('-')?'fell':'rose')+' by '+usd(value);
+  let title;
+  if (outcome==='resolved') title = 'The '+usd(delta.prior)+' pretax difference is resolved.';
+  else if (outcome==='new') title = 'A new pretax difference of '+usd(delta.current)+'.';
+  else if (outcome==='unchanged') title = tax==='0' ? 'Different file. Same invoice totals.' : 'Tax '+movement(tax)+'.';
+  else if (directionChanged) title = 'From '+side(delta.prior)+' to '+side(delta.current)+'.';
+  else title = 'The pretax gap '+outcome+' by '+usd(sizeChange)+'.';
+
+  const gap = outcome==='equal'?'The pretax gap is unchanged.':'The pretax gap '+outcome+' by '+usd(sizeChange)+'.';
+  const position = invoice.delta==='0'?'Pretax amounts agree.':invoiceDirection(invoice);
+  const detail = directionChanged ? gap : position;
+  const action = invoice.delta==='0' ? 'Agreement does not verify payment or authenticity.' :
+    'Check the difference with the issuer before approving.';
+  const totalNote = total==='0' ? 'Invoice total unchanged.' : 'Invoice total '+movement(total)+'.';
+  return {title,detail,action,totalNote};
+}
+function invoiceRows(invoice) {
+  const labels = ['Before tax','Tax','Invoice total','Pretax difference'];
+  const signed = value=>(value==='0' || value.startsWith('-')?'':'+')+money(value);
+  return invoice.revision.rows.map(({prior,current,change},i)=>{
+    const amount = i===3?signed:money;
+    return [labels[i],amount(prior),amount(current),signed(change)];
+  });
+}
+function renderInvoice(invoice) {
+  const panel = by('invoice');
+  panel.replaceChildren();
+  if (!invoice) return;
+  if (invoice.repeated) panel.append(node('p','Same invoice file checked again.'+
+    (invoice.revision?' Still comparing with the previous distinct file.':'')));
+  if (invoice.withheld) panel.append(node('p','Invoice checked separately. No safe comparison available.'));
+  if (!invoice.revision) {
+    panel.append(...invoiceCheck(invoice).map((x,i)=>node(i?'p':'h2',x)));
+    const reference = node('p',invoice.reference);
+    reference.className = 'quiet';
+    panel.append(reference);
+    return;
+  }
+  const story = revisionStory(invoice);
+  const unchanged = invoice.revision.outcome==='unchanged';
+  const note = unchanged ? 'Pretax difference unchanged. '+story.detail : story.detail;
+  panel.append(node('h2',story.title),node('p',note+' '+story.totalNote),node('p',story.action));
+  const reference = node('p',invoice.reference);
+  reference.className = 'quiet';
+  panel.append(reference);
+  const details = node('details','');
+  const table = node('table','');
+  table.createCaption().textContent = 'USD · Recorded charges '+money(invoice.cost);
+  const header = table.createTHead().insertRow();
+  for (const title of ['Amount','Previous','Current','Change']) {
+    const th = node('th',title);
+    th.scope = 'col';
+    header.append(th);
+  }
+  const body = table.createTBody();
+  for (const [label,...values] of invoiceRows(invoice)) {
+    const row = body.insertRow();
+    const th = node('th',label);
+    th.scope = 'row';
+    row.append(th);
+    for (const text of values) row.insertCell().textContent = text;
+  }
+  const source = node('p','Previous '+invoice.revision.baseline+'   →   Current '+invoice.check);
+  const help = node('p','Pretax difference is the invoice minus recorded charges. File codes can change with formatting alone.');
+  source.className = help.className = 'quiet';
+  details.append(node('summary','Compare invoices'),source,table,help);
+  panel.append(details);
+}
 function invoiceCheck(invoice) {
   if (!invoice) return [];
   const delta = money(invoice.delta);
@@ -318,10 +391,19 @@ function brief(review, includeRows=true) {
   if (bills.length===2) lines.push('Change · '+money(a.change));
   lines.push('',...reviewStatus(data,request,review.rejected));
   if (data.invoice) {
+    const inv = data.invoice;
+    if (inv.repeated) lines.push('Same invoice file checked again.'+(inv.revision?' Comparison retained from the previous distinct file.':''));
+    if (inv.withheld) lines.push('Invoice checked separately. No safe comparison available.');
+    if (inv.revision) {
+      const story = revisionStory(inv);
+      lines.push('',story.title+(inv.revision.directionChanged?' '+story.detail:'')+' '+story.totalNote);
+    }
     lines.push('','Invoice before tax · USD '+money(data.invoice.before)+' · Tax '+money(data.invoice.tax)+
       ' · Total '+money(data.invoice.total));
     if (money(data.invoice.delta)!=='0') lines.push('Check the pretax difference with the issuer before approving.');
-    lines.push(data.invoice.reference,'Compare only within this review. Higher check numbers are later. Formatting alone can change the file code.');
+    lines.push(inv.reference);
+    if (inv.revision) lines.push('Compared with '+inv.revision.baseline+' in this review.');
+    lines.push('Compare only within this review. Higher check numbers are later. Formatting alone can change the file code.');
   }
   if (bills.length===2 || !data.invoice) lines.push('',copy.finding,copy.next);
   lines.push('Reported charges alone cannot establish cause, payment or savings.');
@@ -330,6 +412,13 @@ function brief(review, includeRows=true) {
   lines.push('','Evidence · '+references(data));
   const summary = lines.join('\n');
   if (!includeRows) return {summary};
+  if (data.invoice?.revision) {
+    const inv = data.invoice;
+    lines.push('','Invoice comparison · USD','Previous '+inv.revision.baseline+' → Current '+inv.check,
+      'Amount · Previous → Current · Signed change');
+    for (const [name,from,to,change] of invoiceRows(inv)) lines.push(name+' · '+from+' → '+to+' · '+change);
+    lines.push('Pretax difference = invoice before tax minus recorded charges.');
+  }
   lines.push('','Provider evidence');
   for (const d of a.drivers) {
     lines.push('Provider · '+d.provider+' · '+(bills.length===2?money(d.before)+' → ':'')+money(d.after)+(d.change?' ('+movement(d)+')':''));
@@ -386,12 +475,7 @@ function showReview() {
   by('checkInvoice').hidden = !latest.invoiceEligible;
   by('checkInvoice').textContent = 'Check '+latest.invoiceEligible+' invoice';
   by('invoice').hidden = !data.invoice;
-  by('invoice').replaceChildren(...invoiceCheck(data.invoice).map((x,i)=>node(i?'p':'h2',x)));
-  if (data.invoice) {
-    const reference = node('p',data.invoice.reference);
-    reference.className = 'quiet';
-    by('invoice').append(reference);
-  }
+  renderInvoice(data.invoice);
   by('setLimit').hidden = !data.budgetEligible;
   by('budgetForm').hidden = true;
   showBudget(data,input);

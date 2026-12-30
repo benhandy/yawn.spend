@@ -245,3 +245,14 @@ table td.figure{white-space:nowrap;overflow-wrap:normal}
 @media(min-width:960px){
  #projection:has(>div+div){display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:var(--space)}
 }
+
+#invoice details{max-width:780px;border:0;padding:0}
+#invoice summary{text-decoration:underline;text-underline-offset:4px}
+#invoice caption{text-align:left;font-weight:550;margin:6px 0 10px}
+#invoice table{table-layout:fixed}
+#invoice td,#invoice th:not(:first-child){text-align:right}
+#invoice th[scope=row]{font-size:inherit;color:inherit}
+@media(max-width:560px){
+ #invoice table,#invoice th{font-size:12px}
+ #invoice th,#invoice td{padding-right:3px}
+}

@@ -13,7 +13,7 @@ import zipfile
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 OUT = ROOT / 'reports' / 'on-device.html'
-VERSION = '1.1.0-rc.6+local.references'
+VERSION = '1.1.0-rc.6+local.revisions'
 RUNTIME = HERE / 'node_modules/pyodide'
 # pyodide@314.0.8 from npm. No package manager or CDN runs in the app.
 DIGESTS = {
@@ -131,7 +131,7 @@ def render(runtime=RUNTIME, *, hosted=False, restricted=False):
     template = (HERE / 'page.html').read_text('utf-8')
     style = (HERE / 'style.css').read_text('utf-8').replace('@fontdata', encoded((ROOT/'web/inter.woff2').read_bytes()))
     script = '\n'.join((HERE / name).read_text('utf-8') for name in
-                       ('bytes.js', 'runtime.js', 'evidence.js', 'app.js'))
+                       ('bytes.js', 'runtime.js', 'revisions.js', 'evidence.js', 'app.js'))
     example = [encoded(path.read_bytes()) for path in
                (ROOT/'examples/enterprise-v1/previous.csv', HERE/'fixtures/march.csv')]
     script = script.replace('@fictionalBills', json.dumps(example))
