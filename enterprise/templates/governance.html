@@ -64,10 +64,13 @@
 {% if not closing %}
   <div class="spread records">
     <section class="sheet">
-      <h2>Take your billing records</h2>
-      <p>Download the current revisions as JSON. The file includes provider aliases, exact amounts, source references and follow-up records. A referenced revision may have been replaced.</p>
+      <h2>Monthly records</h2>
+      <p>Keep the monthly evidence, issued briefs, investigation history and close decisions together in a ZIP file.</p>
+      <div class="actions"><a href="/desk/records/">Download monthly records</a></div>
+      <h2>Spending records</h2>
+      <p>Download the current Spending statements as JSON. The file includes provider aliases, exact amounts, source references and follow-up records. A referenced revision may have been replaced.</p>
       <p class="note">Keep the file private. It excludes original uploads, failed attempts, identities and the activity log. Later deletion cannot remove this copy.</p>
-      <div class="actions"><a id="portability" class="primary" href="/governance/records/?workspace={{ workspace.pk }}&amp;generation={{ workspace.generation }}">Download records ↓</a></div>
+      <div class="actions"><a id="portability" class="primary" href="/governance/records/?workspace={{ workspace.pk }}&amp;generation={{ workspace.generation }}">Download Spending records ↓</a></div>
     </section>
     <section class="sheet">
       <h2>Retention review</h2>

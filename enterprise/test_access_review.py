@@ -18,6 +18,26 @@ class AccessReview(Rehearsal):
         self.client = self.signed_in(self.member)
         self.download = f"/access/export/?workspace={self.workspace.pk}"
 
+    def test_monthly_evidence_without_spending_periods_is_visible_before_deletion(self):
+        from .test_full import URL, post, save
+
+        self.reader.delete()
+        c = self.client
+        self.assertEqual(save(c).status_code, 302)
+        self.assertEqual(post(c, c.get(URL), "issue").status_code, 302)
+        close = c.get("/workspace/close/")
+        for page in (c.get("/access/"), close):
+            self.assertContains(page, "1 monthly cost revision")
+            self.assertContains(page, "1 issued brief")
+            self.assertContains(page, "0 Spending periods")
+            self.assertContains(page, 'href="/desk/records/"')
+            self.assertNotContains(page, "No reviewer seats")
+        retry = c.post("/workspace/close/", dict(token=close.context["token"]))
+        self.assertContains(retry, "1 issued brief", status_code=422)
+        self.assertNotContains(c.get("/delete/"), "No saved bills")
+        self.assertContains(c.get("/governance/"), "Download Spending records")
+        self.assertContains(c.get("/governance/"), "Download monthly records")
+
     def test_scoped_and_minimized(self):
         other = self.owner("Elsewhere")
         Audit.objects.create(workspace=other.workspace, action="reviewer.removed")

@@ -9,7 +9,7 @@ from django.views.decorators.http import require_GET
 
 from pilot import store
 from pilot.views import _owner
-from . import ops
+from . import ops, retention
 from .accounts import _pending
 from .models import Audit, ImportJob, Membership, Revision
 
@@ -50,6 +50,7 @@ def review(request):
     snapshot = _snapshot(member)
     return render(request, "access_review.html", {
         "business": member.workspace.name, "owner": True, "snapshot": snapshot, "limit": LIMIT,
+        "inventory": retention.inventory(member.workspace),
     })
 
 

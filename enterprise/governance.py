@@ -22,7 +22,7 @@ from . import administration, ops, retention
 from .accounts import _identifier, retired_username
 from .managed import confirmed
 from .entitlements import seat_limit
-from .models import DirectoryWatermark, Invitation, Membership, Workspace
+from .models import DirectoryWatermark, Invitation, Membership, Revision, Workspace
 
 DOWNLOAD_PURPOSE = "reviewer-downloads"
 REVIEW_DAYS = (30, 90, 180, 365)
@@ -169,17 +169,24 @@ def records(request):
     }, headers={"Content-Disposition": f'attachment; filename="periods-{workspace.pk}.json"'})
 
 
+@transaction.atomic
+def _deletion_scope(request, owner):
+    owner.workspace = store._workspace(owner, write=True)
+    return dict(
+        token=(_issue(request, owner, "close", retention.closure_state(owner.workspace))
+               if request.method == "GET" else request.POST["token"]),
+        periods=Revision.objects.filter(workspace=owner.workspace).count(),
+        inventory=retention.inventory(owner.workspace),
+    )
+
+
 @login_required
 @require_http_methods(["GET", "POST"])
 def close_workspace(request):
     owner = _owner(request)
     context = {"business": owner.workspace.name, "owner": True, "workspace": owner.workspace}
     if request.method == "GET":
-        with transaction.atomic():
-            owner.workspace = store._workspace(owner, write=True)
-            context["token"] = _issue(request, owner, "close", retention.closure_state(owner.workspace))
-            context["periods"] = len(store.history(owner))
-        return render(request, "workspace_close.html", context)
+        return render(request, "workspace_close.html", {**context, **_deletion_scope(request, owner)})
     try:
         generation, state = _read(request, owner, "close")
         if not state:
@@ -187,7 +194,7 @@ def close_workspace(request):
         if (request.POST.getlist("confirm") != ["yes"]
                 or not confirmed(request, request.user, "delete")):
             return render(request, "workspace_close.html", {
-                **context, "token": request.POST["token"], "periods": len(store.history(owner)),
+                **context, **_deletion_scope(request, owner),
                 "error": "Confirm deletion and verify your identity.",
             }, status=422)
         retention.erase(owner, generation, closing=state)

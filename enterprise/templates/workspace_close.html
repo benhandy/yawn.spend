@@ -13,7 +13,9 @@
     <form id="workspace-closure" method="post" class="sheet">
       {% csrf_token %}
       <input type="hidden" name="token" value="{{ token }}">
-      <h2>{{ periods }} saved period{{ periods|pluralize }}</h2>
+      <h2>Records to be deleted</h2>
+      {% include "retained_records.html" %}
+      <p>{{ periods }} Spending period{{ periods|pluralize }} · {{ inventory.imports }} unsaved import{{ inventory.imports|pluralize }}</p>
       {% include "managed_verify.html" with purpose="delete" %}
       {% if not managed or verified_for == "delete" %}
       <label class="check"><input type="checkbox" name="confirm" value="yes" required><span>Delete {{ business }} for everyone. I understand this cannot be undone.</span></label>

@@ -18,7 +18,7 @@
           <li><span>{{ item.data.start }} to {{ item.data.end }} · Rev {{ item.version }}</span>
             <span>{{ item.data.currency }} {{ item.data.total|amount }}</span></li>
         {% empty %}
-          <li>No saved bills.</li>
+          <li>No saved Spending periods.</li>
         {% endfor %}
         {% if inventory.revision %}
           <li><span>Budget history · revision {{ inventory.revision }}{% if inventory.budget %}<br>{{ inventory.budget.scope }} · {{ inventory.budget.start }} to {{ inventory.budget.end }}{% endif %}</span>
