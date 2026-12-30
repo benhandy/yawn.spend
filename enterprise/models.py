@@ -63,6 +63,9 @@ class Audit(models.Model):
     subject_seat = models.PositiveBigIntegerField(null=True)
     created = models.DateTimeField(auto_now_add=True)
 
+    class Meta:
+        indexes = [models.Index(fields=["workspace", "-created", "-id"], name="workspace_activity_recent")]
+
 
 class ImportJob(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
