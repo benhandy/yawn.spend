@@ -10,7 +10,13 @@ from tempfile import TemporaryDirectory
 from threading import Event, Thread
 
 from public import demo, serve
-from . import build, release
+from . import release
+
+
+def activate(server, files):
+    """Replace policy, body and compression together, even during an in-flight request."""
+    policy = dict(line.strip().split(': ', 1) for line in files['_headers'].decode().splitlines()[1:])
+    server.snapshot = files, policy, gzip.compress(files['index.html'], mtime=0)
 
 
 class Analyzer(BaseHTTPRequestHandler):
@@ -21,22 +27,17 @@ class Analyzer(BaseHTTPRequestHandler):
 
     def do_GET(self):
         path = self.path.partition("?")[0]
-        target = {"/": "index.html", "/" + build.DOWNLOAD: build.DOWNLOAD}.get(path)
-        files = self.server.files
-        if target not in files:
-            target = None
-        body = files[target] if target else files['404.html']
-        self.send_response(200 if target else 404)
-        for key, value in self.server.policy.items():
+        files, policy, compressed = self.server.snapshot
+        found = path == "/"
+        body = files['index.html' if found else '404.html']
+        self.send_response(200 if found else 404)
+        for key, value in policy.items():
             self.send_header(key, value)
-        if target == build.DOWNLOAD:
-            self.send_header("Content-Type", "application/zip")
-        else:
-            self.send_header("Content-Type", "text/html; charset=utf-8")
-        if target == "index.html" and build.DOWNLOAD in files:
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        if found:
             self.send_header("Vary", "Accept-Encoding")
-            if "gzip" in self.headers.get("Accept-Encoding", "").split(", "):
-                body = self.server.compressed
+            if "gzip" in (e.strip() for e in self.headers.get("Accept-Encoding", "").split(",")):
+                body = compressed
                 self.send_header("Content-Encoding", "gzip")
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
@@ -71,7 +72,7 @@ def overlay(directory, origin):
             'See the analyzer for supported text, XLSX and gzip layouts. The steps below cover the team demo.'
         ) + '<section id="formats">'),
         "trust.html": ('<section><h2>What stays here?</h2>', transition(
-            'The separate analyzer processes bills in your browser. The host can see page and software '
+            'The separate analyzer processes bills in your browser. The host can see page '
             'requests. Clear removes the open review. Saved files are unencrypted and remain on your device.'
         ) + '<section><h2>What stays here?</h2>'),
     }
@@ -91,9 +92,7 @@ def preview(output=release.OUTPUT, *, ports=(0, 0), tls=False):
     files = {name: (output / 'site' / name).read_bytes() for name in release.FILES}
     with TemporaryDirectory() as stage, serve.Preview(("127.0.0.1", ports[1]), Analyzer) as desk:
         path = Path(stage)
-        desk.files = files
-        desk.compressed = gzip.compress(files['index.html'], mtime=0)
-        desk.policy = release.headers(files["index.html"].decode())
+        activate(desk, files)
         protocol = "https" if tls else "http"
         origin = f"{protocol}://127.0.0.1:{desk.server_port}"
         overlay(path / "demo", origin)

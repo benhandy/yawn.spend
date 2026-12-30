@@ -20,7 +20,7 @@
     <button id="clear" hidden>Clear</button>
   </nav>
 </header>
-<p id="startup" role="status">Loading the private analyzer (about 9 MB)… If this message remains, check the download and reopen in a current browser with JavaScript and WebAssembly enabled.</p>
+<p id="startup" role="status">Loading the private analyzer (about 9 MB)… If this message remains, reopen the page in a current browser with JavaScript and WebAssembly enabled.</p>
 <main>
   <div id="status" role="status" tabindex="-1"><span></span> <button id="stop" hidden>Cancel</button></div>
   <div id="problem" role="alert" tabindex="-1" hidden><strong></strong><p></p><button id="recover">Try another file</button></div>
@@ -140,13 +140,12 @@
       </form>
       <div id="scenario" tabindex="-1" hidden></div>
     </section>
-    @download
     <details id="privacy">
       <summary>What stays on my device?</summary>
       <p>This page runs its calculations here. It sends no billing files or results to a server and writes no review to browser storage. Clear or reload to discard this session. Downloads and printouts remain until you remove them.</p>
-      <p>Use de-identified files on a trusted device. Extensions, device backups and browser history are outside this page’s control. A web host can see page and software download requests. No background monitoring or notifications.</p>
+      <p>Use de-identified files on a trusted device. Extensions, device backups and browser history are outside this page’s control. When online, the host can see page requests. No background monitoring or notifications.</p>
       <p>yawn.spend · Analyzer @version · @edition</p>
-      <p>Offline copies don’t update automatically. Before opening a file, check its version and SHA-256 against a trusted release record at github.com/benhandy/yawn.spend in docs/browser-release.md. If withdrawn, close the tab and replace the copy.</p>
+      <p>Open tabs and saved pages don’t update automatically. If a version is withdrawn, close the tab and stop using saved copies. Check the version and SHA-256 in docs/browser-release.md at github.com/benhandy/yawn.spend.</p>
       <p>Report a problem privately through the repository’s Security tab. Use fictional examples. Never send your bills or saved review.</p>
       <details><summary>Software and licenses</summary>
         <p>Pyodide loads from this file. Its module is linked into a local worker at build time. Source and build instructions are in browserdesk at github.com/benhandy/yawn.spend.</p>

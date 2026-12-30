@@ -11,12 +11,12 @@ from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
 from . import build
 
 OUTPUT = build.ROOT / 'reports' / 'analyzer-release'
-FILES = frozenset({'index.html', build.DOWNLOAD, '404.html', '_headers'})
+FILES = frozenset({'index.html', '404.html', '_headers'})
 MISSING = (b'<!doctype html><html lang="en"><meta charset="utf-8"><title>Page unavailable</title>'
            b'<h1>Page unavailable</h1><a href="/">Open the analyzer</a></html>')
 
 def withdrawal():
-    """A first launch has no safe predecessor. Remove the app and the download."""
+    """Keep the previously reviewed, inert pause document byte-identical."""
     page = (b'<!doctype html><html lang="en"><meta charset="utf-8"><title>Review paused</title>'
             b'<h1>Review paused</h1><p>The analyzer is unavailable. Do not open earlier '
             b'downloads until you have checked the project release notes.</p></html>')
@@ -58,26 +58,25 @@ def archive(files):
 
 
 def assets():
-    offline = build.render(restricted=True).encode()
     hosted = build.render(hosted=True, restricted=True)
     rules = headers(hosted)
     config = '/*\n' + ''.join(f'  {name}: {value}\n' for name, value in rules.items())
     files = {'index.html': hosted.encode(), '404.html': MISSING,
-             build.DOWNLOAD: archive({build.OUT.name: offline}), '_headers': config.encode()}
+             '_headers': config.encode()}
     if (files.keys() != FILES or any(len(b) > 25 * 1024**2 for b in files.values())
             or any(len(line) > 2000 for line in config.splitlines())):
         raise ValueError('Unexpected file, header or size')
-    return files, offline
+    return files
 
 
-def inventory(files, offline):
+def inventory(files):
     lock = json.loads((build.HERE / 'package-lock.json').read_bytes())
     packages = {key.removeprefix('node_modules/'): {k: item[k] for k in ('version', 'integrity', 'license')}
                 for key, item in lock['packages'].items() if key}
     return dict(version=build.VERSION, algorithm='SHA-256', billingFormats=['csv', 'tsv', 'json', 'xlsx', 'csv.gz', 'tsv.gz', 'json.gz'],
                 readerAssets=build.READER_DIGESTS,
                 files={k: dict(bytes=len(v), sha256=digest(v)) for k, v in files.items()},
-                offline=digest(offline), npm=packages, runtimeAssets=build.DIGESTS,
+                offline=digest(files['index.html']), npm=packages, runtimeAssets=build.DIGESTS,
                 modules={path: digest(code.encode()) for path, code in build.sources(restricted=True)},
                 shipped=['Pyodide 314.0.8', 'CPython 3.14.2', 'Emscripten 5.0.3',
                          'Expat 2.7.3', 'zlib 1.3.1', 'Inter', 'yawn.spend',
@@ -95,7 +94,7 @@ def verify(root, expected):
 
 
 def package(output=OUTPUT):
-    files, offline = assets()
+    files = assets()
     if output.exists() or output.is_symlink():
         raise ValueError('Use a clean output directory for this release.')
     output.parent.mkdir(exist_ok=True, parents=True)
@@ -106,8 +105,8 @@ def package(output=OUTPUT):
         for name, data in files.items():
             (root / name).write_bytes(data)
         verify(root, files)
-        (stage / build.OUT.name).write_bytes(offline)
-        (stage / 'inventory.json').write_text(json.dumps(inventory(files, offline), indent=2, sort_keys=True)+'\n')
+        (stage / build.OUT.name).write_bytes(files['index.html'])
+        (stage / 'inventory.json').write_text(json.dumps(inventory(files), indent=2, sort_keys=True)+'\n')
         (stage / 'site.zip').write_bytes(archive(files))
         (stage / 'withdraw.zip').write_bytes(archive(withdrawal()))
         stage.rename(output)
@@ -118,11 +117,11 @@ def check(output=OUTPUT):
     if (output.is_symlink() or not output.is_dir() or {p.name for p in output.iterdir()} != expected
             or any(p.is_symlink() or not p.is_file() for p in output.iterdir() if p.name != 'site')):
         raise ValueError('Unexpected release envelope')
-    files, offline = assets()
+    files = assets()
     verify(output / 'site', files)
     if ((output / 'withdraw.zip').read_bytes() != archive(withdrawal()) or
-            (output / build.OUT.name).read_bytes() != offline or
-            json.loads((output / 'inventory.json').read_bytes()) != inventory(files, offline) or
+            (output / build.OUT.name).read_bytes() != files['index.html'] or
+            json.loads((output / 'inventory.json').read_bytes()) != inventory(files) or
             (output / 'site.zip').read_bytes() != archive(files)):
         raise ValueError('Release does not match this source tree')
 

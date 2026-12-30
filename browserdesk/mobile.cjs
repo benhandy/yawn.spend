@@ -1,4 +1,4 @@
-// Run against the exact single file distributed inside the offline ZIP.
+// Run against the exact restricted browser document.
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const {pathToFileURL} = require('node:url');

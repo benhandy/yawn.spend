@@ -7,7 +7,6 @@ This is a defensive design and test record for the browser analyzer. All evaluat
 ```text
 Public demo                  Dedicated static origin
 fictional examples ──link──► HTML + font + runtime + application
-                             └─ optional ZIP → offline HTML on disk
                                           │
                               trusted browser tab
 selected files ─────────► size and type checks

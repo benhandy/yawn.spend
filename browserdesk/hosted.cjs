@@ -2,14 +2,13 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const pw = require('playwright');
-const [tour,app,bundle,engine='chromium',pin] = process.argv.slice(2);
+const [tour,app,documentPath,engine='chromium',pin] = process.argv.slice(2);
 for (const site of [tour,app]) assert(/^https:\/\/127\.0\.0\.1:\d+$/.test(site));
 assert.notEqual(tour,app);
 const marker = 'CedarReceipt';
 const csv = amount=>({name:marker+'.csv',mimeType:'text/csv',buffer:Buffer.from(
   'date,provider,amount,currency\n2025-01-01,'+marker+','+amount+',USD\n')});
 const trace = new RegExp(marker+'|72,?641\\.28|58,?913\\.17');
-const download = app+'/yawn-spend-offline.zip';
 
 async function inspect(browser) {
   const ctx = await browser.newContext({ignoreHTTPSErrors:engine!=='chromium',acceptDownloads:true,reducedMotion:'reduce'});
@@ -58,7 +57,9 @@ async function inspect(browser) {
   await p.goBack();
   const response = p.waitForResponse(r=>r.url()===app+'/');
   await p.locator('a.primary').first().click();
-  const headers=(await response).headers();
+  const documentResponse=await response;
+  const headers=documentResponse.headers();
+  assert((await documentResponse.body()).equals(fs.readFileSync(documentPath)));
   assert.equal(headers['cache-control'],'no-store, no-transform');
   assert.equal(headers['referrer-policy'],'no-referrer');
   assert.equal(headers['x-frame-options'],'DENY');
@@ -67,17 +68,10 @@ async function inspect(browser) {
   assert.match(headers['content-security-policy'],/connect-src 'none'/);
   await show('choose');
   assert.equal(await p.evaluate(()=>document.referrer),'');
-  assert.equal(await p.locator('#offline a').getAttribute('href'),'/yawn-spend-offline.zip');
-  if (engine==='chromium') {
-    const ready=p.waitForEvent('download');
-    await p.click('#offline a');
-    const file=await ready;
-    assert.equal(file.suggestedFilename(),'yawn-spend-offline.zip');
-    assert(fs.readFileSync(await file.path()).equals(fs.readFileSync(bundle)));
-  }
+  assert.equal(await p.locator('#offline, a[download], a[href$=".zip"]').count(),0);
   for (const [method,address] of traffic) {
     assert.equal(method,'GET');
-    assert(address.startsWith(tour+'/') || [app+'/',download].includes(address));
+    assert(address.startsWith(tour+'/') || address===app+'/');
   }
   traffic.length=0;
   // WebKit offline emulation can also suppress local blob reads. Observe

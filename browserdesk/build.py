@@ -13,9 +13,8 @@ import zipfile
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 OUT = ROOT / 'reports' / 'on-device.html'
-VERSION = '1.1.0-rc.5'
+VERSION = '1.1.0-rc.6'
 RUNTIME = HERE / 'node_modules/pyodide'
-DOWNLOAD = 'yawn-spend-offline.zip'
 # pyodide@314.0.8 from npm. No package manager or CDN runs in the app.
 DIGESTS = {
     'pyodide.js': 'd4e1e0f06c29162eadf0c3f323c746884242b257d1faa94760442a4ac929e9a1',
@@ -148,10 +147,8 @@ def render(runtime=RUNTIME, *, hosted=False, restricted=False):
              'Charges, Daily charges, Daily costs or Sheet1. A final Total row is optional. Single gzip files work for '
              'CSV, TSV and JSON. Both compressed and expanded limits are 1 MB.')
     template = template.replace('@formats', formats).replace('@accept', accept).replace('@guide', guide)
-    download = (f'<p id="offline"><a href="/{DOWNLOAD}" download>Use offline ↓</a> &nbsp; '
-                'App only · Unzip and open on-device.html. See privacy details below for version checks.</p>' if hosted else '')
-    template = (template.replace('@version', VERSION).replace('@download', download)
-                .replace('@edition', 'Browser edition' if hosted else ('Offline edition' if restricted else 'Local research edition')))
+    template = (template.replace('@version', VERSION)
+                .replace('@edition', 'Browser edition' if restricted else 'Local research edition'))
     return (template.replace('@policy', policy(script, style)).replace('@css', style)
             .replace('@mark', encoded((ROOT / 'web/mark.svg').read_bytes()))
             .replace('@notices', notices()).replace('@app', script).replace('@runtime', json.dumps(body, separators=(',', ':'))))
