@@ -2,6 +2,8 @@
 
 **Scope.** The local team workflow checks a single closed USD month per provider and workspace. Use fictional evidence only. The checks establish arithmetic, identity and consistency against the submitted documents. The sender still has to establish authenticity, query filters, completeness and the correct accounting basis. No independently matched original provider delivery and invoice have been verified.
 
+For independent delivery registers, original invoice replay and a row-by-row owner export check, see [Verify a supplier month](supplier-cycle.md).
+
 ## What to select
 
 - **Azure MCA ActualCost.** Keep the original CSV, GZIP or single-CSV ZIP. For split files, include the supported ActualCost manifest and every listed CSV or GZIP. The [MCA dataset definition](https://learn.microsoft.com/en-us/azure/cost-management-billing/dataset-schema/cost-usage-details-mca) distinguishes cost in billing currency from list-price estimates. Compare the former on a single USD basis. Where supplied on ordinary direct Azure OpenAI usage, quantity times effective price must agree exactly. A different retail price alone establishes no savings. Use the corresponding [Invoices Get](https://learn.microsoft.com/en-us/rest/api/billing/invoices/get-by-billing-account?view=rest-billing-2024-04-01) response under the [MCA invoice rules](azure-pair.md). The [invoice guide](https://learn.microsoft.com/en-us/azure/cost-management-billing/understand/mca-understand-your-invoice) distinguishes charges from taxes, payments and credits.
