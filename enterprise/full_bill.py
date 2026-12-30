@@ -31,7 +31,14 @@ def layout(headers, *, native_cur2=False):
         check("bill/InvoiceId" in headers and set(headers) <= set(cur.CUR) | cur.CUR_META,
               "Request finalized legacy CUR with bill/InvoiceId. Unmapped columns need review.")
         return "AWS", headers, rules.aws
+    if {"InvoiceDetailId", "InvoiceIssuerName", "BilledCost"} <= set(headers):
+        raise ValueError("FOCUS invoice references need separate line checks. Keep both Cost and Usage "
+                         "and Invoice Detail files for the local FOCUS checker. No monthly close was recorded.")
     headers = [h.lower() for h in headers]
+    if ({"billing_account_id", "cost_type", "cost"} <= set(headers) or
+            {"billing account id", "cost type"} <= set(headers)):
+        raise ValueError("Google Cloud billing needs separate review. Preserve the full invoice month, "
+                         "all credits, tax and adjustment rows. This close supports Azure and AWS only.")
     if set(headers) == ea_cost.HEADERS:
         return ea_cost.PROVIDER, headers, ea_cost.decode
     if len(az.REQUIRED.intersection(headers)) >= 5:

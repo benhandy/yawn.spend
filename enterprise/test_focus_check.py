@@ -50,3 +50,17 @@ class InvoiceDetail(TestCase):
             focus_check.compare(costs, b"".join(detail.splitlines(True)[:-1]))
         with self.assertRaisesRegex(ValueError, "no corresponding"):
             focus_check.compare(b"".join(costs.splitlines(True)[:-1]), detail)
+
+
+class IntakeGuidance(TestCase):
+    def test_specific_holds_do_not_interpret_unknown_bases(self):
+        import io
+        from .full_bill import stream
+        for name, raw, why in [
+                ("part.parquet", b"PAR1", "Parquet"),
+                ("cost.xlsx", b"PK", "workbook"),
+                ("cost.csv", sample()[0], "FOCUS"),
+                ("cost.json", b'{"data":[],"has_more":false}', "OpenAI or Claude"),
+                ("billing.csv", b"billing_account_id,cost_type,cost,currency\n", "Google Cloud")]:
+            with self.subTest(file=name), self.assertRaisesRegex(ValueError, why):
+                stream(io.BytesIO(raw), name, local=True)

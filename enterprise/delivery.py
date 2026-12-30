@@ -53,6 +53,12 @@ def read(source, name, accumulate, limit, *, pair=False):
         digest = Part("", source, 0, size).sha()
         parts = select(source, size, name, pair=pair)
         files, invoice = separate(parts) if pair else (parts, None)
+        for part in files:
+            check(part.header() != b"PAR1" and not part.name.lower().endswith(".parquet"),
+                  "Parquet needs another reader. Keep the original. For CUR 2.0 request the same complete "
+                  "billing scope as a GZIP CSV export with its own manifest.")
+            check(not part.name.lower().endswith(".xlsx"),
+                  "A workbook cannot establish a native invoice pair. Use Spending for a supported XLSX statement.")
         meta, plan = manifests.plan(files)
         if meta:
             from .full_bill import MAX_ROWS, LOCAL_ROWS
@@ -132,6 +138,9 @@ def separate(parts):
         if part.name.lower().endswith((".json", ".json.gz")) and part.size <= 200_000:
             raw = b"".join(part.blocks())
             obj = decode(invoice_bytes(raw))
+            if {"data", "has_more"} <= obj.keys():
+                raise ValueError("A paged API result is not an invoice. For OpenAI or Claude, choose "
+                                 "a complete ungrouped daily cost response in provider review.")
             if obj.keys() & {"InvoiceSummaries", "properties", "value", "responses"}:
                 check(invoice is None, "Choose one invoice and one delivery at a time.")
                 invoice = (part.name, raw)
