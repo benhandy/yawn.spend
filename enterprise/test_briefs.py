@@ -69,6 +69,21 @@ class ReportIssues(Rehearsal):
         self.assertNotContains(c.get("/desk/"), "Comparison revised")
         self.assertEqual(post(c, c.get(may), "issue").status_code, 409)
 
+    def test_disputed_bill_prioritizes_the_open_case_over_reissue(self):
+        self.april = URL
+        self.invoice(OPEN)
+        self.assertEqual(post(self.c, self.c.get(self.april), "issue").status_code, 302)
+        pk = self.c.get(self.april).context["selected"].pk
+        path = f"/cases/?review={pk}"
+        response = self.c.post(path, dict(action="create", topic="invoice",
+            token=self.c.get(path).context["token"], question="Which charges explain the gap?",
+            assignee=self.seat.pk, due=timezone.now().date()+timedelta(days=1)))
+        self.assertEqual(response.status_code, 302)
+        current = self.c.get(self.april)
+        self.assertContains(current, f'class="primary" href="{path}">Review open cases →')
+        self.assertContains(current, "Reissue April brief")
+        self.assertContains(self.c.get(f"/desk/{pk}/"), "Awaiting invoice agreement")
+
     def test_permissions_tenant_retention_and_reviewer_basis(self):
         c = self.c
         peer = Membership.objects.create(workspace=self.seat.workspace, role="reviewer",

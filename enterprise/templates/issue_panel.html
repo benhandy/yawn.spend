@@ -34,6 +34,9 @@
   {% else %}<h2>{% if last_issue %}Brief on file{% else %}Prepare the brief{% endif %}</h2><p>Agreement checks arithmetic only. Verify coverage separately. Issuing saves a local copy and sends nothing.</p>{% endif %}
   <div class="report-actions">
   {% if close_step %}<a class="primary" href="{{ close_step.url }}">{% if dependent_close %}Check {{ close_step.month|date:"F" }} first{% elif owner and close_step.ready %}Finish {{ close_step.month|date:"F" }} close{% else %}Review {{ close_step.month|date:"F" }} close{% endif %} →</a>
+  {% elif difference and difference != "0" and case_count %}
+  <a class="primary" href="{{ case_url }}">Review open cases →</a>
+  {% if owner and issue_ready and last_issue %}{% include "issue_button.html" %}{% endif %}
   {% elif owner and issue_ready and last_issue or owner and issue_ready and difference == "0" and not case_count %}
   {% include "issue_button.html" %}
   {% elif owner and not invoice and report.comparable %}<a class="primary" href="#check-invoice" data-open>Add invoice →</a>

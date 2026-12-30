@@ -60,7 +60,7 @@
 {% if scope_held %}<p class="notice">Comparison held. The previous billing identity could not be matched.</p>{% endif %}
 {% if row.prior %}<div class="close-line"><a href="{{ row.prior.url }}">{{ row.prior.month|date:"F" }} comparison ↗</a><span>{{ row.prior.state }} · v{{ row.prior.revision }}{% if row.prior.closed %} · Close {{ row.prior.last.pk }}{% endif %}</span></div>{% endif %}
 {% for case in row.related %}<div class="close-line"><a href="/cases/{{ case.pk }}/">{{ case.month|date:"M" }} · {{ case.basis.title }} ↗</a><span>{{ case.label }}{% if not case.closed %} · {% if case.overdue %}Overdue{% else %}Due{% endif %} {{ case.due|date:"j M" }}{% endif %}</span></div>{% endfor %}
-{% if not row.check %}<div class="close-line"><span>Independent check</span><span>Not requested</span></div>{% endif %}
+{% if not row.check %}<div class="close-line"><span>Month-end evidence check</span><span>{% if row.gap != "0" %}Awaiting invoice agreement{% else %}Not requested{% endif %}</span></div>{% endif %}
 <div class="close-line"><a href="{{ row.source_url }}">Leadership brief ↗</a><span>{% if row.issue %}{% if can_export %}<a href="{{ row.issue.url }}">Issue {{ row.issue.number }} ↗</a>{% else %}Issue {{ row.issue.number }}{% endif %}{% if row.reason %} · Review{% endif %}{% else %}Draft{% endif %}</span></div>
 <a class="minor" href="{{ case_url }}">Investigations →</a>
 </section>
