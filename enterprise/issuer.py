@@ -210,9 +210,13 @@ def main():
     pins = oidc.public_keys(directory)
     if key.public_key() != next(iter(pins.values())):
         raise ValueError("Issuer keys do not match")
-    factors = stage_factors.Challenges(DIRECTORY, directory / "prover.json") if stage_factors.required() else None
+    strict = stage_factors.required()
+    if strict and os.environ.get("YAWN_NODE_PROVIDER") == "1":
+        os.execvp("node", ["node", "evaluation/identity/provider.mjs"])
+    factors = stage_factors.Challenges(DIRECTORY, directory / "prover.json") if strict else None
     settings.configure(
-        LOCAL_FACTORS=factors,        SECRET_KEY=secrets.token_urlsafe(64), SIGNING_KEY=key, PUBLIC_KEYS=pins, ISSUER=issuer, CALLBACK=callback,
+        LOCAL_FACTORS=factors,
+        SECRET_KEY=secrets.token_urlsafe(64), SIGNING_KEY=key, PUBLIC_KEYS=pins, ISSUER=issuer, CALLBACK=callback,
         ALLOWED_HOSTS=["localhost"], ROOT_URLCONF=__name__, CSRF_COOKIE_NAME="yawn_issuer_csrf",
         CSRF_COOKIE_HTTPONLY=True, DATA_UPLOAD_MAX_MEMORY_SIZE=4096, DATA_UPLOAD_MAX_NUMBER_FIELDS=16,
         TEMPLATES=[dict(BACKEND="django.template.backends.django.DjangoTemplates",

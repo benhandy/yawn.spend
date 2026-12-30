@@ -107,3 +107,25 @@ class Discovery(SimpleTestCase):
                 transport.assert_called_once_with("127.0.0.1", 8773, timeout=3)
                 connection.request.assert_called_once_with("GET", oidc.DISCOVERY, headers={"Host": "localhost:8773"})
                 connection.close.assert_called_once()
+
+    def test_partner_pin_requires_its_exact_header_and_key_set_media_type(self):
+        expected = next(iter(self.pins))
+        keys = self.published()
+        header = {"alg": "RS256", "kid": expected}
+        self.assertIs(oidc.signing_key(header, keys, self.pins, node_profile=True), self.pins[expected])
+        with self.assertRaises(ValueError):
+            oidc.signing_key(header, keys, self.pins)
+        for extra in (dict(typ="JWT"), dict(typ="logout+jwt"), dict(jku="https://unused.test")):
+            with self.assertRaises(ValueError):
+                oidc.signing_key(header | extra, keys, self.pins, node_profile=True)
+        response = Mock(status=200, headers=Message())
+        response.read.return_value = b'{"keys":[]}'
+        response.headers["Content-Type"] = "application/jwk-set+json"
+        with patch.object(managed, "HTTPConnection") as connection:
+            connection.return_value.getresponse.return_value = response
+            with self.assertRaises(ValueError):
+                managed._request(oidc.KEYS)
+            with self.settings(OIDC_NODE_PROVIDER=True):
+                self.assertEqual(managed._request(oidc.KEYS), {"keys": []})
+                with self.assertRaises(ValueError):
+                    managed._request(oidc.DISCOVERY)

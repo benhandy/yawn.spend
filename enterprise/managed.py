@@ -2,6 +2,7 @@
 from copy import deepcopy
 from datetime import timedelta
 from http.client import HTTPConnection, HTTPException
+import os
 import secrets
 import time
 from urllib.parse import urlencode
@@ -29,6 +30,7 @@ def configure(config):
     if stage_factors.required():
         config.OIDC_REQUIRE_MFA = True
         config.OIDC_ACR = stage_factors.CLASS
+        config.OIDC_NODE_PROVIDER = os.getenv("YAWN_NODE_PROVIDER") == "1"
     config.OIDC_PINS = oidc.public_keys(directory)
     config.OIDC_ISSUER = origin
     config.OIDC_CALLBACK = callback
@@ -148,7 +150,9 @@ def _request(path, form=None):
             connection.request("GET", path, headers=headers)
         response = connection.getresponse()
         body = response.read(16385)
-        if response.status != 200 or len(body) > 16384 or response.headers.get_content_type() != "application/json":
+        mime = ("application/jwk-set+json" if path == oidc.KEYS and getattr(settings, "OIDC_NODE_PROVIDER", False)
+                else "application/json")
+        if response.status != 200 or len(body) > 16384 or response.headers.get_content_type() != mime:
             raise ValueError
         return oidc.document(body)
     finally:
@@ -183,7 +187,8 @@ def claims(token, nonce, *, started, require_mfa=False):
     if not isinstance(token, str) or len(token) > 8192:
         raise ValueError
     header = jwt.get_unverified_header(token)
-    key = oidc.signing_key(header, _request(oidc.KEYS), settings.OIDC_PINS)
+    key = oidc.signing_key(header, _request(oidc.KEYS), settings.OIDC_PINS,
+                           node_profile=getattr(settings, "OIDC_NODE_PROVIDER", False))
     data = jwt.decode(token, key, algorithms=["RS256"], issuer=settings.OIDC_ISSUER,
                       audience=issuer.CLIENT, options={"strict_aud": True, "require": [
                           "iss", "sub", "aud", "iat", "exp", "nonce", "email", "email_verified", "amr", "auth_time"]})
