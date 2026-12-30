@@ -24,7 +24,7 @@
 <div class="annual-sums"><span>All reported costs before tax <b>${{ amounts.total|usd_amount }}</b></span><span>Invoice tax <b>${{ amounts.tax|usd_amount }}</b></span><span>Invoiced including tax <b>${{ amounts.payable|usd_amount }}</b></span></div>
 {% if revisions %}
 <details class="amendments"><summary>Since the original closes · {{ revisions|length }} decisions replaced</summary>
-<p>{% for diff in adjustments %}{{ diff.label }} {{ diff.sign }}{% if diff.amount != '0' %} ${{ diff.amount|usd_amount }}{% endif %}{% if not forloop.last %} · {% endif %}{% endfor %}</p>
+<p>{% for diff in adjustments %}{{ diff.label }} {{ diff.sign }}{% if diff.amount != '0' %} ${{ diff.amount|usd_amount }}{% endif %}{% if not forloop.last %} · {% endif %}{% endfor %} {{ coverage_note }}</p>
 <div>{% for revision in revisions %}<a href="{{ revision.row.url }}">{{ revision.row.month|date:"M Y" }} · #{{ revision.original }} → #{{ revision.row.last.pk }}</a>{% endfor %}</div>
 </details>{% endif %}
 {% endif %}

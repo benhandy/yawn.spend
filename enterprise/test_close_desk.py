@@ -130,6 +130,14 @@ class MonthEnd(Rehearsal):
         self.assertEqual(self.send("close", path=may.url, confirm="yes").status_code, 409)
         self.assertEqual(self.send("close", confirm="yes").status_code, 409)
 
+    def test_tax_correction_is_distinct_from_spending(self):
+        self.verify()
+        original = self.close()
+        self.match(MATCH.replace(b"15120", b"15245").replace(b"204120", b"204245"), original.source_url)
+        expected = "Invoice tax rose by 125 USD. Pretax charges were unchanged."
+        self.assertContains(self.c.get("/desk/"), expected)
+        self.assertContains(self.c.get(self.link.replace("/desk/", "/desk/year/")), expected)
+
     def test_equal_total_different_rows_return_the_close(self):
         self.verify()
         first = self.close()

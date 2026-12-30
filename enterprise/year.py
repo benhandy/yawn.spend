@@ -147,8 +147,16 @@ def year(request, pk):
                 revisions.append(dict(row=row, original=initial.pk))
         if revisions:
             adjustments = []
-            for field, label in [("ai", "Direct AI"), ("total", "Pretax charges"), ("tax", "Tax")]:
-                values = [e.detail["source"][field] for e in first.values()]
+            for field, label in [("ai", "Direct AI"), ("total", "Pretax charges"), ("tax", "Tax"),
+                                 ("target", "Owner targets")]:
+                if field == "target":
+                    values = [e.detail["target"] for e in first.values()]
+                    if None in values or "target" not in ctx["amounts"]:
+                        old_count = sum(x is not None for x in values)
+                        ctx["coverage_note"] = f"Owner targets recorded for {old_count} months originally and {ctx['targets']} now."
+                        continue
+                else:
+                    values = [e.detail["source"][field] for e in first.values()]
                 if None in values:
                     continue
                 delta = units(ctx["amounts"][field])-sum(map(units, values))
