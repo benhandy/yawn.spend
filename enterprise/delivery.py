@@ -55,7 +55,8 @@ def read(source, name, accumulate, limit, *, pair=False):
         meta, plan = manifests.plan(files)
         sources = []
         columns = meta.pop("columns", None) if meta else None
-        result = accumulate(records(plan, sources, columns, local=pair), digest)
+        native_cur2 = bool(meta and meta.get("format") == "CUR 2.0")
+        result = accumulate(records(plan, sources, columns, local=pair), digest, native_cur2=native_cur2)
         manifests.verify(meta, result)
         result.update(sources=sources, manifest=meta)
         if pair:

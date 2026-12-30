@@ -4,6 +4,7 @@ import json
 import re
 
 from evidence.ingest import check
+from . import cur2
 from .azure_invoice import identifier
 from .delivery_files import MAX_PARTS, safe
 from .invoice_math import invalid_number, unique
@@ -135,7 +136,10 @@ def plan(parts):
     try:
         obj = json.loads(b"".join(manifest.blocks()).decode("utf-8-sig"), object_pairs_hook=unique,
                          parse_constant=invalid_number, parse_float=invalid_number)
-        meta, items = azure(obj) if "blobs" in obj else aws(obj)
+        if "dataFiles" in obj or "executionId" in obj:
+            meta, items = cur2.manifest(obj)
+        else:
+            meta, items = azure(obj) if "blobs" in obj else aws(obj)
     except (KeyError, TypeError, AttributeError, IndexError, RecursionError, json.JSONDecodeError, UnicodeError):
         raise ValueError(BAD) from None
     meta.update(digest=manifest.sha(), name=manifest.name, size=manifest.size)
@@ -160,3 +164,6 @@ def verify(meta, report):
     if meta:
         check(all(meta[k] is None or meta[k] == report[k] for k in ("payer", "profile", "start", "end", "provider")),
               SCOPE)
+        if meta.get("format") == "CUR 2.0":
+            check(meta["rows"] == report["count"],
+                  "The CUR 2.0 manifest row count differs. Check all parts of the same execution.")

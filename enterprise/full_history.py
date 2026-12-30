@@ -123,6 +123,9 @@ def brief(row, movement, story=None, prior=None, business="", note=""):
         manifest = r["manifest"]
         sources.append(f"All {len(r['sources'])} listed parts supplied · {manifest.get('name', 'manifest')} · run {manifest['run']} · "
                      f"manifest SHA-256 {manifest['digest']}")
+        if manifest.get("format") == "CUR 2.0":
+            sources.append(f"AWS CUR 2.0 · {manifest['rows']} rows checked against the execution manifest. "
+                           "Verify projection and filters with the billing owner.")
         sources.append("Names and controls do not authenticate a run or establish full billing coverage.")
     else:
         sources.append("No delivery manifest. Check whether the export was split or filtered.")

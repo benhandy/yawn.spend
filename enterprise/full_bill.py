@@ -8,7 +8,7 @@ import zlib
 
 from evidence.ingest import check, display as standard_display
 from .evidence_index import PostingIds, SortedRecords
-from . import ea_cost, azure_invoice as az, native_cost as cur, service_rules as rules
+from . import cur2, ea_cost, azure_invoice as az, native_cost as cur, service_rules as rules
 
 MAX_FILE = 160_000_000
 MAX_ROWS = 100_000
@@ -16,10 +16,16 @@ MAX_INDEX = 8_000_000
 CATEGORIES = ("ai", "other", "unknown", "exception")
 
 
-def layout(headers):
+def layout(headers, *, native_cur2=False):
     check(0 < len(headers) <= 256 and all(h.strip() == h and h for h in headers)
           and len(set(h.lower() for h in headers)) == len(headers),
           "Blank or duplicate heading. Request one original export.")
+    if native_cur2:
+        check(cur2.REQUIRED.keys() <= set(headers) <= cur2.FIELDS.keys(),
+              "Check the CUR 2.0 manifest and original headings.")
+        return "AWS", [cur2.FIELDS[name] for name in headers], cur2.decode
+    check("line_item_unblended_cost" not in headers,
+          "CUR 2.0 needs the original Data Exports manifest and all listed GZIP CSV files.")
     if set(cur.CUR) <= set(headers):
         check("bill/InvoiceId" in headers and set(headers) <= set(cur.CUR) | cur.CUR_META,
               "Request finalized legacy CUR with bill/InvoiceId. Unmapped columns need review.")
@@ -45,8 +51,8 @@ def read(raw):
 
 def stream(source, name="report.csv", *, local=False):
     from . import delivery
-    def collect(rows, digest):
-        return accumulate(rows, digest, local=local)
+    def collect(rows, digest, *, native_cur2=False):
+        return accumulate(rows, digest, local=local, native_cur2=native_cur2)
     return delivery.read(source, name, collect, MAX_FILE, pair=local)
 
 
@@ -74,9 +80,9 @@ def seconds(instant):
     return int(instant[11:13])*3600 + int(instant[14:16])*60 + int(instant[17:19])
 
 
-def accumulate(reader, digest, *, local=False):
+def accumulate(reader, digest, *, local=False, native_cur2=False):
     max_rows, max_index = (1_000_000, 28_000_000) if local else (MAX_ROWS, MAX_INDEX)
-    provider, headers, decode = layout(next(reader, []))
+    provider, headers, decode = layout(next(reader, []), native_cur2=native_cur2)
     ea = provider == ea_cost.PROVIDER
     display = ea_cost.display if ea else standard_display
     seen, resources, groups, coverage = PostingIds(), {}, {}, {}
@@ -208,10 +214,13 @@ def accumulate(reader, digest, *, local=False):
     def digest_scope(parts):
         return sha256(json.dumps(sorted(parts)).encode()).hexdigest()
     scopes = positions.digest()
+    version = ea_cost.VERSION if ea else rules.VERSION
+    if native_cur2:
+        version += "-cur2-v1"
     return dict(measured_rows=measured_rows, namespace_conflict=namespace_conflict, meters=digest_scope(coverage), coverage=scopes + digest_scope(coverage.items()),
                 provider=provider, ref=ref, payer=payer, profile=profile, seller=seller, start=start, end=end,
                 count=count, total=display(gross), groups=lines, digest=digest, pages=pages,
-                fingerprint=fingerprints.digest(), version=ea_cost.VERSION if ea else rules.VERSION,
+                fingerprint=fingerprints.digest(), version=version,
                 gaps=gaps, missing_days=missing_days, multi=multi, exceptions=exceptions, comparable=not (ea or gaps or exceptions or multi or windows["interval_gaps"]),
                 **windows,
                 **{k: display(v) for k, v in buckets.items()})
