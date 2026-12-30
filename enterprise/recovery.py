@@ -24,7 +24,7 @@ from django.test import override_settings
 # directory binding or an unapproved preview would revive an old permission.
 EXCLUDED = ("django_session", "enterprise_importjob", "enterprise_invitation",
             "enterprise_admission", "enterprise_usagesource", "enterprise_managedidentity", "enterprise_deliverybox",
-            "enterprise_inboxobject")
+            "enterprise_inboxobject", "enterprise_directorywatermark")
 LIMIT = 64 * 1024 * 1024
 MAX_AGE = 900
 CUSTODY = ("YAWN_ARCHIVES", "YAWN_RECOVERY_KEYS", "YAWN_CHECKPOINTS")

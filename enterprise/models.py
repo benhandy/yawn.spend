@@ -59,6 +59,8 @@ class Audit(models.Model):
     workspace = models.ForeignKey(Workspace, on_delete=models.CASCADE)
     actor = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL)
     action = models.CharField(max_length=64)
+    actor_seat = models.PositiveBigIntegerField(null=True)
+    subject_seat = models.PositiveBigIntegerField(null=True)
     created = models.DateTimeField(auto_now_add=True)
 
 
@@ -252,3 +254,6 @@ class CloseEvent(models.Model):
     review = models.PositiveBigIntegerField()
     issue = models.PositiveBigIntegerField(null=True)
     detail = models.JSONField()
+
+
+from .directory_model import DirectoryWatermark  # noqa: E402,F401

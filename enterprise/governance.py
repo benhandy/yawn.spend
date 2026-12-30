@@ -22,7 +22,7 @@ from . import ops, retention
 from .accounts import _identifier, retired_username
 from .managed import confirmed
 from .entitlements import seat_limit
-from .models import Invitation, Membership, Workspace
+from .models import DirectoryWatermark, Invitation, Membership, Workspace
 
 REVIEW_DAYS = (30, 90, 180, 365)
 USER_SCHEMA = "urn:ietf:params:scim:schemas:core:2.0:User"
@@ -36,7 +36,7 @@ def may_export(member):
 
 
 @transaction.atomic
-def sync_reviewer(owner, subject, resource):
+def sync_reviewer(owner, subject, resource, *, revision=None):
     """Apply a local SCIM User fixture to a previously matched test account.
 
     No web endpoint. The caller supplies the owner seat and independently
@@ -59,16 +59,42 @@ def sync_reviewer(owner, subject, resource):
     if (seat and (seat.role != "reviewer" or seat.directory_id != external)
             or seats.filter(directory_id=external).exclude(user=user).exists()):
         raise PermissionDenied
-    if resource["active"] and not seat:
+    if revision is not None and (type(revision) is not int or not 0 < revision < 2**63):
+        raise ValueError("Use a positive directory revision.")
+    active = resource["active"]
+    cursor = DirectoryWatermark.objects.filter(Q(external=external) | Q(user=user), workspace=workspace).first()
+    if cursor:
+        if cursor.user_id != user.pk or cursor.external != external:
+            raise PermissionDenied
+        # Legacy unversioned fixtures may withdraw a grant, never revive it.
+        # An admin can remove a seat independently. A replay cannot undo that.
+        if revision is None and (cursor.revision or active and not cursor.active):
+            raise store.Conflict
+        if revision is not None and (revision < cursor.revision or
+                                    revision == cursor.revision and active != cursor.active):
+            raise store.Conflict
+        if active and cursor.active and not seat:
+            raise store.Conflict
+        if cursor.active == active and cursor.revision == (revision or 0):
+            return
+    else:
+        cursor = DirectoryWatermark(workspace=workspace, user=user, external=external)
+    cursor.revision, cursor.active = revision or 0, active
+    cursor.save()
+    if active and not seat:
         if seat_limit(workspace, user.username):
             raise PermissionDenied
-        Membership.objects.create(workspace=workspace, role="reviewer", user=user,
-                                  directory_id=external, can_export=False)
+        granted = Membership.objects.create(workspace=workspace, role="reviewer", user=user,
+                                             directory_id=external, can_export=False)
         Invitation.objects.filter(workspace=workspace, email=user.username).delete()
-        ops.audit(owner, "directory.provisioned")
-    elif not resource["active"] and seat:
-        seat.delete()
-        ops.audit(owner, "directory.removed")
+        ops.audit(owner, "directory.provisioned", subject=granted.pk)
+    elif not active:
+        Invitation.objects.filter(workspace=workspace, email=user.username).delete()
+        if seat:
+            ops.audit(owner, "directory.removed", subject=seat.pk)
+            seat.delete()
+        else:
+            ops.audit(owner, "directory.disabled")
 
 
 @login_required
@@ -87,7 +113,7 @@ def manage(request):
             seat = get_object_or_404(reviewers, pk=_identifier(request, "membership"))
             seat.can_export = action == ["allow"]
             seat.save(update_fields=["can_export"])
-            ops.audit(owner, "export.allowed" if seat.can_export else "export.blocked")
+            ops.audit(owner, "export.allowed" if seat.can_export else "export.blocked", subject=seat.pk)
             messages.success(request, "Brief download permission updated.")
         elif action == ["review"]:
             if request.POST.getlist("days") not in [[str(n)] for n in (0, *REVIEW_DAYS)]:
@@ -162,6 +188,7 @@ def close_workspace(request):
         }, status=503)
     ops.observe("purge_complete")
     request.session.pop("workspace", None)
+    request.session.pop("workspace_seat", None)
     messages.success(request, "Workspace deleted. Your account and other workspaces are unchanged.")
     return redirect("/choose/")
 

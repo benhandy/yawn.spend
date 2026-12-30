@@ -13,7 +13,7 @@ from contextlib import closing, contextmanager
 from django.conf import settings
 from django.db import connection, transaction
 from pilot import store
-from .models import BriefIssue, CloseEvent, ReviewCase, CaseEvent, CaseResponse
+from .models import DirectoryWatermark, BriefIssue, CloseEvent, ReviewCase, CaseEvent, CaseResponse
 from .models import AgentPlan, Audit, BudgetEvent, CostReview, ImportJob, Invitation, Membership, UsageSource, Workspace
 
 CLOSED = "Deletion receipt closed "
@@ -108,6 +108,7 @@ def inventory(workspace):
 
 
 def _close(business):
+    DirectoryWatermark.objects.filter(workspace_id=business).delete()
     Invitation.objects.filter(workspace_id=business).delete()
     Membership.objects.filter(workspace_id=business).delete()
     Workspace.objects.filter(pk=business).update(name="", review_days=0, review_due=None)

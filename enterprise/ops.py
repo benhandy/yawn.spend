@@ -13,14 +13,15 @@ from django.utils import timezone
 
 METRICS = frozenset({
     "request", "server_error", "preview_rejected", "queue_delay", "held", "failed",
-    "ready", "duplicate", "retry", "purge_failed", "purge_complete",
+    "ready", "duplicate", "retry", "purge_failed", "purge_complete", "access_denied",
 })
 HOURS = 24
 
 
-def audit(member, action):
+def audit(member, action, *, subject=None):
     from .models import Audit
-    Audit.objects.create(workspace_id=member.workspace_id, actor_id=member.user_id, action=action)
+    Audit.objects.create(workspace_id=member.workspace_id, actor_id=member.user_id,
+                         actor_seat=member.pk, subject_seat=subject, action=action)
 
 
 def observe(metric, milliseconds=0):
@@ -58,6 +59,8 @@ def measure(get_response):
         start = perf_counter()
         response = get_response(request)
         observe("request", (perf_counter() - start) * 1000)
+        if response.status_code == 403:
+            observe("access_denied")
         if response.status_code >= 500:
             observe("server_error")
         return response
