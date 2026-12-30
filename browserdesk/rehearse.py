@@ -1,5 +1,9 @@
 """Rehearse the candidate on disposable loopback HTTPS without a hosting account."""
 import argparse
+from contextlib import contextmanager, nullcontext
+import json
+from queue import Queue
+from threading import Thread
 from pathlib import Path
 import subprocess
 from base64 import b64encode
@@ -44,6 +48,36 @@ def probe(desk, tls, files):
                     raise ValueError('Unexpected response bytes on ' + path)
 
 
+@contextmanager
+def returning(desk, pin):
+    command = ['node', str(build.HERE / 'returning.cjs'), desk, pin]
+    with subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True) as child:
+        replies = Queue()
+
+        def read():
+            for line in child.stdout:
+                replies.put(line.strip())
+            replies.put('closed')
+
+        def visit(step, files):
+            payload = dict(paused=files == release.withdrawal(), digest=release.digest(files['index.html']),
+                           missing=release.digest(files['404.html']))
+            print(json.dumps(payload), file=child.stdin, flush=True)
+            if replies.get(timeout=60) != f'verified {step}':
+                raise ValueError('Unexpected response from returning browser')
+
+        Thread(target=read, daemon=True).start()
+        try:
+            yield visit
+            child.stdin.close()
+            if child.wait(timeout=15):
+                raise ValueError('Returning browser check failed')
+            print('Fresh tabs and previously visited URLs passed all five states')
+        finally:
+            if child.poll() is None:
+                child.kill()
+
+
 def check(output, browser, runner):
     with preview.preview(output, tls=True) as (tour, desk, cert, server):
         tls = ssl.create_default_context(cafile=cert)
@@ -54,18 +88,23 @@ def check(output, browser, runner):
         probe(desk, tls, active)
         command = ['node', str(runner), tour, desk, str(output/'site'/'index.html'), browser, pin]
         subprocess.run(command, check=True, timeout=180)
-        # No network control endpoint. Read the sealed archives without extracting.
-        for cycle in range(2):
-            for archive, expected in [('withdraw.zip', release.withdrawal()), ('site.zip', active)]:
-                with ZipFile(output / archive) as bundle:
-                    if sorted(bundle.namelist()) != sorted(expected):
-                        raise ValueError('Unexpected recovery archive')
-                    current = {name: bundle.read(name) for name in expected}
-                if current != expected:
-                    raise ValueError('Recovery bytes differ from the reviewed build')
-                preview.activate(server, current)
-                probe(desk, tls, expected)
-                print('Loopback', cycle + 1, archive, len(PATHS) * 3, 'checks passed', flush=True)
+        with (returning(desk, pin) if browser == 'chromium' else nullcontext()) as visit:
+            if visit:
+                visit(1, active)
+            # No network control endpoint. Read the sealed archives without extracting.
+            for cycle in range(2):
+                for archive, expected in [('withdraw.zip', release.withdrawal()), ('site.zip', active)]:
+                    with ZipFile(output / archive) as bundle:
+                        if sorted(bundle.namelist()) != sorted(expected):
+                            raise ValueError('Unexpected recovery archive')
+                        current = {name: bundle.read(name) for name in expected}
+                    if current != expected:
+                        raise ValueError('Recovery bytes differ from the reviewed build')
+                    preview.activate(server, current)
+                    probe(desk, tls, expected)
+                    if visit:
+                        visit(cycle * 2 + (2 if archive == 'withdraw.zip' else 3), expected)
+                    print('Loopback', cycle + 1, archive, len(PATHS) * 3, 'checks passed', flush=True)
         subprocess.run(command, check=True, timeout=180)
 
 
