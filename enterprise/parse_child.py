@@ -56,6 +56,12 @@ def main():
                 data = control(raw, "AWS" if sys.argv[1] == "aws-summary" else "Azure")
             except ValueError as exc:
                 raise finance.Hold(str(exc)) from None
+        elif sys.argv[1] == "focus-detail":
+            from enterprise.focus_check import unpack
+            try:
+                data = unpack(raw)
+            except ValueError as exc:
+                raise finance.Hold(str(exc)) from None
         elif sys.argv[1] == "csv":
             from enterprise.service_statement import read
             data = read(raw)
