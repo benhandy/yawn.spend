@@ -36,11 +36,28 @@ def route(name):
     return "/" if name == "index" else "/" + name
 
 
+# Only the fictional homepage leads to a sample instead of a file review.
+HOME_COPY = (
+    ("Upload a file to compare spending by provider. Trace each change back to the original charges.",
+     "See what changed on a company’s AI bill and trace every dollar back to its source."),
+    ("Start an analysis", "Explore a sample bill"),
+)
+
+
+def home_copy(html, *, sample):
+    for original, example in HOME_COPY:
+        before, after = (original, example) if sample else (example, original)
+        if html.count(before) != 1:
+            raise ValueError("Review the standalone homepage copy")
+        html = html.replace(before, after)
+    return html
+
+
 def standalone(name, html, site):
-    # Preserve the complete hero. Only destinations change.
     html = html.replace('class="primary" href="@app/login/"', 'class="primary" href="/review"')
     html = html.replace('href="@app/login/"', 'href="/access"')
     if name == "index":
+        html = home_copy(html, sample=True)
         html = html.replace("<video muted", "<video data-whole-clip muted")
     else:
         # Restrict other pages further. Pages merges matching _headers rules,

@@ -2,6 +2,8 @@
 let active = null, pending = null, task = 'open', retry = null;
 class InputError extends Error {}
 const links = new Set();
+// Track attempts separately from the accepted financial facts and transient error banner.
+let confirmation = null;
 
 function dismissProblem() {
   by('problem').hidden = true;
@@ -9,7 +11,10 @@ function dismissProblem() {
 }
 function busy(text) {
   dismissProblem();
-  if (text) by('clear').hidden = false;
+  if (text) {
+    cancelExport();
+    by('clear').hidden = false;
+  }
   by('skip').disabled = Boolean(text);
   by('status').firstElementChild.textContent = text;
   by('work').inert = Boolean(text);
@@ -18,6 +23,13 @@ function busy(text) {
   if (text) focusOn(by('status'));
 }
 function problem(message) {
+  if (active && ['open','compare','saved','invoice','budget'].includes(task)) {
+    if (task==='invoice' && message==='Taxes detail differs from its control. Check the issuer’s breakdown.') {
+      message = 'The tax lines don’t add up to the invoice tax total. Check the breakdown and try the invoice again.';
+    }
+    active.rejected.add(task==='saved'?'open':task);
+    showSummary();
+  }
   busy('');
   by('problem').hidden = false;
   by('problem').firstElementChild.textContent = active ? 'Your existing review is unchanged.' : 'Check this before continuing.';
@@ -92,12 +104,49 @@ async function reopen(file) {
   }
   throw new InputError('This saved file could not be opened. Choose the original billing exports.');
 }
+// The equality tag never leaves this review. Public labels are independent
+// random draws, so the report cannot be used to test guesses about a file.
+function referencePart() {
+  const alphabet = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
+  return Array.from(crypto.getRandomValues(new Uint8Array(4)),n=>alphabet[n & 31]).join('');
+}
+async function prepareReference(book,invoice) {
+  const key = book?.key ?? await crypto.subtle.generateKey(
+    {name:'HMAC',hash:'SHA-256',length:256},false,['sign']);
+  const tag = await crypto.subtle.sign('HMAC',key,decodeBytes(invoice.data));
+  const id = new Uint8Array(tag).join('.');
+  // The request generation check and all financial holds precede this commit.
+  // Keep neither rejected files nor former invoice bytes in the index.
+  return ()=>{
+    const index = book ?? {key,review:referencePart()+'-'+referencePart(),files:new Map(),checks:0};
+    let code = index.files.get(id);
+    if (!code) {
+      if (index.files.size>=1024) throw new Error();
+      const used = new Set(index.files.values());
+      for (let i=0;i<8 && !code;i++) {
+        const candidate = referencePart();
+        if (!used.has(candidate)) code = candidate;
+      }
+      if (!code) throw new Error();
+      index.files.set(id,code);
+    }
+    index.checks++;
+    return {index,check:'Check '+index.checks+' · File '+code,
+      label:'Review '+index.review+' · Invoice file '+code+' · Check '+index.checks};
+  };
+}
 function importFiles(selected,mode) {
   retry = mode;
+  let issue;
+  const unavailable = 'Could not assign a private invoice reference. Open the billing export in a fresh tab in a current browser and try again.';
   request(async()=>{
     if (mode==='invoice') {
       if (selected.length!==1 || selected[0].size>200000) throw new InputError('Choose a single invoice JSON up to 200 KB.');
-      return {...active.request,invoice:await read(selected[0])};
+      const review = active;
+      const invoice = await read(selected[0]);
+      try { issue = await prepareReference(review.index,invoice); }
+      catch { throw new InputError(unavailable); }
+      return {...review.request,invoice};
     }
     if (!selected.length || selected.length>(mode==='open'?2:1)) throw new InputError('Choose one file per period, up to two periods.');
     if (selected.length===1 && /\.yawn$/i.test(selected[0].name)) {
@@ -116,10 +165,39 @@ function importFiles(selected,mode) {
       return problem('Choose a period after '+day(active.data.bills.at(-1).end)+
         '. To review earlier dates, use Replace files.');
     }
+    if (mode==='invoice') {
+      if (!data.invoice) return problem(unavailable);
+      // Each attachment was matched by the worker to the same original source.
+      // Never infer compatibility from matching totals, filenames or file codes.
+      const prior = active.data.invoice;
+      if (prior) {
+        const sameSource = active.request.files===input.files;
+        const repeat = active.request.invoice.data===input.invoice.data;
+        try {
+          const issuerBound = data.bills.at(-1).invoiceIssuerBound;
+          data.invoice.revision = sameSource && issuerBound &&
+            (repeat ? prior.revision : compareInvoices(prior,data.invoice));
+          data.invoice.repeated = sameSource && repeat;
+          if (!issuerBound) {
+            data.invoice.withheld = 'No comparison. The export does not identify the invoice issuer. Request an export with the invoicing entity.';
+          } else if (!sameSource || (repeat ? prior.withheld : !data.invoice.revision)) {
+            data.invoice.withheld = 'Invoice checked separately. No safe comparison available.';
+          }
+        } catch {
+          return problem('Could not compare these amounts safely. Check the original invoice.');
+        }
+      }
+      let reference;
+      try { reference = issue(); }
+      catch { return problem(unavailable); }
+      data.invoice.reference = reference.label;
+      data.invoice.check = reference.check;
+      return accept(data,input,reference.index);
+    }
     accept(data,input);
   });
 }
-function accept(data,input) {
+function accept(data,input,index) {
   if (data.restored) {
     task = 'saved';
     input = {op:'review',files:data.restored};
@@ -139,8 +217,25 @@ function accept(data,input) {
     return;
   }
   if (data.budgetError && task==='budget') return problem(data.budgetError);
-  const reopened = Boolean(task==='saved' || (active?.reopened && ['budget','invoice'].includes(task)));
-  active = {request:input,data,reopened};
+  const recheck = ['budget','removeBudget','invoice'].includes(task);
+  const rejected = new Set(recheck ? active.rejected : []);
+  if (task==='invoice') {
+    rejected.delete('invoice');
+    // A new invoice cannot refresh the date or advice of an old budget check.
+    if (active.data.budget) {
+      const {budget,asOf,decision} = active.data;
+      Object.assign(data,{budget,asOf,decision});
+    }
+  } else if (recheck) {
+    rejected.delete('budget');
+    if (data.invoice) {
+      index = active.index;
+      // The same invoice was revalidated. A budget edit is not an invoice check.
+      data.invoice = active.data.invoice;
+    }
+  }
+  const reopened = Boolean(task==='saved' || (active?.reopened && recheck));
+  active = {request:input,data,reopened,rejected,index};
   pending = null;
   screen('review');
   showReview();
@@ -217,23 +312,76 @@ by('cite').onclick = ()=>openSources(null,active.data.bills.at(-1));
 by('trace').onclick = ()=>reveal('charges');
 by('prepare').onclick = ()=>reveal('report');
 by('template').onclick = ()=>download(by('formats').querySelector('pre').textContent+'\n','example.csv','text/csv');
-by('executive').onclick = ()=>download(brief(active,false).summary+'\n','spend-summary.txt');
-by('download').onclick = ()=>download(brief(active).full,'spend-review.txt');
+function warning(review) {
+  const {bills,invoice} = review.data;
+  const {rejected} = review;
+  const lines = [];
+  if (rejected.has('open')) lines.push('The replacement file was not accepted.');
+  if (rejected.has('compare')) lines.push('The new comparison period was not accepted.');
+  if (rejected.has('invoice')) lines.push('The new invoice was not accepted. '+(invoice ?
+    'This report uses the earlier invoice (USD '+money(invoice.before)+' before tax).' : 'No invoice was checked.'));
+  if (rejected.has('budget')) lines.push('The budget change was not accepted. '+(review.data.budget ?
+    'This report uses the earlier budget.' : 'No budget was checked.'));
+  const periods = bills.map(b=>period(b)+' · '+b.currency+' '+money(b.total));
+  if (invoice) periods.push(invoice.reference);
+  if (invoice?.revision) periods.push('Compared with '+invoice.revision.baseline+'.');
+  return [lines.join(' '),...periods];
+}
+function available() {
+  return active && !pending && !by('review').hidden && !by('work').inert;
+}
+function output(id) {
+  if (id==='print') window.print();
+  else if (id==='executive') download(brief(active,false).summary+'\n','spend-summary.txt');
+  else download(brief(active).full,'spend-review.txt');
+}
+function cancelExport() {
+  confirmation = null;
+  if (by('previous').open) by('previous').close();
+  by('previousNote').replaceChildren();
+}
+for (const id of ['executive','download','print']) {
+  by(id).onclick = ()=>{
+    if (!available() || confirmation) return;
+    if (!active.rejected.size) return output(id);
+    confirmation = {id,review:active};
+    by('previousTitle').textContent = {executive:'Export the previous summary?',download:'Export the previous evidence?',
+      print:'Print the previous review?'}[id];
+    by('previousNote').replaceChildren(...warning(active).map(line=>node('p',line)));
+    by('proceed').textContent = (id==='print'?'Print':'Export')+' previous review';
+    by('previous').showModal();
+  };
+}
+by('previous').oncancel = event=>{
+  event.preventDefault();
+  cancelExport();
+};
+by('cancelExport').onclick = cancelExport;
+by('proceed').onclick = ()=>{
+  const accepted = confirmation;
+  cancelExport();
+  if (accepted && available() && accepted.review===active) output(accepted.id);
+};
 by('save').onclick = ()=>{
   download(JSON.stringify({version:1,files:active.request.files}),'billing-sources.yawn','application/json');
   const latest = active.data.bills.at(-1);
   const count = new Set(latest.rows.map(row=>row.date)).size;
-  const step = active.data.bills.length===2 ? 'Compare next period' : 'Compare another bill';
+  const step = by('another').textContent.replace(' →','');
   by('savedNote').textContent = 'Check your downloads for billing-sources.yawn. Next time, open the saved review and choose '+
     step+'. Use '+count+(count===1?' complete day':' complete days')+' for the same accounts and services.';
 };
-function printReport() {
-  by('summary').textContent = brief(active).full;
-  by('report').open = true;
-}
-window.onbeforeprint = ()=>{if (active && !pending && !by('review').hidden) printReport();};
-window.onafterprint = ()=>{if (active) by('summary').textContent = brief(active).summary;};
-by('print').onclick = ()=>window.print();
+// Native print bypasses application buttons. Render a separate, disposable copy
+// without opening panels or disturbing the reader's place on screen.
+window.onbeforeprint = ()=>{
+  const paper = by('paper');
+  paper.replaceChildren();
+  if (!available()) return;
+  if (active.rejected.size) {
+    paper.append(node('strong','Previous review'),node('p',warning(active)[0]));
+  }
+  paper.append(node('pre',brief(active).full));
+};
+window.onafterprint = ()=>by('paper').replaceChildren();
 
 function budgetGuidance(bill) {
   const yesterday = new Date(Date.now()-86400000).toISOString().slice(0,10);
@@ -257,7 +405,7 @@ function editBudget() {
 }
 function removeBudget() {
   const {budget,...rest} = active.request;
-  task = 'open';
+  task = 'removeBudget';
   retry = null;
   request(()=>rest,accept);
 }
@@ -305,13 +453,15 @@ by('capacityForm').onsubmit = e=>{
   });
 };
 function clear() {
+  cancelExport();
+  by('paper').replaceChildren();
   discardWorker();
   for (const url of links) URL.revokeObjectURL(url);
   links.clear();
   active = pending = retry = null;
   task = 'open';
   busy('');
-  for (const id of ['scopeBills','period','total','label','change','finding','next','projection','invoice','scenario','summary','latest','savedNote','exceptions','limitNote']) by(id).replaceChildren();
+  for (const id of ['scopeBills','period','total','label','change','finding','next','projection','invoice','scenario','summary','latest','savedNote','resumed','exceptions','limitNote']) by(id).replaceChildren();
   for (const id of ['charges','proof']) by(id).querySelector('div').replaceChildren();
   for (const form of document.forms) form.reset();
   for (const detail of document.querySelectorAll('details')) detail.open = false;

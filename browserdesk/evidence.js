@@ -224,10 +224,11 @@ function providers({analysis,bills,peak}) {
 const utcToday = () => new Date().toISOString().slice(0,10);
 const expired = data => data.budget && data.asOf!==utcToday();
 const expiryTitle = 'Recheck the budget.';
-function projection({budget:b,decision:d,asOf},request) {
+function projection(data,request) {
+  const {budget:b,decision:d,asOf} = data;
   if (!b) return [];
   if (asOf!==utcToday()) return [expiryTitle,'The UTC date changed since '+asOf+'. Refresh your export through yesterday.'];
-  if (b.status==='closed') return [b.headline,b.detail,b.action];
+  if (b.status==='closed') return [budgetTitle(data),b.detail,b.action];
   const lines = ['USD budget '+money(request.limit)+' through '+request.end+' · checked '+asOf+' UTC',
     'Recorded '+b.used+' through '+b.through+' · Budget left '+b.remaining];
   if (d?.title) {
@@ -249,6 +250,80 @@ function projection({budget:b,decision:d,asOf},request) {
   if (!d?.title) lines.push(b.action);
   return lines.filter(Boolean);
 }
+function revisionStory(invoice) {
+  const {rows,outcome,directionChanged,sizeChange} = invoice.revision;
+  const tax = rows[1].change, total = rows[2].change, delta = rows[3];
+  const usd = value=>'USD '+money(value).replace(/^-/,'');
+  const side = value=>usd(value)+(value.startsWith('-')?' lower':' higher');
+  const movement = value=>(value.startsWith('-')?'fell':'rose')+' by '+usd(value);
+  let title;
+  if (outcome==='resolved') title = 'The '+usd(delta.prior)+' pretax difference is resolved.';
+  else if (outcome==='new') title = 'A new pretax difference of '+usd(delta.current)+'.';
+  else if (outcome==='unchanged') title = tax==='0' ? 'Different file. Same invoice totals.' : 'Tax '+movement(tax)+'.';
+  else if (directionChanged) title = 'From '+side(delta.prior)+' to '+side(delta.current)+'.';
+  else title = 'The pretax gap '+outcome+' by '+usd(sizeChange)+'.';
+
+  const gap = outcome==='equal'?'The pretax gap is unchanged.':'The pretax gap '+outcome+' by '+usd(sizeChange)+'.';
+  const position = invoice.delta==='0'?'Pretax amounts agree.':invoiceDirection(invoice);
+  const detail = directionChanged ? gap : position;
+  const action = invoice.delta==='0' ? 'Agreement does not verify payment or authenticity.' :
+    'Check the difference with the issuer before approving.';
+  const totalNote = outcome==='unchanged' && tax==='0' ? '' :
+    total==='0' ? 'Invoice total unchanged.' : 'Invoice total '+movement(total)+'.';
+  return {title,detail,action,totalNote};
+}
+function invoiceRows(invoice) {
+  const labels = ['Before tax','Tax','Invoice total','Pretax difference'];
+  const signed = value=>(value==='0' || value.startsWith('-')?'':'+')+money(value);
+  return invoice.revision.rows.map(({prior,current,change},i)=>{
+    const amount = i===3?signed:money;
+    return [labels[i],amount(prior),amount(current),signed(change)];
+  });
+}
+function renderInvoice(invoice) {
+  const panel = by('invoice');
+  panel.replaceChildren();
+  if (!invoice) return;
+  if (invoice.repeated) panel.append(node('p','Same invoice file checked again.'+
+    (invoice.revision?' Still comparing with the previous distinct file.':'')));
+  if (invoice.withheld) panel.append(node('p',invoice.withheld));
+  if (!invoice.revision) {
+    panel.append(...invoiceCheck(invoice).map((x,i)=>node(i?'p':'h2',x)));
+    const reference = node('p',invoice.reference);
+    reference.className = 'quiet';
+    panel.append(reference);
+    return;
+  }
+  const story = revisionStory(invoice);
+  const unchanged = invoice.revision.outcome==='unchanged';
+  const note = unchanged ? 'Pretax difference unchanged. '+story.detail : story.detail;
+  panel.append(node('h2',story.title),node('p',[note,story.totalNote].filter(Boolean).join(' ')),node('p',story.action));
+  const reference = node('p',invoice.reference);
+  reference.className = 'quiet';
+  panel.append(reference);
+  const details = node('details','');
+  const table = node('table','');
+  table.createCaption().textContent = 'USD · Recorded charges '+money(invoice.cost);
+  const header = table.createTHead().insertRow();
+  for (const title of ['Amount','Previous','Current','Change']) {
+    const th = node('th',title);
+    th.scope = 'col';
+    header.append(th);
+  }
+  const body = table.createTBody();
+  for (const [label,...values] of invoiceRows(invoice)) {
+    const row = body.insertRow();
+    const th = node('th',label);
+    th.scope = 'row';
+    row.append(th);
+    for (const text of values) row.insertCell().textContent = text;
+  }
+  const source = node('p','Previous '+invoice.revision.baseline+'   →   Current '+invoice.check);
+  const help = node('p','Pretax difference is the invoice minus recorded charges. File codes can change with formatting alone.');
+  source.className = help.className = 'quiet';
+  details.append(node('summary','Compare invoices'),source,table,help);
+  panel.append(details);
+}
 function invoiceCheck(invoice) {
   if (!invoice) return [];
   const delta = money(invoice.delta);
@@ -258,9 +333,9 @@ function invoiceCheck(invoice) {
     delta==='0'?'Agreement cannot verify payment or authenticity.':
       invoiceDirection(invoice)+' Check the difference with the issuer before approving.'];
 }
-function invoiceDirection(invoice) {
+function invoiceDirection(invoice,prefix='The invoice is ') {
   const delta = money(invoice.delta);
-  return 'The invoice is USD '+delta.replace(/^-/,'')+(delta.startsWith('-')?' lower':' higher')+' before tax.';
+  return prefix+'USD '+delta.replace(/^-/,'')+(delta.startsWith('-')?' lower':' higher')+' before tax.';
 }
 function coverageNote(analysis) {
   const missing = analysis.drivers.filter(d=>d.before==='Absent'||d.after==='Absent');
@@ -275,21 +350,79 @@ function references({analysis,bills,peak}) {
   if (peak) return peak.provider+' · '+ref(peak,bills.length-1);
   return bills.map(b=>period(b)+' · '+b.profile+' · '+b.rows.length+' charges').join(' / ');
 }
-function brief({data,request}, includeRows=true) {
+// Only the accepted result can supply a check. A saved file is evidence, not a history.
+function reviewStatus(data,request,holds) {
+  const latest = data.bills.at(-1);
+  const checks = [data.bills.length===1 ? 'Review status' : 'Review status · '+period(latest)+' only'];
+  if (holds.has('invoice')) {
+    checks.push(data.invoice ? 'Earlier '+latest.invoiceEligible+' invoice used. Replacement rejected.' :
+      'Invoice rejected.');
+  }
+  if (data.invoice) {
+    checks.push('Invoice · '+(money(data.invoice.delta)==='0' ?
+      'Pretax amounts agree. This does not verify authenticity or payment.' :
+      invoiceDirection(data.invoice,'')));
+  } else {
+    checks.push('Invoice · '+(latest.invoiceEligible ?
+      'Not checked. Attach the matching '+latest.invoiceEligible+' invoice.' :
+      'Not supported for this export.'));
+  }
+  if (holds.has('budget')) checks.push(data.budget ? 'Earlier budget used. Change rejected.' : 'Budget entry rejected.');
+  if (!data.budget) {
+    const unsupported = latest.currency==='USD' ?
+      'Not supported. Daily totals need exact cents and at most 12 digits before the decimal. Do not round.' :
+      'Not supported for '+latest.currency+'.';
+    checks.push('Budget · '+(data.budgetEligible ? 'Not checked. Enter a budget and cycle end.' : unsupported));
+  } else {
+    const lines = projection(data,request.budget);
+    const title = budgetTitle(data);
+    checks.push('Budget · '+title,...lines.filter(line=>line!==title));
+  }
+  return checks;
+}
+
+function brief(review, includeRows=true) {
+  const {data,request} = review;
   const {analysis:a,bills} = data;
   const lines = ['yawn.spend · Financial review · '+bills[0].currency,''];
   if (request.example) lines.unshift('Fictional example · Aster Studio');
+  lines.push('Recorded charges · '+bills.at(-1).profile);
   for (const bill of bills) lines.push(period(bill)+' · '+money(bill.total)+' · '+control(bill));
   const copy = story(a,bills[0].currency,data.offset,data.peak);
   if (bills.length===2) lines.push('Change · '+money(a.change));
-  lines.push('',copy.finding,copy.next,'Reported charges alone cannot establish cause, payment or savings.');
+  lines.push('',...reviewStatus(data,request,review.rejected));
+  if (data.invoice) {
+    const inv = data.invoice;
+    if (inv.repeated) lines.push('Same invoice file checked again.'+(inv.revision?' Comparison retained from the previous distinct file.':''));
+    if (inv.withheld) lines.push(inv.withheld);
+    if (inv.revision) {
+      const story = revisionStory(inv);
+      const context = inv.revision.directionChanged ? story.detail :
+        inv.revision.outcome==='unchanged' ? 'Pretax difference unchanged.' : '';
+      lines.push('',[story.title,context,story.totalNote].filter(Boolean).join(' '));
+      if (review.rejected.has('invoice')) lines.push('Correct and resubmit the rejected invoice. The comparison still uses '+inv.check+'.');
+    }
+    lines.push('','Invoice before tax · USD '+money(data.invoice.before)+' · Tax '+money(data.invoice.tax)+
+      ' · Total '+money(data.invoice.total));
+    if (money(data.invoice.delta)!=='0') lines.push('Check the pretax difference with the issuer before approving.');
+    lines.push(inv.reference);
+    if (inv.revision) lines.push('Compared with '+inv.revision.baseline+' in this review.');
+    lines.push('Compare only within this review. Higher check numbers are later. Formatting alone can change the file code.');
+  }
+  if (bills.length===2 || !data.invoice) lines.push('',copy.finding,copy.next);
+  lines.push('Reported charges alone cannot establish cause, payment or savings.');
   if (bills.length===2) lines.push((request.example?'Same fictional account.':'Scope matched by the reviewer.')+' Absent means no entry, not confirmed zero.');
   if (coverageNote(a)) lines.push(coverageNote(a));
-  if (data.invoice) lines.push('','Invoice check · USD',...invoiceCheck(data.invoice));
-  if (data.budget) lines.push('','Budget review · estimates are separate from charges',...projection(data,request.budget));
   lines.push('','Evidence · '+references(data));
   const summary = lines.join('\n');
   if (!includeRows) return {summary};
+  if (data.invoice?.revision) {
+    const inv = data.invoice;
+    lines.push('','Invoice comparison · USD','Previous '+inv.revision.baseline+' → Current '+inv.check,
+      'Amount · Previous → Current · Signed change');
+    for (const [name,from,to,change] of invoiceRows(inv)) lines.push(name+' · '+from+' → '+to+' · '+change);
+    lines.push('Pretax difference = invoice before tax minus recorded charges.');
+  }
   lines.push('','Provider evidence');
   for (const d of a.drivers) {
     lines.push('Provider · '+d.provider+' · '+(bills.length===2?money(d.before)+' → ':'')+money(d.after)+(d.change?' ('+movement(d)+')':''));
@@ -300,6 +433,14 @@ function brief({data,request}, includeRows=true) {
   }
   return {summary, full:lines.join('\n')+'\n'};
 }
+function showSummary() {
+  const lines = brief(active,false).summary.split('\n');
+  const content = lines.map(line=>{
+    const label = /^(Review status|Invoice ·|Budget ·|Earlier )/.test(line);
+    return label ? node('strong',line) : line;
+  });
+  by('summary').replaceChildren(...content.flatMap((line,i)=>i ? ['\n',line] : [line]));
+}
 function showReview() {
   const {data,request:input} = active;
   const {bills,analysis:a} = data;
@@ -308,6 +449,10 @@ function showReview() {
   by('period').textContent = (example?'Fictional · Aster Studio':latest.profile)+' · '+period(latest);
   by('useOwn').hidden = !example;
   by('resumed').hidden = !active.reopened;
+  by('resumed').textContent = 'Reopened from the original exports. '+(
+    !data.invoice && latest.invoiceEligible && !data.budget && data.budgetEligible ? 'Recheck your invoice and budget separately.' :
+    !data.invoice && latest.invoiceEligible ? 'Attach an invoice to check it.' :
+    !data.budget && data.budgetEligible ? 'Enter a budget to check it.' : '');
   by('savedNote').replaceChildren();
   by('another').classList.toggle('primary',bills.length===1);
   by('prepare').classList.toggle('primary',!example && bills.length===2);
@@ -330,23 +475,27 @@ function showReview() {
   by('next').hidden = Boolean(data.invoice || data.budget);
   by('limitNote').hidden = bills.length===1;
   by('limitNote').textContent = coverageNote(a) || 'The bill shows the change. Check usage logs to confirm why.';
-  by('another').textContent = bills.length===1?'Compare another bill →':'Compare next period →';
+  by('another').textContent = bills.length===2 ? 'Compare next period →' :
+    data.invoice ? 'Compare another period →' : 'Compare another bill →';
   by('checkInvoice').hidden = !latest.invoiceEligible;
-  by('checkInvoice').textContent = 'Check '+latest.invoiceEligible+' invoice';
+  by('checkInvoice').textContent = (data.invoice?'Check revised ':'Check ')+latest.invoiceEligible+' invoice';
   by('invoice').hidden = !data.invoice;
-  by('invoice').replaceChildren(...invoiceCheck(data.invoice).map((x,i)=>node(i?'p':'h2',x)));
-  by('setLimit').hidden = currency!=='USD';
+  renderInvoice(data.invoice);
+  by('setLimit').hidden = !data.budgetEligible;
   by('budgetForm').hidden = true;
   showBudget(data,input);
   providers(data);
   // Build large evidence tables on demand. Never retain the preceding bill.
   by('proof').querySelector('div').replaceChildren();
-  by('summary').textContent = brief(active,false).summary;
+  showSummary();
   for (const section of by('accepted').querySelectorAll('details')) section.open = false;
 }
 
 function budgetTitle(data) {
   if (expired(data)) return expiryTitle;
+  if (data.budget.status==='closed' && data.budget.excess_exact!=='0') {
+    return data.budget.excess+' over budget at close.';
+  }
   if (!data.decision?.title) return data.budget.headline;
   return data.budget.exhausted ? 'Budget exhausted.' : data.decision.title;
 }
@@ -400,7 +549,7 @@ function checkDate() {
   if (active && expired(active.data)) {
     if (by('budgetForm').hidden) showBudget(active.data,active.request);
     else decisions(active.data);
-    by('summary').textContent = brief(active,false).summary;
+    showSummary();
   }
   if (by('scenario').dataset.checked && by('scenario').dataset.checked!==utcToday()) {
     by('scenario').replaceChildren(node('p','A new UTC day has started. Update the log and estimate again.'));

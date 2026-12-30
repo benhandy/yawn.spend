@@ -155,6 +155,14 @@ class Budget(TestCase):
         self.assertEqual((result["used"], result["pace"], result["excess"], result["crossing"]),
                          ("$63", "$21", "$10", "2025-01-10"))
 
+    def test_daily_eligibility_uses_exact_totals_before_offering_a_check(self):
+        split = CHARGE.replace("2.10", "2.101")
+        self.assertFalse(review(source(HEADER + split))["budgetEligible"])
+        self.assertFalse(review(source(HEADER + CHARGE.replace("USD", "EUR")))["budgetEligible"])
+        self.assertFalse(review(source(HEADER + CHARGE.replace("2.10", "1000000000000")))["budgetEligible"])
+        combined = split + CHARGE.replace("North", "South").replace("2.10", "0.009")
+        self.assertTrue(review(source(HEADER + combined))["budgetEligible"])
+
     def test_extreme_budget_ratios_do_not_round_across_json_parse(self):
         start = datetime(2024, 1, 1)
         raw = HEADER + "".join(
@@ -300,6 +308,20 @@ class Invoice(TestCase):
         self.assertFalse(review(partial)["bills"][0]["invoiceEligible"])
         self.assertFalse(review(partial, invoice=source(doc, "json"))["ok"])
 
+    def test_comparison_requires_an_issuer_bound_to_the_export(self):
+        costs = (self.case / "cost.csv").read_bytes()
+        unbound = costs.replace(b",bill/InvoicingEntity", b"").replace(b',"Amazon Web Services, Inc."', b"")
+        doc = (self.case / "invoice.json").read_bytes()
+        other = doc.replace(b"Amazon Web Services, Inc.", b"Another Seller").replace(
+            b"242400", b"240000").replace(b"261792", b"259392")
+        for invoice in (doc, other):
+            checked = review(source(unbound), invoice=source(invoice, "json"))
+            self.assertTrue(checked["ok"])
+            self.assertFalse(checked["bills"][0]["invoiceIssuerBound"])
+            self.assertNotIn("Another Seller", json.dumps(checked))
+        self.assertTrue(review(source(costs))["bills"][0]["invoiceIssuerBound"])
+        self.assertFalse(review(source(costs), invoice=source(other, "json"))["ok"])
+
     def test_equal_totals_still_require_azure_profile_invoice_and_month(self):
         costs = (self.azure / "azure.csv").read_bytes()
         doc = (self.azure / "azure.json").read_bytes()
@@ -307,6 +329,7 @@ class Invoice(TestCase):
         self.assertEqual(review(source(costs), invoice=source(doc, "json"))["invoice"]["delta"], "9000")
         result = review(source(matched), invoice=source(doc, "json"))
         self.assertEqual(result["bills"][0]["invoiceEligible"], "Azure")
+        self.assertTrue(result["bills"][0]["invoiceIssuerBound"])
         self.assertEqual(result["invoice"]["delta"], "0")
         self.assertFalse(result["bills"][0]["checked"])
         for wrong in (doc.replace(b"BP-444", b"BP-445"), doc.replace(b"CEDAR-427", b"CEDAR-428"),

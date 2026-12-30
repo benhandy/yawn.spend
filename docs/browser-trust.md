@@ -24,6 +24,28 @@ selected files ─────────► size and type checks
 
 The diagram shows the proposed handoff in the local preview. The live demo currently leads to fictional records only. No network path carries selected billing bytes or results in the analyzer design. The host serves application bytes and can see connection metadata such as IP address and path. Browsers may issue infrastructure reports. Never put sensitive values in a URL. No server session, persistent application storage, cloud backup, mail or analyst support session exists.
 
+## Invoice file references
+
+Read the three parts together. In `Review K7M4-Q9TX · Invoice file B2CH · Check 2`, the review code identifies one open set of billing sources. The file code identifies the exact accepted invoice bytes in that review. The check number orders successful invoice checks, including repeats. A higher number does not establish a newer issue date. Compare reports only from the same known review. These labels cannot authenticate a file, prove payment, identify a supplier's revision or explain a change.
+
+Renaming a file keeps its code. Whitespace, encoding, field order or allocation changes can change it. Rechecking the first file after the second restores its original code with a higher check number. Budget changes keep the accepted reference. A rejected replacement leaves the reference and count intact. Accepting different sources, reopening even the same sources, Clear and page exit discard the index. A saved .yawn contains the billing sources alone. Those sources can themselves contain identifiers.
+
+The browser generates a nonextractable HMAC-SHA-256 key for this review. Web Crypto signs the selected bytes for private equality lookup. Only after worker acceptance does the app assign random labels with `crypto.getRandomValues`. It keeps the key, private tags, codes and counter in memory alongside the current evidence. Old invoice bytes are unnecessary for the index. Neither key nor tag goes into worker messages, reports, browser storage or saved files. Dropping references is not guaranteed memory erasure. Recipients can correlate exports from the same review. Downloaded copies remain under their control.
+
+An unkeyed public fingerprint would allow comparison across sessions. A fresh random receipt per upload would lose equality on repeat. Normalizing parsed fields would merge distinct files. The private index avoids all three problems without persistent secrets.
+
+The alphabet has 32 symbols. Review codes have 40 random bits, so two independent reviews can coincide with probability 1 in 2^40 under uniform draws. File codes have 20 bits and are unique within a review by collision checking. They are intentionally unsuitable as global identifiers. The app allows eight draws to find a free file code and caps the index at 1,024 distinct accepted files per review. Missing cryptography, exhausted retries or capacity hold a new file and preserve the previous result. No weak fallback or automatic eviction. Export the current brief before starting a separate review.
+
+## Comparing accepted invoices
+
+A comparison belongs to the latest billing period in one active review. Each attachment must first pass the existing provider-specific worker checks against the same source files. For AWS the export must also bind the invoicing entity. Without that optional field, individual findings still work but no comparison is shown. Azure uses its fixed issuer and requires the matching account, profile, invoice ID and month. A changed provider invoice ID cannot be inferred to be a correction. Obtain the matching export and start a separate review.
+
+The first accepted file has no baseline. A different accepted file advances the baseline to the last accepted check. A repeat advances only its own check number. For A → B → B the final comparison uses A at Check 1 and B at Check 3. A subsequent C compares against B at Check 3. A return to A compares against the immediately preceding distinct file. Formatting alone can produce a distinct file. A budget edit, a rejected upload or a canceled operation cannot supply a new baseline.
+
+The signed pretax difference is invoice before tax minus recorded charges. The change column is current minus previous. The headline measures the change in absolute distance from zero, with crossings reported explicitly. Moving from USD 2,400 above to USD 2,400 below changes the signed difference by −4,800 while leaving its magnitude at 2,400. A resolved gap establishes arithmetic agreement only. Reported invoice changes cannot prove savings, causation, payment or approval.
+
+The browser compares validated decimal strings in integer trillionths. One derived snapshot contains the previous check and file code, four rows of previous, current and signed change amounts, gap direction, status and magnitude change. No earlier invoice bytes, issuer names, IDs or chain of snapshots are needed. The existing private equality index is unchanged. The comparison is excluded from .yawn saves and discarded on accepted source replacement, reopen, page exit or Clear. Exported summaries, evidence and printouts remain under the recipient’s control.
+
 ## Lifecycle and residual risk
 
 | Step | What the app handles | Boundary |
