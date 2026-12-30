@@ -129,7 +129,7 @@ class Stack:
 
 def main():
     cli = argparse.ArgumentParser(description=__doc__)
-    cli.add_argument("action", choices=("run", "publish", "follow", "verify", "demo"), nargs="?", default="run")
+    cli.add_argument("action", choices=("run", "publish", "follow", "verify", "demo", "identity", "interop"), nargs="?", default="run")
     cli.add_argument("args", nargs="*")
     opts = cli.parse_args()
     if os.getenv("YAWN_ENV", "local") != "local" or os.getenv("YAWN_RUNTIME", "stage-test") != "stage-test":
@@ -137,8 +137,14 @@ def main():
     os.chdir(ROOT)
     os.umask(0o077)
     os.environ["PATH"] = str(Path(sys.executable).parent) + os.pathsep + os.environ["PATH"]
-    state = ROOT / "private" / ("stage-check" if opts.action == "verify" else "stage")
+    identity = opts.action in ("identity", "interop")
+    check = opts.action == "verify" or identity
+    state = ROOT / "private" / ("stage-check" if check else "stage")
     stack = Stack(state)
+    if identity:
+        stack.env.update(YAWN_FACTOR_CHECK="required", YAWN_NODE_PROVIDER=str(int(opts.action == "interop")))
+        for key in ("DEBUG", "NODE_DEBUG", "NODE_OPTIONS"):
+            stack.env.pop(key, None)
     if opts.action == "follow":
         return subprocess.call(module("inbox_publish", "--follow", *opts.args), env=stack.env)
     if opts.action == "publish":
@@ -151,7 +157,7 @@ def main():
         fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
         if (stack.db / "postmaster.pid").exists():
             cli.error("Existing PostgreSQL process or stale PID. Inspect before restarting.")
-        if opts.action == "verify" and len(list(state.iterdir())) != 1:
+        if check and len(list(state.iterdir())) != 1:
             cli.error("Check state exists. Inspect and move private/stage-check before retrying.")
         signal.signal(signal.SIGTERM, signal.default_int_handler)
         try:
@@ -163,7 +169,12 @@ def main():
             for name in ("issuer", "worker", "web"):
                 stack.start(name)
             stack.ready()
-            if opts.action == "verify":
+            if identity:
+                from evaluation.month_end.fixtures import generate
+                generate(state / "bills")
+                stack.run(["node", "enterprise/identity_flow.cjs"], timeout=120)
+                event("identity_passed", provider=opts.action)
+            elif opts.action == "verify":
                 from .stage_check import verify
                 verify(stack)
             else:
@@ -175,7 +186,7 @@ def main():
                     stack.supervise()
         finally:
             stack.shutdown()
-        if opts.action == "verify":
+        if check:
             shutil.rmtree(state)
 
 

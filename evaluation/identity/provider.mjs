@@ -44,10 +44,10 @@ const op = new Provider(cfg.origin, {
 op.removeAllListeners("server_error");
 op.on("server_error", ()=>console.error("Isolated provider rejected an operation."));
 const handle = op.callback();
-const assets = {"/pilot.css":"pilot/pilot.css", "/mark.svg":"web/mark.svg", "/inter.woff2":"web/inter.woff2"};
+const assets = {"/provider.css":"evaluation/identity/provider.css","/pilot.css":"pilot/pilot.css", "/mark.svg":"web/mark.svg", "/inter.woff2":"web/inter.woff2"};
 const options = Object.entries(cfg.accounts).map(([id, email])=>'<option value="'+id+'">'+email+'</option>').join("");
 const form = `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Two-step verification · Isolated provider</title><link rel="stylesheet" href="/pilot.css"><link rel="icon" href="/mark.svg">
+<title>Two-step verification · Isolated provider</title><link rel="stylesheet" href="/pilot.css"><link rel="stylesheet" href="/provider.css"><link rel="icon" href="/mark.svg">
 <header><span class="brand"><img src="/mark.svg" alt="" width="30"> yawn.spend</span><span class="label">Local identity provider</span></header>
 <main class="spread welcome">
 <div><p class="label">Fictional identity · Independent provider</p><h1>Verify both steps</h1>
