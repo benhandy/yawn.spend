@@ -163,10 +163,20 @@ def upgrade(old, new, env, report):
 
 
 def verify_loss(root, env, report):
+    backup = [sys.executable, "-m", "enterprise.backup_set"]
+    frozen = json.loads(run(root, env, *backup, "create", "--writers-stopped"))
+    check = [*backup, "verify", frozen.pop("generation")]
+    proof = json.loads(run(root, env, *check))
+    require(frozen["monthly"] == proof["monthly"] and proof["matched_periods"] == 1,
+            "Verified generation lost a revision")
+    report("generation", dict(frozen, independently_rechecked=True))
     reference = run(root, env, sys.executable, "-m", "enterprise.recovery", "snapshot")
     fault_env = dict(env, DJANGO_SETTINGS_MODULE="enterprise.settings")
     result = run(root, fault_env, sys.executable, "-c", PROBE, "restore", reference)
-    report("negative", json.loads(result))
+    obsolete = json.loads(run(root, env, *check, allowed=(1,)))
+    require(obsolete["event"] == "backup_refused" and obsolete["reason"] == "RuntimeError",
+            "An older checkpoint passed after the ledger changed")
+    report("negative", dict(json.loads(result), obsolete_checkpoint_refused=True))
     stop(root, env)
     # Move the whole application state aside. Only the three custody locations
     # and a separately mounted receipt ledger are available to the cold process.
