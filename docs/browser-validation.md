@@ -1,4 +1,27 @@
-# Browser validation · 1.1.0-rc.5
+# Browser validation
+
+## Local brief and export regression
+
+The working copy is for local evaluation with synthetic data. The publication hold remains in effect. The versioned rc.6 digests identify the historical build only. Use a new output folder. Keep the browser-only distribution separate from the local research build.
+
+From the checkout with the existing [test dependencies](on-device.md), run
+
+```sh
+python3 -m unittest browserdesk.test_engine browserdesk.test_release public.test_build
+python3 -m browserdesk.build --distribution
+node browserdesk/brief.cjs reports/distribution.html chromium
+node browserdesk/brief.cjs reports/distribution.html firefox
+node browserdesk/brief.cjs reports/distribution.html webkit
+```
+
+The five journeys per browser cover reopening, rejected files, rejected checks, advancing a comparison and precision. The test drives real TXT downloads. It intercepts the application print call and exercises the print lifecycle. Separately save an actual PDF through the browser and inspect the first and last pages.
+
+1. Open `evaluation/invoice94/example/cost.csv`. Attach the adjacent `invoice.json`. Set a USD 230,000 budget ending 30 April 2025. Expect USD 240,000 of recorded charges, a pretax invoice of USD 242,400 and a closed cycle USD 10,000 over budget. Compare the displayed summary, both TXT files and print.
+2. Save the sources, clear and reopen. Both checks must be visibly unchecked without earlier figures. Repeat just one check, then both. The results must follow the evidence attached to this review.
+3. Attempt `evaluation/multi95/example/azure.json` against that AWS review. Cancel a download and a print, then repeat and confirm. The earlier accepted invoice must be identified and all amounts preserved. Use the browser's own print command to check the warning even when the brief panel is closed. Correcting only a failed invoice must leave a failed bill or budget warning in place.
+4. Replace the bill with a different valid source. Verify that obsolete warnings, amounts and checks disappear. Clear and check that the paper copy, dialog and screen have dropped the prior review.
+
+## Historical desktop build · 1.1.0-rc.5
 
 **Historical results.** This build was withdrawn during a release exercise. See the [browser-only release decision](browser-release.md) before testing. The original desktop review used synthetic files. The public tour remains fictional. Native Safari file handling is unverified. Phones are outside this release.
 
