@@ -214,6 +214,11 @@ async function verify() {
     const entries=JSON.parse(fs.readFileSync(await audit.path())).events;
     const affected=action=>entries.find(x=>x.action===action).subject;
     assert.equal(affected("Directory seat added"),affected("Directory seat removed"));
+    const joined=entries.filter(e=>e.action==="Reviewer joined");
+    assert.equal(joined.length,1);
+    assert.equal(result.current_at_download,true);
+    assert.equal(result.record.reviewer,joined[0].actor);
+    assert.notEqual(result.record.reviewer,affected("Directory seat removed"));
     assert(entries.some(x=>x.action==="Directory client stopped"));
     console.log("Replacement supplied the independent finding. Surviving March close: USD 164300. Zero gap.");
     console.log("Original finding retained. Stale submission absent. Scoped credential revoked. Audit export matched.");
