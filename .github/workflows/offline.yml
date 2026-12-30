@@ -74,7 +74,7 @@ jobs:
         run: |
           npm ci --prefix browserdesk --ignore-scripts --no-audit --no-fund
           npm audit --prefix browserdesk --audit-level=high
-          python3 -m unittest browserdesk.test_engine browserdesk.test_release browserdesk.test_revisions
+          python3 -m unittest browserdesk.test_engine browserdesk.test_release browserdesk.test_revisions browserdesk.test_verified_intake browserdesk.test_single_cost
           python3 -m browserdesk.build
           python3 -m browserdesk.release
           python3 -m browserdesk.release --check
@@ -87,6 +87,8 @@ jobs:
           node browserdesk/check.cjs chromium reports/distribution.html
           node browserdesk/revisions.cjs reports/distribution.html chromium
           node browserdesk/mobile.cjs chromium
+          node browserdesk/intake.cjs reports/distribution.html
+          node browserdesk/scale.cjs reports/distribution.html chromium
           python3 -m browserdesk.rehearse
           python3 -m browserdesk.rehearse --browser firefox
           python3 -m browserdesk.rehearse --browser webkit
@@ -143,8 +145,14 @@ jobs:
       - name: Exercise cold install, forced exit and offline recovery
         run: python3 scripts/check_demo.py
 
-  release:
-    name: Financial replay and Chromium
+  # Each lane starts with the pinned browser/PDF tools on a fresh runner.
+  # Recovery uses git archives. It must never use the business journey database.
+  release-lane:
+    name: Release / ${{ matrix.lane }}
+    strategy:
+      fail-fast: false
+      matrix:
+        lane: [replay, journeys, recovery]
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -166,21 +174,27 @@ jobs:
           pypdf==6.21.4 --hash=sha256:33e4fb41ca352810eb4e9838aa0d82d6888a5f8bf682f43e99cce5faa666255c
           REQUIREMENTS
       - name: Verify a clean source archive
+        if: matrix.lane == 'replay'
         run: bash scripts/verify.sh
       - name: Verify the isolated pilot workspace
+        if: matrix.lane == 'replay'
         run: |
           python3 -m pip install --only-binary=:all: --require-hashes -r pilot/requirements.txt
           bash scripts/verify_pilot.sh
       - name: Verify public and PostgreSQL business journeys
+        if: matrix.lane == 'journeys'
         run: |
           export PATH="$(pg_config --bindir):$PATH"
           python3 -m pip install --only-binary=:all: --require-hashes -r enterprise/requirements-3.13.lock -r enterprise/requirements.txt -r enterprise/runtime.lock
           bash enterprise/verify.sh
       - name: Verify isolated image and static targets
+        if: matrix.lane == 'journeys'
         run: bash infrastructure/images.sh
       - name: Rehearse encrypted backup and isolated recovery
+        if: matrix.lane == 'recovery'
         run: |
           export PATH="$(pg_config --bindir):$PATH"
+          python3 -m pip install --only-binary=:all: --require-hashes -r enterprise/requirements-3.13.lock -r enterprise/requirements.txt -r enterprise/runtime.lock
           bash enterprise/rehearse.sh
           bash enterprise/rehearse.sh shared
           bash enterprise/rehearse.sh cycles
@@ -189,6 +203,16 @@ jobs:
           bash enterprise/rehearse.sh preflight
           bash enterprise/rehearse.sh duplicates
           bash enterprise/rehearse.sh returning
+
+  release:
+    name: Financial replay and Chromium
+    needs: release-lane
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: Require all release lanes
+        run: test "${{ needs.release-lane.result }}" = success
 
   stage:
     name: Synthetic staging and offline restore
@@ -215,3 +239,4 @@ jobs:
           python -m pip install --only-binary=:all: --require-hashes -r enterprise/requirements-3.13.lock -r enterprise/requirements.txt -r enterprise/runtime.lock
           python -m infrastructure.tls_check
           python -m enterprise.stage verify
+          bash enterprise/rehearse.sh close
