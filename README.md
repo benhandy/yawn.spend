@@ -35,7 +35,9 @@ cd yawn.spend
 python3 demo.py
 ```
 
-Choose **Compare bills** at Aster Studio. Follow the change to a charge, then open the brief. Sign out to switch roles. Press Ctrl+C in the terminal to stop.
+Choose **Open review desk** at Cedar Research to [issue a brief and revisit a corrected comparison](docs/issued-reviews.md). Use [Cases](docs/cases.md) to assign a question and record a reviewer’s conclusion.
+
+For a shorter practice run, choose **Compare bills** at Aster Studio. Follow the change to a charge, then open the brief. Sign out to switch roles. Press Ctrl+C in the terminal to stop.
 
 For a [read-only browser tour](docs/interactive-review.md), run `python3 demo.py --tour` instead. For a terminal forecast, run `python3 forecast.py --demo`.
 

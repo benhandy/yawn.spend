@@ -1,5 +1,7 @@
 # What changed on our cloud bill?
 
+For a correction received after sharing May, follow [the issued brief exercise](issued-reviews.md). For a correction before closing May, use the steps below.
+
 Run `python3 demo.py`. In **Cedar Research**, choose **Open monthly review**. The personal workspace is local and entirely fictional. Anyone on the machine can choose a role. Never load customer files.
 
 1. Start **March baseline**. Confirm the scope and save. Under **New review** choose April. The two examples travel through the same isolated parser, preview and confirmation as selected files.
