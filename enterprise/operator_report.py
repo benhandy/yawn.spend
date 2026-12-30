@@ -7,7 +7,7 @@ import json
 from pathlib import Path
 import sys
 
-from .operator_actions import actions, REVIEW
+from .operator_actions import actions, REVIEW, storage_alerts
 
 ROOT = Path(__file__).resolve().parents[1]
 CHECKS = dict(database="Database", runtime_role="Database role", row_policies="Row access policies",
@@ -31,6 +31,12 @@ def amount(number, suffix=""):
     return f"{number:,}{suffix}"
 
 
+def age(value):
+    if type(value) is int and value < 0:
+        return "Future timestamp"
+    return amount(value, " s")
+
+
 def unique(pairs):
     require(len(dict(pairs)) == len(pairs))
     return dict(pairs)
@@ -48,6 +54,13 @@ def read(path):
     require(set(checks) == set(CHECKS) and all(type(x) is bool for x in checks.values()))
     require(item["identity"] in IDENTITY and db["support"] in ("ended", "listed", "unverified"))
     require(all(k in REVIEW or k in EXTRA for k in ops["signals"]))
+    require(item["recovery"]["age_limit_seconds"] == 900)
+    for signal in storage_alerts(ops["local_storage"], 900):
+        require(signal in ops["signals"])
+    if ops["imports"] is not None and ops["imports"]["oldest_incomplete_seconds"] > 60:
+        require("inspect_import_backlog" in ops["signals"])
+    if ops["imports"] is None and all(checks.values()):
+        require("queue_probe_unavailable" in ops["signals"])
     todo = actions(checks, item["identity"], db, ops["signals"])
     require(todo == item["actions"] and item["verdict"] == (todo[0]["severity"] if todo else "clear"))
     require(item["recovery"]["status"] == "unverified")
@@ -75,8 +88,8 @@ def section(number, when, item):
           "ended": "support ended", "unverified": "support unknown"}[db["support"]]),
         ("Database size", amount(db["size_mib"], " MiB")),
         ("Local free space", amount(disk.get("free_mib"), " MiB")),
-        ("Archive file age", amount(disk.get("archive_file_age_seconds"), " s")),
-        ("Checkpoint file age", amount(disk.get("checkpoint_file_age_seconds"), " s")),
+        ("Archive file age", age(disk.get("archive_file_age_seconds"))),
+        ("Checkpoint file age", age(disk.get("checkpoint_file_age_seconds"))),
         ("Identity", IDENTITY[item["identity"]]),
         ("Probe duration", amount(item["probe_ms"], " ms"))]
     measures = "".join(f"<li>{label}<b>{value}</b></li>" for label, value in readings)

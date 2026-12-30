@@ -10,6 +10,7 @@ from django.db.models import Count, Min
 
 from pilot import store
 from . import ops, recovery
+from .operator_actions import storage_alerts
 from .models import ImportJob, Membership
 
 
@@ -58,13 +59,7 @@ def storage(now):
 def report(checks):
     now = datetime.now(timezone.utc)
     disk = storage(now)
-    actions = []
-    if disk.get("free_mib", 0) < 512:
-        actions.append("check_storage_before_import")
-    for key in ("archive_file_age_seconds", "checkpoint_file_age_seconds"):
-        if disk.get(key) is None or not 0 <= disk[key] <= recovery.MAX_AGE:
-            actions.append("check_snapshot_and_checkpoint")
-            break
+    actions = storage_alerts(disk, recovery.MAX_AGE)
     if not checks.get("worker"):
         actions.append("check_worker_lease")
     if not checks.get("deletion_ledger"):

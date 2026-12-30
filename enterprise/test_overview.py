@@ -95,3 +95,27 @@ class Overview(Rehearsal):
             path.write_text('{"event":1,"event":2}')
             with self.assertRaises(ValueError):
                 operator_report.render([path])
+
+    def test_future_timestamps_show_a_warning_and_missing_signals_are_held(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from . import operator_report
+        with TemporaryDirectory() as temp, patch.object(overview, "probe", return_value=True):
+            path = Path(temp)/"reading.json"
+            sample = dict(overview.collect(8771), event="operator_overview", hosting_enabled=False)
+            ops = sample["operations"]
+            ops["local_storage"].update(archive_file_age_seconds=-1, checkpoint_file_age_seconds=0, free_mib=3000)
+            ops["signals"] = ["check_snapshot_and_checkpoint"]
+            sample["actions"] = overview.actions(sample["checks"], sample["identity"], sample["database"], ops["signals"])
+            sample["verdict"] = sample["actions"][0]["severity"]
+            path.write_text(json.dumps(sample))
+            self.assertIn("Future timestamp", operator_report.render([path]))
+            ops["local_storage"]["free_mib"] = 0
+            path.write_text(json.dumps(sample))
+            with self.assertRaises(ValueError):
+                operator_report.render([path])
+            ops["local_storage"]["free_mib"] = 2000
+            ops["imports"] = dict(oldest_incomplete_seconds=61)
+            path.write_text(json.dumps(sample))
+            with self.assertRaises(ValueError):
+                operator_report.render([path])

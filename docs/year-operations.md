@@ -123,3 +123,17 @@ python -m enterprise.release_manifest --check "$release/manifest.json" --verify-
 The inventory reads committed Git blobs only and records file paths, modes, sizes and SHA-256. It summarizes pinned Python wheels, offline builder packages and the separate identity verification packages where present. It ignores the working directory, installed packages, host tools, browser binaries, container layers and inline workflow tools. Source hashes cover tracked declarations for those tools. This is a scoped component inventory. It cannot certify a deployment, detect every secret in committed content or authenticate the source. Obtain the approved revision independently. Verify on a clean machine before upgrading.
 
 Use supported version-matched tools. Stop writers, verify the earlier release and a recent backup, review changes to fields and permissions, migrate offline and apply reviewed grants. The runtime rejects an unrecognized enterprise migration even when no upgrade is pending. If a migration fails, keep the installation offline. Verify the committed migration boundary independently. Revert to earlier code only if the schema, records and deletion ledger still match it. Otherwise restore the correct release in quarantine and reconcile subsequent activity. The rehearsal's rollback proves one atomic index failure. It grants no general downgrade permission.
+
+## Inspect several observations offline
+
+In a provisioned private test runtime, write each overview into a **new** operator-owned file under a restrictive umask. Preserve its exit status. A stop or review result is itself useful evidence. Keep these snapshots in protected storage. Never include them in the public site or a tenant download.
+
+```sh
+umask 077
+python -m enterprise.runtime overview > during.json
+# After the separately authorized intervention, collect a second reading.
+python -m enterprise.runtime overview > after.json
+python -m enterprise.operator_report during.json after.json > operations.html
+```
+
+The viewer accepts one to 24 local overview files from this release and sorts them by UTC capture time. Open the HTML locally. Its navigation needs no network access. The viewer rejects inconsistent actions and malformed snapshots. Unknown input fields are never rendered. It cannot authenticate a file or attest that the environment is still in the observed state. Independent generation verification remains essential.

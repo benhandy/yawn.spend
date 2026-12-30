@@ -52,3 +52,14 @@ def actions(checks, identity, db, signals):
     reviews.extend(key for key in signals if key in REVIEW)
     return ([dict(code=key, severity="stop", instruction=STOP[key]) for key in stops] +
             [dict(code=key, severity="review", instruction=REVIEW[key]) for key in reviews])
+
+
+def storage_alerts(disk, age_limit):
+    problems = []
+    if disk.get("free_mib", 0) < 512:
+        problems.append("check_storage_before_import")
+    for key in ("archive_file_age_seconds", "checkpoint_file_age_seconds"):
+        if disk.get(key) is None or not 0 <= disk[key] <= age_limit:
+            problems.append("check_snapshot_and_checkpoint")
+            break
+    return problems
