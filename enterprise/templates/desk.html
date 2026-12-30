@@ -1,0 +1,103 @@
+{% extends "base.html" %}{% load ledger %}
+{% block title %}Review desk · {{ business }}{% endblock %}
+{% block content %}
+<article class="desk">
+<div class="micro"><span>{{ business }} · {% if owner %}Owner{% else %}Reviewer{% endif %}</span><span>Fictional data only</span></div>
+<h1>Review desk</h1>
+<div class="decision">
+  <section class="blackbook">
+    {% if attention %}
+    <div class="micro"><span>Report follow-up</span><span>{{ attention }} to review</span></div>
+    <h2>Review the {{ months.0.month|date:"F" }} brief.</h2>
+    <p>{% if months.0.reason_detail %}{{ months.0.reason_detail }}{% else %}{{ months.0.reason }} since issue {{ months.0.issue.number }}. Check what changed before sharing the {{ months.0.provider }} brief.{% endif %}</p>
+    <a class="primary" href="/budget/full/?review={{ months.0.pk }}">Compare versions →</a>
+    {% elif months %}
+    <div class="micro"><span>{{ months.0.provider }} · {{ months.0.month|date:"F Y" }} · USD</span><span>Recorded charges</span></div>
+    <strong class="key-amount">${{ months.0.summary.total|amount }}</strong>
+    <p>{% if months.0.gap == "0" %}The invoice agrees before tax.{% elif months.0.gap %}Pretax difference · ${{ months.0.gap|amount }}. Check scope before attributing it.{% else %}No invoice checked for this revision.{% endif %}</p>
+    <a class="primary" href="/budget/full/?review={{ months.0.pk }}">Resume {{ months.0.month|date:"F" }} →</a>
+    {% else %}
+    <div class="micro"><span>Monthly review</span><span>Azure · AWS</span></div>
+    <h2>Start with one bill.</h2>
+    <p>{% if owner %}Bring a closed month of costs in USD. Add the invoice now or later. You can check every figure before saving.{% else %}The owner can save a monthly bill here for your review.{% endif %}</p>
+    {% if owner %}<a class="primary" href="/budget/full/">Review a bill →</a>{% else %}<a class="primary" href="/">Check spending →</a>{% endif %}
+    {% endif %}
+  </section>
+  <section class="paper tasks">
+    <h2>What do you need?</h2>
+    {% if months and owner %}<a href="/budget/full/?new=1#upload">Review a bill <span>↗</span></a>{% endif %}
+    <a href="/budget/full/{% if months %}?review={{ months.0.pk }}&amp;summary=1#overview{% endif %}">Compare spending periods <span>↗</span></a>
+    <a href="{% if months %}#months{% else %}/budget/full/{% endif %}">Check an invoice <span>→</span></a>
+    <a href="/cases/">Investigate a discrepancy <span>{{ unresolved }} open →</span></a>
+    <a href="/budget/">Check a budget <span>↗</span></a>
+  </section>
+</div>
+{% if months %}
+<section id="months">
+  <h2>Reopen a monthly review</h2>
+  {% for row in months %}
+  <div class="log-row">
+    <a href="/budget/full/?review={{ row.pk }}"><strong>{{ row.month|date:"F Y" }} ↗</strong><br>{{ row.provider }} · v{{ row.revision }}</a>
+    <span>Recorded · USD<br><strong>{{ row.summary.total|amount }}</strong></span>
+    <span>{% if row.reason %}<span class="tag warn">{{ row.reason }}</span>{% elif row.issue %}Last issued{% else %}Draft{% endif %}<br>{% if row.issue %}{% if can_export %}<a href="{{ row.issue.url }}">Issue {{ row.issue.number }} ↗</a>{% else %}Issue {{ row.issue.number }}{% endif %}{% endif %}</span>
+    <span>{% if row.gap == "0" %}Agrees before tax{% elif row.gap %}Gap · ${{ row.gap|amount }}{% else %}No invoice check{% endif %}<br>
+    {% if owner and row.summary.comparable %}<a href="/budget/full/?review={{ row.pk }}&amp;invoice=1#check-invoice">{% if row.invoice %}Update{% else %}Check{% endif %} invoice →</a>{% else %}<a href="/budget/full/?review={{ row.pk }}">Inspect →</a>{% endif %}</span>
+  </div>
+  {% endfor %}
+</section>
+{% endif %}
+<div class="edition-pair">
+<section><h2>Other reviews</h2>
+<div class="tasks"><a href="/">Compare itemized bills <span>CSV · XLSX ↗</span></a>
+<a href="/budget/close/">Check daily exceptions <span>Statement ↗</span></a>
+<a href="/budget/native/">Track one service <span>CUR · FOCUS ↗</span></a>
+<a href="/budget/invoice/">Review an AWS invoice <span>JSON · PDF ↗</span></a>
+<a href="/budget/providers/">Explore provider exports <span>Other formats ↗</span></a></div>
+</section>
+{% if owner %}<section class="route" hidden>
+<h2>Which file do I have?</h2>
+<p>Check the first 16 KB on this device for a format hint. Nothing is uploaded or saved.</p>
+<label for="identify">Choose a fictional file</label>
+<input id="identify" type="file">
+<p role="status" id="hint"></p><a id="destination" hidden></a>
+</section>{% endif %}
+</div>
+</article>
+{% if owner %}
+<script nonce="{{ nonce }}">
+const picker = document.getElementById('identify'), destination = document.getElementById('destination');
+const hint = document.getElementById('hint');
+const formats = [
+  ['Azure MCA cost details', ['billingprofileid','costinbillingcurrency'], '/budget/full/?new=1#upload', 'Review a monthly export'],
+  ['AWS CUR', ['lineitem/usageaccountid','lineitem/unblendedcost'], '/budget/full/?new=1#upload', 'Review a monthly export'],
+  ['FOCUS', ['billedcost', 'billingcurrency'], '/budget/native/', 'Check single-service costs'],
+  ['Daily service statement or usage', ['document','basis','scope','line'], '/budget/close/', 'Check against daily usage'],
+  ['Daily series', ['unit','scope','date','amount'], '/#file', 'Review daily usage'],
+  ['Itemized bill', ['currency','provider','amount','date'], '/#file', 'Review a statement'],
+];
+picker.closest('section').hidden = false;
+picker.onchange = async () => {
+  const file = picker.files[0];
+  destination.hidden = true;
+  hint.textContent = '';
+  if(!file) return;
+  let sample;
+  try { sample = (await file.slice(0,16384).text()).toLowerCase(); }
+  catch { hint.textContent = 'The file could not be read. Check the original source.'; return; }
+  if(file !== picker.files[0]) return;
+  const fields = sample.split(/[\r\n]/,1)[0].split(/[,;\t]/).map(v=>v.trim().replace(/^"|"$/g,''));
+  let route = formats.find(([,keys])=>keys.every(key=>fields.includes(key)));
+  if (/^\s*\{/.test(sample) && /"invoicesummaries"|microsoft\.billing\/billingaccounts.*\/invoices/.test(sample))
+    route = ['Invoice summary', [], '{% if months %}#months{% else %}/budget/full/{% endif %}', 'Select the matching monthly bill'];
+  if (!route) {
+    hint.textContent = 'No clear header. For compressed or split monthly costs, use Review a bill with the complete delivery. See Other reviews for additional formats.';
+    return;
+  }
+  hint.textContent = route[0] + ' is a possible match. Select the original again in the review for full validation.';
+  destination.href = route[2];
+  destination.textContent = route[3] + ' →';
+  destination.hidden = false;
+};
+</script>
+{% endif %}
+{% endblock %}

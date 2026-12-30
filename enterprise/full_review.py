@@ -11,7 +11,6 @@ from django.db import transaction
 from django.db.models import Count, Sum
 from django.db.models.functions import Length, Cast
 from django.db.models import TextField
-from django.http import HttpResponse
 from django.shortcuts import redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_http_methods
@@ -20,7 +19,7 @@ from evidence.ingest import check
 from pilot import store
 from pilot.views import _context, _issue, _read
 from . import full_history as history, governance, ops, parser
-from . import month_brief, month_context, month_story
+from . import briefs, cases, month_brief, month_context, month_story
 from .models import BudgetWatch, CostReview, Workspace
 
 URL = "/budget/full/"
@@ -88,6 +87,7 @@ def persist(seat, query, summary, pages, old, invoice, post):
     saved = CostReview.objects.create(watch=watch, provider=summary["provider"], month=summary["start"],
                                       summary=summary, pages=pages, invoice=invoice,
                                       revision=old.revision+1 if old else 1)
+    cases.refresh(seat, saved)
     seat.workspace.generation += 1
     seat.workspace.save(update_fields=["generation"])
     ops.audit(seat, "cost.matched" if invoice else "cost.recorded")
@@ -167,7 +167,10 @@ def locked(request, seat, action, data, error):
             if prior:
                 history.replacement(prior.summary, data)
                 series = query.filter(provider=data["provider"], month=data["start"])
-                check(not series.filter(summary__fingerprint=data["fingerprint"]).exists(),
+                repeated = series.filter(summary__fingerprint=data["fingerprint"])
+                if history.restores_intervals(prior.summary, data):
+                    repeated = repeated.exclude(summary__interval_gaps__gt=0)
+                check(not repeated.exists(),
                       "These charges belong to a superseded review. Check the newest delivery.")
                 if data.get("manifest"):
                     check(not series.filter(summary__manifest__run=data["manifest"]["run"]).exists(),
@@ -200,7 +203,7 @@ def locked(request, seat, action, data, error):
                 return persist(seat, query, summary, old.pages, old, doc, request.POST)
             invoice = proof = doc
             ctx.update(matching=True, replacing=old if old.invoice else None)
-        elif action == "export":
+        elif action in ("issue", "export"):
             if not latest or digest or invoice:
                 raise store.Conflict
         elif request.method == "POST":
@@ -221,14 +224,18 @@ def locked(request, seat, action, data, error):
             # even after a correction, never silently rebind an open reference.
             basis = request.GET.get("basis", str(current_id or 0) if latest else str(saved_id or 0))
             if basis != str(current_id or 0) or not latest:
-                if basis != str(saved_id or 0) or action:
+                if action:
                     raise store.Conflict
-                prior = candidates.filter(pk=saved_id).first()
+                if basis == str(saved_id or 0):
+                    prior = candidates.filter(pk=saved_id).first()
+                else:
+                    prior = cases.recorded_basis(seat, old, basis)
                 ctx.update(historical=True)
             story = month_story.findings(summary, proof, prior)
             month_brief.illustrate(story, summary, prior)
             movement = story["movement"]
             ctx.update(story=story, prior=prior, selected=old, basis=basis,
+                       current_review=current[(old.provider, old.month)],
                        changed="comparison" in summary and saved_id != current_id, original=saved_id or 0,
                        review_url=f"?review={old.pk}&basis={basis}")
             if "ref" in request.GET and not action:
@@ -237,16 +244,14 @@ def locked(request, seat, action, data, error):
                 ctx.update(month_context.outlook(seat, ctx["owner"]))
                 if not request.GET and request.method == "GET" and selected:
                     ctx["revisit"] = month_brief.revisit(request.session, seat, menu, selected, basis)
-            note = month_context.note(ctx)
-            current_stamp = sha256(note.encode()).hexdigest()
-            if action == "export":
-                if not stamp or stamp != current_stamp:
-                    raise store.Conflict
-                ops.audit(seat, "cost.export")
-                return HttpResponse(history.brief(old, movement, story, prior, ctx["business"], note),
-                                    content_type="text/plain; charset=utf-8",
-                                    headers={"Content-Disposition": 'attachment; filename="cost-review.txt"'})
-            stamp = current_stamp
+                inputs, document, current_stamp = briefs.build(seat, old, prior, ctx, query)
+                if action in ("issue", "export"):
+                    if not stamp or stamp != current_stamp:
+                        raise store.Conflict
+                    return briefs.submit(seat, ctx, action, inputs, document, stamp)
+                stamp = current_stamp
+            else:
+                ctx["editions"] = briefs.series(seat, old).only("number", "issued", "review", "basis", "watch_id", "provider", "month")
         else:
             movement = history.trend(summary, prior) if latest or preview else None
         for group in summary["groups"]:

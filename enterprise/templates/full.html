@@ -25,6 +25,12 @@
 </div><div>
 {% else %}
 <p class="label">{{ report.provider }} · {{ report.start }} – {{ report.end }} · {% if preview or matching %}Preview{% elif latest %}Saved v{{ selected.revision }}{% else %}Superseded v{{ selected.revision }} · historical only{% endif %}</p>
+{% if preview or matching %}
+<div class="validate"><span class="tag{% if not report.comparable %} warn{% endif %}">{% if not report.comparable %}Observation only{% else %}Format checked{% endif %}</span>
+<strong>{% if report.provider == "Azure" %}Azure MCA · ActualCost{% elif report.provider == "AWS" %}AWS · Legacy CUR{% else %}Azure EA · Basis unverified{% endif %}</strong>
+<span>{{ report.payer }} · {{ report.count }} records · USD {{ report.total|amount }}</span>
+<span>{% if invoice %}Pretax difference · {{ difference|amount }} USD{% elif report.comparable %}Invoice comparison available{% else %}Invoice comparison held{% endif %}</span></div>
+{% endif %}
 <div class="split"><div>
 {% if report.ref and not observed_ai %}<h1>Direct AI unknown</h1><p>No labeled usage rows. Missing labels cannot establish zero spending.</p>
 {% elif report.ref %}
@@ -49,6 +55,8 @@
 {% elif not invoice %}<p>Save the costs now. To compare the subtotal later, add the original Microsoft Invoices Get JSON for {{ report.ref }}.</p>
 {% else %}<p>Dates match. Check the amounts separately. Files are unauthenticated.</p>{% endif %}
 {% endif %}
+{% if report.interval_gaps %}<p class="outcome">Uncovered AWS intervals near combined row {{ report.interval_row }}. Check the UTC boundaries with billing. No missing usage counted as zero.</p>{% endif %}
+{% if report.overlapping_rows %}<p>{{ report.overlapping_rows }} overlapping AWS row{{ report.overlapping_rows|pluralize }} with distinct IDs. Verify concurrent usage.</p>{% endif %}
 {% if report.gaps and not pairing_limit %}<p class="outcome">{{ report.gaps }} usage series with missing days. Review the export dates and filters. We haven’t counted gaps as zero.</p>{% endif %}
 {% if report.exceptions %}<p class="outcome">{{ report.exceptions }} row{{ report.exceptions|pluralize }} need{{ report.exceptions|pluralize:"s," }} separate review. Check purchases, credits, taxes or pricing terms below.</p>{% endif %}
 {% if report.multi %}<p>Linked AWS accounts are shown separately within this file. A consolidated bill needs additional evidence.</p>{% endif %}
@@ -85,7 +93,7 @@
 {% include "month_source.html" %}
 {% endif %}
 {% if not preview and not matching and latest and not historical and owner and report.comparable %}
-<details {% if error %}open{% endif %}><summary>{% if invoice %}Correct invoice{% else %}Check against invoice{% endif %}</summary>
+<details id="check-invoice" {% if error or request.GET.invoice %}open{% endif %}><summary>{% if invoice %}Correct invoice{% else %}Check against invoice{% endif %}</summary>
 <form action="/budget/full/" method="post" enctype="multipart/form-data">{% include "budget_token.html" %}
 <input type="hidden" name="provider" value="{{ report.provider }}">
 <p>Use the original API response for a comparison. If you only have a text PDF, find the printed totals by page. We cannot verify the account or balance from PDF text alone.</p>
@@ -114,7 +122,7 @@
 {% if not owner %}<p>Ask the owner to save a cloud review here.</p>{% endif %}
 {% endif %}
 {% if owner and not preview and not matching %}
-{% if report %}<details {% if error %}open{% endif %}><summary id="another">Review another file or correct a month</summary>{% endif %}
+{% if report %}<details {% if error or request.GET.new %}open{% endif %}><summary id="another">Review another file or correct a month</summary>{% endif %}
 <div class="split"><div>
 <form action="/budget/full/" method="post" id="upload" enctype="multipart/form-data">{% include "budget_token.html" %}
 <label class="delivery">Azure or AWS · one closed USD month

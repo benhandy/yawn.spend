@@ -236,3 +236,6 @@ class CaseResponse(models.Model):
             models.UniqueConstraint(fields=["case", "turn"], condition=~models.Q(finding="comment"),
                                     name="one_conclusion_per_request")
         ]
+
+
+from .issue_model import BriefIssue  # noqa: E402,F401
