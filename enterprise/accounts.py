@@ -23,7 +23,7 @@ from django.views.decorators.http import require_GET, require_http_methods
 from .entitlements import owner_limit, seat_limit
 from .shared import registration_available
 from .managed import confirmed
-from .models import Audit, Invitation, Membership, Workspace
+from .models import Audit, DirectoryWatermark, Invitation, Membership, Workspace
 
 
 class Address(forms.Form):
@@ -311,8 +311,12 @@ def team(request):
             raise PermissionDenied
         if action == "invite":
             if form.is_valid():
+                from pilot import store
+                store._workspace(owner, write=True)
                 address = form.cleaned_data["email"]
-                if members.filter(user__username=address).exists():
+                if DirectoryWatermark.objects.filter(workspace=workspace, user__username=address).exists():
+                    form.add_error("email", "This seat is managed by the directory. Reconcile access there.")
+                elif members.filter(user__username=address).exists():
                     form.add_error("email", "This account already has access.")
                 elif reason := seat_limit(workspace, address):
                     form.add_error("email", reason)

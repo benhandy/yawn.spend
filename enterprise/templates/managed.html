@@ -13,13 +13,13 @@
       <p class="lead">{% if policy == "invited" %}New accounts need a current workspace invitation.{% else %}Choose a test address to start an empty workspace or join a team.{% endif %}</p>
     {% elif intent == "recovery" %}
       <h1>Recover access</h1>
-      <p class="lead">Choose your original address and verify it again in the simulated inbox.</p>
+      <p class="lead">{% if two_steps %}Recover your test factors with the operator. Restarting this disposable run creates new identities.{% else %}Choose your original address and verify it again in the simulated inbox.{% endif %}</p>
     {% else %}
       <h1>Sign in</h1>
       <p class="lead">Choose a fictional address to return to your workspace.</p>
     {% endif %}
     <div class="actions"><a class="primary" href="/oidc/start/{% if intent == 'signup' %}signup{% else %}login{% endif %}/">Continue with identity provider <span aria-hidden="true">→</span></a></div>
-    <p class="note">No password or real email is needed.</p>
+    <p class="note">{% if two_steps %}Use only generated test credentials. Both verification steps are required.{% else %}No password or real email is needed.{% endif %}</p>
     <div class="entry-links">
       {% if intent == "login" %}
         {% if policy != "closed" %}<a href="/signup/">Create a free account</a>{% endif %}

@@ -40,8 +40,8 @@ def may_export(member):
 def sync_reviewer(owner, subject, resource, *, revision=None):
     """Apply a local SCIM User fixture to a previously matched test account.
 
-    No web endpoint. The caller supplies the owner seat and independently
-    resolved local subject. Do not grant access based on email alone.
+    The local caller or isolated directory adapter supplies the owner seat
+    and independently resolved local subject. Do not grant access based on email alone.
     """
     if (not isinstance(resource, dict) or set(resource) != {"schemas", "id", "userName", "active"}
             or resource["schemas"] != [USER_SCHEMA] or type(resource["active"]) is not bool

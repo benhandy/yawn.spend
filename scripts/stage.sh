@@ -4,8 +4,8 @@ set -euo pipefail
 umask 077
 cd "$(dirname "$0")/.."
 case "${1:-demo}" in
-  demo|run|verify|publish|follow) action=${1:-demo} ;;
-  *) echo "Use demo, run, verify, follow or publish." >&2; exit 2 ;;
+  demo|run|verify|identity|interop|publish|follow) action=${1:-demo} ;;
+  *) echo "Use demo, run, verify, identity, interop, follow or publish." >&2; exit 2 ;;
 esac
 if [[ ${YAWN_ENV:-local} != local || ${YAWN_RUNTIME:-stage-test} != stage-test || -n ${YAWN_SITE_ORIGIN:-} || -n ${YAWN_APP_ORIGIN:-} || ${YAWN_SITE_PROFILE:-local} != local ]]; then
   echo "Only a local rehearsal is allowed." >&2; exit 2
@@ -30,7 +30,7 @@ if [[ ! -f "$prefix/installed" || $(cat "$prefix/installed") != "$stamp" ]]; the
   echo "$stamp" > "$prefix/installed"
 fi
 if [[ $action = publish || $action = follow ]]; then exec python -m enterprise.stage "$@"; fi
-if [[ $action = verify || ( $action = demo && ! -d private/stage/business ) ]]; then
+if [[ $action = verify || $action = identity || $action = interop || ( $action = demo && ! -d private/stage/business ) ]]; then
   export NODE_PATH="$prefix/node_modules"
   if [[ ! -f "$prefix/browser-1.62.1" ]]; then
     npm install --prefix "$prefix" --no-audit --no-fund --ignore-scripts --no-save --package-lock=false playwright@1.62.1 axe-core@4.14.1
@@ -38,7 +38,12 @@ if [[ $action = verify || ( $action = demo && ! -d private/stage/business ) ]]; 
     touch "$prefix/browser-1.62.1"
   fi
 fi
-if [[ $action = verify ]]; then exec python -m enterprise.stage verify; fi
+if [[ $action = interop ]]; then
+  npm ci --prefix evaluation/identity --ignore-scripts --no-audit --no-fund
+fi
+if [[ $action = verify || $action = identity || $action = interop ]]; then
+  exec python -m enterprise.stage "$action"
+fi
 export YAWN_WEB_PORT=8771
 python -m enterprise.stage_site &
 site=$!
