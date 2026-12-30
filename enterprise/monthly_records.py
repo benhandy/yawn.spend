@@ -87,7 +87,7 @@ def records(request):
         raise PermissionDenied
     ctx = _context(owner, [])
     state = [owner.pk, retention.closure_state(owner.workspace)]
-    ctx.update(inventory=retention.inventory(owner.workspace), token=_issue(request, owner, PURPOSE, state))
+    ctx.update(workspace_id=owner.workspace_id, inventory=retention.inventory(owner.workspace), token=_issue(request, owner, PURPOSE, state))
     if request.method == "GET":
         return render(request, "monthly_records.html", ctx)
     try:
