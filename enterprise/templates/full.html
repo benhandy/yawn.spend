@@ -126,7 +126,7 @@
 <div class="split"><div>
 <form action="/budget/full/" method="post" id="upload" enctype="multipart/form-data">{% include "budget_token.html" %}
 <label class="delivery">Azure or AWS · one closed USD month
-<input type="file" name="source" multiple required accept=".csv,.gz,.zip,.json" aria-describedby="formats"></label>
+<input type="file" name="source" required accept=".csv,.gz,.zip,.json" aria-describedby="formats"></label>
 <p id="formats">Select or drop a CSV, GZIP or ZIP with one CSV. Split export? Include the manifest JSON and every part.{% if local_pair %} Optional · matching invoice JSON or JSON.gz.{% endif %}</p>
 <div id="selection"></div>
 <noscript>Choose a single file. Selecting multiple files requires JavaScript.</noscript>

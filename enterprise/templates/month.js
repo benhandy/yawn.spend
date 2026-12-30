@@ -1,4 +1,8 @@
 function setupReview() {
+  // A native form accepts one source. Enable the multipart picker only when
+  // this document can package every selected file into a single envelope.
+  const delivery = document.querySelector('#upload input[type=file]');
+  if (delivery && window.fetch && window.DataTransfer) delivery.multiple = true;
   const root = document.querySelector('.journal');
   if (!root || root.dataset.ready) return;
   root.dataset.ready = '1';
