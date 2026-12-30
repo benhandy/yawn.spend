@@ -36,6 +36,16 @@ An unkeyed public fingerprint would allow comparison across sessions. A fresh ra
 
 The alphabet has 32 symbols. Review codes have 40 random bits, so two independent reviews can coincide with probability 1 in 2^40 under uniform draws. File codes have 20 bits and are unique within a review by collision checking. They are intentionally unsuitable as global identifiers. The app allows eight draws to find a free file code and caps the index at 1,024 distinct accepted files per review. Missing cryptography, exhausted retries or capacity hold a new file and preserve the previous result. No weak fallback or automatic eviction. Export the current brief before starting a separate review.
 
+## Comparing accepted invoices
+
+A comparison belongs to the latest billing period in one active review. Each attachment must first pass the existing provider-specific worker checks against the same source files. For AWS the export must also bind the invoicing entity. Without that optional field, individual findings still work but no comparison is shown. Azure uses its fixed issuer and requires the matching account, profile, invoice ID and month. A changed provider invoice ID cannot be inferred to be a correction. Obtain the matching export and start a separate review.
+
+The first accepted file has no baseline. A different accepted file advances the baseline to the last accepted check. A repeat advances only its own check number. For A → B → B the final comparison uses A at Check 1 and B at Check 3. A subsequent C compares against B at Check 3. A return to A compares against the immediately preceding distinct file. Formatting alone can produce a distinct file. A budget edit, a rejected upload or a canceled operation cannot supply a new baseline.
+
+The signed pretax difference is invoice before tax minus recorded charges. The change column is current minus previous. The headline measures the change in absolute distance from zero, with crossings reported explicitly. Moving from USD 2,400 above to USD 2,400 below changes the signed difference by −4,800 while leaving its magnitude at 2,400. A resolved gap establishes arithmetic agreement only. Reported invoice changes cannot prove savings, causation, payment or approval.
+
+The browser compares validated decimal strings in integer trillionths. One derived snapshot contains the previous check and file code, four rows of previous, current and signed change amounts, gap direction, status and magnitude change. No earlier invoice bytes, issuer names, IDs or chain of snapshots are needed. The existing private equality index is unchanged. The comparison is excluded from .yawn saves and discarded on accepted source replacement, reopen, page exit or Clear. Exported summaries, evidence and printouts remain under the recipient’s control.
+
 ## Lifecycle and residual risk
 
 | Step | What the app handles | Boundary |

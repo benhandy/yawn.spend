@@ -7,7 +7,7 @@ The working copy is for local evaluation with synthetic data. The publication ho
 From the checkout with the existing [test dependencies](on-device.md), run
 
 ```sh
-python3 -m unittest browserdesk.test_engine browserdesk.test_release public.test_build
+python3 -m unittest browserdesk.test_engine browserdesk.test_release browserdesk.test_revisions public.test_build
 python3 -m browserdesk.build --distribution
 node browserdesk/brief.cjs reports/distribution.html chromium
 node browserdesk/brief.cjs reports/distribution.html firefox
@@ -15,6 +15,9 @@ node browserdesk/brief.cjs reports/distribution.html webkit
 node browserdesk/references.cjs reports/distribution.html chromium
 node browserdesk/references.cjs reports/distribution.html firefox
 node browserdesk/references.cjs reports/distribution.html webkit
+node browserdesk/revisions.cjs reports/distribution.html chromium
+node browserdesk/revisions.cjs reports/distribution.html firefox
+node browserdesk/revisions.cjs reports/distribution.html webkit
 ```
 
 The five journeys per browser cover reopening, rejected files, rejected checks, advancing a comparison and precision. The test drives real TXT downloads. It intercepts the application print call and exercises the print lifecycle. Separately save an actual PDF through the browser and inspect the first and last pages.
@@ -25,6 +28,8 @@ The five journeys per browser cover reopening, rejected files, rejected checks, 
 4. Replace the bill with a different valid source. Verify that obsolete warnings, amounts and checks disappear. Clear and check that the paper copy, dialog and screen have dropped the prior review.
 
 The reference checks use fictional AWS tax allocations with identical controls. Compare file codes only within the same review. A repeat increments the check number and keeps the file code. A failed attempt increments neither. The test also exercises independent tabs, file reordering, redaction, source replacement and return. Chromium additionally simulates failed signing, code collisions and clearing during a delayed signature. Use a Playwright driver matching the installed browser. See [reference lifetime and limits](browser-trust.md#invoice-file-references).
+
+The revision suite covers the [comparison lifecycle](browser-trust.md#comparing-accepted-invoices), seller ambiguity, repeats, same-name corrections, rejected replacements, budget edits, reversals, tax-only changes and Azure revisions. The generated Decimal oracle checks 5,808 distinct pairs against the browser arithmetic. Run it with Node available. To inspect print, open the fictional April AWS export and invoice above. For the second synthetic invoice, change both pretax entries to 240600.00, tax to 19248.00 and total to 259848.00 in a copy. The gap narrows by USD 1,800 to USD 600 and the invoice total falls by USD 1,944. Verify both file codes, check numbers and four signed change rows in the full report and print copy.
 
 ## Historical desktop build · 1.1.0-rc.5
 
