@@ -29,6 +29,8 @@ def dates(month):
 
 
 def usd(cents):
+    if cents < 0:
+        raise ValueError("Expected a positive posting or zero")
     return f"{cents // 100}.{cents % 100:02d}"
 
 

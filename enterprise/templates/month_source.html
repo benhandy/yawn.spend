@@ -1,3 +1,21 @@
+{% load ledger %}
+{% if reconciliation %}
+<details{% if preview or matching or invoice and finding %} open{% endif %}><summary>{% if invoice %}What explains the difference?{% else %}Separate postings by type{% endif %}</summary>
+{% if invoice %}
+<dl>
+<dt>Invoice including tax less recorded charges</dt><dd>{{ reconciliation.including_tax|usd_amount }} USD</dd>
+<dt>Explained by invoice tax</dt><dd>{{ reconciliation.tax|usd_amount }} USD</dd>
+<dt>Unexplained before tax</dt><dd>{{ reconciliation.residual|usd_amount }} USD</dd>
+</dl>
+<p>{% if reconciliation.residual == "0" %}The signed amounts reconcile. Confirm coverage separately.{% else %}A positive balance means the invoice is higher. Verify the original scope, adjustments and contract terms before attributing the difference.{% endif %} No savings inferred.</p>
+{% else %}
+<dl><dt>Usage excluding separate postings</dt><dd>{{ reconciliation.usage|usd_amount }} USD</dd>
+{% for kind, total in reconciliation.postings %}<dt>{{ kind }}</dt><dd>{{ total|usd_amount }} USD</dd>{% endfor %}
+<dt>Recorded charges</dt><dd>{{ report.total|usd_amount }} USD</dd></dl>
+<p>Recorded charges include each posting once. Check each type against the original records. Invoice comparison is held.</p>
+{% endif %}
+</details>
+{% endif %}
 <details><summary>Source and classification</summary>
 {% if row %}<p>Saved {{ row.saved|date:"Y-m-d H:i T" }} · v{{ row.revision }}</p>{% endif %}
 <p>{{ report.payer }} · {{ report.profile }} {% if report.ref %}· invoice {{ report.ref }}{% endif %}<br>{{ report.version }} · submission SHA-256</p>

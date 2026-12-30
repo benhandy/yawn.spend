@@ -194,7 +194,8 @@ def accumulate(reader, digest, *, local=False, native_cur2=False):
     del seen, resources
     windows = interval_review(spans)
     del spans
-    check(ea or abs(gross) < 10**32 and all(abs(v) < 10**32 for v in buckets.values()),
+    check(ea or abs(gross) < 10**32 and all(abs(v) < 10**32 for v in buckets.values())
+          and all(abs(group[2]) < 10**32 for group in groups.values()),
           "The aggregate exceeds the financial review limit.")
     payer, profile, ref, start, end, seller = scope
     full = (1 << int(end[-2:])) - 1
