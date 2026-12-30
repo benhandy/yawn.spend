@@ -99,3 +99,51 @@ class MonthlyDataExports(Rehearsal):
         self.assertEqual(client.get(updated.url).context["difference"], "0")
         self.assertEqual(client.get(issued+"?download=1").content, old_bytes)
         self.assertEqual(preview(client, pack(files)).status_code, 422)
+
+
+def thirty_two():
+    """Split the two existing streams without changing any posting."""
+    files = corpus.aws(4, gap=0)
+    meta = json.loads(files[META])
+    prefix = meta["dataFiles"][0].rsplit("/", 1)[0]
+    meta["dataFiles"] = []
+    heading, *records = gzip.decompress(files.pop(FIRST)).splitlines(keepends=True)
+    records.extend(gzip.decompress(files.pop(SECOND)).splitlines(keepends=True)[1:])
+    for part in range(32):
+        name = f"harbor-{part+1:05}.csv.gz"
+        files[name] = gzip.compress(heading + b"".join(records[part*45:(part+1)*45]), mtime=0)
+        meta["dataFiles"].append(prefix + "/" + name)
+    files[META] = json.dumps(meta).encode()
+    return files
+
+
+class ManifestBounds(TestCase):
+    def test_local_invoice_slot_is_not_an_extra_charge_part(self):
+        files = thirty_two()
+        result = ledger(files)
+        self.assertEqual(result["count"], 1440)
+        self.assertEqual(len(result["sources"]), 32)
+        self.assertEqual(full_history.compare_invoice(result, result["control"]), "0")
+        with self.assertRaisesRegex(ValueError, "32 report"):
+            full_bill.read(pack(files))
+        del files["invoice.json"]
+        self.assertEqual(full_bill.read(pack(files))["count"], 1440)
+        with self.assertRaises(ValueError):
+            ledger(files | {"extra.csv.gz": files[FIRST]})
+
+    def test_declared_overflow_before_decoding_charges(self):
+        from unittest.mock import patch
+        from evaluation.files97.examples import delivery
+        for source, name in [(corpus.aws(4), META), (delivery(), "manifest.json")]:
+            deltas = (5_000_000, 10_000_000) if name == META else (1_000_001,)
+            for target in deltas:
+                doc = json.loads(source[name])
+                if name == META:
+                    doc["additionalInfo"]["rowCount"] = target
+                else:
+                    doc["blobs"][0]["dataRowCount"] += target - doc["dataRowCount"]
+                    doc["dataRowCount"] = target
+                with self.subTest(target=target), patch("enterprise.delivery.records") as decode:
+                    with self.assertRaisesRegex(ValueError, "Manifest exceeds 1,000,000"):
+                        ledger(source | {name: json.dumps(doc).encode()})
+                    decode.assert_not_called()

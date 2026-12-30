@@ -126,7 +126,7 @@
 <div class="split"><div>
 <form action="/budget/full/" method="post" id="upload" enctype="multipart/form-data">{% include "budget_token.html" %}
 <label class="delivery">Azure or AWS · one closed USD month
-<input type="file" name="source" required accept=".csv,.gz,.zip,.json" aria-describedby="formats"></label>
+<input type="file" name="source" required accept=".csv,.gz,.zip,.json" aria-describedby="formats" data-limit="{% if local_pair %}34{% else %}33{% endif %}"></label>
 <p id="formats">Select or drop a CSV, GZIP or ZIP with one CSV. Split export? Include the manifest JSON and every part.{% if local_pair %} Optional · matching invoice JSON or JSON.gz.{% endif %}</p>
 <div id="selection"></div>
 <noscript>Choose a single file. Selecting multiple files requires JavaScript.</noscript>
@@ -189,8 +189,8 @@ if (window.fetch) document.addEventListener('submit', async event => {
   const button = form.querySelector('[value=preview]'), status = document.querySelector('#progress');
   if (button.disabled) return;
   const input = form.elements.source, files = [...input.files], body = new FormData(form);
-  if (files.length > 33 || files.reduce((n,f) => n+f.size,0) > 160000000) {
-    status.textContent = 'Choose up to 32 parts and one manifest within 160 MB.';
+  if (files.length > Number(input.dataset.limit) || files.reduce((n,f) => n+f.size,0) > 160000000) {
+    status.textContent = 'Choose up to 32 parts and one manifest{% if local_pair %} plus one invoice{% endif %} within 160 MB.';
     return;
   }
   let upload = files[0];

@@ -66,15 +66,15 @@ class Part:
         return self.digest
 
 
-def select(source, size, name):
+def select(source, size, name, *, pair=False):
     source.seek(0)
     if source.read(len(MAGIC)) != MAGIC:
         return [Part(name, source, 0, size)]
     line = source.readline(32000)
     check(line.endswith(b"\n"), CORRUPT)
     inputs = json.loads(line.decode("utf8"))
-    check(isinstance(inputs, list) and 1 <= len(inputs) <= MAX_PARTS+1,
-          "Choose one delivery with up to 32 report files and one manifest.")
+    check(isinstance(inputs, list) and 1 <= len(inputs) <= MAX_PARTS+1+int(pair),
+          "Choose up to 32 report files and one manifest." + (" Include at most one invoice." if pair else ""))
     offset = source.tell()
     parts = []
     for item in inputs:
