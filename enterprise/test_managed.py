@@ -13,7 +13,7 @@ from django.test import Client, RequestFactory, TestCase, override_settings
 from django.utils import timezone
 import jwt
 
-from . import issuer, managed, oidc, urls
+from . import issuer, managed, oidc, stage_factors, urls
 from .models import ManagedIdentity
 
 urlpatterns = managed.urlpatterns + urls.urlpatterns
@@ -189,3 +189,15 @@ class Managed(TestCase):
         token = json.loads(exchange(code, verifier).content)["id_token"]
         self.assertEqual(managed.claims(token, "bound", started=data["auth_time"])["email"], ADDRESS)
         self.assertEqual(exchange(code, verifier).status_code, 400)
+
+    @override_settings(OIDC_REQUIRE_MFA=True, OIDC_ACR=stage_factors.CLASS)
+    def test_dual_proof(self):
+        for data in (dict(amr=stage_factors.METHODS), dict(amr=["mfa"], acr=stage_factors.CLASS),
+                     dict(amr=["otp", "otp", "mfa"], acr=stage_factors.CLASS)):
+            self.begin()
+            self.assertEqual(self.complete(**data).status_code, 400)
+        self.begin()
+        self.assertEqual(self.complete(amr=stage_factors.METHODS, acr=stage_factors.CLASS).url, "/choose/")
+        self.assertEqual(self.client.get("/choose/").status_code, 200)
+        with self.settings(OIDC_ACR="changed"):
+            self.assertEqual(self.client.get("/choose/").status_code, 302)

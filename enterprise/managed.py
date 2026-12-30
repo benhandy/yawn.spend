@@ -17,7 +17,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_GET
 import jwt
 
-from . import issuer, oidc
+from . import issuer, oidc, stage_factors
 from .shared import admit, registration_available
 
 BACKEND = "enterprise.managed.SessionOnly"
@@ -26,6 +26,9 @@ TARGETS = {"sessions": "/account/", "close": "/closure/", "delete": "/workspace/
 
 def configure(config):
     directory, _, origin, callback = issuer.configuration()
+    if stage_factors.required():
+        config.OIDC_REQUIRE_MFA = True
+        config.OIDC_ACR = stage_factors.CLASS
     config.OIDC_PINS = oidc.public_keys(directory)
     config.OIDC_ISSUER = origin
     config.OIDC_CALLBACK = callback
@@ -68,6 +71,7 @@ def require_binding(get_response):
             user = request.user
             if (not user.is_authenticated or binding.get("issuer") != settings.OIDC_ISSUER
                     or binding.get("subject") != user.managedidentity.subject
+                    or (getattr(settings, "OIDC_ACR", None) and binding.get("acr") != settings.OIDC_ACR)
                     or (getattr(settings, "OIDC_REQUIRE_MFA", False) and binding.get("mfa") is not True)):
                 logout(request)
         return get_response(request)
@@ -77,7 +81,7 @@ def require_binding(get_response):
 def context(request):
     proof = request.session.get("proof", {})
     fresh = (proof.get("until", 0) > time.time() and proof.get("workspace") == request.session.get("workspace"))
-    return {"managed": True, "verified_for": proof.get("intent") if fresh else None}
+    return {"managed": True, "two_steps": bool(getattr(settings, "OIDC_ACR", None)), "verified_for": proof.get("intent") if fresh else None}
 
 
 def confirmed(request, user, intent):
@@ -116,10 +120,13 @@ def start(request, intent):
                 workspace=request.session.get("workspace"))
     request.session.pop("proof", None)
     request.session["oidc"] = flow
-    return redirect(settings.OIDC_ISSUER + "/authorize?" + urlencode(dict(
+    query = dict(
         response_type="code", client_id=issuer.CLIENT, redirect_uri=settings.OIDC_CALLBACK,
         scope="openid email", state=flow["state"], nonce=flow["nonce"], prompt="login", max_age="0",
-        code_challenge_method="S256", code_challenge=issuer.challenge(flow["verifier"]))))
+        code_challenge_method="S256", code_challenge=issuer.challenge(flow["verifier"]))
+    if getattr(settings, "OIDC_ACR", None):
+        query["acr_values"] = settings.OIDC_ACR
+    return redirect(settings.OIDC_ISSUER + "/authorize?" + urlencode(query))
 
 
 def _transport():
@@ -185,7 +192,9 @@ def claims(token, nonce, *, started, require_mfa=False):
             or data["email_verified"] is not True or data["email"] != issuer.DIRECTORY[data["sub"]]
             or not isinstance(data["amr"], list) or not data["amr"]
             or not all(isinstance(v, str) and v.strip() for v in data["amr"])
-            or (require_mfa and "mfa" not in data["amr"])):
+            or (require_mfa and "mfa" not in data["amr"])
+            or (getattr(settings, "OIDC_ACR", None) and (
+                data.get("acr") != settings.OIDC_ACR or sorted(data["amr"]) != sorted(stage_factors.METHODS)))):
         raise ValueError
     return data
 
@@ -241,7 +250,8 @@ def callback(request):
     if intent == "signup" and not created:
         return landing(request, error="This address already has an account. Sign in to reopen your workspaces.")
     login(request, user, backend=BACKEND)
-    request.session["identity"] = dict(issuer=data["iss"], subject=data["sub"], mfa="mfa" in data["amr"])
+    request.session["identity"] = dict(issuer=data["iss"], subject=data["sub"], mfa="mfa" in data["amr"],
+                                       acr=getattr(settings, "OIDC_ACR", None))
     request.session.set_expiry(timezone.now() + timedelta(seconds=settings.SESSION_COOKIE_AGE))
     return redirect("/choose/")
 

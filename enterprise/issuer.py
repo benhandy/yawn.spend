@@ -21,7 +21,7 @@ from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_GET, require_POST
 import jwt
 
-from . import oidc
+from . import oidc, stage_factors
 
 ROOT = Path(__file__).resolve().parent.parent
 CLIENT = "yawn-stage-test"
@@ -87,6 +87,7 @@ tickets = Tickets()
 def page(request, ticket=None, address=None):
     return render(request, "issuer.html", {
         "ticket": ticket, "address": address, "directory": DIRECTORY,
+        "factors": bool(getattr(settings, "LOCAL_FACTORS", None)),
         "start": settings.CALLBACK.removesuffix("oidc/callback/") + "login/",
     }, status=200 if ticket else 400)
 
@@ -96,6 +97,8 @@ def authorize(request):
     args = request.GET
     required = dict(client_id=CLIENT, redirect_uri=settings.CALLBACK, response_type="code",
                     scope="openid email", code_challenge_method="S256", prompt="login", max_age="0")
+    if getattr(settings, "LOCAL_FACTORS", None):
+        required["acr_values"] = stage_factors.CLASS
     if (any(args.getlist(k) != [v] for k, v in required.items())
             or any(len(args.getlist(k)) != 1 or not OPAQUE.fullmatch(args[k])
                    for k in ("state", "nonce", "code_challenge"))):
@@ -115,6 +118,11 @@ def choose(request):
 @require_POST
 def verify(request):
     data = tickets.take(request.POST.get("ticket"), "verify")
+    factors = getattr(settings, "LOCAL_FACTORS", None)
+    if factors and data:
+        if not factors.accept(data["sub"], request.POST):
+            return page(request)
+        data["acr"] = stage_factors.CLASS
     if not data or not (code := tickets.issue("code", data | {"auth_time": int(time.time())}, ttl=60)):
         return page(request)
     return redirect(settings.CALLBACK + "?" + urlencode(dict(code=code, state=data["state"], iss=settings.ISSUER)))
@@ -137,6 +145,10 @@ def token(request):
     claims = dict(iss=settings.ISSUER, sub=data["sub"], aud=CLIENT, nonce=data["nonce"], iat=now,
                   exp=now + 120, auth_time=data["auth_time"], email=DIRECTORY[data["sub"]],
                   email_verified=True, amr=["test"])
+    if getattr(settings, "LOCAL_FACTORS", None):
+        if data.get("acr") != stage_factors.CLASS:
+            return JsonResponse({"error": "invalid_grant"}, status=400)
+        claims.update(amr=stage_factors.METHODS, acr=stage_factors.CLASS)
     header = {"kid": oidc.key_id(settings.SIGNING_KEY.public_key())}
     signed = jwt.encode(claims, settings.SIGNING_KEY, algorithm="RS256", headers=header)
     return JsonResponse(dict(id_token=signed, token_type="Bearer",
@@ -198,8 +210,9 @@ def main():
     pins = oidc.public_keys(directory)
     if key.public_key() != next(iter(pins.values())):
         raise ValueError("Issuer keys do not match")
+    factors = stage_factors.Challenges(DIRECTORY, directory / "prover.json") if stage_factors.required() else None
     settings.configure(
-        SECRET_KEY=secrets.token_urlsafe(64), SIGNING_KEY=key, PUBLIC_KEYS=pins, ISSUER=issuer, CALLBACK=callback,
+        LOCAL_FACTORS=factors,        SECRET_KEY=secrets.token_urlsafe(64), SIGNING_KEY=key, PUBLIC_KEYS=pins, ISSUER=issuer, CALLBACK=callback,
         ALLOWED_HOSTS=["localhost"], ROOT_URLCONF=__name__, CSRF_COOKIE_NAME="yawn_issuer_csrf",
         CSRF_COOKIE_HTTPONLY=True, DATA_UPLOAD_MAX_MEMORY_SIZE=4096, DATA_UPLOAD_MAX_NUMBER_FIELDS=16,
         TEMPLATES=[dict(BACKEND="django.template.backends.django.DjangoTemplates",
