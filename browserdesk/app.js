@@ -4,6 +4,24 @@ class InputError extends Error {}
 const links = new Set();
 // Track attempts separately from the accepted financial facts and transient error banner.
 let confirmation = null;
+const tasks = {
+  open:['Drop daily exports here',by('fileHint').textContent],
+  gap:['Find daily differences','Choose two 12-column CSVs together, one usage file and one statement for the same dates. See the file guide for headings. Up to 500 rows and 200 KB per file.'],
+  compare:['Compare two exports','Choose two equal-length periods in one currency. Keep every day. For unequal calendar months use the team monthly review.'],
+  invoice:['Start with reported costs','Choose one full month of legacy AWS CUR or Azure MCA actual costs. You’ll add the issuer’s invoice JSON after previewing the export.'],
+  budget:['Preview your spending','Choose one USD export with every day from the cycle start. After checking the dates, enter your limit and cycle end.']
+};
+let intent = 'open';
+function chooseTask(name) {
+  intent = name;
+  for (const option of by('intent').querySelectorAll('button')) {
+    option.setAttribute('aria-pressed',String(option.dataset.intent===name));
+  }
+  [by('dropTitle').textContent,by('fileHint').textContent] = tasks[name];
+}
+for (const option of by('intent').querySelectorAll('button')) {
+  option.onclick = ()=>chooseTask(option.dataset.intent);
+}
 
 function dismissProblem() {
   by('problem').hidden = true;
@@ -29,6 +47,7 @@ function problem(message) {
     }
     active.rejected.add(task==='saved'?'open':task);
     showSummary();
+    previousNotice();
   }
   busy('');
   by('problem').hidden = false;
@@ -48,6 +67,7 @@ function screen(id) {
   if (id!=='start') by('clear').hidden = false;
   if (!pending) {
     by('scopeBills').replaceChildren();
+    by('scopeSources').replaceChildren();
     by('scopeNote').replaceChildren();
     by('period').replaceChildren();
     by('budgetForm').reset();
@@ -154,9 +174,15 @@ function importFiles(selected,mode) {
       return reopen(selected[0]);
     }
     if (mode==='saved') throw new InputError('Choose a .yawn file, or use Choose files for original exports.');
+    if (mode==='open' && !active && intent==='compare' && selected.length!==2) {
+      throw new InputError('Select both exports together, one complete file per period.');
+    }
+    if (mode==='open' && !active && ['invoice','budget'].includes(intent) && selected.length!==1) {
+      throw new InputError('Start with a single cost export. Add the invoice or budget after reviewing it.');
+    }
     const files = await Promise.all(selected.map(read));
     if (mode==='compare') files.unshift(active.request.files[active.data.order.at(-1)]);
-    return {op:'review',files};
+    return {op:'review',files,dailyPair:mode==='open' && !active && intent==='gap'};
   }, (data,input)=>{
     // The picker accepts either order for the initial pair. On return, the
     // selected file must advance the latest period. Inspect checked chronology,
@@ -203,16 +229,32 @@ function accept(data,input,index) {
     input = {op:'review',files:data.restored};
     delete data.restored;
   }
-  if (data.needsScope) {
+  const preview = task==='open' && !active && !input.sameScope &&
+    ['budget','invoice'].includes(intent) && data.bills.length===1;
+  if (data.needsScope || preview) {
     pending = input;
     screen('review');
     by('period').textContent = 'Check coverage · '+data.bills[0].profile;
-    by('scopeBills').replaceChildren(...data.bills.map(b=>node('p',period(b)+' · '+b.currency+' '+money(b.total))));
+    const sources = data.detail ? [...data.bills,data.detail.statement] : data.bills;
+    by('scope').querySelector('h1').textContent = preview ? 'Check the export.' :
+      data.detail ? 'Do the records cover the same service?' : 'Do these cover the same accounts?';
+    by('scope').classList.toggle('daily',Boolean(data.detail));
+    by('scope').classList.toggle('single',preview);
+    by('confirmScope').textContent = preview ? 'Check the period, account and services against the original. No evidence is saved.' :
+      data.detail ? 'Check that the usage and statement came from independent sources. This compares detail only. No printed invoice total is verified.' :
+      'Confirm the same accounts, services and charge types. Matching dates or totals alone cannot verify coverage.';
+    by('confirm').textContent = preview ? 'Review these charges →' : data.detail ? 'Compare daily amounts →' : 'Yes, compare bills →';
+    by('reject').textContent = preview ? 'Choose another source' : 'Cancel comparison';
+    by('scopeBills').replaceChildren(...sources.map(b=>node('p',period(b)+' · '+b.currency+' '+money(b.total))));
+    by('scopeSources').replaceChildren(...sources.map(evidenceCard));
     const count = new Set(data.bills[0].rows.map(row=>row.date)).size;
     const advance = task==='compare' && active.data.bills.length===2;
     by('scopeNote').textContent = count+(count===1?' day':' days')+' in each file. '+
       (advance?'This moves the comparison forward. Cancel to keep the current pair.':
        task==='saved'?'Reopened from source files. Confirm coverage again.':'');
+    if (preview) by('scopeNote').textContent = intent==='invoice' ?
+      (data.bills[0].invoiceEligible ? 'Next, attach the matching invoice JSON.' : 'This file supports a charge review only. Choose an eligible AWS or Azure CSV to check a monthly invoice.') :
+      data.budgetEligible ? 'Next, confirm your limit and cycle end.' : 'A budget needs each daily total in exact USD cents. Keep original values unchanged.';
     focusOn(by('scope').querySelector('h1'));
     return;
   }
@@ -235,12 +277,13 @@ function accept(data,input,index) {
     }
   }
   const reopened = Boolean(task==='saved' || (active?.reopened && recheck));
-  active = {request:input,data,reopened,rejected,index};
+  active = {request:input,data,reopened,rejected,index,
+    intent:recheck ? active.intent : task==='open' && !active ? intent : 'open'};
   pending = null;
   screen('review');
   showReview();
   if (task==='budget') focusOn(by('projection'));
-  else if (task==='invoice') focusOn(by('invoice'));
+  else if (task==='invoice' || data.detail) focusOn(by('invoice'));
   else if (data.budgetError) problem(data.budgetError);
   else focusOn(by('total'));
 }
@@ -331,9 +374,11 @@ function available() {
   return active && !pending && !by('review').hidden && !by('work').inert;
 }
 function output(id) {
+  const {bills,invoice} = active.data;
+  const suffix = bills.at(-1).end + (invoice ? '-'+active.index.review+'-check-'+active.index.checks : '');
   if (id==='print') window.print();
-  else if (id==='executive') download(brief(active,false).summary+'\n','spend-summary.txt');
-  else download(brief(active).full,'spend-review.txt');
+  else if (id==='executive') download(brief(active,false).summary+'\n','spend-summary-'+suffix+'.txt');
+  else download(brief(active).full,'spend-review-'+suffix+'.txt');
 }
 function cancelExport() {
   confirmation = null;
@@ -379,7 +424,14 @@ window.onbeforeprint = ()=>{
   if (active.rejected.size) {
     paper.append(node('strong','Previous review'),node('p',warning(active)[0]));
   }
-  paper.append(node('pre',brief(active).full));
+  const content = node('pre','');
+  const lines = brief(active).full.split('\n');
+  for (const [i,line] of lines.entries()) {
+    if (i) content.append('\n');
+    const key = /^(yawn.spend|Review status|Invoice ·|Budget ·|Invoice comparison|Provider evidence|Evidence ·|Reported charges alone|Earlier )/.test(line);
+    content.append(key ? node('b',line) : line);
+  }
+  paper.append(content);
 };
 window.onafterprint = ()=>by('paper').replaceChildren();
 
@@ -460,8 +512,9 @@ function clear() {
   links.clear();
   active = pending = retry = null;
   task = 'open';
+  chooseTask('open');
   busy('');
-  for (const id of ['scopeBills','period','total','label','change','finding','next','projection','invoice','scenario','summary','latest','savedNote','resumed','exceptions','limitNote']) by(id).replaceChildren();
+  for (const id of ['scopeBills','scopeSources','scopeNote','period','total','label','change','finding','next','projection','invoice','scenario','summary','latest','savedNote','resumed','exceptions','limitNote','retained','validation']) by(id).replaceChildren();
   for (const id of ['charges','proof']) by(id).querySelector('div').replaceChildren();
   for (const form of document.forms) form.reset();
   for (const detail of document.querySelectorAll('details')) detail.open = false;

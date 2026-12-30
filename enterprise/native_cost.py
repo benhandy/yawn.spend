@@ -77,23 +77,26 @@ def schema(headers):
     return layout
 
 
-def project(raw):
+def project(raw, *, max_rows=500):
+    check(type(max_rows) is int and 1 <= max_rows <= 4096, "Use a supported cost record limit.")
     check(0 < len(raw) <= LIMIT, "Choose one uncompressed CSV up to 1 MB.")
     try:
         reader = csv.reader(StringIO(raw.decode("utf-8-sig"), newline=""), strict=True)
         headers = next(reader, [])
         layout = schema(headers)
-        return _read(reader, headers, layout, sha256(raw).hexdigest())
+        return _read(reader, headers, layout, sha256(raw).hexdigest(), max_rows)
     except (UnicodeError, csv.Error):
         raise ValueError("Check UTF-8 encoding and CSV quoting. Use the original comma-separated export.") from None
 
 
-def _read(reader, headers, layout, digest):
+def _read(reader, headers, layout, digest, max_rows):
     aws = layout == CUR
-    seen, totals, lines = set(), {}, []
+    seen, totals, lines = {}, {}, []
     for n, row in enumerate(reader, 2):
-        check(n <= 501 and reader.line_num == n and len(row) == len(headers),
-              f"Check row {n}. Use at most 500 single-line records with every column.")
+        check(n <= max_rows + 1, f"Check row {n}. Use at most {max_rows} single-line records. "
+              "Keep the original intact and use a larger review tool for this export.")
+        check(reader.line_num == n and len(row) == len(headers),
+              f"Check row {n}. Request a complete record with one line and all the expected columns.")
         item = dict(zip(headers, row))
         payer, account, service, start, end, first, last, unit, kind, cost, ref, *extra = (
             item[field] for field in layout)
@@ -102,7 +105,8 @@ def _read(reader, headers, layout, digest):
               f"Row {n} needs USD Usage without adjustments. Keep credits, fees and corrections separate.")
         if aws:
             check(re.fullmatch("[0-9]{12}", payer) and re.fullmatch("[0-9]{12}", account)
-                  and identifier(ref) and item.get("bill/BillType", "Anniversary") == "Anniversary",
+                  and identifier(ref) and ref.casefold() not in {"pending", "na", "unassigned"}
+                  and item.get("bill/BillType", "Anniversary") == "Anniversary",
                   f"Check payer, usage account, bill type and line ID on row {n}.")
         else:
             check(not any(item.get(key) for key in EMPTY_ONLY),
@@ -122,16 +126,20 @@ def _read(reader, headers, layout, digest):
         check(not item.get("lineItem/TaxType"), "Request service usage separately from tax.")
         entity, seller = item.get("bill/BillingEntity"), item.get("bill/InvoicingEntity")
         if not lines:
+            version = item.get("x-ReportVersion")
             origin = (entity, seller)
             identity = (label, a, b, invoice)
+        check(item.get("x-ReportVersion") == version,
+              f"Mixed report versions on row {n}. Request one complete revision for the month.")
         check(origin == (entity, seller), "Multiple invoice issuers. Request a single-issuer export.")
         check(identity == (label, a, b, invoice), f"Row {n} changes the account, service, invoice or month. "
               "Request a complete single-scope report.")
         value = money(cost)
         key = ref if aws else (x, y, value, item.get("ResourceId"), item.get("SkuId"),
                                item.get("SkuPriceId"), item.get("RegionId"))
-        check(key not in seen, f"Resolve the repeated source record at row {n} before importing.")
-        seen.add(key)
+        check(key not in seen, f"Resolve the repeated source record at row {n} "
+              f"(first seen on row {seen.get(key)}). Request the complete original with distinct records.")
+        seen[key] = n
         if aws and item.get("lineItem/NetUnblendedCost"):
             check(money(item["lineItem/NetUnblendedCost"]) == value,
                   f"Row {n} has a separate net cost. Check discounts before comparing.")

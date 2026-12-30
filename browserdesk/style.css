@@ -256,3 +256,80 @@ table td.figure{white-space:nowrap;overflow-wrap:normal}
  #invoice table,#invoice th{font-size:12px}
  #invoice th,#invoice td{padding-right:3px}
 }
+
+/* Preview and invoice review. All actions operate on this tab only. */
+:root{--fir:#006552;--tint:#e6f4ec;--orange:#884516}
+#intent{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));max-width:410px;gap:7px;margin-top:30px}
+#intent button:last-child{grid-column:span 2}
+#intent button{text-align:center;border:1px solid var(--line);border-radius:5px;padding-inline:13px;font-size:14px}
+#intent [aria-pressed=true]{background:var(--ink);color:var(--paper);outline-color:var(--fir)}
+#drop,.answer{border-radius:9px}
+#fileLimits{line-height:1.6}
+.trial{max-width:none;margin-top:32px}
+#validation,#scopeSources{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 30px;font-size:14px;margin:18px 0}
+#scopeSources{max-width:880px}
+#validation p,#scopeSources p{color:var(--muted);margin:3px 0 0}
+#retained{background:#fcebdc;color:#66360f;border-left:4px solid currentColor;padding:14px 18px;margin:0 0 18px}
+#invoice:focus{outline:none}
+#invoice h2{font-size:clamp(34px,4.1vw,58px);margin:6px 0 26px}
+#invoice h3{font-size:clamp(20px,2vw,26px);font-weight:610;line-height:1.16;letter-spacing:-.045em;margin:0 0 14px}
+.invoiceHero,.invoiceContext{display:grid;grid-template-columns:minmax(0,1.8fr) minmax(0,1fr);gap:24px;align-items:stretch}
+.invoiceHero>div{padding:clamp(20px,2.5vw,35px);border-radius:9px}
+.invoiceHero>div:first-child{background:#191a19;color:white}
+.invoiceHero>div:last-child{background:white;border:1px solid var(--line)}
+.invoiceHero>div:first-child>div{display:flex;align-items:center;justify-content:space-between;gap:6px 12px;flex-wrap:wrap;font-size:13px;color:#d6d5ce}
+.invoiceHero>div:first-child>div:first-child span:first-child{font-size:11px;text-transform:uppercase;font-weight:670;letter-spacing:.06em}
+.invoiceHero strong{display:block;font-size:clamp(46px,5.6vw,80px);line-height:1.03;letter-spacing:-.06em;font-weight:580;margin:16px 0;font-variant-numeric:tabular-nums}
+.invoiceHero strong.exact{font-size:clamp(24px,3vw,40px)}
+.invoiceHero p,.invoiceContext p{line-height:1.45;margin:6px 0}
+.invoiceHero progress{height:12px;width:100%;display:block;margin:23px 0 9px;appearance:none;border:none;border-radius:3px;overflow:hidden;accent-color:#a5e8c1;background:#efb17b}
+.invoiceHero progress::-webkit-progress-bar{background:repeating-linear-gradient(135deg,#d99969 0 4px,#f2bf8b 4px 8px)}
+.invoiceHero progress::-webkit-progress-value{background:#a5e8c1}
+.invoiceHero progress::-moz-progress-bar{background:#a5e8c1}
+.invoiceHero progress+div span:first-child{color:#a5e8c1}
+.invoiceHero progress+div span:last-child{color:#ffc58e}
+.invoiceHero button{display:inline-block;background:var(--fir);color:white;border-radius:5px;padding:12px 18px;margin-top:16px;outline-color:var(--ink)}
+.invoiceHero .matched,.invoiceHero .question{display:inline-block;padding:5px 9px;color:var(--orange);font-weight:600;background:#fbebdc;font-size:12px;border-radius:4px;margin-bottom:10px}
+.invoiceHero .matched{color:var(--fir);background:var(--tint)}
+.invoiceContext{margin:32px 0 16px}
+.invoiceContext>div+div{font-size:14px}
+.invoiceContext>div+div p{border-top:1px solid var(--line);padding:10px 0 4px}
+.invoiceContext button{text-decoration:underline;text-underline-offset:4px;color:var(--fir)}
+#invoice table{margin:0 0 6px;table-layout:auto;font-size:14px}
+#invoice table :is(th,td):not(:first-child){white-space:nowrap;padding-left:14px;font-variant-numeric:tabular-nums}
+#invoice .invoiceContext>div>.ledger tbody tr:nth-child(3)>*{color:var(--fir);font-weight:640}
+#invoice:not([hidden])+.answer{background:transparent;border-top:1px solid var(--line);border-radius:0;padding:14px 0 2px;color:var(--ink);grid-template-columns:1fr 1fr;gap:16px}
+#invoice:not([hidden])+.answer h1{font-size:25px;line-height:1.12;margin:6px 0}
+#invoice:not([hidden])+.answer :is(#label,#next,#limitNote){color:var(--muted)}
+#invoice:not([hidden])+.answer :is(#finding,#change,#exceptions button){font-size:15px}
+#invoice:not([hidden])+.answer #exceptions button{color:var(--fir)}
+#report pre{border-left:3px solid var(--fir);padding-left:18px;font-size:15px}
+#report pre strong{color:#0e4d40}
+#proof td:nth-child(4){font-variant-numeric:tabular-nums;white-space:nowrap}
+@media(max-width:780px){
+ .invoiceHero,.invoiceContext,#validation,#scopeSources,#invoice:not([hidden])+.answer{grid-template-columns:minmax(0,1fr);gap:14px}
+ .invoiceContext{margin-top:22px}
+ .invoiceHero>div{padding:18px}
+ #invoice h2{margin-bottom:16px}
+ #invoice table,#invoice th{font-size:12px}
+ #intent{gap:5px;margin-top:16px}
+ #intent button{font-size:13px;padding-inline:9px}
+}
+@media print{
+ #paper{font-size:10pt;line-height:1.45}
+ #paper pre{font-variant-numeric:tabular-nums}
+ #paper pre b{font-weight:670}
+}
+#scope.single #scopeBills p:before{content:"Original charges"}
+#scope.daily #scopeBills p:before{content:"Usage file"}
+#scope.daily #scopeBills p+p:before{content:"Statement file"}
+#invoiceBudget{font-weight:620}
+#invoice .offsets table{margin-top:18px;max-width:100%}
+.offsets button{color:var(--fir);text-decoration:underline;text-underline-offset:4px}
+#invoice .offsets th:not(:last-child),#invoice .offsets td:not(:last-child){text-align:left}
+#invoice .offsets td{padding-block:2px}
+#invoice .offsets{max-height:48vh}
+#invoice .offsets th{position:sticky;top:0;background:var(--paper)}
+
+#invoice .offsets td:nth-child(3){white-space:normal;max-width:37ch}
+.offsets button+button{margin-left:12px}

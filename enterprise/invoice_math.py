@@ -56,6 +56,29 @@ def amounts(obj):
     return tuple(map(display, (before, tax, total)))
 
 
+def issuer_shape(issuer):
+    return (isinstance(issuer, str) and re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9 &.,'()/-]{0,149}", issuer)
+            and issuer == issuer.strip())
+
+
+def named(issuer):
+    return issuer.lower() not in {"unknown", "none", "n/a", "null"}
+
+
+def finalized_id(ref):
+    return (isinstance(ref, str) and re.fullmatch("[A-Za-z0-9][A-Za-z0-9._/-]{0,71}", ref)
+            and ref.lower() not in {"none", "unknown", "null", "n/a", "pending"})
+
+
+def eligible_cost(report):
+    """Require the same issuer and invoice constraints in preview as in a matched check."""
+    seller = report["seller"]
+    return (report["profile"] == native_cost.AWS and report["payer"] == report["account"]
+            and report["through"] == report["end"] and report["entity"] in (None, "AWS")
+            and (seller is None or (issuer_shape(seller) and named(seller)))
+            and finalized_id(report["invoice"]))
+
+
 def read(raw):
     check(0 < len(raw) <= 200_000, "Use one invoice summary up to 200 KB.")
     try:
@@ -72,14 +95,12 @@ def read(raw):
               "Use a current monthly buyer invoice. Receipts, cancellations and credit memos stay separate.")
         entity = fields(doc["Entity"], ("BillingEntity", "InvoicingEntity"))
         issuer = entity["InvoicingEntity"]
-        check(entity["BillingEntity"] == "AWS" and isinstance(issuer, str) and
-              re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9 &.,'()/-]{0,149}", issuer) and issuer == issuer.strip(),
+        check(entity["BillingEntity"] == "AWS" and issuer_shape(issuer),
               "Use an AWS invoice with a named issuer. Marketplace billing is separate.")
-        check(issuer.lower() not in {"unknown", "none", "n/a", "null"}, "Supply a named issuer.")
+        check(named(issuer), "Supply a named issuer.")
         payer, ref = doc["AccountId"], doc["InvoiceId"]
         check(isinstance(payer, str) and re.fullmatch("[0-9]{12}", payer) and
-              isinstance(ref, str) and re.fullmatch("[A-Za-z0-9][A-Za-z0-9._/-]{0,71}", ref)
-              and ref.lower() not in {"none", "unknown", "null", "n/a", "pending"},
+              finalized_id(ref),
               "Supply the original payer and finalized invoice ID.")
         if "BillSourceAccounts" in doc or "BillSourceAccountsTotalCount" in doc:
             count = doc["BillSourceAccountsTotalCount"]
