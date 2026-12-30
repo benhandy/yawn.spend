@@ -44,22 +44,27 @@ def trend(workspace, records, current):
             return result
 
 
-def brief(record, report, forecast, adjacent=None, decision=None):
+def brief(record, report, forecast, adjacent=None, decision=None, change=None):
     doc = record["doc"]
     lines = ["Monthly invoice review · fictional data · " + doc["rule"], record["saved"],
              f"Invoice revision {record['version']} · Budget import {record['usage']}",
              f"{doc['start']} to {doc['end']} UTC · {doc['issuer']} · {doc['payer']}",
-             "InvoiceSummaries[0] · InvoiceId " + doc["ref"], "JSON SHA-256 " + doc["digest"],
-             "BaseCurrencyAmount · USD",
-             "TotalAmountBeforeTax " + doc["before"], "AmountBreakdown.Taxes.TotalAmount " + doc["tax"],
-             "TotalAmount " + doc["total"], "CUR unblended usage " + report["total"],
+             "", "01   Monthly comparison",
              "Pretax minus reported cost · USD " + record["delta"],
-             "Compare remaining services and rate adjustments against itemized charges.",
-             "Monthly comparison only. No proof of complete coverage, daily attribution, authenticity, payment or savings.",
-             "CUR SHA-256 " + report["digest"], report["label"]]
+             "Pretax invoice · USD " + doc["before"] + " · CUR unblended usage " + report["total"],
+             "Compare remaining services and rate adjustments against itemized charges." if record["delta"] != "0"
+             else "Equal totals. Confirm that both documents cover the same services.",
+             "Monthly comparison only. No proof of complete coverage, daily attribution, authenticity, payment or savings."]
+    lines.extend(invoice_history.change_lines(change))
     lines.extend(decision_close.brief(decision))
+    lines.extend(["", "02   Supporting evidence",
+                  "InvoiceSummaries[0] · InvoiceId " + doc["ref"], "JSON SHA-256 " + doc["digest"],
+                  "BaseCurrencyAmount · USD",
+                  "TotalAmountBeforeTax " + doc["before"], "AmountBreakdown.Taxes.TotalAmount " + doc["tax"],
+                  "TotalAmount " + doc["total"], "CUR SHA-256 " + report["digest"], report["label"]])
     for row in report["lines"]:
         lines.append("Row {number} · {ref} · {start} to {end} exclusive · USD {amount}".format(**row))
+    lines.extend(["", "03   Forecast history"])
     for title, items in forecast.get("blocks", []):
         lines.extend([title, *items])
     lines.append(forecast.get("note") or "No eligible pre-close forecast available.")
@@ -186,8 +191,11 @@ def locked(request, seat, action, preview, error, pdf):
             if not current:
                 raise store.Conflict
             ops.audit(seat, "invoice.export")
-            return HttpResponse(brief(selected, report, forecast, adjacent, decision), content_type="text/plain; charset=utf-8",
-                                headers={"Content-Disposition": 'attachment; filename="invoice-review.txt"'})
+            change = invoice_history.change(records, selected, state["policy"]["limit"])
+            name = f'invoice-{selected["doc"]["start"]}-v{selected["version"]}.txt'
+            return HttpResponse(brief(selected, report, forecast, adjacent, decision, change),
+                                content_type="text/plain; charset=utf-8",
+                                headers={"Content-Disposition": f'attachment; filename="{name}"'})
         if current:
             ctx.update(saved=selected, adjacent=adjacent, decision_close=decision)
         if (request.method == "GET" and "choose" not in request.GET and selected and event
@@ -213,6 +221,8 @@ def locked(request, seat, action, preview, error, pdf):
         from . import demo
         ctx["cedar"] = demo.cedar(seat)
     ctx["shown"] = ctx.get("candidate") or ctx.get("saved") or selected
+    if report and (ctx.get("candidate") or ctx.get("saved")):
+        ctx["invoice_change"] = invoice_history.change(records, ctx["shown"], state["policy"]["limit"])
     ctx.update(error=error, notice=notice, pdf=pdf, report=report, forecast=forecast, can_export=export,
                selected=selected, records=records[::-1], token=_issue(request, seat, "invoice", [version, token_doc]))
     return render(request, "invoice.html", ctx, status=422 if error else 200)

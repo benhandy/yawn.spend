@@ -1,0 +1,14 @@
+<section id="forecast-movement" class="forecast-shift" tabindex="-1" aria-labelledby="shift-title">
+  <p class="shift-context">Forecast movement　/　<a href="#revision-{{ movement.before }}">Rev {{ movement.before }}</a> → <a href="#revision-{{ movement.after }}">Rev {{ movement.after }}</a></p>
+  <h2 id="shift-title">{{ movement.delta }}</h2>
+  <p class="shift-summary">{% if movement.switched %}The forecast method changed.{% else %}The evidence changed.{% endif %} {{ movement.evidence }}</p>
+  <dl>
+    <dt>Earlier · {{ movement.old_method }}</dt><dd>{{ movement.previous }}</dd>
+    {% for label, amount in movement.parts %}<dt>{{ label }}</dt><dd>{{ amount }}</dd>{% endfor %}
+    <dt>Revised · {{ movement.new_method }}</dt><dd>{{ movement.current }}</dd>
+  </dl>
+  <p class="shift-explanation">{{ movement.explanation }} A change in the estimate adds no charge.</p>
+  <p class="shift-question">{{ movement.question }}</p>
+  {% if movement.rule %}<details><summary>Why a small edit can switch the method</summary><p>{{ movement.rule }}</p></details>{% endif %}
+  <a href="#calculation">Compare assumptions ↓</a>
+</section>

@@ -16,13 +16,18 @@
 <div class="split">
 <div>
 {% if pair %}
-<p class="label">Statement minus recorded usage · USD</p>
-<h1 id="close-result" tabindex="-1">{% if pair.outcome == "agree" %}{% if changes %}Same total, different days.{% else %}The totals agree.{% endif %}{% else %}{{ delta }} unexplained{% endif %}</h1>
-<dl class="close-totals"><dt>Recorded usage <a class="cite" href="#usage-lines" aria-label="Inspect usage rows [1]">[1]</a></dt><dd>{{ recorded }}</dd>
+<div class="money-panel">
+<p class="panel-label">Net difference · USD</p>
+<h1 id="close-result" tabindex="-1">{% if pair.outcome == "agree" %}$0{% else %}{{ delta }} unexplained{% endif %}</h1>
+{% if changes and pair.outcome == "agree" %}
+<a class="offset-link" href="#daily-exceptions">{{ changes|length }} offsetting days · ${{ absolute }} in absolute movement ↓</a>
+{% endif %}
+<dl class="close-totals">
+<dt>Recorded usage <a class="cite" href="#usage-lines" aria-label="Inspect usage rows [1]">[1]</a></dt><dd>{{ recorded }}</dd>
 <dt>Service charges <a class="cite" href="#bill-lines" aria-label="Inspect statement rows [2]">[2]</a></dt><dd>{{ billed }}</dd>
-<dt>Difference</dt><dd>{{ delta }}</dd></dl>
-{% if changes|length == 1 %}{% include "dispute.html" with native=report row=changes.0 citation=3 single=True %}{% endif %}
-<p class="decision">{% if pair.outcome == "agree" %}{% if changes %}Daily differences cancel out. Investigate the dates below before approving the bill.{% else %}Arithmetic agreement only. Verify both documents independently.{% endif %}{% else %}Check charges and rates with the issuer before approval.{% endif %}</p>
+<dt>Charges minus usage</dt><dd>{{ delta }}</dd></dl>
+</div>
+{% if changes|length == 1 %}{% include "dispute.html" with native=report row=changes.0 citation=3 single=True overview=False %}{% endif %}
 <p class="note">Service charges only. Excludes tax, credits, payments and prior balances. No proof of authenticity, settlement, cause or savings.</p>
 {% if can_export %}<form method="post">{% include "budget_token.html" %}<button class="primary" name="action" value="export">Download close brief · TXT ↓</button></form>{% endif %}
 <p class="note">Checked {{ record.saved|slice:":10" }} at {{ record.saved|slice:"11:19" }} UTC · {{ record.rule }}</p>
@@ -31,7 +36,7 @@
 <p class="label">Preview · Statement minus recorded costs</p>
 <h1>USD {{ preview_delta }}</h1>
 <dl><dt>Recorded costs</dt><dd>{{ report.total|amount }}</dd><dt>Service statement</dt><dd>{{ bill.data.total|amount }}</dd></dl>
-<p>{{ count }} day{{ count|pluralize }} to investigate. Verify the sources before saving this check.</p>
+<p>{{ count }} day{{ count|pluralize }} to investigate. Absolute movement · USD {{ preview_absolute }}. Verify both sources before saving this check.</p>
 {% else %}<h1>Does the bill agree?</h1>{% endif %}
 {% if reopened %}<p role="status">The previous check no longer applies. Check the current revisions again.</p>{% elif bill.version > 1 %}<p role="status">The saved bill was corrected. Check the new revision before using its total.</p>{% endif %}
 {% if mismatch %}<p class="notice">{{ mismatch }} Verify the account and export filters with the issuer.</p>
@@ -41,8 +46,19 @@
 {% endif %}
 </div>
 <div>
+{% if pair %}
+<section class="close-explanation" aria-labelledby="daily-exceptions">
+<p class="attention-flag{% if not changes %} aligned{% endif %}">{{ changes|length }} daily exception{{ changes|length|pluralize }}</p>
+<h2 id="daily-exceptions" tabindex="-1">{% if pair.outcome == "agree" %}{% if changes %}Same total, different days.{% else %}The totals agree.{% endif %}{% else %}Check the difference.{% endif %}</h2>
+{% if changes %}
+<p class="decision">{% if pair.outcome == "agree" %}Ask the issuer to confirm the daily allocation. The differences cancel out across the period.{% else %}Check charges and rates with the issuer before relying on the bill.{% endif %}</p>
+{% else %}<p>All {{ pair.usage.rows|length }} daily amounts match. Verify the scope of both source documents independently.</p>{% endif %}
+<p class="movement-total">Absolute movement <strong>${{ absolute }}</strong></p>
+<p class="note">Sum of the daily gaps without their signs. This is a review signal, never an amount due.</p>
+</section>
+{% endif %}
 {% if changes|length > 1 %}
-<h2>{{ changes|length }} day{{ changes|length|pluralize }} to investigate</h2>
+<h2>{{ changes|length }} days to investigate</h2>
 {% for row in changes %}
 {% include "dispute.html" with native=report citation=forloop.counter|add:"2" %}
 {% endfor %}

@@ -180,3 +180,11 @@ The worker validates a continuous sequence. It rereads the bounded set to find c
 ## Manual exports
 
 A manual daily CSV may have reordered headings, UTF-8 BOM, commas, semicolons or tabs. Use exactly four unambiguous fields. Daily Date aliases are date, usage date, day or billing date. Scope aliases are scope, account, account id or project. Choose unit or currency, then amount, cost, usage, spend or daily total. Spaces can be underscores. The owner must confirm that these are complete daily totals in USD or credits for the stated scope. Do not pass individual charges as daily totals. A file fingerprint accompanies new accepted manual revisions. Scheduled CSV sources retain their original exact headings. Unrelated invoice and provider schemas stay on their own review paths.
+
+## Why the forecast moved
+
+Open **Budget → Forecast movement** after a correction, a method switch or a change in planned minimums. The comparison uses saved results within the latest 30 revisions. It skips unchanged snapshots such as acknowledgements. It needs current coverage, comparable budget terms and complete dates from the same cycle. A note is optional. Follow either revision link for the original inputs and **Compare assumptions** for other paths. The budget text brief includes the same breakdown.
+
+The change combines corrections, newly recorded days, the remaining forecast at recent pace, the model’s effect relative to that pace and scheduled minimums. Each revision uses its own cutoff. As new days arrive, recorded usage can rise while the remaining estimate falls. Calculations use exact fractions. Displayed parts can differ by rounding. This comparison does not refit old results or change warnings.
+
+For a synthetic 30-day USD budget of $240,000, use $4,123.08 on day one, $4,500 each on days 2–7 and $8,000 each on days 8–14. On day 15, correct only day one to $4,123.07. The steady week forecast was $215,123.08. At the unchanged recent pace it would now be $215,123.07. The trend test passes after the edit, adding $49,107.78 relative to recent pace. The new estimate is $264,230.85, a net increase of $49,107.77. Ask whether the jump on day eight will repeat. The two methods still disagree about crossing the budget.

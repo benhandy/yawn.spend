@@ -49,31 +49,43 @@ def daily_changes(pair, report):
     return changes
 
 
+def movement(changes):
+    """Sum daily magnitudes at source precision after netting all lines within a UTC day."""
+    total = sum(money(row["difference"].lstrip("+-"), aggregate=True) for row in changes)
+    return readable(display(total))
+
+
 def brief(record, revision, forecasts, report=None, decision=None):
     pair = record["pair"]
     usage = pair["usage"]
+    changes = daily_changes(pair, report)
+    next_step = ("Check unmatched charges and rates." if pair["outcome"] == "variance" else
+                 "Same total, different days. Request the daily allocation from the issuer."
+                 if changes else "Arithmetic agreement only. Verify source documents independently.")
     lines = ["yawn.spend / Service close · Fictional data", record["rule"], record["saved"],
              f"{usage['account']} / {usage['scope']} · {usage['start']} to {usage['end']} UTC",
              f"Usage revision {record['usage']} · Spending {revision.pk} v{revision.version}",
+             "", "01   Service charges",
              f"Recorded USD {usage['total']} · Statement USD {pair['statement']['total']}",
              f"Statement minus usage · USD {signed(pair)}",
-             "Check unmatched charges and rates." if pair["outcome"] == "variance" else
-             "Arithmetic agreement only. Verify source documents independently.",
+             f"Days with differences · {len(changes)}",
+             f"Absolute movement · USD {movement(changes)} · sum of unsigned daily gaps, never an amount due.",
+             next_step,
              "Service charges only. Excludes tax, credits, prior balances and payments.",
              "No proof of authenticity, settlement, cause or savings.", ""]
     lines.extend([*decision_close.brief(decision), ""])
-    changes = daily_changes(pair, report)
-    lines.append(f"Days with differences · {len(changes)}")
+    lines.append("02   Daily exceptions" if changes else "02   No daily exceptions")
     if changes and not report:
         lines.append("Usage combines all providers. These rows cannot tell us which provider accounts for the difference.")
     for change in changes:
         lines.append("Recorded USD {cost} · billed USD {charge}".format(**change))
         lines.append("{date} · USD {difference} · usage row {usage} · statement rows {statement}".format(**change))
-    lines.append("")
+    lines.extend(["", "03   Forecast history"])
     for label, details in forecasts.get("blocks", []):
         lines.extend([label, *details])
     if not forecasts:
         lines.append("No eligible forecast issued before close.")
+    lines.extend(["", "04   Supporting evidence"])
     if report:
         lines.extend(["", report["profile"], report["rule"], "Cost file SHA-256 " + report["digest"],
                       "Usage row references above point to the original CSV. End times exclusive."])
@@ -170,6 +182,8 @@ def overview(seat, state, source, now, *, with_rows=False):
                 billed=readable(pair["statement"]["total"]),
                 recorded=readable(pair["usage"]["total"]), count=len(changes),
                 day=changes[0]["date"] if len(changes) == 1 else "")
+    if len(changes) > 1:
+        summary.update(absolute=movement(changes), offset=pair["difference"] == "0")
     context = {"settlement": summary}
     if with_rows and len(changes) == 1:
         # A small single-day exception can travel with the checked totals.
@@ -226,8 +240,10 @@ def review(request):
                 if not current:
                     raise store.Conflict
                 ops.audit(seat, "close.export")
-                return HttpResponse(brief(binding, revision, forecasts, report, decision), content_type="text/plain; charset=utf-8",
-                                    headers={"Content-Disposition": 'attachment; filename="service-close.txt"'})
+                name = f'service-close-{binding["statement"]}-v{revision.version}-usage-{binding["usage"]}.txt'
+                return HttpResponse(brief(binding, revision, forecasts, report, decision),
+                                    content_type="text/plain; charset=utf-8",
+                                    headers={"Content-Disposition": f'attachment; filename="{name}"'})
             if action != "bind" or request.POST.get("confirm") != "yes" or ops.paused():
                 raise ValueError("Confirm independent documents and check that imports are enabled.")
             if (report and "usage" in request.POST) or (detail and "statement" in request.POST):
@@ -258,7 +274,9 @@ def review(request):
             error = str(exc) + " The previous accepted evidence is unchanged."
     context = _context(seat, [])
     if ready and not current and owner:
-        context.update(preview_delta=readable(signed(ready)), count=len(daily_changes(ready, report)))
+        pending = close_math.differences(ready)
+        context.update(preview_delta=readable(signed(ready)), count=len(pending),
+                       preview_absolute=movement(pending))
     context.update(mismatch=mismatch, policy=policy, bill=revision, hold=hold, error=error, forecasts=forecasts,
                    token=_issue(request, seat, "close", version), header=close_math.HEADER,
                    can_export=governance.may_export(seat), nonce=secrets.token_urlsafe(24),
@@ -266,9 +284,11 @@ def review(request):
                    sources=[k for k, available in (("usage", report), ("statement", detail)) if not available])
     if current:
         pair = binding["pair"]
+        changes = daily_changes(pair, report)
         context.update(record=binding, pair=pair, decision_close=decision, delta=readable(signed(pair)),
+                       absolute=movement(changes),
                        recorded=readable(pair["usage"]["total"]), billed=readable(pair["statement"]["total"]),
-                       changes=daily_changes(pair, report), parts=[pair["usage"], pair["statement"]])
+                       changes=changes, parts=[pair["usage"], pair["statement"]])
     response = render(request, "service_close.html", context, status=422 if error else 200)
     response.progress_nonce = context["nonce"]
     return response

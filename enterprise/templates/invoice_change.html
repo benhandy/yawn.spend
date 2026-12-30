@@ -1,0 +1,12 @@
+{% load ledger %}
+{% with c=invoice_change %}
+<section class="invoice-change" aria-labelledby="invoice-effects">
+  <p class="attention-flag{% if c.gap == '0' %} aligned{% endif %}">Invoice v{{ c.before }} → {% if candidate %}Preview{% else %}v{{ c.after }}{% endif %}</p>
+  <h2 id="invoice-effects" tabindex="-1">What changed?</h2>
+  <p>The recorded cost stayed at USD {{ row.cost|amount }}. {% if c.crossed %}The pretax gap reversed direction.{% endif %}</p>
+  <dl>{% for label,value in c.rows %}<dt>{{ label }}</dt><dd>{{ value|amount }} USD</dd>{% endfor %}</dl>
+  <p class="movement-total">Usage budget <strong>{% if c.position == "at" %}At budget{% else %}${{ c.budget_delta|amount }} {{ c.position }}{% endif %}</strong></p>
+  <p class="note">Only recorded costs count toward the ${{ c.budget|amount }} limit. Invoice changes do not demonstrate savings.</p>
+  <details><summary>Previous invoice fingerprint · v{{ c.before }}</summary><code>{{ c.original_digest }}</code></details>
+</section>
+{% endwith %}

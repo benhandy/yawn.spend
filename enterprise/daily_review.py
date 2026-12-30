@@ -2,7 +2,7 @@
 from datetime import date, timedelta
 from fractions import Fraction
 
-from . import forecast_evidence, intervention, review_context, workload
+from . import forecast_change, forecast_evidence, intervention, review_context, workload
 from .agent_math import number
 from .watch_math import _usd
 
@@ -58,7 +58,8 @@ def overview(state, coverage, warning, feed, today, owner):
     prior = None
     if current and len(rows) >= 14:
         prior = show(sum(accepted[-14:-7]) / 7)
-    return dict(rows=rows, basis=facts.get("basis"), native=state.get("native"),
+    return dict(movement=forecast_change.compare(state, coverage) if decision else None,
+                rows=rows, basis=facts.get("basis"), native=state.get("native"),
                 observed_excess=show(-balance) if balance < 0 else "", exhausted=balance == 0,
                 prior=prior, recorded=show(sum(accepted)) if accepted else "", result=result, coverage=coverage, warning=warning, current=current, closed=closed,
                 response=response, decision=decision, detail=facts.get("detail"), since=since,

@@ -53,6 +53,7 @@
     </a>
   </div>
   <div class="forecast-next">
+    {% if movement %}<p class="shift-link"><a href="#forecast-movement">Forecast change {{ movement.delta }} · See breakdown ↓</a></p>{% endif %}
     {% if followup_due and state.note %}<p class="now"><a href="#decision"><strong>{% if state.followup == today %}Today{% else %}Follow-up overdue{% endif %}</strong> · {{ state.note|truncatechars:90 }}</a></p>{% endif %}
     {% if decision.schedule %}<p><a href="#plans">{% if upcoming|length == 1 %}{{ upcoming.0|billing_date|date:"j M" }} minimum{% else %}Planned minimums{% endif %} · {{ result.plan_minimum }}</a> raise{% if upcoming|length == 1 %}s{% endif %} the forecast by {{ result.plan_lift }}.</p>{% endif %}
     {% if decision.state == "sensitive" or decision.state == "edge" or decision.state == "shortfall" %}<p>{{ forecast_evidence.detail }}</p>
@@ -161,6 +162,7 @@
 </div>
 </div>
 <div class="position">
+{% if movement %}{% include "forecast_change.html" %}{% endif %}
 {% include "budget_forecast.html" %}
 
 <details{% if warning or policy.paused or feed.exception %} open{% endif %}>

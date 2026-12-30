@@ -17,7 +17,7 @@ from django.views.decorators.http import require_http_methods
 from pilot import store
 from pilot.views import _context, _issue, _read
 from . import daily_review, outbox, review_signal, workload
-from . import notifications, forecast_evidence, freshness, governance, ingest, intervention, issued, ops, pace_review, review_context, watch, watch_delay, watch_input, watch_report
+from . import forecast_change, notifications, forecast_evidence, freshness, governance, ingest, intervention, issued, ops, pace_review, review_context, watch, watch_delay, watch_input, watch_report
 from .models import Workspace
 
 
@@ -278,6 +278,7 @@ def budget(request):
             context["forecast_evidence"] = forecast_evidence.describe(state, coverage)
             context["decision"] = context["forecast_evidence"].get("decision")
             if context["decision"]:
+                context["movement"] = forecast_change.compare(state, coverage)
                 if state["result"].get("planned"):
                     context["upcoming"] = sorted(day for day in policy["plans"] if day > coverage["cutoff"])
                 context["pace_days"] = min(len(state["rows"]), 7)

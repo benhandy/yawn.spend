@@ -47,3 +47,9 @@ Migration 0013 adds a nullable register to the tenant-protected BudgetWatch row.
 Use a verified offline snapshot before migration. Prefer forward fixes. Reversing 0013 drops the register. Restore matching code, dependencies and database together with deletion replay and inventory verification. Never reintroduce a stale database to recover deleted evidence.
 
 Run `python -m evaluation.invoice94.verify` and `python -m enterprise test enterprise.test_invoice` with repository dependencies and the disposable PostgreSQL test environment. Use `python3 scripts/check_demo.py` for clean install and offline journeys and `bash enterprise/rehearse.sh` for encrypted recovery. See [evaluation notes](../evaluation/invoice94/README.md).
+
+## An issuer correction on the same cost export
+
+In **Budget → Monthly invoice**, preview a corrected invoice and open **Compare the correction**. This comparison requires consecutive checks for the same month, account, issuer, invoice ID, terms and accepted cost import. A different export requires a fresh check. Both source fingerprints remain available with the saved comparison. A matching subtotal establishes arithmetic agreement only.
+
+For example, with $240,000 recorded against a $230,000 limit, an invoice moving from $242,400 to $240,600 before tax leaves $600 unexplained. The pretax gap narrowed by $1,800. If tax fell from $19,392 to $19,248, the invoice including tax fell by $1,944. Recorded usage is still $10,000 over budget. Ask the issuer for the itemized charges behind the remaining $600. The review makes no savings or payment claim.
