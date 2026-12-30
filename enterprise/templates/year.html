@@ -42,7 +42,7 @@
 </div>
 {% endfor %}
 </section>
-<p class="year-note">{% if holds %}Monthly amounts show the latest evidence, including open reviews. A full year needs twelve closed months with consistent scope and service coverage.{% else %}The current twelve decisions agree before tax. This summary cannot establish supplier completeness, payment or company-wide coverage. Earlier issues remain in the monthly history.{% endif %}</p>
+<p class="year-note">{% if holds %}Monthly amounts show the latest evidence, including open reviews. A full year needs twelve closed months with consistent scope and service coverage.{% else %}Snapshot · {% now "d M Y H:i" %} UTC. The current twelve decisions agree before tax. This summary cannot establish supplier completeness, payment or company-wide coverage. Earlier issues remain in the monthly history.{% endif %}</p>
 {% if token %}<form method="post" class="annual-file">{% csrf_token %}<input type="hidden" name="token" value="{{ token }}">
 <label class="check"><input type="checkbox" name="confirm" value="yes" required><span>I’ll protect this snapshot and recheck the live decisions before relying on it.</span></label>
 <button class="primary">Download year record ↓</button>

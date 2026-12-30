@@ -35,7 +35,7 @@
 .amendments summary { cursor:pointer; font-weight:560; min-height:36px }
 .amendments a { display:inline-block; margin-right:20px; line-height:2 }
 .amendments p { font-size:16px; margin:.35em 0 }
-@media(max-width:760px) {
+@media screen and (max-width:760px) {
  .year-result, .year-result.waiting { display:block }
  .year-result>div+div { border-top:1px solid #595a53; padding-top:20px; margin-top:20px }
  .year-row { grid-template-columns:1fr 1.3fr; font-size:14px }
@@ -47,7 +47,16 @@
  .year-range details, .annual-file, .year-result a { display:none }
  .year-result { padding:0 }
  .fiscal .year-result * { color:black }
- .fiscal .year-result h2 { font-size:26px }
+ .fiscal .year-result h2 { font-size:32px; color:#171814; margin:6px 0 }
+ .fiscal .year-result { border-top:1px solid #222; padding:15px 0 10px; background:white }
+ .fiscal .year-result p { margin:5px 0 }
+ .fiscal .year-result h3 { font-size:17px }
+ .fiscal .axis { display:none }
+ .fiscal .year-row { grid-template-columns:1fr 1fr 1fr 1fr }
+ .desk.fiscal h1 { font-size:27px; margin:12px 0 }
+ .fiscal .year-range { font-size:14px }
+ .fiscal .year-row a { color:#222 }
+ .fiscal .year-result.waiting { display:block }
  .fiscal .year-result p, .fiscal .year-note, .fiscal .year-row, .annual-sums b, .annual-sums span { font-size:11px }
  .fiscal .year-row { padding:5px 0; break-inside:avoid }
  .year-result, .annual-sums { margin:8px 0 }
