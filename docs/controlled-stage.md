@@ -2,6 +2,8 @@
 
 **Local rehearsal only.** Nobody has approved a deployment. All addresses are fictional and anyone on this computer can choose any fixture. The HTTP issuer simulates address verification. Do not load customer data, expose a port, share a publisher key or invite a real person.
 
+For a disposable reviewer lifecycle test, follow the [identity rehearsal](identity-check.md). The default demo below has no directory API or password and counter challenge.
+
 ## Start here
 
 On macOS Apple silicon or Linux x86-64, install Python 3.13 with venv, Node.js 24 with npm, Chromium system libraries and PostgreSQL client and server tools including pg_config, initdb and pg_dump. Use a non-root account. The launcher creates a separate cluster without a TCP listener. It never needs your usual database. The first run downloads locked Python wheels and pinned browser packages. From the repository root run

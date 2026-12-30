@@ -96,7 +96,8 @@ async function finding(p, text, kind="verified") {
 async function verify() {
   const engine=env.IDENTITY_ENGINE || "chromium";
   assert(["chromium","firefox","webkit"].includes(engine));
-  const b=await playwright[engine].launch();
+  const b=await playwright[engine].launch(
+    env.WK_EXEC && engine==="webkit" ? {executablePath:env.WK_EXEC} : {});
   const api=await playwright.request.newContext();
   const page=async()=>{
     const p=await b.newPage({viewport:{width:1440,height:960},reducedMotion:"reduce"});
