@@ -166,31 +166,82 @@ function sources(filter,reference) {
     if (bills.length===2) jumps.append(action(paired?bill.profile:last?'Latest rows':'Prior rows',go));
     const detail = (selected ? rows.length+' of '+bill.rows.length+' charges shown. Full export · '+whole :
       bill.rows.length+' charges')+' · '+bill.profile+' · '+bill.format+(bill.compressed?' .gz':'')+'. '+control(bill)+'.';
-    container.append(heading,node('p',detail+(rows.length>10?' Scroll the table for more rows.':'')));
+    const paged = rows.length>1000;
+    container.append(heading,node('p',detail+(rows.length>10 && !paged?' Scroll the table for more rows.':'')));
     if (!rows.length) {
       container.append(node('p','Absent from this file. Activity is unknown.'));
       continue;
     }
     const trace = rows.some(row=>row.source);
     const grid = table([position(bill),'Date','Provider',...(trace?['Source detail']:[]),bill.currency],title);
-    for (const row of rows) {
-      // Keep full ISO dates when a reviewer copies individual source rows.
-      const date = node('time',row.date);
-      date.dateTime = row.date;
-      date.setAttribute('aria-label',day(row.date));
-      line(grid,[String(row.number),date,row.provider,...(trace?[row.source]:[]),money(row.amount)]);
-    }
+    const index = rows.indexOf(reference);
     const view = scrollable(grid,'Source charges · '+period(bill));
+    const draw = slice=>{
+      for (const body of Array.from(grid.tBodies)) body.remove();
+      for (const row of slice) {
+        const date = node('time',row.date);
+        date.dateTime = row.date;
+        date.setAttribute('aria-label',day(row.date));
+        line(grid,[String(row.number),date,row.provider,...(trace?[row.source]:[]),money(row.amount)]);
+      }
+      view.scrollTop = 0;
+    };
+    const first = paged ? rowPages(container,rows,draw,grid,index) : 0;
+    if (!paged) draw(rows);
     container.append(view);
     view.onfocus = ()=>focusLedger(heading,view);
     if (reference===bill) target = {heading};
-    const index = rows.indexOf(reference);
-    if (index!==-1) target = {heading,grid,row:grid.rows[index+1]};
+    if (index!==-1) target = {heading,grid,row:grid.rows[index-first+1]};
   }
   jumps.append(action('Back to summary',()=>focusOn(by('total'))));
   container.append(node('p','Arithmetic cannot establish authenticity, payment or complete coverage. Dates and providers are as reported.'),
     action('Back to summary',()=>focusOn(by('total'))));
   return target;
+}
+// Only the visible page allocates cells. Source citations use the original
+// record objects, even after a jump, filter, replacement or repeated amount.
+function rowPages(parent,rows,draw,grid,index) {
+  const size = 200;
+  let first = 0;
+  const tools = node('div',''), status = node('span','');
+  tools.className = 'rowPages';
+  status.setAttribute('role','status');
+  const previous = action('Previous',()=>page(first-size));
+  const next = action('Next',()=>page(first+size));
+  const label = node('label','Go to row ');
+  const field = node('input','');
+  field.inputMode = 'numeric';
+  field.maxLength = 6;
+  label.append(field);
+  const jump = action('Go',()=>{
+    const n = field.value.trim();
+    const i = /^\d+$/.test(n) ? rows.findIndex(r=>r.number===Number(n)) : -1;
+    if (i<0) {
+      status.textContent = 'Choose a row from '+rows[0].number+' to '+rows.at(-1).number+'.';
+      field.focus();
+      return;
+    }
+    page(i);
+    const row = grid.rows[i-first+1];
+    row.classList.add('marked');
+    row.tabIndex = -1;
+    row.focus();
+    row.scrollIntoView({block:'center'});
+  });
+  field.onkeydown = event=>{if (event.key==='Enter') {event.preventDefault();jump.click();}};
+  function page(position) {
+    first = Math.floor(position/size)*size;
+    const slice = rows.slice(first,first+size);
+    draw(slice);
+    status.textContent = 'Rows '+slice[0].number+'–'+slice.at(-1).number+' · '+rows.length+' records';
+    previous.disabled = first===0;
+    next.disabled = first+size>=rows.length;
+    field.value = '';
+  }
+  page(Math.max(index,0));
+  tools.append(status,previous,next,label,jump);
+  parent.append(tools);
+  return first;
 }
 function focusLedger(heading,view) {
   if (matchMedia('(min-width:781px)').matches) heading.scrollIntoView({block:'start'});
@@ -324,6 +375,7 @@ function validation(review) {
       panel.append(node('p',period(bill)+' · '+scopeNote(bill)));
     }
   }
+  if (latest.large) panel.append(node('p','Large CSV · Reopen the original to review it again. Download full evidence for every row. Printed copies summarize this file.'));
   panel.hidden = !panel.childElementCount;
 }
 function previousNotice() {
@@ -634,7 +686,9 @@ function showReview() {
   by('setLimit').classList.toggle('primary',budgetFirst);
   by('another').classList.toggle('primary',bills.length===1 && !invoiceFirst && !budgetFirst && !data.invoice);
   by('prepare').classList.toggle('primary',!example && bills.length===2);
-  for (const id of ['another','keep','replace']) by(id).hidden = example;
+  for (const id of ['another','keep']) by(id).hidden = example || Boolean(latest.large);
+  by('replace').hidden = example;
+  by('print').textContent = latest.large ? 'Print summary' : 'Print full review';
   by('total').textContent = currency+' '+money(latest.total);
   by('total').setAttribute('aria-label',by('total').textContent);
   by('total').classList.toggle('long',by('total').textContent.length>12);
