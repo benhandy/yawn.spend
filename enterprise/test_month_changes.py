@@ -64,6 +64,8 @@ class MonthChanges(Rehearsal):
             later = who.get(current.source_url)
             self.assertContains(later, "<td>+2,900</td><td>+4,400</td>")
             self.assertContains(later, "May amounts are unchanged")
+            self.assertContains(later, "Largest monthly move")
+            self.assertNotContains(later, "Daily shift")
             self.assertContains(later, f'class="primary" href="{step.url}">Check April first →')
             self.assertNotContains(later, "Review cases →")
             self.assertContains(later, 'value="issue"', count=int(who == owner))

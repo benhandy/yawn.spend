@@ -18,10 +18,10 @@
   {% else %}<span class="tag">Totals agree</span>{% endif %}
   {% if dependent_close %}
   <h2>Comparison on hold</h2>
-  <p>{% if basis_changed and not source_changed %}{{ selected.month|date:"F" }} amounts are unchanged. {% endif %}The comparison depends on {{ close_step.month|date:"F" }}. {% if close_step.gap == "0" %}Finish that close before reissuing this brief.{% else %}Check the earlier invoice before relying on this comparison.{% endif %}</p>
+  <p>{% if basis_changed and not source_changed %}{{ selected.month|date:"F" }} amounts are unchanged. {% endif %}The comparison depends on {{ close_step.month|date:"F" }}. {% if close_step.gap == "0" %}Finish that close before closing {{ selected.month|date:"F" }}.{% else %}Check the earlier invoice before relying on this comparison.{% endif %}</p>
   {% elif close_step %}
   <h2>Recheck {{ selected.month|date:"F" }}</h2>
-  <p>{% if close_step.open_items %}Review the open investigation before reissuing the brief.{% elif close_step.ready %}The figures are verified. The owner can issue the new brief and close the month together.{% else %}Check the outstanding steps for this month before reissuing the brief.{% endif %}</p>
+  <p>{% if close_step.open_items %}Resolve the open investigation before closing the month.{% elif close_step.ready %}The figures are verified. The owner can issue the new brief and close the month together.{% else %}Check the outstanding steps before closing the month.{% endif %}</p>
   {% elif basis_changed and not source_changed %}
   <h2>{% if last_issue %}Recheck the comparison{% else %}New comparison basis{% endif %}</h2>
   <p>{{ prior.month|date:"F"|default:"Prior" }} evidence changed. {{ selected.month|date:"F" }} amounts are unchanged. {% if basis_correction.new.gap == "0" and basis_correction.old.gap != "0" %}The prior ${{ basis_correction.old.gap|amount }} difference cleared arithmetically.{% endif %}</p>

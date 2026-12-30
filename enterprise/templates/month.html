@@ -44,7 +44,7 @@
   <div class="jump" role="group" aria-label="Open supporting evidence">
     {% for item in story.items_list %}
     {% if item.key == "invoice" or item.key == "ai" or item.key == "driver" or item.key == "change" or item.key == "scope" or item.urgent or item.key == "unchecked" %}
-    <a data-proof href="{{ review_url }}&amp;ref={{ item.key }}" title="Open evidence"><span>{% if item.key == "driver" %}Daily shift{% elif item.key == "change" %}AI vs {{ prior.month|date:"M" }}{% elif item.key == "ai" %}Direct AI{% else %}{{ item.title }}{% endif %} [{{ item.number }}] ↗</span><strong>{{ item.value }}{% if item.key == "invoice" %} difference{% endif %}</strong></a>
+    <a data-proof href="{{ review_url }}&amp;ref={{ item.key }}" title="Open evidence"><span>{% if item.daily_shift %}Daily shift{% elif item.key == "driver" %}Largest monthly move{% elif item.key == "change" %}AI vs {{ prior.month|date:"M" }}{% elif item.key == "ai" %}Direct AI{% else %}{{ item.title }}{% endif %} [{{ item.number }}] ↗</span><strong>{{ item.value }}{% if item.key == "invoice" %} difference{% endif %}</strong></a>
     {% endif %}{% endfor %}
   </div>
   {% if can_export and not historical %}<form method="post">{% include "budget_token.html" %}<button name="action" value="export">Download brief ↓ · Draft</button></form>{% endif %}
