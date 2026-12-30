@@ -220,6 +220,7 @@ def enter(request):
                                           user=user, role=profile["role"]).exists():
         login(request, user)
         request.session["workspace"] = profile["workspace"]
+        request.session["workspace_seat"] = profile["seat"]
         if identity.startswith("juniper-"):
             return redirect("/budget/invoice/")
         if identity.startswith("orbit-"):
