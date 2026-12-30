@@ -59,3 +59,26 @@ class Generation(SimpleTestCase):
             (path / str(name)).symlink_to(path)
         with self.assertRaises(RuntimeError):
             backup_set.recheck(name)
+
+    def test_latest_generation_takes_priority_without_claiming_a_fresh_restore(self):
+        from django.utils.timezone import now
+        from . import diagnostics
+
+        self.base.joinpath("state").mkdir(mode=0o700)
+        generation, ref = uuid4(), uuid4()
+        with backup_set.select(self.paths, generation, create=True) as (archive, keys, checks):
+            backup_set.write_new(checks / "verified", str(ref).encode())
+            backup_set.write_new(checks / "current", b"fiction")
+            backup_set.write_new(keys / "recovery.key", b"fiction")
+            sample = archive / f"{ref}.backup"
+            backup_set.write_new(sample, b"fiction")
+        backup_set._publish(self.paths[2], generation)
+        current = now()
+        future = current.timestamp() + 0.5
+        os.utime(sample, (future, future))
+        hint = diagnostics.storage(current)
+        self.assertTrue(hint["generation_present"])
+        self.assertFalse(hint["freshness_verified"])
+        self.assertEqual(hint["archive_file_age_seconds"], -1)
+        (keys / "recovery.key").unlink()
+        self.assertTrue(diagnostics.storage(current)["storage_unavailable"])

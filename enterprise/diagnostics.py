@@ -1,5 +1,6 @@
 """Operator CLI only. Fixed signals, counts and ages without tenant or financial fields."""
 from datetime import datetime, timezone
+import math
 import shutil
 import sqlite3
 
@@ -30,11 +31,26 @@ def storage(now):
     result = {"freshness_verified": False}
     try:
         result["free_mib"] = shutil.disk_usage(settings.STATE).free // 2**20
-        archives, _, checkpoints = recovery.custody()
-        for name, files in (("archive", archives.glob("*.backup")), ("checkpoint", [checkpoints / "current"])):
+        archives, keys, checkpoints = recovery.custody()
+        candidates = archives.glob("*.backup")
+        pointer = checkpoints / "latest-verified"
+        if pointer.exists() or pointer.is_symlink():
+            from .backup_set import marker
+            # A verified generation takes precedence over unrelated loose backups.
+            # Read only references and filesystem metadata. No private key contents.
+            generation = str(marker(pointer))
+            archives, keys, checkpoints = recovery.private_roots(
+                [p / generation for p in (archives, keys, checkpoints)], [settings.STATE.resolve()])
+            reference = marker(checkpoints / "verified")
+            key = keys / "recovery.key"
+            recovery.require(key.is_file() and not key.is_symlink() and not key.stat().st_mode & 0o077,
+                             "Missing private key")
+            result["generation_present"] = True
+            candidates = [archives / f"{reference}.backup"]
+        for name, files in (("archive", candidates), ("checkpoint", [checkpoints / "current"])):
             modified = max((p.stat().st_mtime for p in files if not p.is_symlink() and p.is_file()), default=None)
-            result[name + "_file_age_seconds"] = int(now.timestamp()-modified) if modified is not None else None
-    except (RuntimeError, OSError):
+            result[name + "_file_age_seconds"] = math.floor(now.timestamp()-modified) if modified is not None else None
+    except (RuntimeError, OSError, ValueError):
         result["storage_unavailable"] = True
     return result
 
