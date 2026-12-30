@@ -12,7 +12,7 @@ from django.db import transaction
 from django.utils import timezone
 
 METRICS = frozenset({
-    "request", "server_error", "preview_rejected", "queue_delay", "held", "failed",
+    "request", "server_error", "health_refusal", "preview_rejected", "queue_delay", "held", "failed",
     "ready", "duplicate", "retry", "purge_failed", "purge_complete", "access_denied",
 })
 HOURS = 24
@@ -58,6 +58,12 @@ def measure(get_response):
     def timed(request):
         start = perf_counter()
         response = get_response(request)
+        # A stopped worker deliberately makes readiness return 503. Keep probe
+        # failures visible without measuring the observer as customer traffic.
+        if request.path_info in ("/health/ready/", "/health/live/"):
+            if response.status_code >= 500:
+                observe("health_refusal")
+            return response
         observe("request", (perf_counter() - start) * 1000)
         if response.status_code == 403:
             observe("access_denied")
@@ -84,7 +90,7 @@ def alerts(path):
         return ["counters_unavailable"]
     if not metrics:
         return ["no_recent_samples"]
-    signals = [name for name in ("purge_failed", "server_error", "failed") if name in metrics]
+    signals = [name for name in ("purge_failed", "server_error", "health_refusal", "failed") if name in metrics]
     if any(metrics.get(name, {}).get("max_ms", 0) > 15000
            for name in ("queue_delay", "ready", "held")):
         signals.append("slow_import")
