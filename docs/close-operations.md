@@ -16,10 +16,11 @@ Run the following in the matching local environment with the application and wor
 
 ```sh
 python -m enterprise.runtime diagnose
+python -m enterprise.runtime operations
 python -m enterprise.ops alerts
 ```
 
-The diagnostic exit code measures the existing readiness checks. Read the additional signals even on success. Counts combine authorized workspaces and contain no tenant or account names. The import queue covers asynchronous statement jobs, excluding synchronous monthly previews. Event counters cover up to 24 UTC hour buckets and can drop samples when storage is unavailable. Backup file times are hints only. Restore verification checks authenticated times and the current deletion ledger.
+The diagnose command preserves the readiness-only JSON contract. The operations command adds the measurements below. Both use the same readiness exit code. Read the additional signals even on success. Counts combine authorized workspaces and contain no tenant or account names. The import queue covers asynchronous statement jobs, excluding synchronous monthly previews. Event counters cover up to 24 UTC hour buckets and can drop samples when storage is unavailable. Backup file times are hints only. Restore verification checks authenticated times and the current deletion ledger.
 
 | Signal | Operator action |
 | --- | --- |

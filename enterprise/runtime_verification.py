@@ -155,6 +155,20 @@ class Rehearsal(unittest.TestCase):
                          checks=dict(runtime_role=True, row_policies=True, worker=running, migrations=True,
                                      deletion_ledger=True, imports_enabled=True)))
 
+        extended = subprocess.run([*COMMAND, "operations"], env=dict(os.environ, YAWN_WEB_PORT=str(self.port)),
+                                  capture_output=True, check=False, timeout=10)
+        self.assertEqual(extended.returncode, result.returncode)
+        data = json.loads(extended.stdout)
+        self.assertEqual(set(data), {"event", "checks", "hosting_enabled", "operations"})
+        self.assertEqual(data["event"], "local_operations")
+        self.assertIs(data["hosting_enabled"], False)
+        self.assertEqual(data["checks"], json.loads(result.stdout)["checks"])
+        summary = data["operations"]
+        self.assertEqual(set(summary), {"imports", "local_storage", "last_24_utc_buckets", "signals"})
+        self.assertEqual(set(summary["imports"]), {"queued", "running", "failed", "held", "oldest_incomplete_seconds"})
+        self.assertIs(summary["local_storage"]["freshness_verified"], False)
+        self.assertEqual("check_worker_lease" in summary["signals"], not running)
+
     def test_worker_dependency(self):
         with socket.socket() as sock:
             sock.bind(("127.0.0.1", 0))
