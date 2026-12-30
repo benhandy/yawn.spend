@@ -256,7 +256,19 @@ def _invoice(source, payload):
                 cost=source.bill["total"], delta=delta)
 
 
-def _budget(bill, options, today):
+def _budget_rows(bill):
+    """Use the same exact daily amounts for presentation eligibility and the actual check."""
+    if bill["currency"] != "USD":
+        return None
+    totals = {}
+    for row in bill["rows"]:
+        day = row["date"]
+        totals[day] = totals.get(day, 0) + money(row["amount"])
+    rows = [[day, display(value)] for day, value in sorted(totals.items())]
+    return rows if all(re.fullmatch(r"[0-9]{1,12}(?:\.[0-9]{1,2})?", row[1]) for row in rows) else None
+
+
+def _budget(bill, options, today, rows):
     """Only complete UTC series in an explicitly confirmed USD cycle qualify."""
     _require(bill["currency"] == "USD", "The budget monitor requires USD. No exchange rates are applied.")
     _require(isinstance(options, dict) and options.get("matched") is True,
@@ -270,12 +282,7 @@ def _budget(bill, options, today):
              "Use the cycle end printed in the source export.")
     policy = dict(kind="USD", scope="Selected export", start=bill["start"], end=str(end),
                   threshold=95, freshness=0, limit=options.get("limit"))
-    totals = {}
-    for row in bill["rows"]:
-        day = row["date"]
-        totals[day] = totals.get(day, 0) + money(row["amount"])
-    rows = [[day, display(value)] for day, value in sorted(totals.items())]
-    _require(all(re.fullmatch(r"[0-9]{1,12}(?:\.[0-9]{1,2})?", row[1]) for row in rows),
+    _require(rows is not None,
              "Budget checks need daily totals up to 12 digits in exact USD cents. Do not round source amounts.")
     try:
         result = watch_math.evaluate(policy, rows, today)
@@ -399,12 +406,14 @@ def _review(request):
     analysis = finance.review(latest, bills[0] if len(bills) == 2 and not needs_scope else None, include_match=True)
     result = dict(bills=bills, analysis=analysis, needsScope=needs_scope, order=order, offset=_offset(analysis),
                   peak=None if needs_scope else _peak(bills, analysis))
+    rows = _budget_rows(latest)
+    result["budgetEligible"] = rows is not None
     if request.get("invoice") is not None:
         result["invoice"] = _invoice(inputs[-1], request["invoice"])
     if request.get("budget") is not None:
         try:
             today = utc().date()
-            result["budget"] = _budget(latest, request["budget"], today)
+            result["budget"] = _budget(latest, request["budget"], today, rows)
             result["asOf"] = today.isoformat()
             result["decision"] = forecast_evidence.decision(
                 dict(kind="USD", limit=request["budget"]["limit"]), result["budget"])

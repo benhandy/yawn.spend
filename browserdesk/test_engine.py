@@ -155,6 +155,14 @@ class Budget(TestCase):
         self.assertEqual((result["used"], result["pace"], result["excess"], result["crossing"]),
                          ("$63", "$21", "$10", "2025-01-10"))
 
+    def test_daily_eligibility_uses_exact_totals_before_offering_a_check(self):
+        split = CHARGE.replace("2.10", "2.101")
+        self.assertFalse(review(source(HEADER + split))["budgetEligible"])
+        self.assertFalse(review(source(HEADER + CHARGE.replace("USD", "EUR")))["budgetEligible"])
+        self.assertFalse(review(source(HEADER + CHARGE.replace("2.10", "1000000000000")))["budgetEligible"])
+        combined = split + CHARGE.replace("North", "South").replace("2.10", "0.009")
+        self.assertTrue(review(source(HEADER + combined))["budgetEligible"])
+
     def test_extreme_budget_ratios_do_not_round_across_json_parse(self):
         start = datetime(2024, 1, 1)
         raw = HEADER + "".join(
