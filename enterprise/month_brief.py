@@ -52,3 +52,59 @@ def revisit(session, seat, menu, selected, basis):
         return f"This review changed from v{old.revision} to v{selected.revision}. Check the revised evidence."
     if old.month < selected.month:
         return f"New month since you last opened {old.month:%B %Y} in this session."
+
+
+def changed_issue(seat, ctx, inputs, reviews):
+    """Explain a changed issue using its pinned reviews. Never alter issue text or eligibility."""
+    from evidence.ingest import money
+    from . import close_desk
+    from .invoice_history import signed
+
+    issue = ctx["last_issue"]
+    if not issue or not ctx["issue_ready"]:
+        return
+    row = ctx["selected"]
+    prior = ctx["prior"] if inputs["prior"] else None
+    # Reuse the desk decision, including dependencies, reviewer access and reopened closes.
+    current = next(r for r in close_desk.board(seat)["months"] if r.pk == row.pk)
+    if current.wait_for_prior or (current.prior and current.prior.gap != "0"):
+        ctx.update(close_step=current.prior, dependent_close=True)
+    elif current.last and not current.closed:
+        ctx.update(close_step=current)
+
+    before = issue.inputs
+    if not (ctx["source_changed"] or ctx["basis_changed"] or before.get("target") != inputs["target"]):
+        return
+    pinned = reviews.filter(provider=row.provider, pk__in=[issue.review, issue.basis]).defer("pages").in_bulk()
+    original, basis = pinned.get(issue.review), pinned.get(issue.basis)
+    if not original:
+        return
+
+    def movement(item, previous, saved):
+        if saved["source"]["ai"] is None or not saved["prior"] or saved["prior"]["ai"] is None:
+            return
+        trend = full_history.trend(item.summary, previous)
+        return trend.get("change") if trend else None
+
+    def variance(item, saved):
+        ai, limit = saved["source"]["ai"], saved.get("target")
+        if limit and ai is not None and item.summary["comparable"]:
+            return signed(money(ai, aggregate=True) - money(limit))
+
+    changes = []
+    def compare(title, old, new):
+        if old != new:
+            changes.append((title, old, new))
+
+    compare(f"{row.month:%B} direct AI", before["source"]["ai"], inputs["source"]["ai"])
+    if basis and prior and basis.month == prior.month:
+        compare(f"{prior.month:%B} direct AI", before["prior"]["ai"], inputs["prior"]["ai"])
+        compare(f"{row.month:%B} vs {prior.month:%B}", movement(original, basis, before),
+                movement(row, prior, inputs))
+    compare(f"{row.month:%B} target", before.get("target"), inputs["target"])
+    compare(f"{row.month:%B} vs target", variance(original, before), variance(row, inputs))
+    ctx["ai_changes"] = changes
+    for delta in (ctx["correction"], ctx["basis_correction"]):
+        if delta and changes:
+            delta["unchanged"] = all(delta["old"][key] == delta["new"][key]
+                                     for key in ("total", "before", "tax", "payable", "gap"))

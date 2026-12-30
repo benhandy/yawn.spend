@@ -254,6 +254,7 @@ def locked(request, seat, action, data, error):
                     if not stamp or stamp != current_stamp:
                         raise store.Conflict
                     return briefs.submit(seat, ctx, action, inputs, document, stamp)
+                month_brief.changed_issue(seat, ctx, inputs, query)
                 stamp = current_stamp
             else:
                 ctx["editions"] = briefs.series(seat, old).only("number", "issued", "review", "basis", "watch_id", "provider", "month")
