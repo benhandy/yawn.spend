@@ -12,6 +12,7 @@ from . import cur2, ea_cost, azure_invoice as az, native_cost as cur, service_ru
 
 MAX_FILE = 160_000_000
 MAX_ROWS = 100_000
+LOCAL_ROWS = 1_000_000
 MAX_INDEX = 8_000_000
 CATEGORIES = ("ai", "other", "unknown", "exception")
 
@@ -81,7 +82,7 @@ def seconds(instant):
 
 
 def accumulate(reader, digest, *, local=False, native_cur2=False):
-    max_rows, max_index = (1_000_000, 28_000_000) if local else (MAX_ROWS, MAX_INDEX)
+    max_rows, max_index = (LOCAL_ROWS, 28_000_000) if local else (MAX_ROWS, MAX_INDEX)
     provider, headers, decode = layout(next(reader, []), native_cur2=native_cur2)
     ea = provider == ea_cost.PROVIDER
     display = ea_cost.display if ea else standard_display
