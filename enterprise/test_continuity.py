@@ -73,3 +73,24 @@ class Reconciliation(Rehearsal):
         owner.workspace.pilot = {"stage": "review"}
         owner.workspace.save(update_fields=["pilot"])
         self.assertNotEqual(changed["digest"], recovery.inventory()["digest"])
+
+
+class Quarantine(Rehearsal):
+    def test_restored_owner_coordinates_confer_no_live_authority(self):
+        from uuid import uuid4
+        from django.contrib.auth.models import User
+        from .models import Membership
+
+        owner = self.owner("Owner")
+        owner.directory_id = uuid4()
+        owner.save()
+        User.objects.filter(pk=owner.user_id).update(is_staff=True, is_superuser=True)
+        Membership.objects.create(role="reviewer", workspace=owner.workspace,
+                                  user=User.objects.create_user("reader"), can_export=True)
+        recovery._isolate_access()
+        owner.refresh_from_db()
+        self.assertEqual(Membership.objects.count(), 1)
+        self.assertIsNone(owner.directory_id)
+        self.assertFalse(owner.can_export)
+        for user in User.objects.all():
+            self.assertFalse(user.has_usable_password() or user.is_staff or user.is_superuser or user.is_active)

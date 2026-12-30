@@ -22,7 +22,8 @@ from django.test import override_settings
 # The dump includes auth_user fields and any password hashes. Protect it accordingly.
 # Accepted rows and their provenance live in BudgetEvent. Restoring a live
 # directory binding or an unapproved preview would revive an old permission.
-EXCLUDED = ("django_session", "enterprise_importjob", "enterprise_invitation",
+EXCLUDED = ("django_session", "auth_user_groups", "auth_user_user_permissions", "auth_group_permissions",
+            "auth_group", "enterprise_importjob", "enterprise_invitation",
             "enterprise_admission", "enterprise_usagesource", "enterprise_managedidentity", "enterprise_deliverybox",
             "enterprise_inboxobject", "enterprise_directorywatermark")
 LIMIT = 64 * 1024 * 1024
@@ -250,6 +251,24 @@ def materials(reference):
     return tuple(path.read_bytes() for path in paths)
 
 
+def _isolate_access():
+    """Keep only unusable owner coordinates for the scoped financial check."""
+    from django.contrib.auth.models import User
+    from .models import Membership
+    User.objects.update(password="!", is_active=False, is_superuser=False, is_staff=False)
+    Membership.objects.exclude(role="owner").delete()
+    Membership.objects.update(directory_id=None, can_export=False)
+
+
+def _monthly_counts(root):
+    """Summarize the verified, post-erasure records across tenants. No source fields."""
+    groups = {"cost_revisions": "costreview", "issued_copies": "briefissue",
+              "close_events": "closeevent", "cases": "reviewcase", "findings": "caseresponse"}
+    counts = ", ".join(f"(SELECT count(*) FROM enterprise_{table})" for table in groups.values())
+    raw = pg(root, "psql", "-XAt", "-d", "spend", "-c", "SELECT " + counts)
+    return dict(zip(groups, map(int, raw.strip().split(b"|")), strict=True))
+
+
 def verify(reference, inspect=None):
     """Prove recovery in quarantine. No promotion or replacement of the source."""
     from django.contrib.auth.models import User
@@ -277,8 +296,7 @@ def verify(reference, inspect=None):
             require(audit_inventory() == meta["audit"], "Snapshot activity differs. Keep recovery offline.")
             # This target has no HTTP listener. No snapshot-era identity may
             # regain access. Owners remain only for tenant-scoped reconciliation.
-            User.objects.update(password="!", is_active=False)
-            Membership.objects.filter(role="reviewer").delete()
+            _isolate_access()
             require(not Session.objects.exists() and not Invitation.objects.exists(),
                     "Transient access records present")
             # Check every excluded table as the disposable operator, outside RLS.
@@ -300,6 +318,7 @@ def verify(reference, inspect=None):
             if inventory() != expected["inventory"]:
                 raise Outdated("Accepted revisions differ from checkpoint. Keep recovery offline.")
             freshness(meta["started"], expected["captured"], time())
+            monthly = _monthly_counts(root)
             if inspect:
                 inspect(blocked)
             User.objects.update(is_active=False)
@@ -315,7 +334,7 @@ def verify(reference, inspect=None):
     require(materials(reference) == original, "Checkpoint changed during verification")
     freshness(meta["started"], expected["captured"], time())
     return dict(checkpoint_age_seconds=round(checkpoint_age, 3), restore_seconds=round(elapsed, 3), snapshot_age_seconds=round(age, 3),
-                deletion_replay=blocked, promoted=False,
+                deletion_replay=blocked, promoted=False, monthly=monthly,
                 matched_periods=expected["inventory"]["records"], matched_audit_events=meta["audit"]["events"])
 
 
