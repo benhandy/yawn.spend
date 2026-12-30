@@ -5,6 +5,7 @@ import hashlib
 import json
 import math
 import os
+import selectors
 from pathlib import Path
 import sqlite3
 import subprocess
@@ -36,13 +37,41 @@ def require(condition, message):
         raise RuntimeError(message)
 
 
-def pg(socket, *args, body=None):
+def _pg_env(socket):
     """Ignore ambient PG credentials and destinations, including service files."""
     env = {k: v for k, v in os.environ.items() if not k.startswith("PG")}
     env.update(PGHOST=str(socket), PGPORT="5432", PGPASSFILE=os.devnull)
-    run = subprocess.run(args, input=body, env=env, capture_output=True, timeout=90)
+    return env
+
+
+def pg(socket, *args, body=None):
+    run = subprocess.run(args, input=body, env=_pg_env(socket), capture_output=True, timeout=90)
     require(run.returncode == 0, f"{args[0]} failed in local recovery")
     return run.stdout
+
+
+def _bounded_dump(socket, command, timeout=90):
+    """Stop on the first byte past the limit. No plaintext spool or raw stderr."""
+    deadline = monotonic() + timeout
+    with subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                          stderr=subprocess.DEVNULL, env=_pg_env(socket)) as child:
+        try:
+            data = bytearray()
+            with selectors.DefaultSelector() as ready:
+                ready.register(child.stdout, selectors.EVENT_READ)
+                while True:
+                    remaining = deadline - monotonic()
+                    require(remaining > 0 and ready.select(remaining), "Snapshot timed out")
+                    chunk = os.read(child.stdout.fileno(), min(65536, LIMIT - len(data) + 1))
+                    if not chunk:
+                        break
+                    data.extend(chunk)
+                    require(len(data) <= LIMIT, "Outside the small rehearsal archive limit")
+            require(data and child.wait(timeout=max(0, deadline - monotonic())) == 0, "Snapshot failed")
+            return bytes(data)
+        finally:
+            if child.poll() is None:
+                child.kill()
 
 
 def custody():
@@ -177,15 +206,16 @@ def snapshot():
         require(not any(folder.glob("*.backup")) and not (custody()[2] / "current").exists(), "Existing archive key missing")
         with os.fdopen(os.open(key, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "wb") as output:
             output.write(Fernet.generate_key())
+            output.flush()
+            os.fsync(output.fileno())
     cipher = Fernet(key.read_bytes())
     reference = uuid4()
     meta = dict(version=2, reference=str(reference), lineage=retention.lineage(), started=time(),
                 audit=audit_inventory())
     host = connection.settings_dict["HOST"]
     require(Path(host).is_absolute(), "Local Unix socket required")
-    data = pg(host, "pg_dump", "--format=custom", "--no-password",
-              *(f"--exclude-table-data=public.{name}" for name in EXCLUDED), "spend")
-    require(0 < len(data) <= LIMIT, "Outside the small rehearsal archive limit")
+    data = _bounded_dump(host, ["pg_dump", "--format=custom", "--no-password",
+                               *(f"--exclude-table-data=public.{name}" for name in EXCLUDED), "spend"])
     require(meta["audit"] == audit_inventory(), "Activity changed. Quiesce writers and retry.")
     sealed = cipher.encrypt(json.dumps(meta).encode() + b"\n" + data)
     with NamedTemporaryFile(dir=folder, delete=False) as out:

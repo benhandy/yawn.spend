@@ -94,3 +94,22 @@ class Quarantine(Rehearsal):
         self.assertFalse(owner.can_export)
         for user in User.objects.all():
             self.assertFalse(user.has_usable_password() or user.is_staff or user.is_superuser or user.is_active)
+
+
+class BoundedBackup(SimpleTestCase):
+    def test_piped_dump_boundary_and_partial_failure(self):
+        import sys
+
+        def dump(script, **kwargs):
+            return recovery._bounded_dump("/tmp/unused", [sys.executable, "-c", script], **kwargs)
+
+        with patch.object(recovery, "LIMIT", 128):
+            self.assertEqual(dump("print('x'*127)"), b"x" * 127 + b"\n")
+            with self.assertRaisesRegex(RuntimeError, "limit"):
+                dump("print('x'*128)")
+            with self.assertRaisesRegex(RuntimeError, "timed out"):
+                dump("import time; time.sleep(5)", timeout=0.1)
+            with self.assertRaisesRegex(RuntimeError, "^Snapshot failed$"):
+                dump("print('partial output'); raise RuntimeError('private')")
+            with self.assertRaisesRegex(RuntimeError, "^Snapshot failed$"):
+                dump("pass")
