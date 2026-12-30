@@ -3,8 +3,7 @@
 {% block extra_head %}<link rel="stylesheet" href="/cases/style.css">{% endblock %}
 {% block content %}
 <section class="cases">
-<div class="case-strip"><a href="/cases/">← Investigations</a><span>{{ business }} · Case {{ case.pk }} · {{ case.label }}</span></div>
-{% if case.topic == "close" %}<a href="/desk/{{ case.basis.review }}/">← {{ case.month|date:"F" }} close</a>{% endif %}
+<div class="case-strip">{% if case.topic == "close" %}<a href="/desk/{{ case.basis.review }}/">← {{ case.month|date:"F" }} close</a>{% else %}<a href="/cases/">← Investigations</a>{% endif %}<span>{{ business }} · Case {{ case.pk }} · {{ case.label }}</span></div>
 <h1 class="case-question">{{ case.question }}</h1>
 <div class="case-columns">
 <div>

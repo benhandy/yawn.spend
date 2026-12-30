@@ -62,4 +62,6 @@ def pace(row, prior):
         return "Average daily direct AI spend was unchanged."
     cents = round(abs(delta) / 10**10)
     amount = month_story.usd(display(cents * 10**10)) if cents else "less than 0.01 USD"
-    return f"Average daily direct AI spend was {amount} {'higher' if delta > 0 else 'lower'} than in {prior.month:%B}."
+    days = int(row.summary["end"][-2:]) - int(prior.summary["end"][-2:])
+    calendar = f"{row.month:%B} had {abs(days)} {'more' if days > 0 else 'fewer'} day{'s' if abs(days) != 1 else ''}. " if days else ""
+    return calendar + f"Average daily direct AI spend was {amount} {'higher' if delta > 0 else 'lower'} than in {prior.month:%B}."

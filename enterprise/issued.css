@@ -139,7 +139,7 @@ header .compact-label { display:none }
 .closing .notice { margin:20px 0 }
 .closing .edition-pair { gap:clamp(20px,5vw,76px) }
 .closing .compact-form { display:flex; align-items:flex-end; flex-wrap:wrap; gap:10px }
-.closing .compact-form label { flex:1 1 138px; min-width:0; margin:0; font-size:13px }
+.closing .compact-form label { flex:1 1 200px; min-width:0; margin:0; font-size:13px }
 .closing :is(select,input[type=date],input[inputmode=decimal],textarea) { display:block; min-width:0; max-width:100%; width:100%; min-height:44px; margin-top:6px; padding:9px; background:white; font:inherit; font-size:15px; color:var(--ink); border:1px solid #878880; border-radius:5px }
 .closing .check { font-size:14px; margin-bottom:18px }
 .closing .next .primary { display:inline-flex; align-items:center; min-height:44px; padding:10px 16px; margin-top:4px; background:#00614f; color:white; font-size:15px; font-weight:580; border-radius:6px; text-decoration:none }

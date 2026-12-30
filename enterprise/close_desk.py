@@ -54,6 +54,8 @@ def next_action(row, owner):
         return "Invoice gap", "Trace the difference", row.source_url
     if row.prior and row.prior.gap != "0":
         return "Prior invoice open", f"Check {row.prior.month:%B}", row.prior.url
+    if row.wait_for_prior:
+        return "Comparison on hold", f"Finish {row.prior.month:%B}", row.prior.url
     if row.open_items:
         return "Review open", "Review case", f"/cases/{row.open_items[0].pk}/"
     if not row.verified:
@@ -89,6 +91,7 @@ def board(seat):
     for (provider, month), row in rows.items():
         key = provider, month
         prior = rows.get((provider, (month - timedelta(days=1)).replace(day=1)))
+        row.candidate = prior
         row.prior = prior if cases.compatible(row, prior) else None
         row.related = cases.related(questions, row, row.prior)
         row.open_items = [c for c in row.related if not c.closed]
@@ -104,13 +107,30 @@ def board(seat):
         row.closed = bool(row.last and row.last.kind == "closed" and row.issue and
                           row.last.issue == row.issue.pk and row.last.review == row.pk and
                           row.reason in ("", "Separate plan changed"))
-        row.ready = bool(not row.closed and row.gap == "0" and (not row.prior or row.prior.gap == "0")
+    for row in rows.values():
+        # A previously signed-off comparison must be closed again after its
+        # source changed. Never invalidate an unrelated next-month peer finding.
+        row.wait_for_prior = bool(row.prior and row.prior.last and not row.prior.closed)
+        row.ready = bool(row.summary["comparable"] and not row.wait_for_prior and not row.closed
+                         and row.gap == "0" and (not row.prior or row.prior.gap == "0")
                          and not row.open_items and row.verified)
         row.state, row.step, row.action_url = next_action(row, owner)
     ordered = sorted(rows.values(), key=lambda r: (bool(r.reason), not r.closed, r.month, r.pk), reverse=True)
+    highlight = next((r for r in ordered if r.reason == "Source revised" and r.last and not r.closed), None)
+    if highlight:
+        before = highlight.issue.inputs["source"]
+        after = briefs.snapshot(highlight)
+        highlight.change = ""
+        if before["ai"] is not None and after["ai"] is not None and before["ai"] != after["ai"]:
+            delta = money(after["ai"], aggregate=True) - money(before["ai"], aggregate=True)
+            direction = "rose" if delta > 0 else "fell"
+            highlight.change = f"Direct AI {direction} by {month_story.usd(display(abs(delta)))}."
+            if before["total"] == after["total"]:
+                highlight.change += f" Recorded charges stayed at {month_story.usd(after['total'])}."
+        highlight.dependents = [r for r in ordered if r.prior is highlight and r.reason]
     active = [c for c in questions if not c.closed]
     mine = [c for c in active if c.can_respond or owner and (c.needs_owner or c.mine)]
-    return dict(_context(seat, []), months=ordered, can_export=governance.may_export(seat),
+    return dict(_context(seat, []), months=ordered, highlight=highlight, can_export=governance.may_export(seat),
                 attention=sum(bool(r.reason) for r in ordered), unresolved=len(active),
                 mine=mine, late=sum(c.overdue for c in active), today=today, suggested=today + timedelta(days=3),
                 peers=peers, people=[(pk, cases._name(peers, pk)) for pk in peers], outlook=outlook,
@@ -122,13 +142,15 @@ def board(seat):
 def binding(seat, ctx):
     row = ctx["row"]
     state = [seat.pk, seat.role, row.pk, row.prior.pk if row.prior else 0,
+             row.prior.last.pk if row.prior and row.prior.last else 0,
              ctx["events"][0].pk if ctx["events"] else 0, ctx["stamp"],
              [cases._binding(seat, c) for c in row.related], list(ctx["peers"])]
     return sha256(json.dumps(state).encode()).hexdigest()
 
 
 def request_check(seat, row, ctx, post):
-    if row.gap != "0" or row.verified or row.check and not row.check.closed and row.check.respond and not row.check.result:
+    pending = row.check and not row.check.closed and row.check.respond and not row.check.result
+    if not row.summary["comparable"] or row.gap != "0" or row.verified or pending:
         raise store.Conflict
     case = row.check or ReviewCase(watch_id=seat.workspace_id, provider=row.provider, month=row.month,
                                   question=QUESTION, topic="close")
@@ -170,7 +192,8 @@ def change(request, seat, ctx, inputs, document):
         response = row.check.result
         book.record(seat, row, "closed", item.pk, identifier=item.identifier,
                     document_sha256=briefs.checksum(item.document), source=inputs["source"],
-                    prior=inputs["prior"], target=row.target, case=row.check.pk,
+                    prior=inputs["prior"], prior_decision=row.prior.last.pk if row.prior and row.prior.closed else None,
+                    target=row.target, case=row.check.pk,
                     response=response.pk, reviewer=response.actor, turn=row.check.turn)
     else:
         raise store.Conflict
@@ -217,8 +240,8 @@ def period(request, pk):
                bool(month_story.select(row.summary, "ai")))
     for e in ctx["events"]:
         e.title = LABELS[e.kind]
-    inputs, document, stamp = briefs.build(seat, row, row.prior, ctx, cases._reviews(seat))
-    ctx.update(stamp=stamp, preview=document.split("\n\n", 1)[0])
+    inputs, document, stamp = briefs.build(seat, row, row.candidate, ctx, cases._reviews(seat))
+    ctx.update(stamp=stamp, preview=document.split("\n\n", 1)[0].partition("\n")[2])
     try:
         if request.method == "POST":
             return change(request, seat, ctx, inputs, document)
