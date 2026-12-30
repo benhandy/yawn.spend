@@ -76,6 +76,22 @@ class Administration(Rehearsal):
         self.assertEqual((removal.actor_seat, removal.subject_seat), (self.owner_seat.pk, self.peer.pk))
         self.assertFalse(Membership.objects.filter(pk=self.peer.pk).exists())
 
+    def test_owner_can_recertify_unchanged_roster_without_automatic_expiry(self):
+        self.assertEqual(self.c.post(URL, self.fields("review")).status_code, 302)
+        page = self.c.get(URL)
+        self.assertContains(page, "Check again by")
+        self.assertNotContains(page, "Record access review")
+        with patch.object(admin, "datetime") as now:
+            now.now.return_value = page.context["access_due"]
+            late = self.c.get(URL)
+            self.assertContains(late, "Check access again")
+            self.assertContains(late, "Record access review")
+            form = self.fields("review")
+        self.assertEqual(self.reader.get("/cases/").status_code, 200)
+        self.assertEqual(self.c.post(URL, form).status_code, 302)
+        self.assertEqual(self.c.post(URL, form).status_code, 409)
+        self.assertEqual(Audit.objects.filter(action="access.reviewed").count(), 2)
+
     def test_audit_export_is_bound_filtered_and_redacted(self):
         ops.audit(self.other, "close.closed")
         ops.audit(self.owner_seat, "Deletion receipt confidential")
