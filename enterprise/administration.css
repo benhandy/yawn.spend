@@ -1,0 +1,44 @@
+.admin-review {font-variant-numeric:tabular-nums; overflow-wrap:anywhere}
+.admin-review h1 {font-size:clamp(36px,4vw,56px); letter-spacing:-.06em; margin:12px 0 34px}
+.admin-review h2 {font-size:clamp(23px,2.2vw,30px); margin:0; letter-spacing:-.04em}
+.admin-review p {font-size:16px; margin:12px 0 20px}
+.admin-review .note {font-size:14px}
+.admin-review .primary {background:#006854; color:white; padding:12px 18px; min-height:44px}
+.admin-review :is(.primary,a,summary):focus-visible {outline-offset:3px}
+.admin-top {display:flex; flex-wrap:wrap; gap:8px 18px; justify-content:space-between; align-items:center}
+.admin-top>* {min-width:0}
+.admin-top a,.data-control a,.admin-review summary {font-size:15px; font-weight:540}
+.review-access {display:grid; grid-template-columns:minmax(0,1.55fr) minmax(0,1fr); gap:clamp(28px,5vw,76px)}
+.seat {border-top:1px solid var(--line); padding:20px 0}
+.seat strong {font-size:19px; font-weight:565; letter-spacing:-.03em}
+.seat p {margin:6px 0 0; color:#575750; font-size:15px}
+.seat summary {padding:9px 0}
+.seat form {max-width:28rem}
+.admin-review form .check {margin:18px 0}
+.check-access {background:#191a18; color:white; padding:clamp(23px,2.4vw,34px); border-radius:10px}
+.check-access .micro,.check-access p,.check-access .check {color:#ecebe7}
+.check-access h2 {margin:20px 0 0}
+.check-access a {display:block; padding:5px 0; color:#b6edd2}
+.check-access .primary {background:white; color:#191a18; text-align:left}
+.check-access :focus-visible {outline:3px solid #b6edd2; outline-offset:4px}
+.data-control {margin-top:30px}
+.admin-review #activity {border-top:1px solid var(--ink); margin-top:44px; padding-top:28px; scroll-margin-top:12px}
+.audit-filters {display:grid; grid-template-columns:1.3fr .7fr 1fr 1fr auto auto; gap:12px 16px; align-items:end; margin:18px 0 24px}
+.audit-filters label {font-size:14px; margin:0; min-width:0}
+.audit-filters :is(input,select) {display:block; width:100%; min-width:0; font-size:16px; min-height:46px; margin:6px 0 0}
+.audit-filters a {padding:10px 0}
+.audit-history {margin:12px 0; padding:0; list-style:none}
+.audit-history li {display:grid; grid-template-columns:.45fr 1.4fr 2fr 1fr; gap:8px; padding:15px 0; border-top:1px solid var(--line); align-items:center; font-size:15px}
+.audit-history li :is(time,span) {color:#575750; font-size:14px}
+.audit-history li strong {font-weight:555}
+@media(max-width:1020px) {
+  .audit-filters {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .audit-history li {grid-template-columns:1fr 2fr}
+}
+@media(max-width:790px) {
+  .review-access {grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:490px) {
+  .audit-filters,.audit-history li {grid-template-columns:minmax(0,1fr)}
+  .audit-history li {gap:3px}
+}

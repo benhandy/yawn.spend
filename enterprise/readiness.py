@@ -8,6 +8,7 @@ from . import health, ops
 # semantics of policy predicates. Cross-business tests remain mandatory.
 _BUDGET = {"read_budget", "manage_budget"}
 _PROTECTED = {
+    "enterprise_directorywatermark": {"owner_directory"},
     "enterprise_inboxobject": {"owner_inbox"},
     "enterprise_deliverybox": {"owner_delivery"},
     "enterprise_revision": {"selected_business"},
@@ -18,6 +19,7 @@ _PROTECTED = {
     "enterprise_usagesource": _BUDGET,
     "enterprise_costreview": _BUDGET,
     "enterprise_briefissue": _BUDGET,
+    "enterprise_closeevent": _BUDGET,
     "enterprise_reviewcase": _BUDGET,
     "enterprise_caseevent": _BUDGET,
     "enterprise_caseresponse": _BUDGET | {"answer_case"},

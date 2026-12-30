@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Monthly records · {{ business }}{% endblock %}
+{% block content %}
+<article class="published">
+<div class="micro"><a href="/desk/">← Review desk</a><span>{{ business }} · Owner</span></div>
+<h1>Monthly records</h1>
+<p class="lead">Keep a copy of the evidence behind every monthly close.</p>
+<p>{{ inventory.reviews }} saved cost revision{{ inventory.reviews|pluralize }} · {{ inventory.issues }} issued brief{{ inventory.issues|pluralize }} · {{ inventory.cases }} investigation{{ inventory.cases|pluralize }} · {{ inventory.close_events }} close event{{ inventory.close_events|pluralize }}</p>
+<p>This ZIP contains normalized rows, invoice checks, identifiers, filenames, reviewer notes and previous editions. Keep the original supplier files separately. The export cannot restore a workspace.</p>
+<p>Download <a href="/governance/">Spending statements</a> and <a href="/administration/#activity">access history</a> separately.</p>
+{% if inventory.reviews %}
+<form method="post">{% csrf_token %}<input type="hidden" name="token" value="{{ token }}">
+<label class="check"><input type="checkbox" name="confirm" value="yes" required><span>I’ll protect the copy. Deleting this workspace cannot remove downloads.</span></label>
+<button class="primary">Download monthly ZIP ↓</button></form>
+{% endif %}
+</article>
+{% endblock %}

@@ -1,6 +1,6 @@
 # On-device processing and trust boundaries
 
-This is a defensive design and test record for the browser analyzer. All evaluated files were synthetic. No customer data, penetration test, certification or independent professional assurance is implied.
+This is a defensive design and test record for the browser analyzer. This design review used synthetic files. A [separate replay](browser-scale.md) also exercised selected public documentation examples. No customer data, penetration test, certification or independent professional assurance is implied.
 
 ## Data flow
 
@@ -52,7 +52,7 @@ The browser compares validated decimal strings in integer trillionths. One deriv
 | --- | --- | --- |
 | Open | Static executable HTML and runtime assets | Trust the exact file or origin. No shared workspace cookies, service worker, analytics, CDN libraries or API clients |
 | Choose or drop | User-selected bytes in memory, suffix used for format, sizes for limits | Clear the file input immediately. Filesystem name and metadata stay out of the worker request. An editor or extension may retain files |
-| Parse | Up to two 1 MB exports, 500 daily rows each, selected 200 KB invoice, 2.75 MB saved container | The distribution worker uses [separate readers](browser-runtime.md) for one bounded gzip member or a single values-only worksheet with at most 8 MB of expanded parts. Every restored source passes the same checks. JSON keys unique. Values only. 30 s job deadline, no hard browser memory quota |
+| Parse | Up to two 1 MB exports with 500 standard or 4,096 native rows each, or a [single plain native CSV](browser-scale.md) up to 4 MB and 12,000 rows. Selected 200 KB invoice, 2.75 MB saved container | The distribution worker uses [separate readers](browser-runtime.md) for one bounded gzip member or a single values-only worksheet with at most 8 MB of expanded parts. Every restored source passes the same checks. JSON keys unique. Values only. 30 s job deadline, no hard browser memory quota |
 | Hold or replace | Fixed advice plus relevant row and amount information | Callbacks detached. The previous accepted review remains usable. Dismissed errors and canceled comparisons are cleared. Protect the screen from observers |
 | Compare | File order restored by dates. Check known source identity, currency, length, coverage and scope before confirmation | Missing entries remain unknown. The user must still verify aliases and accounts. No inferred payment or savings |
 | Inspect | Verified amounts and references rendered via text nodes | Filtered table names show selected subtotals separately from full bills. ISO source dates preserve context when copied. No formulas or untrusted HTML |

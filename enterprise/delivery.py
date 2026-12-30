@@ -12,10 +12,10 @@ from . import delivery_manifest as manifests
 from .delivery_files import CORRUPT, Expansion, Part, select
 
 
-def records(plan, sources, columns):
+def records(plan, sources, columns, *, local=False):
     headers = None
     cursor = 2
-    expansion = Expansion()
+    expansion = Expansion(local=local)
     hashes = set()
     for part, expected in plan:
         digest = part.sha()
@@ -55,7 +55,8 @@ def read(source, name, accumulate, limit, *, pair=False):
         meta, plan = manifests.plan(files)
         sources = []
         columns = meta.pop("columns", None) if meta else None
-        result = accumulate(records(plan, sources, columns), digest)
+        native_cur2 = bool(meta and meta.get("format") == "CUR 2.0")
+        result = accumulate(records(plan, sources, columns, local=pair), digest, native_cur2=native_cur2)
         manifests.verify(meta, result)
         result.update(sources=sources, manifest=meta)
         if pair:

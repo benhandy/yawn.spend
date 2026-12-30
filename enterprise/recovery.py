@@ -24,7 +24,7 @@ from django.test import override_settings
 # directory binding or an unapproved preview would revive an old permission.
 EXCLUDED = ("django_session", "enterprise_importjob", "enterprise_invitation",
             "enterprise_admission", "enterprise_usagesource", "enterprise_managedidentity", "enterprise_deliverybox",
-            "enterprise_inboxobject")
+            "enterprise_inboxobject", "enterprise_directorywatermark")
 LIMIT = 64 * 1024 * 1024
 MAX_AGE = 900
 CUSTODY = ("YAWN_ARCHIVES", "YAWN_RECOVERY_KEYS", "YAWN_CHECKPOINTS")
@@ -89,11 +89,23 @@ def freshness(started, captured, now):
     return now - started, now - captured
 
 
+def audit_inventory():
+    """Exact snapshot-time activity, checked before offline deletion replay adds events."""
+    from .models import Audit
+    digest, count = hashlib.sha256(), 0
+    rows = Audit.objects.order_by("pk").values_list(
+        "pk", "workspace_id", "actor_id", "actor_seat", "subject_seat", "action", "created")
+    for row in rows.iterator(chunk_size=500):
+        digest.update(json.dumps(row, default=str, separators=(",", ":")).encode() + b"\n")
+        count += 1
+    return {"events": count, "digest": digest.hexdigest()}
+
+
 def inventory():
     """Opaque comparison of immutable revision identity, evidence and amounts."""
     from pilot import store
     from .models import AgentPlan, Audit, BudgetEvent, BudgetWatch, CostReview, Membership, Workspace
-    from .models import BriefIssue, ReviewCase, CaseEvent, CaseResponse
+    from .models import BriefIssue, CloseEvent, ReviewCase, CaseEvent, CaseResponse
     from .retention import CLOSED
     owners = list(Membership.objects.filter(role="owner").order_by("workspace_id"))
     closed = Audit.objects.filter(action__startswith=CLOSED).values("workspace_id")
@@ -112,7 +124,7 @@ def inventory():
             plan = AgentPlan.objects.filter(workspace=store._workspace(owner)).values().first()
             if plan:
                 digest.update(json.dumps(plan, sort_keys=True, default=str).encode())
-            for model in (BudgetWatch, BudgetEvent, CostReview, BriefIssue, ReviewCase, CaseEvent, CaseResponse):
+            for model in (BudgetWatch, BudgetEvent, CostReview, BriefIssue, CloseEvent, ReviewCase, CaseEvent, CaseResponse):
                 where = dict(watch_id=workspace.pk) if model not in (BudgetEvent, BudgetWatch) else dict(workspace=workspace)
                 rows = model.objects.filter(**where).order_by("pk").values().iterator(chunk_size=1)
                 for row in rows:
@@ -166,12 +178,14 @@ def snapshot():
             output.write(Fernet.generate_key())
     cipher = Fernet(key.read_bytes())
     reference = uuid4()
-    meta = dict(version=1, reference=str(reference), lineage=retention.lineage(), started=time())
+    meta = dict(version=2, reference=str(reference), lineage=retention.lineage(), started=time(),
+                audit=audit_inventory())
     host = connection.settings_dict["HOST"]
     require(Path(host).is_absolute(), "Local Unix socket required")
     data = pg(host, "pg_dump", "--format=custom", "--no-password",
               *(f"--exclude-table-data=public.{name}" for name in EXCLUDED), "spend")
     require(0 < len(data) <= LIMIT, "Outside the small rehearsal archive limit")
+    require(meta["audit"] == audit_inventory(), "Activity changed. Quiesce writers and retry.")
     sealed = cipher.encrypt(json.dumps(meta).encode() + b"\n" + data)
     with NamedTemporaryFile(dir=folder, delete=False) as out:
         out.write(sealed)
@@ -250,7 +264,7 @@ def verify(reference, inspect=None):
     header, data = cipher.decrypt(sealed).split(b"\n", 1)
     meta = json.loads(header)
     expected = json.loads(cipher.decrypt(sealed_control))
-    require(meta["version"] == 1 and meta["reference"] == str(reference)
+    require(meta["version"] == 2 and meta["reference"] == str(reference)
             and meta["lineage"] == expected["lineage"], "Archive identity mismatch")
     age, checkpoint_age = freshness(meta["started"], expected["captured"], time())
     with isolated_cluster() as root:
@@ -259,6 +273,7 @@ def verify(reference, inspect=None):
         with target(root):
             require(retention.lineage() == meta["lineage"], "Restored identity mismatch")
             require(receipts() == expected["receipts"], "Reconcile the current deletion ledger")
+            require(audit_inventory() == meta["audit"], "Snapshot activity differs. Keep recovery offline.")
             # This target has no HTTP listener. No snapshot-era identity may
             # regain access. Owners remain only for tenant-scoped reconciliation.
             User.objects.update(password="!", is_active=False)
@@ -300,7 +315,7 @@ def verify(reference, inspect=None):
     freshness(meta["started"], expected["captured"], time())
     return dict(checkpoint_age_seconds=round(checkpoint_age, 3), restore_seconds=round(elapsed, 3), snapshot_age_seconds=round(age, 3),
                 deletion_replay=blocked, promoted=False,
-                matched_periods=expected["inventory"]["records"])
+                matched_periods=expected["inventory"]["records"], matched_audit_events=meta["audit"]["events"])
 
 
 def main():

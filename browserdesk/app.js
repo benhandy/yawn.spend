@@ -107,10 +107,16 @@ function select(mode) {
   input.accept = mode==='invoice'?'.json':mode==='saved'?'.yawn':acceptedFiles;
   input.click();
 }
-async function read(file) {
+async function read(file,singleNative=false) {
   const format = file.name.toLowerCase().match(/\.(csv\.gz|tsv\.gz|json\.gz|csv|tsv|json|xlsx)$/)?.[1];
   if (!format) throw new InputError('Check the supported formats below and choose an original export.');
-  if (!file.size || file.size>1000000) throw new InputError('Choose a nonempty export up to 1 MB.');
+  const expanded = singleNative && format==='csv';
+  if (!file.size) throw new InputError('Choose a nonempty export.');
+  if (file.size>(expanded?4000000:1000000)) {
+    throw new InputError(expanded ?
+      'This CSV is over 4 MB. Keep it intact. Use a larger review tool for the complete delivery.' :
+      'Choose a file up to 1 MB. Larger structured costs need one uncompressed CSV opened separately.');
+  }
   // Omit the filename, MIME hint, timestamps and filesystem details.
   const bytes = new Uint8Array(await file.arrayBuffer());
   let binary = '';
@@ -180,9 +186,11 @@ function importFiles(selected,mode) {
     if (mode==='open' && !active && ['invoice','budget'].includes(intent) && selected.length!==1) {
       throw new InputError('Start with a single cost export. Add the invoice or budget after reviewing it.');
     }
-    const files = await Promise.all(selected.map(read));
+    const dailyPair = mode==='open' && !active && intent==='gap';
+    const singleNative = mode==='open' && !dailyPair && selected.length===1;
+    const files = await Promise.all(selected.map(file=>read(file,singleNative)));
     if (mode==='compare') files.unshift(active.request.files[active.data.order.at(-1)]);
-    return {op:'review',files,dailyPair:mode==='open' && !active && intent==='gap'};
+    return {op:'review',files,dailyPair,singleNative};
   }, (data,input)=>{
     // The picker accepts either order for the initial pair. On return, the
     // selected file must advance the latest period. Inspect checked chronology,
@@ -423,6 +431,26 @@ window.onbeforeprint = ()=>{
   if (!available()) return;
   if (active.rejected.size) {
     paper.append(node('strong','Previous review'),node('p',warning(active)[0]));
+  }
+  if (active.data.bills.some(bill=>bill.large)) {
+    const article = node('article','');
+    const [title,...sections] = brief(active,false).summary.split('\n\n');
+    const heading = node('h1',title);
+    heading.prepend(document.querySelector('header img').cloneNode());
+    article.append(heading);
+    for (const section of sections) {
+      const block = node('section','');
+      for (const line of section.split('\n')) {
+        const item = node('div',line);
+        if (/^Invoice · /.test(line)) item.className = 'conclusion';
+        if (/^(Next action |Review status|Budget ·|Evidence ·|Earlier )/.test(line)) item.className = 'attention';
+        block.append(item);
+      }
+      article.append(block);
+    }
+    article.append(node('aside','Summary only · Download the full evidence TXT for all source rows.'));
+    paper.append(article);
+    return;
   }
   const content = node('pre','');
   const lines = brief(active).full.split('\n');

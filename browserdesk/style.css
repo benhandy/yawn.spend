@@ -315,8 +315,15 @@ table td.figure{white-space:nowrap;overflow-wrap:normal}
  #intent{gap:5px;margin-top:16px}
  #intent button{font-size:13px;padding-inline:9px}
 }
+@page{margin:16mm 18mm}
 @media print{
  #paper{font-size:10pt;line-height:1.45}
+ #paper article h1{font-size:17pt;letter-spacing:-.04em;display:flex;align-items:center;gap:10pt;margin:0 0 18pt}
+ #paper article section{break-inside:avoid;border-top:1pt solid #999;padding:12pt 0}
+ #paper article section>div+div{margin-top:4pt}
+ #paper .conclusion{font-weight:620;font-size:17pt;letter-spacing:-.035em}
+ #paper .attention{font-weight:610;color:#064d3c}
+ #paper aside{font-size:9pt;color:#555;padding-top:10pt;border-top:1pt solid #999}
  #paper pre{font-variant-numeric:tabular-nums}
  #paper pre b{font-weight:670}
 }
@@ -333,3 +340,8 @@ table td.figure{white-space:nowrap;overflow-wrap:normal}
 
 #invoice .offsets td:nth-child(3){white-space:normal;max-width:37ch}
 .offsets button+button{margin-left:12px}
+.rowPages{display:flex;align-items:center;flex-wrap:wrap;gap:6px 15px;padding:6px 0 14px;font-size:14px}
+.rowPages [role=status]{font-weight:600;margin-right:auto;font-variant-numeric:tabular-nums}
+.rowPages input{display:inline-block;width:6em;padding:6px;font-size:16px;margin-left:5px}
+.rowPages button{text-decoration:underline;text-underline-offset:3px;color:var(--fir)}
+.rowPages button:disabled{color:var(--muted);text-decoration:none}

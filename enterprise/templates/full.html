@@ -27,7 +27,7 @@
 <p class="label">{{ report.provider }} · {{ report.start }} – {{ report.end }} · {% if preview or matching %}Preview{% elif latest %}Saved v{{ selected.revision }}{% else %}Superseded v{{ selected.revision }} · historical only{% endif %}</p>
 {% if preview or matching %}
 <div class="validate"><span class="tag{% if not report.comparable %} warn{% endif %}">{% if not report.comparable %}Observation only{% else %}Format checked{% endif %}</span>
-<strong>{% if report.provider == "Azure" %}Azure MCA · ActualCost{% elif report.provider == "AWS" %}AWS · Legacy CUR{% else %}Azure EA · Basis unverified{% endif %}</strong>
+<strong>{% if report.provider == "Azure" %}Azure MCA · ActualCost{% elif report.provider == "AWS" %}AWS · {% if report.manifest.format %}CUR 2.0{% else %}Legacy CUR{% endif %}{% else %}Azure EA · Basis unverified{% endif %}</strong>
 <span>{{ report.payer }} · {{ report.count }} records · USD {{ report.total|amount }}</span>
 <span>{% if invoice %}Pretax difference · {{ difference|amount }} USD{% elif report.comparable %}Invoice comparison available{% else %}Invoice comparison held{% endif %}</span></div>
 {% endif %}
@@ -44,7 +44,7 @@
 {% endif %}
 <p class="label">{{ account_count }} account{{ account_count|pluralize }} · {{ service_count }} service{{ service_count|pluralize }} · {{ report.count }} rows</p>
 {% if report.manifest %}
-<p class="outcome"><strong>{{ report.sources|length }} of {{ report.sources|length }} listed files received</strong><br>{{ report.manifest.mode }} · {% if report.provider == "Azure" %}Names, sizes and row counts match.{% else %}Names match the manifest keys.{% endif %} Confirm all files came from the same run. The manifest cannot prove every charge was included.</p>
+<p class="outcome"><strong>{{ report.sources|length }} of {{ report.sources|length }} listed files received</strong><br>{{ report.manifest.mode }} · {% if report.provider == "Azure" %}Names, sizes and row counts match.{% elif report.manifest.format %}File names, column order and {{ report.manifest.rows|stringformat:"d"|amount }} records match the execution manifest.{% else %}Names match the manifest keys.{% endif %} Confirm all files came from the same run. The manifest cannot prove every charge was included.</p>
 {% else %}
 <p class="note">{{ report.sources.0.encoding|default:"CSV" }} · No manifest checked. If this export was split, choose all parts with the original manifest.</p>
 {% endif %}
@@ -126,7 +126,7 @@
 <div class="split"><div>
 <form action="/budget/full/" method="post" id="upload" enctype="multipart/form-data">{% include "budget_token.html" %}
 <label class="delivery">Azure or AWS · one closed USD month
-<input type="file" name="source" multiple required accept=".csv,.gz,.zip,.json" aria-describedby="formats"></label>
+<input type="file" name="source" required accept=".csv,.gz,.zip,.json" aria-describedby="formats"></label>
 <p id="formats">Select or drop a CSV, GZIP or ZIP with one CSV. Split export? Include the manifest JSON and every part.{% if local_pair %} Optional · matching invoice JSON or JSON.gz.{% endif %}</p>
 <div id="selection"></div>
 <noscript>Choose a single file. Selecting multiple files requires JavaScript.</noscript>
@@ -152,9 +152,12 @@
 </div></details>
 {% endif %}
 </div><div><h2>Which export?</h2>
-<p>Azure MCA actual costs or finalized AWS legacy CUR. Include every service, in USD. Legacy Azure EA files show reported costs only.</p>
+<p>Azure MCA actual costs, finalized AWS legacy CUR or a supported CUR 2.0 delivery. Include every service, in USD. Legacy Azure EA files show reported costs only.</p>
+<details><summary>AWS Data Exports · CUR 2.0</summary>
+<p>Select the original manifest JSON and every GZIP CSV from one billing month. Use a single payer and the documented unblended cost columns. Aliases, Parquet and split allocations need a separate review. Keep the complete original delivery.</p>
+<p>Check the export query with billing. A matching manifest confirms delivery against that query, even if the query excluded charges.</p></details>
 <details><summary>File limits and evidence</summary>
-<p>Local demo · 32 parts plus a manifest, 160 MB uploaded, 320 MB expanded and up to 500,000 rows. Large evidence indexes may reach the limit sooner. Keep the original names and headers.</p><p>Don’t combine different deliveries. If a part is missing, return to the same export run. For corrections, use the new manifest and all revised parts.</p></details>
+<p>{% if local_pair %}Local workspace · 160 MB uploaded, 768 MB expanded, 1,000,000 records and 28 MB of indexed evidence. ZIP members must each fit 320 MB.{% else %}Shared rehearsal · 160 MB uploaded, 320 MB expanded, 100,000 records and 8 MB of indexed evidence.{% endif %} Processing limits may apply sooner. Keep the original names and headers.</p><p>Don’t combine different deliveries. If a part is missing, return to the same export run. For corrections, use the new manifest and all revised parts.</p></details>
 <p class="note">Preview lasts 15 minutes. Members see saved amounts, IDs, file names and source references. Uploaded files are discarded.</p>
 </div></div>{% if report %}</details>{% endif %}
 {% endif %}

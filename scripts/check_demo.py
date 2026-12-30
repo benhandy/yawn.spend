@@ -124,6 +124,13 @@ def exercise(root):
         sp.run(["node", str(Path("enterprise/orbit_check.cjs").resolve()), url], cwd=root, check=True,
                env=dict(os.environ, YAWN_DISPOSABLE=str(root.resolve())), timeout=90)
     run("--reset")
+    with tempfile.TemporaryDirectory() as temp, launch(root, offline) as url:
+        corpus, results = Path(temp) / "corpus", Path(temp) / "results"
+        sp.run([sys.executable, "-m", "evaluation.month_end.fixtures", str(corpus)], check=True)
+        sp.run(["node", "enterprise/month_end.cjs", url, str(corpus), str(results)],
+               check=True, timeout=180)
+        sp.run([sys.executable, "-m", "evaluation.month_end.verify", str(corpus), str(results)], check=True)
+    run("--reset")
     with launch(root, offline, "--study") as url:
         sp.run(["node", "research/prepare.cjs", url], check=True, timeout=60)
     assert "Different demo mode" in run(fails=True)

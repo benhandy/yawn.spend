@@ -44,7 +44,7 @@
           <h2 id="dropTitle">Drop daily exports here</h2>
           <p id="fileHint" aria-live="polite">Preview one original file per period. Standard tables need date, provider, amount and currency.</p>
           <button id="choose" class="primary" aria-describedby="fileHint fileLimits">Choose files <span aria-hidden="true">→</span></button>
-          <p class="quiet" id="fileLimits">@formats · 1 MB per file<br>500 daily charges or 4,096 native cost rows</p>
+          <p class="quiet" id="fileLimits">@formats · 1 MB per file<br>One native CSV · up to 12,000 rows and 4 MB</p>
         </div>
         <div class="shortcuts">
           <button id="example">Try fictional bills →</button>
@@ -58,7 +58,7 @@
 2026-03-02,South,900.50,USD</pre>
           <button id="template">Download fictional CSV ↓</button>
           <p>@guide</p>
-          <p>For structured costs, choose a legacy AWS CUR, FOCUS usage CSV or Azure MCA actual cost CSV. Use one service and account, USD usage and complete days. Azure needs all meters on each day for one subscription and category. Limit each export to 4,096 rows and 1 MB.</p>
+          <p>For structured costs, choose a legacy AWS CUR, FOCUS usage CSV or Azure MCA actual cost CSV. Use one service and account, USD usage and complete days. Azure needs all meters on each day for one subscription and category. One uncompressed native CSV can have up to 12,000 rows and 4 MB. Above 4,096 rows or 1 MB, reopen the original CSV each time. Period comparisons, saved reviews and gzip keep the smaller limits. Standard tables allow 500 daily charges.</p>
           <p>For an invoice check, start with a full month of eligible AWS or Azure costs. Then add one AWS ListInvoiceSummaries or Microsoft Invoices Get JSON, up to 200 KB. Keep taxes, payments and budget checks separate.</p>
           <p><strong>Investigate a gap</strong> compares two independent service-detail CSVs with these exact headings. Use one usage total per day with provider ALL, and separate statement lines. This checks daily records only. For a statement with a printed Total, use the team service workflow.</p>
           <pre>source,document,account,scope,start,end,currency,basis,date,provider,line,amount</pre>
@@ -128,7 +128,7 @@
         <details id="report">
           <summary>Finance brief</summary>
           <pre id="summary"></pre>
-          <p class="quiet">This local snapshot has no live revision tracking. Confirm the latest file with the reviewer. The summary includes amounts, provider names and references. Full evidence and printouts include every charge. Share only with authorized readers.</p>
+          <p class="quiet">This local snapshot has no live revision tracking. Confirm the latest file with the reviewer. The summary includes amounts, provider names and references. Full evidence includes every charge. For larger exports the printout covers the summary only. Share only with authorized readers.</p>
           <div class="actions"><button id="executive" class="primary">Download summary · TXT ↓</button><button id="download">Full evidence · TXT ↓</button><button id="print">Print full review</button></div>
         </details>
       </div>

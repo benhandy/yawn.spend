@@ -71,6 +71,45 @@ def compare_invoice(report, doc):
     return display(money(doc["before"]) - money(report["total"], aggregate=True))
 
 
+def reconciliation(report, doc):
+    """Only explain components observed on the same charge basis."""
+    if not report["ref"]:
+        return
+    if doc:
+        gap = compare_invoice(report, doc)
+        gross = money(doc["total"]) - money(report["total"], aggregate=True)
+        tax = money(doc["tax"])
+        check(display(gross - tax) == gap, "Invoice arithmetic differs. Check the original amounts.")
+        return dict(including_tax=signed(gross), tax=signed(tax), residual=signed(gross - tax))
+    if not report["exceptions"]:
+        return
+    amounts = {}
+    for g in report["groups"]:
+        if g["category"] == "exception":
+            token = g["amount"]
+            value = money(token.removeprefix("-"), aggregate=True)
+            amounts[g["kind"]] = amounts.get(g["kind"], 0) + (-value if token.startswith("-") else value)
+    usage = sum(money(report[k], aggregate=True) for k in ("ai", "other", "unknown"))
+    extras = sum(amounts.values())
+    check(display(extras) == report["exception"] and display(usage + extras) == report["total"],
+          "The posting breakdown differs. Check the original rows.")
+    return dict(usage=display(usage), postings=[(kind, signed(total)) for kind, total in sorted(amounts.items())])
+
+
+def reconciliation_lines(report, doc):
+    # Never rewrite the calculation checksum of a previously saved review.
+    details = reconciliation(report, doc) if report.get("reconciliation_version") == 1 else None
+    if not details:
+        return []
+    if doc:
+        return [f"Invoice including tax less recorded charges · {details['including_tax']} USD",
+                f"Explained by invoice tax · {details['tax']} USD",
+                f"Unexplained before tax · {details['residual']} USD. No savings inferred."]
+    return ["Usage excluding separate postings · " + details["usage"] + " USD",
+            "Separate postings already included once in recorded charges · USD"] + [
+        f"{kind} · {total}" for kind, total in details["postings"]]
+
+
 def trend(report, prior):
     if not prior or not report["ref"]:
         return
@@ -123,6 +162,9 @@ def brief(row, movement, story=None, prior=None, business="", note=""):
         manifest = r["manifest"]
         sources.append(f"All {len(r['sources'])} listed parts supplied · {manifest.get('name', 'manifest')} · run {manifest['run']} · "
                      f"manifest SHA-256 {manifest['digest']}")
+        if manifest.get("format") == "CUR 2.0":
+            sources.append(f"AWS CUR 2.0 · {manifest['rows']} rows checked against the execution manifest. "
+                           "Verify projection and filters with the billing owner.")
         sources.append("Names and controls do not authenticate a run or establish full billing coverage.")
     else:
         sources.append("No delivery manifest. Check whether the export was split or filtered.")
@@ -153,6 +195,7 @@ def brief(row, movement, story=None, prior=None, business="", note=""):
             lines.append("Check invoice coverage, other services and contract rates before attributing the difference.")
     else:
         lines.append("No invoice checked for this revision.")
+    lines.extend(reconciliation_lines(r, row.invoice))
     if movement and "change" in movement and (not story or "change" in story["lookup"]):
         lines.append(f"Direct AI change from review {movement['previous']} · {movement['change']} USD "
                      f"({movement['days'][0]} vs {movement['days'][1]} days)")

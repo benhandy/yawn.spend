@@ -54,7 +54,8 @@ class SpendHandoff(Rehearsal):
         reader = Membership.objects.create(user=User.objects.create_user("reader"),
                                            workspace=self.seat.workspace, role="reviewer")
         self.client.post("/governance/", dict(workspace=self.seat.workspace_id,
-                                             membership=reader.pk, action="block"))
+                                             membership=reader.pk, action="block",
+                                             token=self.client.get("/governance/").context["permission_token"]))
         client = self.signed_in(reader)
         for view in (client.get("/"), client.post(url, answer)):
             self.assertNotContains(view, "brief-key")

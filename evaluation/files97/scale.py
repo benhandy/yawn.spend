@@ -33,14 +33,8 @@ def main(directory):
         start = time.monotonic()
         with path.open("rb") as f:
             f.size = path.stat().st_size
-            try:
-                result = parser.full(f, local=True)
-            except (ValueError, RuntimeError) as exc:
-                print(count, "held", str(exc), round(time.monotonic()-start, 3))
-                if count <= 500000:
-                    raise
-                continue
-        assert count <= 500000 and result["count"] == count
+            result = parser.full(f, local=True)
+        assert result["count"] == count
         assert full_history.page_rows(result["pages"][-1])[-1][0] == count+1
         assert result["total"] == f"{cents//100}.{cents%100:02d}".rstrip("0").rstrip(".")
         assert result["ai"] == f"{direct//100}.{direct%100:02d}".rstrip("0").rstrip(".")

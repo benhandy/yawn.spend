@@ -8,12 +8,13 @@
 {% if latest.pk != item.pk %}<a class="tag warn" href="{{ latest.url }}">Superseded · See issue {{ latest.number }} ↗</a>
 {% elif changed %}<a class="tag warn" href="/budget/full/?review={{ current.pk }}">Evidence or findings changed ↗</a>
 {% elif plan_changed %}<a class="tag warn" href="/budget/full/?review={{ current.pk }}">Separate plan changed ↗</a>
-{% else %}<span class="tag">Last issued</span>{% endif %}</div>
+{% else %}<span class="tag screen-latest">Last issued</span><span class="print-status">Check the live issue history before use</span>{% endif %}</div>
 {% if previous %}<p>Supersedes <a href="{{ previous.url }}">{{ previous.identifier }}</a></p>{% endif %}
 <div class="file-actions">
 <a class="primary" download href="?download=1">Download issue {{ item.number }} ↓</a>
 <button type="button" id="print" hidden>Print or save PDF</button>
 <a href="/budget/full/?review={{ current.pk }}">Current review ↗</a>
+<a href="/desk/{{ current.pk }}/">{{ item.month|date:"F" }} close ↗</a>
 <a href="/desk/">Review desk ↗</a>
 </div>
 <div class="evidence-trail">

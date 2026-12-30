@@ -47,16 +47,17 @@
           <h2 id="cedar">Cedar Research</h2>
           {% if not study %}
             <div class="demo-choice">
-              <button class="primary" name="seat" value="cedar-desk">Open review desk →</button>
+              <button class="primary" name="seat" value="cedar-desk">Open review desk · Owner →</button>
+              <button name="seat" value="cedar-read-desk" aria-label="Reviewer · Cedar Research review desk">Reviewer</button>
             </div>
             <div class="demo-choice">
-              <button name="seat" value="cedar-monthly" aria-label="Open monthly review as owner of Cedar Research">Open monthly review →</button>
-              <button name="seat" value="cedar-read-monthly" aria-label="Read-only monthly review for Cedar Research">Read-only</button>
+              <button name="seat" value="cedar-monthly" aria-label="Open monthly review · Owner at Cedar Research">Open monthly review · Owner →</button>
+              <button name="seat" value="cedar-read-monthly" aria-label="Reviewer · Cedar Research monthly bills">Reviewer</button>
             </div>
           {% endif %}
           <div class="demo-choice">
-            <button name="seat" value="cedar-owner" aria-label="Budget monitor for Cedar Research as owner">Budget monitor →</button>
-            <button name="seat" value="cedar-reviewer" aria-label="Read-only budget for Cedar Research">Read-only</button>
+            <button name="seat" value="cedar-owner" aria-label="Budget monitor · Owner at Cedar Research">Budget monitor · Owner →</button>
+            <button name="seat" value="cedar-reviewer" aria-label="Reviewer · Cedar Research budget monitor">Reviewer</button>
           </div>
         </section>
       {% endif %}

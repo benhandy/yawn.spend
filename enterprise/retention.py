@@ -13,7 +13,7 @@ from contextlib import closing, contextmanager
 from django.conf import settings
 from django.db import connection, transaction
 from pilot import store
-from .models import BriefIssue, ReviewCase, CaseEvent, CaseResponse
+from .models import DirectoryWatermark, BriefIssue, CloseEvent, ReviewCase, CaseEvent, CaseResponse
 from .models import AgentPlan, Audit, BudgetEvent, CostReview, ImportJob, Invitation, Membership, UsageSource, Workspace
 
 CLOSED = "Deletion receipt closed "
@@ -82,7 +82,7 @@ def closure_state(workspace):
         workspace.pilot.get("version", 0), str(changed),
         list(ImportJob.objects.filter(workspace=workspace).order_by("pk").values_list("pk", "state")),
         [model.objects.filter(watch_id=workspace.pk).order_by("-pk").values_list("pk", flat=True).first()
-         for model in (CostReview, BriefIssue, ReviewCase, CaseEvent, CaseResponse)],
+         for model in (CostReview, BriefIssue, CloseEvent, ReviewCase, CaseEvent, CaseResponse)],
         list(Membership.objects.filter(workspace=workspace).order_by("pk").values_list("pk", flat=True)),
         list(Invitation.objects.filter(workspace=workspace).order_by("pk").values_list("pk", flat=True)),
     ]
@@ -99,6 +99,7 @@ def inventory(workspace):
         days=len(event.snapshot.get("rows", [])) if event else 0,
         connected=bool(source), queued=bool(source and source.queued),
         imports=ImportJob.objects.filter(workspace=workspace).exclude(state="saved").count(),
+        close_events=CloseEvent.objects.filter(watch_id=workspace.pk).count(),
         issues=BriefIssue.objects.filter(watch_id=workspace.pk).count(),
         cases=ReviewCase.objects.filter(watch_id=workspace.pk).count(),
         reviews=CostReview.objects.filter(watch_id=workspace.pk).count(),
@@ -107,6 +108,7 @@ def inventory(workspace):
 
 
 def _close(business):
+    DirectoryWatermark.objects.filter(workspace_id=business).delete()
     Invitation.objects.filter(workspace_id=business).delete()
     Membership.objects.filter(workspace_id=business).delete()
     Workspace.objects.filter(pk=business).update(name="", review_days=0, review_due=None)

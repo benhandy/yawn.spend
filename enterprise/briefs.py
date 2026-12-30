@@ -14,8 +14,8 @@ from django.core.exceptions import PermissionDenied
 from evidence.ingest import display, money
 from pilot import store
 from pilot.views import _context
-from . import cases, full_history, governance, month_context, month_story, ops
-from .models import BriefIssue, CostReview, ReviewCase, Workspace
+from . import cases, close_book, full_history, governance, month_context, month_story, ops
+from .models import BriefIssue, CostReview, Workspace
 
 
 def scripted(request, template, context):
@@ -98,6 +98,8 @@ def changes(inputs, last):
         lines.append("Investigation status or reviewer findings changed.")
     if inputs["plan"] != previous["plan"]:
         lines.append("The separate planning appendix changed.")
+    if previous.get("target") != inputs.get("target"):
+        lines.append("The monthly direct AI target changed.")
     if previous["calculation"] != inputs["calculation"] and not lines:
         lines.append("The review calculation or presentation changed. Compare the previous brief.")
     return lines
@@ -116,6 +118,7 @@ def build(seat, row, prior, ctx, reviews):
     detail = full_history.brief(row, story["movement"], story, prior, ctx["business"], note)
     inputs = dict(source=source, prior=basis, cases=ctx["case_note"], plan=note,
                   calculation=checksum(detail), action=story["action"])
+    inputs["target"] = close_book.target(seat, row)
     previous = last.inputs["source"] if last else snapshot(
         reviews.filter(provider=row.provider, month=row.month, pk__lt=row.pk).defer("pages").order_by("-pk").first())
     earlier = last.inputs["prior"] if last else snapshot(
@@ -138,6 +141,12 @@ def build(seat, row, prior, ctx, reviews):
     lines = ["Decision summary", f"Recorded charges · {month_story.usd(source['total'])}"]
     if source["ai"] is not None:
         lines.append(f"Direct AI · {month_story.usd(source['ai'])}")
+    if inputs["target"]:
+        variance = close_book.variance(row, inputs["target"]) or "Comparison held"
+        lines.append(f"Owner-entered direct AI target · {month_story.usd(inputs['target'])} · {variance}")
+    pace = close_book.pace(row, prior)
+    if pace:
+        lines.append(pace)
     if ctx["scope_held"]:
         lines.append("Comparison held · The prior month has a different or unverified billing identity.")
     if "change" in story["lookup"]:
@@ -203,6 +212,7 @@ def submit(seat, ctx, action, inputs, document, stamp):
               f"Issued {item.issued.isoformat()} · Owner seat {seat.pk} · Local copy",
               f"Supersedes {last.identifier}" if last else "First issue"]
     item.document = "\n".join(prefix) + "\n\n" + document
+    close_book.invalidate(seat, row, "A new brief was issued.")
     item.save(force_insert=True)
     ops.audit(seat, "cost.issued")
     return redirect(item.url)
@@ -238,7 +248,7 @@ def archive(request, pk):
     if prior and not cases.compatible(row, prior):
         prior = None
     plan = month_context.note(month_context.outlook(seat, seat.role == "owner"))
-    changed = (row.pk != item.review or (prior.pk if prior else None) != item.basis or
+    changed = (close_book.target(seat, row) != item.inputs.get("target") or row.pk != item.review or (prior.pk if prior else None) != item.basis or
                cases.context(seat, row, prior)["case_note"] != item.inputs["cases"])
     return scripted(request, "issued.html", dict(_context(seat, []), item=item, latest=last, current=row,
                   pinned_basis=item.basis or (None if accepted.summary.get("comparison") else 0),
@@ -251,38 +261,5 @@ def archive(request, pk):
 @transaction.atomic
 def desk(request):
     seat = access(request)
-    scope = {"watch_id": seat.workspace_id}
-    rows = CostReview.objects.filter(**scope).order_by("provider", "month", "-pk").distinct(
-        "provider", "month").defer("pages")
-    current = {(r.provider, r.month): r for r in rows}
-    issues = BriefIssue.objects.filter(**scope).order_by("provider", "month", "-number").distinct(
-        "provider", "month").defer("document")
-    editions = {(i.provider, i.month): i for i in issues}
-    questions = list(ReviewCase.objects.filter(**scope).prefetch_related("responses").order_by("pk"))
-    plan = month_context.note(month_context.outlook(seat, seat.role == "owner")) if editions else ""
-    for (provider, month), row in current.items():
-        prior_month = (month - timedelta(days=1)).replace(day=1)
-        prior = current.get((provider, prior_month))
-        last = editions.get((provider, month))
-        row.issue = last
-        row.gap = snapshot(row)["gap"]
-        row.reason = ""
-        if last:
-            if prior and not cases.compatible(row, prior):
-                prior = None
-            related = cases.related(questions, row, prior)
-            if row.pk != last.review:
-                row.reason = "Source revised"
-            elif (prior.pk if prior else None) != last.basis:
-                row.reason = "Comparison revised"
-                if prior and last.inputs["prior"] and prior.summary["digest"] == last.inputs["prior"]["digest"]:
-                    row.reason_detail = (f"{prior.month:%B}’s invoice changed after issue {last.number}. "
-                                         f"{row.month:%B}’s recorded charges are unchanged.")
-            elif cases.note_for(related)[0] != last.inputs["cases"]:
-                row.reason = "Findings changed"
-            elif last.inputs["plan"] != plan:
-                row.reason = "Separate plan changed"
-    ordered = sorted(current.values(), key=lambda r: (bool(r.reason), r.month, r.pk), reverse=True)
-    return scripted(request, "desk.html", dict(_context(seat, []), months=ordered,
-                  attention=sum(bool(r.reason) for r in ordered), can_export=governance.may_export(seat),
-                  unresolved=sum(c.status != "resolved" for c in questions)))
+    from .close_desk import board
+    return scripted(request, "desk.html", board(seat))

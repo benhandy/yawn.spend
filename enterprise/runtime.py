@@ -44,9 +44,13 @@ def local(action):
     django.setup()
     from . import health, jobs, readiness, retention
 
-    if action == "diagnose":
+    if action in ("diagnose", "operations"):
         checks = readiness.diagnose()
-        event("local_diagnostics", checks=checks, hosting_enabled=False)
+        if action == "operations":
+            from . import diagnostics
+            event("local_operations", checks=checks, operations=diagnostics.report(checks), hosting_enabled=False)
+        else:
+            event("local_diagnostics", checks=checks, hosting_enabled=False)
         return 0 if all(checks.values()) else 1
     if not all(readiness.isolation().values()):
         raise RuntimeError("Unexpected database privileges or policy inventory")
@@ -79,7 +83,7 @@ def local(action):
 def main():
     os.umask(0o077)
     cli = argparse.ArgumentParser(description=__doc__)
-    cli.add_argument("action", choices=("web", "worker", "check", "diagnose", "preflight"))
+    cli.add_argument("action", choices=("web", "worker", "check", "diagnose", "operations", "preflight"))
     action = cli.parse_args().action
     env = os.getenv("YAWN_ENV", "local")
     try:

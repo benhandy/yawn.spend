@@ -18,12 +18,13 @@ from django.views.decorators.http import require_GET, require_http_methods
 
 from pilot import store
 from pilot.views import _issue, _owner, _read
-from . import ops, retention
+from . import administration, ops, retention
 from .accounts import _identifier, retired_username
 from .managed import confirmed
 from .entitlements import seat_limit
-from .models import Invitation, Membership, Workspace
+from .models import DirectoryWatermark, Invitation, Membership, Revision, Workspace
 
+DOWNLOAD_PURPOSE = "reviewer-downloads"
 REVIEW_DAYS = (30, 90, 180, 365)
 USER_SCHEMA = "urn:ietf:params:scim:schemas:core:2.0:User"
 
@@ -36,7 +37,7 @@ def may_export(member):
 
 
 @transaction.atomic
-def sync_reviewer(owner, subject, resource):
+def sync_reviewer(owner, subject, resource, *, revision=None):
     """Apply a local SCIM User fixture to a previously matched test account.
 
     No web endpoint. The caller supplies the owner seat and independently
@@ -59,16 +60,42 @@ def sync_reviewer(owner, subject, resource):
     if (seat and (seat.role != "reviewer" or seat.directory_id != external)
             or seats.filter(directory_id=external).exclude(user=user).exists()):
         raise PermissionDenied
-    if resource["active"] and not seat:
+    if revision is not None and (type(revision) is not int or not 0 < revision < 2**63):
+        raise ValueError("Use a positive directory revision.")
+    active = resource["active"]
+    cursor = DirectoryWatermark.objects.filter(Q(external=external) | Q(user=user), workspace=workspace).first()
+    if cursor:
+        if cursor.user_id != user.pk or cursor.external != external:
+            raise PermissionDenied
+        # Legacy unversioned fixtures may withdraw a grant, never revive it.
+        # An admin can remove a seat independently. A replay cannot undo that.
+        if revision is None and (cursor.revision or active and not cursor.active):
+            raise store.Conflict
+        if revision is not None and (revision < cursor.revision or
+                                    revision == cursor.revision and active != cursor.active):
+            raise store.Conflict
+        if active and cursor.active and not seat:
+            raise store.Conflict
+        if cursor.active == active and cursor.revision == (revision or 0):
+            return
+    else:
+        cursor = DirectoryWatermark(workspace=workspace, user=user, external=external)
+    cursor.revision, cursor.active = revision or 0, active
+    cursor.save()
+    if active and not seat:
         if seat_limit(workspace, user.username):
             raise PermissionDenied
-        Membership.objects.create(workspace=workspace, role="reviewer", user=user,
-                                  directory_id=external, can_export=False)
+        granted = Membership.objects.create(workspace=workspace, role="reviewer", user=user,
+                                             directory_id=external, can_export=False)
         Invitation.objects.filter(workspace=workspace, email=user.username).delete()
-        ops.audit(owner, "directory.provisioned")
-    elif not resource["active"] and seat:
-        seat.delete()
-        ops.audit(owner, "directory.removed")
+        ops.audit(owner, "directory.provisioned", subject=granted.pk)
+    elif not active:
+        Invitation.objects.filter(workspace=workspace, email=user.username).delete()
+        if seat:
+            ops.audit(owner, "directory.removed", subject=seat.pk)
+            seat.delete()
+        else:
+            ops.audit(owner, "directory.disabled")
 
 
 @login_required
@@ -76,18 +103,29 @@ def sync_reviewer(owner, subject, resource):
 @transaction.atomic
 def manage(request):
     owner = _owner(request)
-    workspace = store._workspace(owner, write=True)
-    reviewers = Membership.objects.filter(workspace=workspace, role="reviewer")
+    workspace = owner.workspace = store._workspace(owner, write=True)
     today = timezone.now().date()
     if request.method == "POST":
         if request.POST.getlist("workspace") != [str(workspace.pk)]:
             raise PermissionDenied
         action = request.POST.getlist("action")
         if action in (["allow"], ["block"]):
-            seat = get_object_or_404(reviewers, pk=_identifier(request, "membership"))
+            seat = get_object_or_404(Membership.objects.select_related("user"), workspace=workspace,
+                                     role="reviewer", pk=_identifier(request, "membership"))
+            if any(len(v) != 1 for _, v in request.POST.lists()) or not seat.user.is_active:
+                raise PermissionDenied
+            try:
+                fingerprint = _read(request, owner, DOWNLOAD_PURPOSE)[1]
+                if (seat.can_export == (action == ["allow"])
+                        or fingerprint != administration._inventory(owner)["fingerprint"]):
+                    raise store.Conflict
+            except store.Conflict:
+                return render(request, "changed.html", {
+                    "business": workspace.name, "owner": True, "expired_access": True,
+                }, status=409)
             seat.can_export = action == ["allow"]
             seat.save(update_fields=["can_export"])
-            ops.audit(owner, "export.allowed" if seat.can_export else "export.blocked")
+            ops.audit(owner, "export.allowed" if seat.can_export else "export.blocked", subject=seat.pk)
             messages.success(request, "Brief download permission updated.")
         elif action == ["review"]:
             if request.POST.getlist("days") not in [[str(n)] for n in (0, *REVIEW_DAYS)]:
@@ -101,10 +139,12 @@ def manage(request):
         else:
             raise PermissionDenied
         return redirect("/governance/")
+    inventory = administration._inventory(owner)
     return render(request, "governance.html", {
         "business": workspace.name, "workspace": workspace, "owner": True,
         "due": workspace.review_due and workspace.review_due <= today, "intervals": REVIEW_DAYS,
-        "reviewers": reviewers.select_related("user").order_by("pk"),
+        "reviewers": [m for m in inventory["members"] if m.role == "reviewer"],
+        "permission_token": _issue(request, owner, DOWNLOAD_PURPOSE, inventory["fingerprint"]),
     })
 
 
@@ -129,17 +169,24 @@ def records(request):
     }, headers={"Content-Disposition": f'attachment; filename="periods-{workspace.pk}.json"'})
 
 
+@transaction.atomic
+def _deletion_scope(request, owner):
+    owner.workspace = store._workspace(owner, write=True)
+    return dict(
+        token=(_issue(request, owner, "close", retention.closure_state(owner.workspace))
+               if request.method == "GET" else request.POST["token"]),
+        periods=Revision.objects.filter(workspace=owner.workspace).count(),
+        inventory=retention.inventory(owner.workspace),
+    )
+
+
 @login_required
 @require_http_methods(["GET", "POST"])
 def close_workspace(request):
     owner = _owner(request)
     context = {"business": owner.workspace.name, "owner": True, "workspace": owner.workspace}
     if request.method == "GET":
-        with transaction.atomic():
-            owner.workspace = store._workspace(owner, write=True)
-            context["token"] = _issue(request, owner, "close", retention.closure_state(owner.workspace))
-            context["periods"] = len(store.history(owner))
-        return render(request, "workspace_close.html", context)
+        return render(request, "workspace_close.html", {**context, **_deletion_scope(request, owner)})
     try:
         generation, state = _read(request, owner, "close")
         if not state:
@@ -147,7 +194,7 @@ def close_workspace(request):
         if (request.POST.getlist("confirm") != ["yes"]
                 or not confirmed(request, request.user, "delete")):
             return render(request, "workspace_close.html", {
-                **context, "token": request.POST["token"], "periods": len(store.history(owner)),
+                **context, **_deletion_scope(request, owner),
                 "error": "Confirm deletion and verify your identity.",
             }, status=422)
         retention.erase(owner, generation, closing=state)
@@ -162,6 +209,7 @@ def close_workspace(request):
         }, status=503)
     ops.observe("purge_complete")
     request.session.pop("workspace", None)
+    request.session.pop("workspace_seat", None)
     messages.success(request, "Workspace deleted. Your account and other workspaces are unchanged.")
     return redirect("/choose/")
 

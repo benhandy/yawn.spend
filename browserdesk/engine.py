@@ -27,7 +27,7 @@ def _require(value, message):
         raise finance.Hold(message)
 
 
-def _payload(item):
+def _payload(item, *, single_native=False):
     extension, encoded = item["format"], item["data"]
     # Both original imports and restored sources (and invoice attachments)
     # pass through here before any workbook reader or decompressor runs.
@@ -36,10 +36,11 @@ def _payload(item):
                  "Use an original uncompressed CSV, TSV or JSON export. This edition cannot open XLSX or gzip.")
     compressed = extension in ("csv.gz", "tsv.gz", "json.gz")
     _require(compressed or extension in ("csv", "xlsx", "tsv", "json"), "Choose CSV, TSV, XLSX or JSON.")
-    _require(isinstance(encoded, str) and len(encoded) <= 4 * ((finance.MAX_BYTES + 2) // 3),
-             "Choose a file up to 1,000,000 bytes.")
+    limit = native_cost.SINGLE_CSV_BYTES if single_native and extension == "csv" else finance.MAX_BYTES
+    message = f"Choose a nonempty file up to {limit:,} bytes."
+    _require(isinstance(encoded, str) and len(encoded) <= 4 * ((limit + 2) // 3), message)
     raw = b64decode(encoded, validate=True)
-    _require(0 < len(raw) <= finance.MAX_BYTES, "Choose a nonempty file up to 1,000,000 bytes.")
+    _require(0 < len(raw) <= limit, message)
     if not ALLOW_ARCHIVES and not compressed and extension != "xlsx":
         _require(not raw.startswith((b"PK\x03\x04", b"\x1f\x8b")),
                  "Choose an original uncompressed export. Renaming a file does not change its format.")
@@ -204,12 +205,20 @@ def _daily(source):
     return dict(bill, rows=rows)
 
 
-def _csv(raw):
+def _csv(raw, *, single_native=False):
     # Match only known signatures. Never retry a held native file under a
     # different layout or return invoice, account or subscription IDs to the DOM.
     head = re.split(rb"[\r\n]", raw.removeprefix(b"\xef\xbb\xbf"), maxsplit=1)[0]
     _require(len(head) <= 16_384, "Use a single line of column names with no more than 16,384 bytes.")
     fields = next(csv.reader([head.decode("utf-8")], strict=True), [])
+    maximum = native_cost.SINGLE_CSV_ROWS if single_native else NATIVE_LIMIT
+    azure = azure_invoice.REQUIRED <= {name.lower() for name in fields}
+    native = set(native_cost.CUR) <= set(fields) or set(native_cost.FOCUS) <= set(fields)
+    if "line_item_unblended_cost" in fields:
+        raise finance.Hold("This looks like AWS CUR 2.0. Keep the manifest and every part together. "
+                           "Use the team monthly review for supported Data Exports deliveries.")
+    _require(len(raw) <= finance.MAX_BYTES or (single_native and (azure or native)),
+             "Above 1 MB use a single supported AWS legacy CUR, FOCUS usage or Azure MCA actual cost CSV.")
     if head == close_math.HEADER.encode():
         bill = service_statement.read(raw)
         if "identity" in bill:
@@ -218,9 +227,9 @@ def _csv(raw):
             bill.pop("statement_hash")
             bill.update(profile="Service statement", cycleEnd=bill["end"])
             return _Input(bill, (identity["account"], identity["scope"]), identity["document"])
-    elif azure_invoice.REQUIRED <= {name.lower() for name in fields}:
+    elif azure:
         try:
-            report = azure_invoice.read_cost(raw, max_rows=NATIVE_LIMIT)
+            report = azure_invoice.read_cost(raw, max_rows=maximum)
         except ValueError as error:
             raise finance.Hold(str(error)) from None
         bill = _cost_bill(report, azure=True)
@@ -229,9 +238,9 @@ def _csv(raw):
         scope = tuple(report[k] for k in ("payer", "profile", "subscription", "service"))
         scope += (frozenset(r["meter"].casefold() for r in report["lines"]),)
         return _Input(bill, scope, report["ref"], report)
-    elif set(native_cost.CUR) <= set(fields) or set(native_cost.FOCUS) <= set(fields):
+    elif native:
         try:
-            report = native_cost.project(raw, max_rows=NATIVE_LIMIT)
+            report = native_cost.project(raw, max_rows=maximum)
         except ValueError as error:
             raise finance.Hold(str(error)) from None
         bill = _cost_bill(report)
@@ -243,9 +252,6 @@ def _csv(raw):
             # named seller binds successive matched documents to one issuer.
             bill["invoiceIssuerBound"] = bool(report.get("seller"))
         return _Input(bill, scope, report["invoice"], report)
-    if "line_item_unblended_cost" in fields:
-        raise finance.Hold("This looks like AWS CUR 2.0. This reader needs an original legacy CUR CSV "
-                           "or a supported FOCUS export. Keep this file intact.")
     return _Input(finance.parse(raw, "csv"))
 
 
@@ -253,6 +259,20 @@ def _api(raw):
     try:
         report = provider_cost.parse(raw).get("reading")
     except ValueError:
+        # Only a correctly decoded envelope can influence recovery advice.
+        # No raw labels, identifiers, filenames or links enter the message.
+        try:
+            doc = provider_json.decode(raw)
+        except ValueError:
+            raise finance.Hold("Choose an original, complete UTF-8 JSON response up to 200 KB.") from None
+        if {"executionId", "dataFiles", "columns"} <= doc.keys():
+            raise finance.Hold("This is an AWS manifest. Keep it with every data part and use the team monthly "
+                               "review for a supported CUR 2.0 delivery. A manifest alone has no cost evidence.")
+        if "InvoiceSummaries" in doc or "properties" in doc:
+            raise finance.Hold("Start with the matching monthly cost CSV. Attach the original invoice after preview.")
+        if doc.get("has_more") is True or doc.get("next_page") is not None:
+            raise finance.Hold("The response has another page. Request one complete interval of daily cost totals. "
+                               "A partial page cannot establish spending.")
         raise finance.Hold("Use one ungrouped, complete OpenAI or Claude daily USD cost response. "
                            "For ordinary JSON choose a flat array of daily charges.") from None
     _require(report, "Use a complete daily cost export. An invoice alone cannot establish daily charges.")
@@ -285,10 +305,14 @@ def _workbook(raw):
     return finance.parse(raw, "xlsx", titles=titles)
 
 
-def _parse(item):
-    raw, extension, compressed = _payload(item)
+def _parse(item, *, single_native=False):
+    # Never widen compressed, paired, restored or non-native input limits.
+    single_native = single_native and item["format"] == "csv"
+    raw, extension, compressed = _payload(item, single_native=single_native)
     if extension == "csv":
-        item = _csv(raw)
+        item = _csv(raw, single_native=single_native)
+        if item.cost and (len(raw) > finance.MAX_BYTES or len(item.bill["rows"]) > NATIVE_LIMIT):
+            item.bill["large"] = True
     elif extension == "tsv":
         item = _Input(_tsv(raw))
     elif extension == "json":
@@ -498,7 +522,8 @@ def _review(request):
         _require(request.get("invoice") is None and request.get("budget") is None,
                  "Review usage and statement detail separately from invoice or budget checks.")
         return _service_detail(files, request.get("sameScope") is True)
-    parsed = list(map(_parse, files))
+    single_native = len(files) == 1 and request.get("singleNative") is True
+    parsed = [_parse(item, single_native=single_native) for item in files]
     order = sorted(range(len(parsed)), key=lambda i: parsed[i].bill["start"])
     inputs = [parsed[i] for i in order]
     bills = [entry.bill for entry in inputs]

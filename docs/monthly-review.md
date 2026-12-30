@@ -21,6 +21,7 @@ For your own fictional exercises use [the delivery generator](deliveries.md). Se
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | Azure MCA ActualCost with supported invoice |2|2|2|2|2|2|2|0|2|2|
 | AWS finalized legacy CUR with supported summary |2|2|2|2|2|2|2|0|2|2|
+| [AWS CUR 2.0 projected GZIP delivery](financial-intake.md) with supported summary |2|2|2|2|2|2|2|0|2|2|
 | Microsoft EA ActualCost unit fixture |3|3|3|0|0|0|0|0|0|0|
 | Microsoft Billing rebill example |0|0|0|0|0|0|0|0|0|0|
 | OpenAI API, ChatGPT plans, Anthropic, GCP on this combined path |0|0|0|0|0|0|0|0|0|0|

@@ -36,7 +36,10 @@ def member(user, session=None):
     try:
         query = _members()
         if BUSINESSES:
-            query = query.filter(workspace_id=session.get("workspace"))
+            # A pre-upgrade session must select a seat before accessing a workspace.
+            if not session or not session.get("workspace_seat"):
+                raise PermissionDenied
+            query = query.filter(workspace_id=session.get("workspace"), pk=session["workspace_seat"])
         return query.get(user=user)
     except Membership.DoesNotExist:
         raise PermissionDenied from None
@@ -107,7 +110,7 @@ def save(m, generation, data):
         version = prior.version + 1
         prior.delete()
     if BUSINESSES:
-        Audit.objects.create(workspace=workspace, actor_id=m.user_id,
+        Audit.objects.create(workspace=workspace, actor_id=m.user_id, actor_seat=m.pk,
                              action="Period replaced" if prior else "Period saved")
     return Revision.objects.create(
         workspace=workspace, start=start, end=end, data=data, version=version
@@ -152,4 +155,4 @@ def erase(m, generation):
             workspace.save(update_fields=["pilot"])
     Revision.objects.filter(workspace=workspace).delete()
     if BUSINESSES:
-        Audit.objects.create(workspace=workspace, actor_id=m.user_id, action="Billing data deleted")
+        Audit.objects.create(workspace=workspace, actor_id=m.user_id, actor_seat=m.pk, action="Billing data deleted")

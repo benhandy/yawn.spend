@@ -209,6 +209,21 @@ async function startServer() {
     await logout();
     await register('reader');
     await click('[value=join]');
+    // Invitations permit inspection. A separate, current owner grant enables downloads.
+    await verifyChange('fell',32,50);
+    assert.equal(await page.locator('#upload').count(),0);
+    assert.equal(await page.locator(briefLink).count(),0);
+    for (const url of [brief,latest,selected]) {
+      assert.equal((await page.request.get(base+url.slice(1))).status(),403);
+    }
+    await logout();
+    await open('owner');
+    await goto('governance/');
+    const grant = page.locator('#reviews form').filter({hasText:address('reader')});
+    await grant.locator('[value=allow]').click();
+    assert.equal(await grant.locator('[value=block]').count(),1);
+    await logout();
+    await open('reader');
     assert.equal(await page.locator('#upload').count(),0);
     await verifyChange('fell',32,50);
     assert.equal(await briefURL(),latest);

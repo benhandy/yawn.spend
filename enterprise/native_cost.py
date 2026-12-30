@@ -1,7 +1,7 @@
 """Closed allowlist of cost projections. No account guessing or unit conversions."""
 from datetime import datetime, timedelta
 from hashlib import sha256
-from io import StringIO
+from io import BytesIO, StringIO, TextIOWrapper
 import csv
 import re
 
@@ -18,6 +18,21 @@ FOCUS = ("BillingAccountId", "SubAccountId", "ServiceName", "BillingPeriodStart"
 AWS = "AWS CUR · unblended cost"
 STANDARD = "FOCUS · billed cost"
 LIMIT = 1_000_000
+SINGLE_CSV_ROWS = 12_000
+SINGLE_CSV_BYTES = 4_000_000
+
+
+def cost_stream(raw, max_rows):
+    """The larger allocation is reserved for a single, uncompressed native CSV."""
+    check(type(max_rows) is int and (1 <= max_rows <= 4096 or max_rows == SINGLE_CSV_ROWS),
+          "Use a supported cost record limit.")
+    maximum = SINGLE_CSV_BYTES if max_rows == SINGLE_CSV_ROWS else LIMIT
+    check(0 < len(raw) <= maximum, f"Use an uncompressed cost CSV up to {maximum:,} bytes.")
+    if len(raw) > LIMIT:
+        # Bound worst-case column allocation before csv.reader visits a physical line.
+        check(all(m.end() - m.start() <= 65_536 for m in re.finditer(rb"[^\r\n]+", raw)),
+              "A line exceeds 65,536 bytes. Request a supported single-line cost export.")
+    return TextIOWrapper(BytesIO(raw), encoding="utf-8-sig", newline="")
 
 
 def instant(value, n):
@@ -78,13 +93,12 @@ def schema(headers):
 
 
 def project(raw, *, max_rows=500):
-    check(type(max_rows) is int and 1 <= max_rows <= 4096, "Use a supported cost record limit.")
-    check(0 < len(raw) <= LIMIT, "Choose one uncompressed CSV up to 1 MB.")
     try:
-        reader = csv.reader(StringIO(raw.decode("utf-8-sig"), newline=""), strict=True)
-        headers = next(reader, [])
-        layout = schema(headers)
-        return _read(reader, headers, layout, sha256(raw).hexdigest(), max_rows)
+        with cost_stream(raw, max_rows) as stream:
+            reader = csv.reader(stream, strict=True)
+            headers = next(reader, [])
+            layout = schema(headers)
+            return _read(reader, headers, layout, sha256(raw).hexdigest(), max_rows)
     except (UnicodeError, csv.Error):
         raise ValueError("Check UTF-8 encoding and CSV quoting. Use the original comma-separated export.") from None
 

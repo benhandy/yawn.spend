@@ -32,8 +32,13 @@
   {% if item.can_respond %}<p class="case-green">Your finding is requested →</p>{% elif item.last.action == 'revision' %}<p class="case-red">{{ item.last.note }}</p>{% endif %}
 </a>
 {% empty %}
+{% if show == 'mine' and not owner %}
+<h2>No response requested</h2>
+<p>You can still read open cases. A case appears here when the owner asks you to record a finding.</p>
+{% else %}
 <h2>{% if show == 'open' %}No open investigations{% elif show == 'late' %}Nothing overdue{% elif show == 'mine' %}Nothing assigned for your attention{% else %}No resolutions yet{% endif %}</h2>
 <p>These are questions raised by the team. Unmatched invoices can still need attention in the monthly review.</p>
+{% endif %}
 {% endfor %}
 </section>
 <aside class="case-form">

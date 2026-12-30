@@ -189,8 +189,9 @@ def _pending():
     return Invitation.objects.filter(created__gt=timezone.now() - timedelta(days=7))
 
 
-def _record(member, action):
-    Audit.objects.create(workspace=member.workspace, actor=member.user, action=action)
+def _record(member, action, *, subject=None):
+    from .ops import audit
+    audit(member, action, subject=subject)
 
 
 @login_required
@@ -220,15 +221,18 @@ def choose(request):
             return redirect("/choose/")
         invitation.delete()
         member, created = Membership.objects.get_or_create(
-            user=user, workspace=workspace, defaults={"role": "reviewer"}
+            user=user, workspace=workspace, defaults={"role": "reviewer", "can_export": False}
         )
         if created:
             _record(member, "reviewer.joined")
     elif action in ("open", "service") or "bill" in request.POST:
         member = get_object_or_404(memberships, pk=_identifier(request, "membership"))
+        if request.session.get("identity"):
+            _record(member, "workspace.entered")
         if "bill" in request.POST:
             from .portfolio import bill_target
             target = bill_target(member, _identifier(request, "bill"))
+            request.session["workspace_seat"] = member.pk
             request.session["workspace"] = member.workspace_id
             return redirect(target)
     else:
@@ -254,6 +258,7 @@ def choose(request):
         response = render(request, "account_choose.html", dict(accounts, form=form, invitations=invitations))
         response.progress_nonce = nonce
         return response
+    request.session["workspace_seat"] = member.pk
     request.session["workspace"] = member.workspace_id
     return redirect("/budget/close/" if action == "service" else "/")
 
@@ -273,19 +278,20 @@ def _identifier(request, field):
 @transaction.atomic
 def team(request):
     workspace_id = request.session.get("workspace")
-    if not workspace_id:
+    seat_id = request.session.get("workspace_seat")
+    if not workspace_id or not seat_id:
         return redirect("/choose/")
     action = request.POST.get("action")
     if action == "transfer":
         # Same lock order as join, directory sync and account closure.
-        get_object_or_404(Membership, workspace_id=workspace_id, user=request.user, role="owner")
+        get_object_or_404(Membership, pk=seat_id, workspace_id=workspace_id, user=request.user, role="owner")
         target = get_object_or_404(Membership, workspace_id=workspace_id,
                                    pk=_identifier(request, "membership"), role="reviewer")
         recipient = get_object_or_404(User.objects.select_for_update(no_key=True),
                                       pk=target.user_id, is_active=True)
     workspace = get_object_or_404(Workspace.objects.select_for_update(), pk=workspace_id)
     members = Membership.objects.filter(workspace=workspace).select_related("user")
-    owner = get_object_or_404(members, user=request.user, role="owner", user__is_active=True)
+    owner = get_object_or_404(members, pk=seat_id, user=request.user, role="owner", user__is_active=True)
     pending = _pending().filter(workspace=workspace)
     form = Address(request.POST if action == "invite" else None)
     if getattr(settings, "MANAGED_IDENTITY", False):
@@ -325,8 +331,8 @@ def team(request):
             reviewer = get_object_or_404(members, pk=_identifier(request, "membership"),
                                          role="reviewer")
             if action == "remove":
+                _record(owner, "reviewer.removed", subject=reviewer.pk)
                 reviewer.delete()
-                _record(owner, "reviewer.removed")
                 return redirect("/team/")
             if reviewer.directory_id or not reviewer.user.is_active or request.POST.get("confirm") != "yes":
                 raise PermissionDenied
@@ -343,13 +349,13 @@ def team(request):
             disconnected = UsageSource.objects.filter(workspace=current).delete()[0]
             if disconnected:
                 _record(owner, "source.disconnected")
-            owner.role = "reviewer"
-            owner.save(update_fields=["role"])
+            owner.role, owner.can_export = "reviewer", False
+            owner.save(update_fields=["role", "can_export"])
             reviewer.role = "owner"
             reviewer.save(update_fields=["role"])
             workspace.generation += 1
             workspace.save(update_fields=["generation"])
-            _record(owner, "ownership.transferred")
+            _record(owner, "ownership.transferred", subject=reviewer.pk)
             notice = "Ownership transferred. You now have read-only access."
             if disconnected or deliveries:
                 notice += " Ask the new owner to reconnect scheduled imports and alert delivery."
@@ -357,10 +363,14 @@ def team(request):
             return redirect("/")
         else:
             raise PermissionDenied
+    from .administration import label
+    events = Audit.objects.filter(workspace=workspace).select_related("actor").order_by("-pk")[:50]
+    for event in events:
+        event.label = label(event.action)
     return render(request, "account_team.html", {
         "business": workspace.name, "owner": True, "workspace": workspace,
         "reviewers": members.filter(role="reviewer"), "form": form, "pending": pending,
-        "events": Audit.objects.filter(workspace=workspace).select_related("actor").order_by("-pk")[:50],
+        "events": events,
     })
 
 

@@ -32,15 +32,31 @@ class Governance(Rehearsal):
         self.assertEqual(self.reader_client.post("/governance/", fields).status_code, 403)
         self.assertEqual(self.owner_client.post("/governance/", fields | {"workspace": 0}).status_code, 403)
         self.assertEqual(self.owner_client.post("/governance/", fields | {"membership": self.other.pk}).status_code, 404)
+        fields["token"] = self.owner_client.get("/governance/").context["permission_token"]
         self.assertEqual(self.owner_client.post("/governance/", fields).status_code, 302)
         self.assertFalse(may_export(self.reader))
         self.assertContains(self.reader_client.get("/"), "Pine")
         for url in paths:
             self.assertEqual(self.reader_client.get(url).status_code, 403)
             self.assertEqual(self.owner_client.get(url).status_code, 200)
+        fields["token"] = self.owner_client.get("/governance/").context["permission_token"]
         self.owner_client.post("/governance/", fields | {"action": "allow"})
         for url in paths:
             self.assertEqual(self.reader_client.get(url).status_code, 200)
+
+    def test_governance_rejects_stale_permission_across_admin_surfaces(self):
+        c = self.owner_client
+        fields = dict(workspace=self.workspace, membership=self.reader.pk, action="block")
+        self.assertEqual(c.post("/governance/", fields).status_code, 409)
+        token = c.get("/governance/").context["permission_token"]
+        self.assertEqual(c.post("/governance/", dict(fields, token=[token, token])).status_code, 403)
+        for action in ("block", "allow"):
+            current = c.get("/administration/").context["token"]
+            change = dict(token=current, seat=self.reader.pk, confirm="yes", action=action)
+            self.assertEqual(c.post("/administration/", change).status_code, 302)
+        self.assertContains(c.post("/governance/", dict(fields, token=token)),
+                            "Review access again", status_code=409)
+        self.assertTrue(may_export(self.reader))
 
     def test_portable_data_is_scoped_and_current(self):
         store.save(self.other, 0, finance.parse(b"date,provider,amount,currency\n2025-01-02,Bay,1,EUR", "csv"))

@@ -18,7 +18,7 @@
           <li><span>{{ item.data.start }} to {{ item.data.end }} · Rev {{ item.version }}</span>
             <span>{{ item.data.currency }} {{ item.data.total|amount }}</span></li>
         {% empty %}
-          <li>No saved bills.</li>
+          <li>No saved Spending periods.</li>
         {% endfor %}
         {% if inventory.revision %}
           <li><span>Budget history · revision {{ inventory.revision }}{% if inventory.budget %}<br>{{ inventory.budget.scope }} · {{ inventory.budget.start }} to {{ inventory.budget.end }}{% endif %}</span>
@@ -26,6 +26,7 @@
         {% endif %}
         {% if inventory.connected %}<li>Scheduled source{% if inventory.queued %} and queued delivery{% endif %}</li>{% endif %}
         {% if inventory.imports %}<li>{{ inventory.imports }} import record{{ inventory.imports|pluralize }}</li>{% endif %}
+        {% if inventory.close_events %}<li>{{ inventory.close_events }} monthly close record{{ inventory.close_events|pluralize }} including targets and reopenings</li>{% endif %}
         {% if inventory.issues %}<li>{{ inventory.issues }} issued report{{ inventory.issues|pluralize }}</li>{% endif %}
         {% if inventory.cases %}<li>{{ inventory.cases }} investigation{{ inventory.cases|pluralize }} and all related responses and activity</li>{% endif %}
         {% if inventory.reviews %}<li>{{ inventory.reviews }} cost review{{ inventory.reviews|pluralize }}</li>{% endif %}

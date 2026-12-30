@@ -41,7 +41,7 @@ def _child(raw, extension, *, name=None):
     elif sys.platform != "linux":
         raise RuntimeError("No parser isolation available")
     large = extension in ("full", "delivery")
-    deadline = monotonic() + (65 if extension == "delivery" else 25 if large else SECONDS)
+    deadline = monotonic() + (105 if extension == "delivery" else 25 if large else SECONDS)
     if large:
         raw.seek(0)
     with subprocess.Popen(command, env={"UPLOAD_LEAF": name} if name else {}, cwd=ROOT, stdin=raw if large else subprocess.PIPE,
@@ -54,14 +54,14 @@ def _child(raw, extension, *, name=None):
                 process = psutil.Process(child.pid)
                 while not wait([transfer], timeout=0.05).done:
                     if monotonic() >= deadline or process.memory_info().rss > MEMORY:
-                        raise finance.Hold("Processing limit exceeded. Export fewer rows.")
+                        raise finance.Hold("Processing limit exceeded. Keep the original intact and use a larger review environment.")
             except psutil.NoSuchProcess:
                 pass  # The transfer thread reaped the child between samples.
             finally:
                 if not transfer.done() and child.poll() is None:
                     child.kill()
             output, _ = transfer.result()
-    if child.returncode != 0 or len(output) > (16_000_000 if extension == "delivery" else 10_000_000 if large else 2_000_000):
+    if child.returncode != 0 or len(output) > (32_000_000 if extension == "delivery" else 10_000_000 if large else 2_000_000):
         raise RuntimeError("Parser unavailable")
     try:
         result = json.loads(output)

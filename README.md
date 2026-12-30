@@ -35,6 +35,8 @@ cd yawn.spend
 python3 demo.py
 ```
 
+[Close three months with an independent reviewer](docs/period-close.md) and preserve each decision when a bill changes. See the [supported deliveries](docs/financial-intake.md) and [operations runbook](docs/close-operations.md).
+
 Choose **Open review desk** at Cedar Research to [issue a brief and revisit a corrected comparison](docs/issued-reviews.md). Use [Cases](docs/cases.md) to assign a question and record a reviewer’s conclusion.
 
 For a shorter practice run, choose **Compare bills** at Aster Studio. Follow the change to a charge, then open the brief. Sign out to switch roles. Press Ctrl+C in the terminal to stop.
