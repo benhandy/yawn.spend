@@ -70,3 +70,28 @@ class Overview(Rehearsal):
             response.read.return_value = b'{"status": "ready"}'
             self.assertTrue(overview.probe(8771, "ready"))
             self.assertEqual(factory.return_value.close.call_count, 3)
+
+    def test_offline_report_limits_disclosure_and_rejects_wrong_state(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from . import operator_report
+        with TemporaryDirectory() as temp, patch.object(overview, "probe", return_value=False):
+            path = Path(temp)/"overview.json"
+            sample = dict(overview.collect(8771), event="operator_overview", hosting_enabled=False,
+                          extra="irrelevant user data")
+            path.write_text(json.dumps(sample))
+            html = operator_report.render([path])
+            self.assertIn("Keep traffic offline", html)
+            self.assertNotIn("irrelevant user data", html)
+            sample["verdict"] = "clear"
+            path.write_text(json.dumps(sample))
+            with self.assertRaises(ValueError):
+                operator_report.render([path])
+            sample["verdict"] = "stop"
+            sample["actions"][0]["instruction"] = "Unexpected"
+            path.write_text(json.dumps(sample))
+            with self.assertRaises(ValueError):
+                operator_report.render([path])
+            path.write_text('{"event":1,"event":2}')
+            with self.assertRaises(ValueError):
+                operator_report.render([path])
