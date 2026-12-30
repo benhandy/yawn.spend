@@ -24,6 +24,18 @@ selected files ─────────► size and type checks
 
 The diagram shows the proposed handoff in the local preview. The live demo currently leads to fictional records only. No network path carries selected billing bytes or results in the analyzer design. The host serves application bytes and can see connection metadata such as IP address and path. Browsers may issue infrastructure reports. Never put sensitive values in a URL. No server session, persistent application storage, cloud backup, mail or analyst support session exists.
 
+## Invoice file references
+
+Read the three parts together. In `Review K7M4-Q9TX · Invoice file B2CH · Check 2`, the review code identifies one open set of billing sources. The file code identifies the exact accepted invoice bytes in that review. The check number orders successful invoice checks, including repeats. A higher number does not establish a newer issue date. Compare reports only from the same known review. These labels cannot authenticate a file, prove payment, identify a supplier's revision or explain a change.
+
+Renaming a file keeps its code. Whitespace, encoding, field order or allocation changes can change it. Rechecking the first file after the second restores its original code with a higher check number. Budget changes keep the accepted reference. A rejected replacement leaves the reference and count intact. Accepting different sources, reopening even the same sources, Clear and page exit discard the index. A saved .yawn contains the billing sources alone. Those sources can themselves contain identifiers.
+
+The browser generates a nonextractable HMAC-SHA-256 key for this review. Web Crypto signs the selected bytes for private equality lookup. Only after worker acceptance does the app assign random labels with `crypto.getRandomValues`. It keeps the key, private tags, codes and counter in memory alongside the current evidence. Old invoice bytes are unnecessary for the index. Neither key nor tag goes into worker messages, reports, browser storage or saved files. Dropping references is not guaranteed memory erasure. Recipients can correlate exports from the same review. Downloaded copies remain under their control.
+
+An unkeyed public fingerprint would allow comparison across sessions. A fresh random receipt per upload would lose equality on repeat. Normalizing parsed fields would merge distinct files. The private index avoids all three problems without persistent secrets.
+
+The alphabet has 32 symbols. Review codes have 40 random bits, so two independent reviews can coincide with probability 1 in 2^40 under uniform draws. File codes have 20 bits and are unique within a review by collision checking. They are intentionally unsuitable as global identifiers. The app allows eight draws to find a free file code and caps the index at 1,024 distinct accepted files per review. Missing cryptography, exhausted retries or capacity hold a new file and preserve the previous result. No weak fallback or automatic eviction. Export the current brief before starting a separate review.
+
 ## Lifecycle and residual risk
 
 | Step | What the app handles | Boundary |

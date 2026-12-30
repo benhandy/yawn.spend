@@ -12,6 +12,9 @@ python3 -m browserdesk.build --distribution
 node browserdesk/brief.cjs reports/distribution.html chromium
 node browserdesk/brief.cjs reports/distribution.html firefox
 node browserdesk/brief.cjs reports/distribution.html webkit
+node browserdesk/references.cjs reports/distribution.html chromium
+node browserdesk/references.cjs reports/distribution.html firefox
+node browserdesk/references.cjs reports/distribution.html webkit
 ```
 
 The five journeys per browser cover reopening, rejected files, rejected checks, advancing a comparison and precision. The test drives real TXT downloads. It intercepts the application print call and exercises the print lifecycle. Separately save an actual PDF through the browser and inspect the first and last pages.
@@ -20,6 +23,8 @@ The five journeys per browser cover reopening, rejected files, rejected checks, 
 2. Save the sources, clear and reopen. Both checks must be visibly unchecked without earlier figures. Repeat just one check, then both. The results must follow the evidence attached to this review.
 3. Attempt `evaluation/multi95/example/azure.json` against that AWS review. Cancel a download and a print, then repeat and confirm. The earlier accepted invoice must be identified and all amounts preserved. Use the browser's own print command to check the warning even when the brief panel is closed. Correcting only a failed invoice must leave a failed bill or budget warning in place.
 4. Replace the bill with a different valid source. Verify that obsolete warnings, amounts and checks disappear. Clear and check that the paper copy, dialog and screen have dropped the prior review.
+
+The reference checks use fictional AWS tax allocations with identical controls. Compare file codes only within the same review. A repeat increments the check number and keeps the file code. A failed attempt increments neither. The test also exercises independent tabs, file reordering, redaction, source replacement and return. Chromium additionally simulates failed signing, code collisions and clearing during a delayed signature. Use a Playwright driver matching the installed browser. See [reference lifetime and limits](browser-trust.md#invoice-file-references).
 
 ## Historical desktop build · 1.1.0-rc.5
 
