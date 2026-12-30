@@ -214,6 +214,9 @@ def _csv(raw, *, single_native=False):
     maximum = native_cost.SINGLE_CSV_ROWS if single_native else NATIVE_LIMIT
     azure = azure_invoice.REQUIRED <= {name.lower() for name in fields}
     native = set(native_cost.CUR) <= set(fields) or set(native_cost.FOCUS) <= set(fields)
+    if "line_item_unblended_cost" in fields:
+        raise finance.Hold("This looks like AWS CUR 2.0. Keep the manifest and every part together. "
+                           "Use the team monthly review for supported Data Exports deliveries.")
     _require(len(raw) <= finance.MAX_BYTES or (single_native and (azure or native)),
              "Above 1 MB use a single supported AWS legacy CUR, FOCUS usage or Azure MCA actual cost CSV.")
     if head == close_math.HEADER.encode():
@@ -249,9 +252,6 @@ def _csv(raw, *, single_native=False):
             # named seller binds successive matched documents to one issuer.
             bill["invoiceIssuerBound"] = bool(report.get("seller"))
         return _Input(bill, scope, report["invoice"], report)
-    if "line_item_unblended_cost" in fields:
-        raise finance.Hold("This looks like AWS CUR 2.0. This reader needs an original legacy CUR CSV "
-                           "or a supported FOCUS export. Keep this file intact.")
     return _Input(finance.parse(raw, "csv"))
 
 
@@ -259,6 +259,20 @@ def _api(raw):
     try:
         report = provider_cost.parse(raw).get("reading")
     except ValueError:
+        # Only a correctly decoded envelope can influence recovery advice.
+        # No raw labels, identifiers, filenames or links enter the message.
+        try:
+            doc = provider_json.decode(raw)
+        except ValueError:
+            raise finance.Hold("Choose an original, complete UTF-8 JSON response up to 200 KB.") from None
+        if {"executionId", "dataFiles", "columns"} <= doc.keys():
+            raise finance.Hold("This is an AWS manifest. Keep it with every data part and use the team monthly "
+                               "review for a supported CUR 2.0 delivery. A manifest alone has no cost evidence.")
+        if "InvoiceSummaries" in doc or "properties" in doc:
+            raise finance.Hold("Start with the matching monthly cost CSV. Attach the original invoice after preview.")
+        if doc.get("has_more") is True or doc.get("next_page") is not None:
+            raise finance.Hold("The response has another page. Request one complete interval of daily cost totals. "
+                               "A partial page cannot establish spending.")
         raise finance.Hold("Use one ungrouped, complete OpenAI or Claude daily USD cost response. "
                            "For ordinary JSON choose a flat array of daily charges.") from None
     _require(report, "Use a complete daily cost export. An invoice alone cannot establish daily charges.")

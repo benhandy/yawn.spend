@@ -48,6 +48,17 @@ def decimal_total(raw, key):
 
 
 class SingleCost(TestCase):
+    def test_recovery_advice_keeps_missing_coverage_and_private_values_separate(self):
+        for data, advice in (
+            ({"executionId": "private-run", "columns": [], "dataFiles": []}, "manifest"),
+            ({"has_more": True, "next_page": "private-cursor", "data": []}, "another page"),
+            ({"InvoiceSummaries": [{"InvoiceId": "private-code"}]}, "matching monthly cost CSV"),
+        ):
+            held = review(source(json.dumps(data), "json"))
+            self.assertEqual(set(held), {"error", "ok"})
+            self.assertIn(advice, held["error"])
+            self.assertNotIn("private-", held["error"])
+
     def test_native_rows_total_control_and_tax(self):
         for provider, size, amount_key, amount, invoice, gap in (
             ("aws", 10000, "lineItem/UnblendedCost", 240000, AWS / "invoice.json", 2400),
