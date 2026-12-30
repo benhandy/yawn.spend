@@ -82,6 +82,7 @@
             <button id="trace" aria-controls="charges">See charges [2]</button>
           </div>
         </div>
+        <p id="resumed" class="quiet" hidden></p>
         <div class="actions" id="steps">
           <button id="useOwn" class="primary" hidden>Review my files →</button>
           <button id="prepare" aria-controls="report">Finance brief ↓</button>
@@ -103,7 +104,6 @@
           </form>
           <div id="projection" tabindex="-1" hidden></div>
         </section>
-        <p id="resumed" class="quiet" hidden>Reopened from the original exports. Recheck any budget or invoice separately.</p>
         <details id="keep"><summary>Save for next month</summary>
           <p>A .yawn file contains the original exports, including unused fields, without encryption. Keep it private. Save the brief separately for budget or invoice checks. Simulations are excluded.</p>
           <button id="save">Save source files ↓</button>
@@ -155,6 +155,15 @@
   </div>
 </main>
 <input hidden multiple id="files" type="file" accept="@accept">
+<div id="paper"></div>
+<dialog id="previous" aria-labelledby="previousTitle" aria-describedby="previousNote">
+  <h2 id="previousTitle">This is your previous review</h2>
+  <div id="previousNote"></div>
+  <div class="actions">
+    <button id="cancelExport" autofocus>Cancel</button>
+    <button id="proceed" class="primary">Export previous review</button>
+  </div>
+</dialog>
 <dialog id="erase" aria-labelledby="clearTitle" aria-describedby="clearNote"><h2 id="clearTitle">Clear this review?</h2><p id="clearNote">Removes the open bills and workload plan from this tab. Your files and downloads stay on disk.</p><form method="dialog" class="actions"><button value="cancel" autofocus>Keep review</button><button class="primary" value="clear">Clear now</button></form></dialog>
 <script type="application/json" id="assets">@runtime</script><script>@app</script>
 </body>

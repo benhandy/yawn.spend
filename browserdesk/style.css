@@ -102,10 +102,21 @@ dialog::backdrop{background:#16161688}
  .actions{margin:12px 0}
 }
 @media(max-width:390px){:root{--space:16px}.intro{font-size:17px}.answer h1.long{font-size:24px}th{font-size:12px}}
+#previous::backdrop{background:#161616b8}
+#previous{border:1px solid var(--line);box-shadow:0 16px 64px #0003}
+#previous h2{font-size:30px;letter-spacing:-.045em}
+#previousNote p+p{font-variant-numeric:tabular-nums;font-weight:570}
+#previous .actions{justify-content:space-between;margin:24px 0 0}
+#summary strong{font-weight:580}
+#paper{display:none}
 @media print {
  body{background:white;color:black;padding:0}
- header,body main #work>#privacy,#review>:not(#accepted),#accepted>:not(#report),#report>:not(pre),#problem,#status{display:none!important}
- #report{border:none}
+ body>:not(#paper){display:none!important}
+ #paper{display:block;font-size:11pt}
+ #paper strong{font-size:16pt}
+ #paper p{margin:6pt 0 12pt;border-bottom:1pt solid;padding-bottom:10pt}
+ #paper pre{margin:0;orphans:3;widows:3}
+ #paper pre::first-line{font-weight:600;font-size:15pt}
 }
 [id],summary{scroll-margin-top:18px}
 
@@ -209,7 +220,7 @@ table td.figure{white-space:nowrap;overflow-wrap:normal}
 #proof :is(th,td):first-child{padding-left:10px}
 #proof :is(th,td):last-child{padding-right:10px}
 
-#resumed,#savedNote{margin-bottom:16px}
+#resumed{margin-top:16px}#savedNote{margin-bottom:16px}
 #savedNote:empty{margin:0}
 #keep button{margin-block:6px}
 #report pre{font-size:16px;line-height:1.55;max-width:82ch}

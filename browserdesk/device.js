@@ -75,6 +75,8 @@
       });
       await check('Prepare brief and save',async()=>{
         by('download').click();
+        expect(by('previous').open && !exports['spend-review.txt']);
+        by('proceed').click();
         by('save').click();
         const text = await exports['spend-review.txt'].text();
         expect(text.includes('312,000') && text.includes('248,000') && exports['billing-sources.yawn'].size);

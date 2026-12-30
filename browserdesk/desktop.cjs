@@ -27,9 +27,13 @@ async function verify(browser) {
     await enter(id);
     await (await chooser).setFiles(files);
   };
-  const download = async id=>{
+  const download = async (id,held=false)=>{
     const pending = page.waitForEvent('download');
     await enter(id);
+    if (held) {
+      assert.equal(await page.evaluate(()=>document.activeElement.id),'cancelExport');
+      await enter('proceed');
+    }
     const item = await pending;
     return {name:item.suggestedFilename(),mimeType:'text/plain',buffer:fs.readFileSync(await item.path())};
   };
@@ -113,7 +117,7 @@ async function verify(browser) {
   await capture('recovery');
   assert.equal(await find('total').innerText(),'USD 312,000');
   await enter('prepare');
-  assert.deepEqual((await download('download')).buffer,original.buffer);
+  assert.deepEqual((await download('download',true)).buffer,original.buffer);
   await pick('recover',next);
   await confirm('291,000');
   await capture('third');
