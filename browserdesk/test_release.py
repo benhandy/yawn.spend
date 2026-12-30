@@ -67,3 +67,36 @@ class Distribution(TestCase):
             (Path(tmp) / 'pyodide.js').write_text('unexpected')
             with self.assertRaisesRegex(ValueError, 'Unexpected Pyodide asset'):
                 build.bundle(Path(tmp))
+
+
+class Withdrawal(TestCase):
+    def test_scope_and_variants(self):
+        from .withdrawal import ZIP, cases
+        checks = list(cases('example', ['aaaabbbb'], ['ccccdddd', 'eeeeffff']))
+        self.assertEqual(len(set(checks)), 56)
+        for suffix in ('', '?prior=1'):
+            for mode in ('get', 'head', 'range', 'revalidate', 'conditional'):
+                self.assertIn(('example.pages.dev', False, ZIP + suffix, mode), checks)
+        for project, old, safe in [('demo.test', ['01234567'], ['89abcdef']),
+                                   ('demo', [], ['12345678']), ('demo', ['12345678'], ['12345678'])]:
+            with self.assertRaises(ValueError):
+                list(cases(project, old, safe))
+
+    def test_stale_bytes_override_good_headers(self):
+        from email.message import Message
+        from .withdrawal import PAUSED, ZIP, verdict
+        fields = Message()
+        for line in release.withdrawal()['_headers'].decode().splitlines()[1:]:
+            key, value = line.strip().split(': ', 1)
+            fields[key] = value
+        fields['cf-ray'] = 'sample'
+        fields['content-type'] = 'text/html'
+        self.assertIsNone(verdict(False, '/', 'get', 200, fields, PAUSED))
+        self.assertIsNone(verdict(False, ZIP, 'get', 404, fields, PAUSED))
+        for status, content in [(200, PAUSED), (206, b'PK'), (304, b''), (404, b'PK'),
+                                (404, PAUSED + b'<script></script>'), (500, b'')]:
+            self.assertTrue(verdict(False, ZIP, 'get', status, fields, content))
+        self.assertTrue(verdict(True, '/', 'get', 404, fields, PAUSED))
+        self.assertTrue(verdict(False, '/', 'get', 200, fields, b'<script></script>'))
+        fields['Cache-Control'] = 'public'
+        self.assertTrue(verdict(False, '/', 'get', 200, fields, PAUSED))
