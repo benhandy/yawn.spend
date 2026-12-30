@@ -54,6 +54,8 @@ class Analyzer(BaseHTTPRequestHandler):
 def overlay(directory, origin):
     """Keep the original hero intact and explain the boundary in supporting pages."""
     assets = demo.contents("https://yawn-spend-demo.pages.dev")
+    # The paired loopback preview really does open the file analyzer.
+    assets["index.html"] = demo.home_copy(assets["index.html"].decode(), sample=False).encode()
     action = (f'<a class="primary" href="{origin}/" target="_blank" rel="noopener noreferrer">'
               'Analyze your bill →</a>')
     def transition(copy):

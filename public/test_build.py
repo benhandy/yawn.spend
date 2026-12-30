@@ -109,7 +109,11 @@ class PublicDemo(TestCase):
                                              "YAWN_SITE_ORIGIN": "https://demo.studio.test"}, clear=True):
             root = build.build()
             self.assertEqual({p.relative_to(root).as_posix() for p in root.rglob("*") if p.is_file()}, demo.FILES)
-            self.assertIn('href="/review">Start an analysis', (root/"index.html").read_text())
+            home = (root/"index.html").read_text()
+            self.assertIn('href="/review">Explore a sample bill <span aria-hidden="true">→</span>', home)
+            self.assertIn("See what changed on a company’s AI bill and trace every dollar back to its source.", home)
+            self.assertNotIn("Upload a file to compare", home)
+            self.assertNotIn('type="file"', (root/"review.html").read_text())
             self.assertIn('href="/access">Workspace', (root/"index.html").read_text())
             self.assertIn("291000.00", (root/"aster-return.txt").read_text())
             self.assertNotIn("South", (root/"aster-return.txt").read_text())
