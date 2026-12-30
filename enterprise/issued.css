@@ -76,7 +76,16 @@ body > header nav a { justify-content:center }
   .key-amount { font-size:clamp(40px,12vw,60px) }
   .issued-body section:first-child { padding:18px; font-size:15px }
 }
-@media (max-width:540px) {
+header .compact-label { display:none }
+@media (min-width:365px) and (max-width:540px) {
+  body > header { column-gap:4px }
+  body > header nav { gap:0 2px }
+  body > header nav a { font-size:13px; padding:6px 0; min-height:44px }
+  header .compact-label { display:inline }
+  header .full-label { display:none }
+  header:has(nav) .session { gap:7px; font-size:12px }
+}
+@media (max-width:364px) {
   body > header nav { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:0 4px }
   body > header nav a { padding:6px 0; min-height:44px; text-align:center; font-size:13px }
   .journal .mast .links a { min-height:44px }
