@@ -1,0 +1,56 @@
+.fiscal { overflow-wrap:anywhere }
+.desk.fiscal h1 { margin-bottom:15px }
+.year-range { display:flex; justify-content:space-between; flex-wrap:wrap; gap:12px; font-size:17px; letter-spacing:-.02em }
+.fiscal .year-range details { max-width:34em; border:0; margin:0; padding:0 }
+.year-range summary { color:#00634d; cursor:pointer; min-height:32px; text-decoration:underline; text-underline-offset:4px }
+.year-range details div { display:flex; flex-wrap:wrap; gap:4px 20px; padding-bottom:8px }
+.year-range a { line-height:2.2 }
+.year-result { display:grid; grid-template-columns:minmax(0,1.3fr) minmax(0,1fr); align-items:center; gap:24px; background:#191a18; color:#fff; padding:clamp(20px,3.3vw,44px); border-radius:9px; margin:15px 0 24px }
+.year-result .micro, .year-result a { color:#b6edd2 }
+.fiscal .year-result h2 { font-size:clamp(36px,5.5vw,74px); line-height:1.05; font-weight:565; letter-spacing:-.062em; color:white; margin:12px 0 }
+.year-result h3 { color:#fff; font-weight:565; font-size:23px; line-height:1.1; letter-spacing:-.04em; margin:0 }
+.year-result p { color:#e8e7e0; margin:12px 0; font-size:17px; line-height:1.45 }
+.year-result a { font-size:16px; font-weight:600 }
+.year-result.waiting { grid-template-columns:minmax(0,1fr) auto }
+.fiscal .year-result.waiting h2 { font-size:clamp(30px,4.6vw,54px) }
+.year-result.waiting a.primary { background:#b6edd2; color:#191a18 }
+.annual-sums { display:flex; gap:15px 30px; flex-wrap:wrap; justify-content:space-between; font-size:14px; color:#51544e }
+.annual-sums b { font-size:23px; color:#171814; display:block; font-weight:560; letter-spacing:-.04em }
+.fiscal #ledger { margin-top:38px }
+.fiscal #ledger h2 { margin-bottom:8px }
+.fiscal .year-note, .annual-file p { font-size:15px; color:#53544e; max-width:76ch; line-height:1.48 }
+.year-row { display:grid; grid-template-columns:1fr 1fr 1.05fr 1.25fr 1.1fr; align-items:baseline; gap:8px 12px; padding:14px 0; font-variant-numeric:tabular-nums; border-bottom:1px solid var(--line); font-size:16px }
+.year-row>* { min-width:0 }
+.year-row a:last-child, .year-row.labels span:last-child { text-align:right }
+.year-row.labels { color:#52534c; font-size:13px; font-weight:560 }
+.year-row.hold { color:#814008 }
+.year-row .above { color:#8d3a05; font-weight:600 }
+.annual-file { margin-top:28px; padding-top:18px; border-top:1px solid var(--line) }
+.year-key { display:none }
+.axis { text-align:center }
+.axis svg { width:100%; display:block }
+.year-row { align-items:center }
+.annual-file .check input { width:26px; height:26px; margin:0 }
+.annual-file .check { align-items:center; margin-bottom:16px }
+.amendments summary { cursor:pointer; font-weight:560; min-height:36px }
+.amendments a { display:inline-block; margin-right:20px; line-height:2 }
+.amendments p { font-size:16px; margin:.35em 0 }
+@media(max-width:760px) {
+ .year-result, .year-result.waiting { display:block }
+ .year-result>div+div { border-top:1px solid #595a53; padding-top:20px; margin-top:20px }
+ .year-row { grid-template-columns:1fr 1.3fr; font-size:14px }
+ .year-row>*:nth-child(even) { text-align:right }
+ .axis, .year-row.labels { display:none }
+ .year-key { display:block; font-size:12px; color:#575852 }
+}
+@media print {
+ .year-range details, .annual-file, .year-result a { display:none }
+ .year-result { padding:0 }
+ .fiscal .year-result * { color:black }
+ .fiscal .year-result h2 { font-size:26px }
+ .fiscal .year-result p, .fiscal .year-note, .fiscal .year-row, .annual-sums b, .annual-sums span { font-size:11px }
+ .fiscal .year-row { padding:5px 0; break-inside:avoid }
+ .year-result, .annual-sums { margin:8px 0 }
+ .fiscal #ledger { margin-top:12px }
+ .fiscal .amendments { display:none }
+}

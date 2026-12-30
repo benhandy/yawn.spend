@@ -60,6 +60,7 @@ GROUPS = {
         "close.closed": "Month closed", "close.reopened": "Close reopened",
         "close.returned": "Close returned for review", "close.target": "Close target changed",
         "close.export": "Close record downloaded",
+        "year.exported": "Year in review downloaded",
     },
     "Data controls": {
         "retention.reviewed": "Retention reviewed", "records.exported": "Spending records downloaded",

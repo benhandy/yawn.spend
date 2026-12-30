@@ -130,7 +130,8 @@ def board(seat):
         highlight.dependents = [r for r in ordered if r.prior is highlight and r.reason]
     active = [c for c in questions if not c.closed]
     mine = [c for c in active if c.can_respond or owner and (c.needs_owner or c.mine)]
-    return dict(_context(seat, []), months=ordered, highlight=highlight, can_export=governance.may_export(seat),
+    latest = {r.provider: r for r in sorted(rows.values(), key=lambda r: r.month)}
+    return dict(_context(seat, []), months=ordered, year_ends=list(latest.values()), highlight=highlight, can_export=governance.may_export(seat),
                 attention=sum(bool(r.reason) for r in ordered), unresolved=len(active),
                 mine=mine, late=sum(c.overdue for c in active), today=today, suggested=today + timedelta(days=3),
                 peers=peers, people=[(pk, cases._name(peers, pk)) for pk in peers], outlook=outlook,
