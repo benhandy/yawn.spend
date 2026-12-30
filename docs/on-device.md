@@ -1,6 +1,6 @@
 # Review your AI bill on this device
 
-The [public tour](https://yawn-spend-demo.pages.dev/) uses fictional data only. The **separate offline file** opens in a modern desktop browser. There is no account, installation or upload step for the person opening it. Use synthetic data for this local release candidate. A [two-origin local preview](browser-release.md) demonstrates the optional offline download. Read the [data and threat model](browser-trust.md). The repository contains the source and build recipe. No public analyzer download or personal-data service is enabled.
+The [public tour](https://yawn-spend-demo.pages.dev/) uses fictional data only. The previous analyzer release is withdrawn. Close old tabs and stop using earlier downloads. Use synthetic files with the new [local browser candidate](browser-release.md). It needs no visitor account or upload. Read the [data and threat model](browser-trust.md).
 
 ## First minute
 
@@ -8,7 +8,7 @@ Choose **Try fictional bills** to compare two known Aster Studio periods without
 
 Choose one fictional export for a budget check. To compare two, use equal numbers of days, the same currency and the same scope. For January and February, use matching windows from the source. Never trim out charges to force a match. **Check budget** explains how current the evidence needs to be before you enter anything. A stale open cycle can still show a recorded overage. It cannot support a live estimate.
 
-Use the [Pages candidate or its offline ZIP](browser-release.md) for testing. Both use [bounded readers](browser-runtime.md). Keep the research edition private. Originals stay on the device. A downloaded review contains unencrypted source data.
+The Pages candidate and its identical local test copy use [bounded readers](browser-runtime.md). Keep the research edition private. Originals stay on the device. A downloaded review contains unencrypted source data.
 
 For a three-period synthetic review in either edition choose [February CSV](../examples/enterprise-v1/previous.csv) and [March CSV](../browserdesk/fixtures/march.csv), confirm the same coverage and check USD 312,000. The March CSV mirrors all 86 rows of the fictional workbook. Save and reopen or choose Compare next period, then select [the next 28 days](../examples/enterprise-v1/next.csv) and expect USD 291,000. Never use the March CSV and March workbook together as two periods.
 

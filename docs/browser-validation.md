@@ -1,6 +1,6 @@
 # Browser validation · 1.1.0-rc.5
 
-The [candidate](browser-release.md) is for local desktop evaluation. Publication needs a separate owner decision on the exact bytes, isolated origin, [dependency maintenance](browser-runtime.md), advertised browsers and incident coverage. The public tour remains fictional. Native Safari file handling is unverified. Phones are outside the scope of this release.
+**Historical results.** This build was withdrawn during a release exercise. See the [browser-only release decision](browser-release.md) before testing. The original desktop review used synthetic files. The public tour remains fictional. Native Safari file handling is unverified. Phones are outside this release.
 
 ## Desktop review
 
