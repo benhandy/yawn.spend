@@ -28,6 +28,13 @@ def units(text):
     return money(text, aggregate=True)
 
 
+def issuer_matches(row, prior):
+    issuer = (row.invoice or {}).get("issuer")
+    if not issuer or (row.provider == "AWS" and row.summary.get("seller") != issuer):
+        return False
+    return not prior or issuer == (prior.invoice or {}).get("issuer")
+
+
 def assemble(rows, anchor, issued):
     index = {r.month: r for r in rows if r.provider == anchor.provider}
     cursor = anchor.month
@@ -52,6 +59,8 @@ def assemble(rows, anchor, issued):
             line["hold"] = row.state
         elif not row.summary["comparable"] or source["gap"] != "0" or source["ai"] is None:
             line["hold"] = "Check coverage"
+        elif not issuer_matches(row, prior):
+            line["hold"] = "Check invoice issuer"
         elif prior and "change" not in (full_history.trend(row.summary, prior) or {}):
             line["hold"] = "Scope changed"
         elif (issued.get(row.last.issue) != row.last.detail["document_sha256"] or
