@@ -201,3 +201,19 @@ class Managed(TestCase):
         self.assertEqual(self.client.get("/choose/").status_code, 200)
         with self.settings(OIDC_ACR="changed"):
             self.assertEqual(self.client.get("/choose/").status_code, 302)
+
+    def test_session_operations_require_the_same_seat_as_the_idp_challenge(self):
+        self.begin()
+        self.assertEqual(self.complete().url, "/choose/")
+        def switch(seat):
+            session = self.client.session
+            session["workspace"], session["workspace_seat"] = 42, seat
+            session.save()
+        switch(18)
+        self.begin("sessions")
+        switch(21)
+        self.assertEqual(self.complete().status_code, 400)
+        self.begin("sessions")
+        self.assertEqual(self.complete().url, "/account/")
+        switch(22)
+        self.assertEqual(self.client.post("/account/", {"action": "revoke"}).status_code, 422)

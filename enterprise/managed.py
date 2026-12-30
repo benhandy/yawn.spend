@@ -82,8 +82,11 @@ def require_binding(get_response):
 
 def context(request):
     proof = request.session.get("proof", {})
-    fresh = (proof.get("until", 0) > time.time() and proof.get("workspace") == request.session.get("workspace"))
-    return {"managed": True, "two_steps": bool(getattr(settings, "OIDC_ACR", None)), "verified_for": proof.get("intent") if fresh else None}
+    fresh = (proof.get("until", 0) > time.time()
+             and proof.get("workspace") == request.session.get("workspace")
+             and proof.get("seat") == request.session.get("workspace_seat"))
+    return {"managed": True, "two_steps": bool(getattr(settings, "OIDC_ACR", None)),
+            "verified_for": proof.get("intent") if fresh else None}
 
 
 def confirmed(request, user, intent):
@@ -120,7 +123,7 @@ def start(request, intent):
         return landing(request, intent, error="The identity provider is unavailable. Try again when it returns.")
     flow = dict(intent=intent, state=secrets.token_urlsafe(32), nonce=secrets.token_urlsafe(32),
                 verifier=secrets.token_urlsafe(32), started=int(time.time()), until=time.time() + 300,
-                user=request.user.pk,
+                user=request.user.pk, seat=request.session.get("workspace_seat"),
                 workspace=request.session.get("workspace"))
     request.session.pop("proof", None)
     request.session["oidc"] = flow
@@ -235,6 +238,7 @@ def callback(request):
     args = request.GET
     if (not flow or flow["until"] <= time.time() or request.user.pk != flow["user"]
             or request.session.get("workspace") != flow["workspace"] or "error" in args
+            or request.session.get("workspace_seat") != flow.get("seat")
             or args.getlist("state") != [flow["state"]] or args.getlist("iss") != [settings.OIDC_ISSUER]
             or len(args.getlist("code")) != 1 or not issuer.OPAQUE.fullmatch(args["code"])):
         return landing(request, error="This sign-in request expired or changed. Please start again.")
@@ -252,7 +256,8 @@ def callback(request):
         if user.pk != flow["user"]:
             return landing(request, error="Verify with the same address you signed in with.")
         request.session.cycle_key()
-        request.session["proof"] = dict(intent=intent, workspace=flow["workspace"], until=time.time() + 120)
+        request.session["proof"] = dict(intent=intent, workspace=flow["workspace"],
+                                        seat=flow.get("seat"), until=time.time() + 120)
         return redirect(TARGETS[intent])
     if intent == "signup" and not created:
         return landing(request, error="This address already has an account. Sign in to reopen your workspaces.")

@@ -39,7 +39,8 @@ class Directory(Rehearsal):
 
     def delegate(self):
         session = self.c.session
-        session["proof"] = dict(until=time.time()+80, intent="directory", workspace=self.ws.pk)
+        session["proof"] = dict(until=time.time()+80, intent="directory", workspace=self.ws.pk,
+                                seat=self.owner_seat.pk)
         session.save()
         page = self.c.get("/directory/")
         response = self.c.post("/directory/", dict(token=page.context["token"], confirm="yes",
