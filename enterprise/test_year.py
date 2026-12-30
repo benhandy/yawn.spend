@@ -48,6 +48,19 @@ class Year(Rehearsal):
         self.act(self.c, url, "close", confirm="yes")
         return f"/desk/year/{pk}/", url
 
+    def test_issuer_required_even_with_equal_payer_and_amounts(self):
+        from types import SimpleNamespace
+
+        def bill(name, seller):
+            return SimpleNamespace(provider="AWS", summary={"seller": seller}, invoice={"issuer": name})
+
+        first = bill("Entity A", "Entity A")
+        self.assertTrue(year.issuer_matches(first, None))
+        self.assertTrue(year.issuer_matches(first, first))
+        self.assertFalse(year.issuer_matches(bill("Entity B", "Entity B"), first))
+        self.assertFalse(year.issuer_matches(bill("Entity A", ""), first))
+        self.assertFalse(year.issuer_matches(bill("Entity A", "Entity B"), None))
+
     def test_missing_and_foreign(self):
         annual, _ = self.add("2024-06")
         self.assertContains(self.c.get(annual), "11 missing months")
