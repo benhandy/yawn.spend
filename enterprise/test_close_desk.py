@@ -27,6 +27,13 @@ class MonthEnd(Rehearsal):
         self.assertEqual(save(self.c).status_code, 302)
         self.match(MATCH)
 
+    def test_desk_names_the_month_and_review_in_each_evidence_link(self):
+        page = self.c.get("/desk/")
+        row = page.context["months"][0]
+        self.assertContains(page, f'aria-label="Evidence · v{row.revision} · {row.provider} · '
+                                  f'{row.month:%B %Y} · Review {row.pk}"')
+        self.assertContains(page, "All recorded charges before tax")
+
     def match(self, doc, source=URL):
         c = self.c
         page = post(c, c.get(source), "invoice", doc)
