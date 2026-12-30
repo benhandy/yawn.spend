@@ -1,0 +1,8 @@
+<label>Accountable person
+<select name="assignee" required>
+{% for pk,name,role in people %}<option value="{{ pk }}"{% if pk == case.assignee or not case and pk == seat.pk %} selected{% endif %}>{{ name }} · {{ role|capfirst }}</option>{% endfor %}
+</select></label>
+<label>Due date · UTC
+<input type="date" name="due" required min="{{ today|date:'Y-m-d' }}" value="{% if case and not case.overdue %}{{ case.due|date:'Y-m-d' }}{% else %}{{ suggested|date:'Y-m-d' }}{% endif %}"></label>
+<label class="check"><input type="checkbox" name="respond" value="yes"><span>Allow the selected reviewer to comment and record one finding on this case.</span></label>
+<p class="note">Owners manage the case. Only a reviewer can give an independent finding. No notification is sent.</p>

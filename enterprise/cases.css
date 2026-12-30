@@ -1,0 +1,71 @@
+.cases { --case-green:#006854; --case-red:#944014; font-variant-numeric:tabular-nums }
+.case-strip, .case-select, .case-filters, .case-log li { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px 18px }
+.case-strip { font-size:14px; color:var(--muted) }
+.case-strip>* { min-width:0 }
+.case-strip a { color:var(--ink); font-weight:540 }
+h1.case-question { font-size:clamp(30px,3.25vw,48px); line-height:1.13; max-width:33em; margin-bottom:30px; letter-spacing:-.045em }
+.case-columns { display:grid; grid-template-columns:minmax(0,1.45fr) minmax(0,1fr); gap:clamp(32px,5vw,72px); align-items:start }
+.case-select { justify-content:flex-start; margin:4px 0 32px; gap:12px }
+.case-select label, .case-select select { margin:0; width:auto; max-width:100% }
+.case-select select { min-width:0; flex:0 1 280px }
+.case-filters { gap:0 20px; border-bottom:1px solid var(--ink); justify-content:flex-start }
+.case-filters a { font-size:14px; padding-block:12px; text-decoration:none; font-weight:530; line-height:22px; white-space:nowrap; border-bottom:2px solid transparent }
+.case-filters a[aria-current], .case-filters a:hover { border-color:var(--ink) }
+.case-filters a span { color:var(--muted); padding-left:3px }
+.case-line { display:block; padding:22px 0; text-decoration:none; border-bottom:1px solid var(--line) }
+.case-line:hover { text-decoration:none }
+.case-line:hover h2 { text-decoration:underline; text-underline-offset:4px }
+.case-line h2 { font-size:21px; line-height:1.28; margin:10px 0 14px; letter-spacing:-.035em }
+.case-line p { margin:10px 0 0; font-size:15px }
+.case-red { color:var(--case-red) }
+.case-green { color:var(--case-green) }
+.case-panel { background:#191a17; color:white; border-radius:10px; padding:clamp(22px,2.5vw,38px) }
+.case-panel .case-strip,.case-panel p { color:#dadbd4 }
+.case-panel .case-strip a { color:white; padding-block:8px }
+.case-panel .case-strip a:focus-visible { outline-color:white }
+.case-panel h2 { margin:36px 0 4px; font-size:18px; letter-spacing:-.02em; font-weight:500 }
+.case-panel p { margin:14px 0 24px; font-size:16px }
+.case-panel .case-strip:last-child { border-top:1px solid #51514d; padding-top:8px }
+.case-amount { font-size:clamp(34px,4vw,64px); font-weight:525; letter-spacing:-.06em; line-height:1.08 }
+.case-owner { border-bottom:1px solid var(--line); padding:16px 0 }
+.case-form { border-top:2px solid var(--ink); padding-top:20px; min-width:0 }
+.case-form h2 { margin:0 }
+.case-form .note { margin:12px 0 }
+.case-form form .primary { margin:16px 0 0 }
+.case-form textarea { background:transparent; border:1px solid #74746f; width:100%; margin-top:6px; border-radius:6px; color:inherit; font:400 16px/1.4 Inter,sans-serif; padding:12px; resize:vertical; min-height:68px }
+.case-form textarea::placeholder { color:#62635a }
+.case-form select, .case-form input[type=date] { min-width:0; max-width:100%; text-overflow:ellipsis }
+.case-form form label { margin-top:14px }
+.case-form details { margin-top:14px }
+.case-form summary { padding-block:12px }
+.case-form details[open] { padding-bottom:15px }
+.case-log { margin-top:36px; max-width:900px }
+.case-log ol { margin:0; list-style:none; padding:0 }
+.case-log li { align-items:flex-start; padding:16px 0; border-top:1px solid var(--line) }
+.case-log li>div { min-width:0 }
+.case-log li>div:first-child { flex:1 1 280px }
+.case-log li>div+div { font-size:14px; color:var(--muted); display:grid; gap:4px }
+.case-log li p { margin:4px 0; white-space:pre-line }
+@media(max-width:850px) {
+  .case-columns { grid-template-columns:minmax(0,1fr) }
+  .case-filters { gap:0 13px }
+  .case-select { gap:8px }
+  .case-select label { width:100% }
+  .case-select select { flex:1 1 150px }
+  .case-form { width:100% }
+  .case-owner { align-items:flex-start }
+  .case-strip { gap:6px 14px }
+}
+@media print {
+  .cases .case-form form,.cases .case-select,.cases .case-filters,.cases .case-form details,.cases .case-panel .case-strip:last-child {display:none}
+  .cases .case-panel, .cases .case-panel p, .cases .case-panel span {background:white;color:black}
+  .case-panel,.case-log li,.case-line { break-inside:avoid }
+  .case-columns { display:block }
+}
+.case-filters + h2 { margin-top:24px }
+.case-owner + .notice { margin-top:18px }
+.case-form > p:last-child { margin-top:18px }
+@media(max-width:480px) {
+  .case-select select { flex:1 1 100% }
+  .case-select button { width:100% }
+}

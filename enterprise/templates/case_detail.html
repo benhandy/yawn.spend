@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% block title %}Investigation {{ case.pk }}{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="/cases/style.css">{% endblock %}
+{% block content %}
+<section class="cases">
+<div class="case-strip"><a href="/cases/">← Investigations</a><span>{{ business }} · Case {{ case.pk }} · {{ case.label }}</span></div>
+<h1 class="case-question">{{ case.question }}</h1>
+<div class="case-columns">
+<div>
+<section class="case-panel">
+<div class="case-strip"><span>{{ case.provider }} · {{ case.month|date:"F Y" }}</span><span>Review {{ case.basis.review }} v{{ case.basis.revision }}</span></div>
+<h2>{{ case.basis.title }}</h2>
+<strong class="case-amount">{{ case.basis.amount }}</strong>
+<p>{{ case.basis.reason }}</p>
+<div class="case-strip">
+<a href="/budget/full/?review={{ case.basis.review }}{% if case.basis.ref %}&amp;ref={{ case.basis.ref }}{% endif %}">Inspect source records ↗</a>
+{% if case.basis.prior %}<a href="/budget/full/?review={{ case.basis.prior }}&amp;ref=ai">Prior charges · v{{ case.basis.prior_revision }} ↗</a>{% endif %}
+</div>
+</section>
+<div class="case-strip case-owner"><span>{{ case.person }}</span>
+{% if case.closed %}<strong class="case-green">Resolved {{ case.updated|date:'j M Y' }}</strong>{% else %}<strong{% if case.overdue %} class="case-red"{% endif %}>{% if case.overdue %}Overdue{% else %}Due{% endif %} {{ case.due|date:'j M Y' }} UTC</strong>{% endif %}
+</div>
+{% if case.inactive and not case.closed %}<p class="notice">This seat is no longer active. An owner needs to assign another person.</p>{% endif %}
+{% if case.last.action == 'revision' %}<p class="notice">{{ case.last.note }} {% if owner %}Request a fresh review if needed.{% endif %}</p>{% endif %}
+{% if case.result %}<h2>{{ case.result.label }}</h2><p>{{ case.result.note }}</p><p class="note">{{ case.result.by }} · Reviewed {{ case.result.created|date:"j M Y, H:i" }} UTC</p>{% endif %}
+</div>
+<aside class="case-form">
+{% if case.can_respond %}
+<h2>Record your finding</h2>{% if case.request_note %}<p class="notice"><strong>Clarification requested</strong><br>{{ case.request_note }}</p>{% endif %}<p>You may comment and submit one conclusion on this question. You cannot change charges or approve payment.</p>
+<form method="post">
+{% csrf_token %}<input type="hidden" name="token" value="{{ token }}">
+<label>Conclusion<select name="finding" required><option value="">Choose a finding</option>{% for key,label in findings.items %}<option value="{{ key }}">{{ label }}</option>{% endfor %}<option value="comment">Comment only · keep open</option></select></label>
+<label>Supporting explanation<textarea name="note" rows="4" maxlength="600" required></textarea></label>
+<label class="check"><input type="checkbox" name="confirm" value="yes" required><span>I checked the linked evidence for review {{ case.basis.review }} v{{ case.basis.revision }}{% if case.basis.prior %} and review {{ case.basis.prior }} v{{ case.basis.prior_revision }}{% endif %}.</span></label>
+<button class="primary" name="action" value="respond">Record response →</button>
+</form>
+{% elif owner %}
+{% if case.closed %}
+<h2>Investigation resolved</h2><p>{{ case.last.note }}</p>
+<form method="post">{% csrf_token %}<input type="hidden" name="token" value="{{ token }}">
+<label>What needs another look?<textarea name="note" rows="3" maxlength="600" required></textarea></label>
+<button class="primary" name="action" value="reopen">Reopen investigation →</button></form>
+{% else %}
+<h2>{% if case.result %}Review the finding{% elif case.respond %}Waiting for a response{% else %}Next action{% endif %}</h2>
+<p>Only this workspace sees your notes. No message will be sent.</p>
+<form method="post">{% csrf_token %}<input type="hidden" name="token" value="{{ token }}">
+<label>Update<select name="action"><option value="comment">Add a comment</option><option value="active">Under investigation</option><option value="waiting">Awaiting evidence</option><option value="disputed">Disputed</option></select></label>
+<label>Note<textarea rows="2" name="note" required maxlength="600"></textarea></label>
+<button class="primary">Save update →</button></form>
+{% if not case.mine and not case.inactive %}
+<details><summary>Request clarification</summary>
+<form method="post">{% csrf_token %}<input type="hidden" name="token" value="{{ token }}">
+<label>What else should {{ case.person }} check?<textarea name="note" rows="3" maxlength="600" required></textarea></label>
+<label class="check"><input type="checkbox" name="respond" required value="yes"><span>Allow a new response for this question. Earlier findings stay in history.</span></label>
+<button class="primary" name="action" value="clarify">Request clarification →</button></form></details>
+{% endif %}
+<details><summary>Change assignment or due date</summary>
+<form method="post">{% csrf_token %}<input type="hidden" name="token" value="{{ token }}">
+{% include "case_assignment.html" %}
+<p class="note">Reassigning or requesting a new finding starts a fresh round. Earlier responses stay in history.</p>
+<button class="primary" name="action" value="assign">Save assignment →</button></form></details>
+{% if not case.respond or case.result %}
+<details><summary>Resolve investigation</summary>
+<form method="post">{% csrf_token %}<input type="hidden" name="token" value="{{ token }}">
+<label>Explain the resolution<textarea name="note" rows="3" maxlength="600" required></textarea></label>
+<label class="check"><input type="checkbox" name="confirm" required value="yes"><span>Close this question only. This does not approve payment or change the invoice.</span></label>
+<button class="primary" name="action" value="resolve">Resolve investigation →</button></form></details>
+{% endif %}
+{% endif %}
+{% else %}
+<h2>{% if case.closed %}Investigation resolved{% elif case.result and case.mine %}Response recorded{% else %}Read-only access{% endif %}</h2>
+<p>{% if case.closed %}{{ case.last.note }}{% elif case.result and case.mine %}The owner can now resolve this case or ask for clarification.{% else %}Only an assigned reviewer with a current response request can record a finding.{% endif %}</p>
+{% endif %}
+<p class="note">Figures alone cannot prove payment or savings. Keep private identifiers out of notes.</p>
+</aside>
+</div>
+<section class="case-log"><h2>Activity</h2>
+<ol>{% for event in case.activity %}<li>
+<div><strong>{{ event.label }}</strong> · {{ event.by }}<p>{{ event.note }}</p></div>
+<div><time datetime="{{ event.created|date:'c' }}">{{ event.created|date:"j M Y, H:i" }} UTC</time>
+<a href="/budget/full/?review={{ event.basis.review }}">Review {{ event.basis.review }} v{{ event.basis.revision }} ↗</a>
+{% if event.basis.prior %}<a href="/budget/full/?review={{ event.basis.prior }}">Prior {{ event.basis.prior }} v{{ event.basis.prior_revision }} ↗</a>{% endif %}
+</div>
+</li>{% endfor %}</ol></section>
+</section>
+{% endblock %}

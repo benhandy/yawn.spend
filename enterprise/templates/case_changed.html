@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% block title %}Recheck investigation{% endblock %}
+{% block content %}
+<h1>{% if error %}Check this update{% else %}Review the latest evidence{% endif %}</h1>
+<p>{% if not error %}The evidence, assignment or activity changed, or the form expired. {% endif %}This update was not saved.</p>
+<a class="primary" href="{{ request.path }}{% if error and selected %}?review={{ selected.pk }}{% endif %}">Refresh case list or form →</a>
+<a href="/cases/">All investigations</a>
+{% endblock %}
