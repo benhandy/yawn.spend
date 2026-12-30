@@ -13,7 +13,7 @@ import zipfile
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 OUT = ROOT / 'reports' / 'on-device.html'
-VERSION = '1.1.0-rc.6+local.review'
+VERSION = '1.1.0-rc.6+local.references'
 RUNTIME = HERE / 'node_modules/pyodide'
 # pyodide@314.0.8 from npm. No package manager or CDN runs in the app.
 DIGESTS = {

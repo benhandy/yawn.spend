@@ -321,6 +321,7 @@ function brief(review, includeRows=true) {
     lines.push('','Invoice before tax · USD '+money(data.invoice.before)+' · Tax '+money(data.invoice.tax)+
       ' · Total '+money(data.invoice.total));
     if (money(data.invoice.delta)!=='0') lines.push('Check the pretax difference with the issuer before approving.');
+    lines.push(data.invoice.reference,'Compare only within this review. Higher check numbers are later. Formatting alone can change the file code.');
   }
   if (bills.length===2 || !data.invoice) lines.push('',copy.finding,copy.next);
   lines.push('Reported charges alone cannot establish cause, payment or savings.');
@@ -386,6 +387,11 @@ function showReview() {
   by('checkInvoice').textContent = 'Check '+latest.invoiceEligible+' invoice';
   by('invoice').hidden = !data.invoice;
   by('invoice').replaceChildren(...invoiceCheck(data.invoice).map((x,i)=>node(i?'p':'h2',x)));
+  if (data.invoice) {
+    const reference = node('p',data.invoice.reference);
+    reference.className = 'quiet';
+    by('invoice').append(reference);
+  }
   by('setLimit').hidden = !data.budgetEligible;
   by('budgetForm').hidden = true;
   showBudget(data,input);

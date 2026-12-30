@@ -97,7 +97,14 @@ async function test(browser,scenario) {
     assert.match(single.short,/Budget · Not checked/);
     assert.doesNotMatch(single.full,/10,000 over|230,000/);
     await budget();
-    assert.deepEqual(await reports(),checked);
+    // Reopening starts a new identity scope. All other bytes must match.
+    const rechecked=await reports();
+    const reference=/Review ([A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}) · Invoice file [A-HJ-NP-Z2-9]{4}/;
+    const previous=checked.short.match(reference), fresh=rechecked.short.match(reference);
+    assert(previous && fresh && previous[1]!==fresh[1]);
+    for (const kind of ['short','full']) {
+      assert.equal(rechecked[kind],checked[kind].replace(previous[0],fresh[0]));
+    }
     await pick('replace','examples/enterprise-v1/previous.csv');
     await el('total').filter({hasText:'USD 248,000'}).waitFor();
     const different=await reports();

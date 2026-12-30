@@ -13,6 +13,7 @@ function busy(text) {
   dismissProblem();
   if (text) {
     cancelExport();
+    by('invoiceFeedback')?.remove();
     by('clear').hidden = false;
   }
   by('skip').disabled = Boolean(text);
@@ -24,6 +25,9 @@ function busy(text) {
 }
 function problem(message) {
   if (active && ['open','compare','saved','invoice','budget'].includes(task)) {
+    if (task==='invoice' && message==='Taxes detail differs from its control. Check the issuer’s breakdown.') {
+      message = 'The tax lines don’t add up to the invoice tax total. Check the breakdown and try the invoice again.';
+    }
     active.rejected.add(task==='saved'?'open':task);
     showSummary();
   }
@@ -101,12 +105,48 @@ async function reopen(file) {
   }
   throw new InputError('This saved file could not be opened. Choose the original billing exports.');
 }
+// The equality tag never leaves this review. Public labels are independent
+// random draws, so the report cannot be used to test guesses about a file.
+function referencePart() {
+  const alphabet = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
+  return Array.from(crypto.getRandomValues(new Uint8Array(4)),n=>alphabet[n & 31]).join('');
+}
+async function prepareReference(book,invoice) {
+  const key = book?.key ?? await crypto.subtle.generateKey(
+    {name:'HMAC',hash:'SHA-256',length:256},false,['sign']);
+  const tag = await crypto.subtle.sign('HMAC',key,decodeBytes(invoice.data));
+  const id = new Uint8Array(tag).join('.');
+  // The request generation check and all financial holds precede this commit.
+  // Keep neither rejected files nor former invoice bytes in the index.
+  return ()=>{
+    const index = book ?? {key,review:referencePart()+'-'+referencePart(),files:new Map(),checks:0};
+    let code = index.files.get(id);
+    if (!code) {
+      if (index.files.size>=1024) throw new Error();
+      const used = new Set(index.files.values());
+      for (let i=0;i<8 && !code;i++) {
+        const candidate = referencePart();
+        if (!used.has(candidate)) code = candidate;
+      }
+      if (!code) throw new Error();
+      index.files.set(id,code);
+    }
+    index.checks++;
+    return {index,label:'Review '+index.review+' · Invoice file '+code+' · Check '+index.checks};
+  };
+}
 function importFiles(selected,mode) {
   retry = mode;
+  let issue;
+  const unavailable = 'Could not assign a private invoice reference. Open the billing export in a fresh tab in a current browser and try again.';
   request(async()=>{
     if (mode==='invoice') {
       if (selected.length!==1 || selected[0].size>200000) throw new InputError('Choose a single invoice JSON up to 200 KB.');
-      return {...active.request,invoice:await read(selected[0])};
+      const review = active;
+      const invoice = await read(selected[0]);
+      try { issue = await prepareReference(review.index,invoice); }
+      catch { throw new InputError(unavailable); }
+      return {...review.request,invoice};
     }
     if (!selected.length || selected.length>(mode==='open'?2:1)) throw new InputError('Choose one file per period, up to two periods.');
     if (selected.length===1 && /\.yawn$/i.test(selected[0].name)) {
@@ -125,10 +165,18 @@ function importFiles(selected,mode) {
       return problem('Choose a period after '+day(active.data.bills.at(-1).end)+
         '. To review earlier dates, use Replace files.');
     }
+    if (mode==='invoice') {
+      if (!data.invoice) return problem(unavailable);
+      let reference;
+      try { reference = issue(); }
+      catch { return problem(unavailable); }
+      data.invoice.reference = reference.label;
+      return accept(data,input,reference.index);
+    }
     accept(data,input);
   });
 }
-function accept(data,input) {
+function accept(data,input,index) {
   if (data.restored) {
     task = 'saved';
     input = {op:'review',files:data.restored};
@@ -148,24 +196,44 @@ function accept(data,input) {
     return;
   }
   if (data.budgetError && task==='budget') return problem(data.budgetError);
+  let feedback;
   const recheck = ['budget','removeBudget','invoice'].includes(task);
   const rejected = new Set(recheck ? active.rejected : []);
   if (task==='invoice') {
     rejected.delete('invoice');
+    const prior = active.data.invoice;
+    if (prior) {
+      if (active.request.invoice.data===input.invoice.data) feedback = 'Same invoice file checked again.';
+      else if (prior.delta===data.invoice.delta) feedback = money(prior.delta)==='0' ?
+        'Invoice replaced. Pretax amounts still agree.' : 'Invoice replaced. Pretax difference unchanged.';
+      else feedback = 'Invoice replaced.';
+    }
     // A new invoice cannot refresh the date or advice of an old budget check.
     if (active.data.budget) {
       const {budget,asOf,decision} = active.data;
       Object.assign(data,{budget,asOf,decision});
     }
-  } else if (recheck) rejected.delete('budget');
+  } else if (recheck) {
+    rejected.delete('budget');
+    if (data.invoice) {
+      index = active.index;
+      data.invoice.reference = active.data.invoice.reference;
+    }
+  }
   const reopened = Boolean(task==='saved' || (active?.reopened && recheck));
-  active = {request:input,data,reopened,rejected};
+  active = {request:input,data,reopened,rejected,index};
   pending = null;
   screen('review');
   showReview();
   if (task==='budget') focusOn(by('projection'));
-  else if (task==='invoice') focusOn(by('invoice'));
-  else if (data.budgetError) problem(data.budgetError);
+  else if (task==='invoice') {
+    if (feedback) {
+      const note = node('p',feedback);
+      note.id = 'invoiceFeedback';
+      by('invoice').prepend(note);
+    }
+    focusOn(by('invoice'));
+  } else if (data.budgetError) problem(data.budgetError);
   else focusOn(by('total'));
 }
 // Only this fixed pair has known common scope. Never append to it, save it
@@ -247,6 +315,7 @@ function warning(review) {
   if (rejected.has('budget')) lines.push('The budget change was not accepted. '+(review.data.budget ?
     'This report uses the earlier budget.' : 'No budget was checked.'));
   const periods = bills.map(b=>period(b)+' · '+b.currency+' '+money(b.total));
+  if (invoice) periods.push(invoice.reference);
   return [lines.join(' '),...periods];
 }
 function available() {
