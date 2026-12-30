@@ -23,7 +23,6 @@ def local(action):
     from django.core.management import call_command
     from django.core.wsgi import get_wsgi_application
     from django.db import connection
-    from django.db.migrations.executor import MigrationExecutor
     from waitress import serve
 
     port = int(os.getenv("YAWN_WEB_PORT", "8771"))
@@ -56,9 +55,8 @@ def local(action):
         raise RuntimeError("Unexpected database privileges or policy inventory")
 
     call_command("check", fail_level="WARNING", stdout=StringIO(), stderr=StringIO())
-    executor = MigrationExecutor(connection)
-    if executor.migration_plan(executor.loader.graph.leaf_nodes()):
-        raise RuntimeError("Pending migrations")
+    if not readiness.schema_current():
+        raise RuntimeError("Match the application release to the database migrations")
     retention.check()
     connection.close()
     if action == "worker":

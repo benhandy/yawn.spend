@@ -49,9 +49,14 @@ def isolation():
     return {"runtime_role": role, "row_policies": policies == _PROTECTED}
 
 
-def _schema_current():
+def schema_current():
+    """Refuse an older binary if newer application migrations are already present."""
     executor = MigrationExecutor(connection)
-    return not executor.migration_plan(executor.loader.graph.leaf_nodes())
+    loader = executor.loader
+    loader.check_consistent_history(connection)
+    unknown = {key for key in loader.applied_migrations if key[0] == "enterprise"
+               and key not in loader.disk_migrations}
+    return not unknown and not executor.migration_plan(loader.graph.leaf_nodes())
 
 
 def diagnose():
@@ -60,7 +65,7 @@ def diagnose():
         checks.update(isolation())
     except Exception:
         checks.update(runtime_role=False, row_policies=False)
-    for name, probe in (("migrations", _schema_current), ("deletion_ledger", health.ledger_available),
+    for name, probe in (("migrations", schema_current), ("deletion_ledger", health.ledger_available),
                         ("worker", health.worker_ready), ("imports_enabled", lambda: not ops.paused())):
         try:
             checks[name] = bool(probe())

@@ -271,6 +271,7 @@ def verify(reference, inspect=None):
         pg(root, "pg_restore", "--single-transaction", "--exit-on-error", "--no-password",
            "--dbname=spend", body=data)
         with target(root):
+            require(readiness.schema_current(), "Use the matching release for recovery")
             require(retention.lineage() == meta["lineage"], "Restored identity mismatch")
             require(receipts() == expected["receipts"], "Reconcile the current deletion ledger")
             require(audit_inventory() == meta["audit"], "Snapshot activity differs. Keep recovery offline.")
