@@ -169,6 +169,7 @@ class MonthEnd(Rehearsal):
             content_size = sum(f["bytes"] for f in manifest["files"].values())
             with patch("enterprise.monthly_records.MAX_BYTES", content_size+1):
                 self.assertEqual(self.send("download", path=path, confirm="yes").status_code, 503)
+            self.assertContains(self.c.get("/administration/"), "Monthly evidence archive generated", count=1)
             meta = json.loads(z.read(f"issues/{month.issue.pk}.json"))
             self.assertEqual((meta["number"], meta["provider"]), (1, month.issue.provider))
             for name, info in manifest["files"].items():

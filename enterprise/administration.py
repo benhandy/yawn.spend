@@ -62,7 +62,8 @@ GROUPS = {
         "close.export": "Close record downloaded",
     },
     "Data controls": {
-        "retention.reviewed": "Retention reviewed", "records.exported": "Records downloaded",
+        "retention.reviewed": "Retention reviewed", "records.exported": "Spending records downloaded",
+        "monthly.exported": "Monthly evidence archive generated",
         "Billing data deleted": "Billing data deleted", "purge.failed": "Deletion incomplete",
         "source.disconnected": "Scheduled source disconnected",
     },

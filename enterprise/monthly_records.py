@@ -101,7 +101,7 @@ def records(request):
     try:
         write_bundle(output, owner)
         output.seek(0)
-        ops.audit(owner, "close.export")
+        ops.audit(owner, "monthly.exported")
         return FileResponse(output, as_attachment=True, filename=f"monthly-{owner.workspace_id}.zip")
     except OSError:
         output.close()
