@@ -48,7 +48,8 @@
   <h1>{{ decision.title }}</h1>
   <div class="forecast-basis">
     <a href="#calculation">
-      <span>{% if batch and not decision.distinct %}At the {{ pace_days }}-day pace{% else %}{{ decision.label }}{% endif %} <strong>{{ decision.selected }}</strong></span>
+      <span>Projected by {{ policy.end|billing_date|date:"j M" }}{% if decision.distinct %} · {{ decision.label }}{% endif %} <strong>{{ decision.selected }}</strong></span>
+      {% if not decision.distinct %}<span>Forecast basis · {% if batch %}At the {{ pace_days }}-day pace{% else %}{{ decision.label }}{% endif %}</span>{% endif %}
       {% if decision.distinct %}<span>Recent {{ pace_days }}-day average <strong>{{ decision.recent }}</strong></span>{% endif %}
       <small>{% if decision.distinct %}Why they differ{% else %}How this works{% endif %} [3]</small>
     </a>

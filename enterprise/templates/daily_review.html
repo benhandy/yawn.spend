@@ -12,9 +12,10 @@
         <p class="day-kicker">{% if day.priority %}{{ day.priority }} · {% endif %}Forecast for {{ p.end|billing_date|date:"j M" }}</p>
         <h1 class="day-message">{{ d.title }}</h1>
         <div class="projections">
-          <a href="#outlook-proof"><span>{{ d.label }}</span><strong>{{ d.selected }}</strong></a>
-          {% if d.distinct %}<a href="#outlook-proof"><span>Recent {{ day.days }}-day pace</span><strong>{{ d.recent }}</strong></a>{% endif %}
+          <a href="#outlook-proof"><span>Projected by {{ p.end|billing_date|date:"j M" }}{% if d.distinct %} · {{ d.label }}{% endif %}</span><strong>{{ d.selected }}</strong></a>
+          {% if d.distinct %}<a href="#outlook-proof"><span>Projected at the {{ day.days }}-day pace</span><strong>{{ d.recent }}</strong></a>{% endif %}
         </div>
+        {% if not d.distinct %}<small>Forecast basis · {{ d.label }}</small>{% endif %}
         {% if not d.distinct or d.label == "Trend" and d.state == "over" and not day.batch and not d.schedule %}
           {% if day.prior and day.prior != r.pace %}
           <p class="day-reason">Daily average · {{ day.prior }} → {{ r.pace }}<br><small>Previous week vs last seven days</small></p>
@@ -107,7 +108,7 @@
         <a class="primary day-action" href="{{ settlement.url|default:'/budget/close/' }}{% if settlement.count %}#close-result{% endif %}">{% if settlement.count %}View bill check{% else %}Check against bill{% endif %} →</a>
         <a href="/budget/#daily">Daily evidence</a>
         {% else %}
-        {% if day.anchor != "comparison" or not budget_note %}<a class="primary day-action" href="/budget/#{{ day.anchor }}">{{ day.label }} →</a>{% endif %}
+        {% if day.anchor != "comparison" or not budget_note %}<a class="primary day-action" href="/budget/{% if day.anchor != 'budget-summary' %}#{{ day.anchor }}{% endif %}">{{ day.label }} →</a>{% endif %}
         {% if day.since.changes and day.anchor != "comparison" %}<a href="/budget/#comparison">Check changes</a>
         {% elif day.closed and p.kind == "USD" and not p.synthetic %}<a href="/budget/close/">Check against bill</a>
         {% elif d and day.anchor != "calculation" and day.anchor != "comparison" %}<a href="/budget/#calculation">Full forecast</a>{% endif %}
