@@ -20,10 +20,12 @@ def totals(blob):
         service = column("meterCategory", "line_item_product_code")
         kind = column("chargeType", "line_item_line_item_type")
         resource = column("ResourceId", "identity_line_item_id")
+        pricing = names.index("pricingModel") if azure else None
         for count, row in enumerate(rows, 1):
             if row[currency] != "USD":
                 raise ValueError("Mixed currency in reference ledger")
-            bucket = ("exception" if row[kind] != "Usage" else "ai"
+            term = azure and row[pricing] in {"Reservation", "SavingsPlan", "Spot"}
+            bucket = ("exception" if row[kind] != "Usage" or term else "ai"
                       if row[service] in {"AmazonBedrock", "Azure OpenAI"} else "other"
                       if row[service] in {"AmazonS3", "Storage", "AmazonEC2"} else "unknown")
             amount = Decimal(row[price])
