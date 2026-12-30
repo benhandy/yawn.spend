@@ -205,8 +205,8 @@ def enter(request):
     if request.user.is_authenticated or len(request.POST.getlist("seat")) != 1:
         raise PermissionDenied
     choices = {} if study() else {"cedar-monthly": "cedar-owner", "cedar-read-monthly": "cedar-reviewer"}
-    if not study() and request.POST["seat"] == "cedar-desk":
-        choices["cedar-desk"] = "cedar-owner"
+    if not study():
+        choices.update({"cedar-desk": "cedar-owner", "cedar-read-desk": "cedar-reviewer"})
     if not study() and request.POST["seat"] == "aster-budget":
         choices["aster-budget"] = "aster-owner"
     monthly = choices.get(request.POST["seat"])
@@ -227,7 +227,7 @@ def enter(request):
             return redirect("/choose/")
         if monthly == "aster-owner":
             return redirect("/budget/?batch=1")
-        if request.POST["seat"] == "cedar-desk":
+        if request.POST["seat"] in ("cedar-desk", "cedar-read-desk"):
             return redirect("/desk/")
         if monthly:
             return redirect("/budget/full/")
