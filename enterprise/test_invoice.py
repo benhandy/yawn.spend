@@ -36,13 +36,35 @@ class Invoice(Rehearsal):
     def save(self, page, **extra):
         return self.c.post(URL, dict(action="save", confirm="yes", token=page.context["token"]) | extra)
 
-    def costs(self, raw=CUR):
+    def costs(self, raw=CUR, limit="250000"):
         token = self.c.get(NATIVE).context["token"]
         page = self.c.post(NATIVE, dict(token=token, cost=SimpleUploadedFile("aws.csv", raw)))
         self.assertEqual(page.status_code, 200)
         response = self.c.post(NATIVE, dict(token=page.context["token"], corrected="yes",
-                                           complete="yes", limit="250000"))
+                                           complete="yes", limit=limit))
         self.assertEqual(response.status_code, 302)
+
+    def test_revised_pretax_gap_does_not_include_tax_or_budget_variance(self):
+        self.costs(limit="230000")
+        self.assertEqual(self.save(self.preview()).status_code, 302)
+        amended = AWS.replace(b"242400", b"240600").replace(b"19392", b"19248").replace(b"261792", b"259848")
+        pending = self.preview(amended)
+        self.assertContains(pending, "Invoice v1 → Preview")
+        self.assertEqual(self.save(pending, corrected="yes").status_code, 302)
+        screen = self.c.get(URL)
+        self.assertContains(screen, "Invoice v1 → v2")
+        self.assertContains(screen, "+600 USD")
+        self.assertContains(screen, "$10,000 over")
+        details = dict(screen.context["invoice_change"]["rows"])
+        self.assertEqual(details["Gap narrowed"], "1800")
+        self.assertEqual(details["Tax change"], "-144")
+        self.assertEqual(details["Invoice change including tax"], "-1944")
+        brief = self.c.post(URL, dict(action="export", token=screen.context["token"]))
+        self.assertContains(brief, "Remaining gap · USD +600")
+        self.assertContains(brief, "Invoice change including tax · USD -1944")
+        self.assertIn("2025-04-01-v2.txt", brief["Content-Disposition"])
+        self.costs(CUR.replace(b"8000", b"8100", 1), limit="230000")
+        self.assertNotContains(self.c.get(URL), "Gap narrowed")
 
     def test_invoice_first_cancellation_and_correction(self):
         self.assertEqual(self.save(self.preview()).status_code, 302)

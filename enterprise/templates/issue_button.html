@@ -1,0 +1,1 @@
+<form action="/budget/full/" method="post">{% include "budget_token.html" %}<button name="action" value="issue">{% if last_issue %}Reissue{% else %}Issue{% endif %} {{ selected.month|date:"F" }} brief →</button></form>

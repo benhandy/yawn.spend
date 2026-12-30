@@ -13,6 +13,7 @@ from contextlib import closing, contextmanager
 from django.conf import settings
 from django.db import connection, transaction
 from pilot import store
+from .models import BriefIssue, ReviewCase, CaseEvent, CaseResponse
 from .models import AgentPlan, Audit, BudgetEvent, CostReview, ImportJob, Invitation, Membership, UsageSource, Workspace
 
 CLOSED = "Deletion receipt closed "
@@ -80,7 +81,8 @@ def closure_state(workspace):
         revision, UsageSource.objects.filter(workspace=workspace).values_list("version", flat=True).first(),
         workspace.pilot.get("version", 0), str(changed),
         list(ImportJob.objects.filter(workspace=workspace).order_by("pk").values_list("pk", "state")),
-        CostReview.objects.filter(watch_id=workspace.pk).order_by("-pk").values_list("pk", flat=True).first(),
+        [model.objects.filter(watch_id=workspace.pk).order_by("-pk").values_list("pk", flat=True).first()
+         for model in (CostReview, BriefIssue, ReviewCase, CaseEvent, CaseResponse)],
         list(Membership.objects.filter(workspace=workspace).order_by("pk").values_list("pk", flat=True)),
         list(Invitation.objects.filter(workspace=workspace).order_by("pk").values_list("pk", flat=True)),
     ]
@@ -97,6 +99,8 @@ def inventory(workspace):
         days=len(event.snapshot.get("rows", [])) if event else 0,
         connected=bool(source), queued=bool(source and source.queued),
         imports=ImportJob.objects.filter(workspace=workspace).exclude(state="saved").count(),
+        issues=BriefIssue.objects.filter(watch_id=workspace.pk).count(),
+        cases=ReviewCase.objects.filter(watch_id=workspace.pk).count(),
         reviews=CostReview.objects.filter(watch_id=workspace.pk).count(),
         plan=AgentPlan.objects.filter(workspace=workspace).exists(),
     )

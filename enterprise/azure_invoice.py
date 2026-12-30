@@ -149,7 +149,8 @@ def day(value):
     return date.fromisoformat(value)
 
 
-def read_cost(raw):
+def read_cost(raw, *, max_rows=500):
+    check(type(max_rows) is int and 1 <= max_rows <= 4096, "Use a supported cost record limit.")
     check(0 < len(raw) <= 1_000_000, "Use an uncompressed Azure actual cost CSV up to 1 MB.")
     try:
         reader = csv.reader(StringIO(raw.decode("utf-8-sig"), newline=""), strict=True)
@@ -159,8 +160,10 @@ def read_cost(raw):
               "Unknown or repeated columns need separate review.")
         seen, meters, lines, total = set(), set(), [], 0
         for n, values in enumerate(reader, 2):
-            check(reader.line_num == n <= 501 and len(values) == len(headers),
-                  f"Check row {n}. Use up to 500 complete, single-line records.")
+            check(n <= max_rows + 1, f"Check row {n}. Use up to {max_rows} complete, single-line records. "
+                  "Keep the original intact and use a larger review tool for this export.")
+            check(reader.line_num == n and len(values) == len(headers),
+                  f"Check row {n}. Request one complete line with every column.")
             r = dict(zip(headers, values))
             check(not any(r.get(k) for k in EMPTY) and r["chargetype"] == "Usage"
                   and r["publishertype"] == "Microsoft" and r["pricingmodel"] == "OnDemand"

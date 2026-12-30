@@ -17,6 +17,10 @@ _PROTECTED = {
     "enterprise_budgetevent": _BUDGET,
     "enterprise_usagesource": _BUDGET,
     "enterprise_costreview": _BUDGET,
+    "enterprise_briefissue": _BUDGET,
+    "enterprise_reviewcase": _BUDGET,
+    "enterprise_caseevent": _BUDGET,
+    "enterprise_caseresponse": _BUDGET | {"answer_case"},
 }
 
 

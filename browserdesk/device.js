@@ -75,10 +75,11 @@
       });
       await check('Prepare brief and save',async()=>{
         by('download').click();
-        expect(by('previous').open && !exports['spend-review.txt']);
+        expect(by('previous').open && Object.keys(exports).length===0);
         by('proceed').click();
         by('save').click();
-        const text = await exports['spend-review.txt'].text();
+        expect(Object.keys(exports).length===2);
+        const text = await exports['spend-review-2026-03-28.txt'].text();
         expect(text.includes('312,000') && text.includes('248,000') && exports['billing-sources.yawn'].size);
         clear();
         expect(!active && !worker && !total());

@@ -1,0 +1,69 @@
+{% load ledger %}
+{% if not historical %}
+{% if affected %}<p class="notice revised"><strong>{{ affected.month|date:"F" }} issue {{ affected.number }} uses an earlier comparison.</strong> <a href="?review={{ affected.current }}">Review the impact →</a></p>{% endif %}
+<section class="decision" aria-label="Report status">
+<div class="blackbook">
+  <div class="micro"><span>{{ selected.month|date:"F" }} · {% if difference and difference != "0" %}Open pretax difference{% elif observed_ai %}Direct AI usage{% else %}Reported charges{% endif %}</span>
+  <span>Review {{ selected.pk }} v{{ selected.revision }} · USD</span></div>
+  <strong class="key-amount">{% if difference and difference != "0" %}${{ difference|amount }}{% elif observed_ai %}${{ report.ai|amount }}{% else %}${{ report.total|amount }}{% endif %}</strong>
+  <p>{% if correction and correction.reduction == "0" %}{% if correction.new.gap == correction.old.gap %}The pretax difference is unchanged.{% else %}The difference reversed direction.{% endif %} {% elif correction %}The difference {% if correction.smaller %}narrowed{% else %}grew{% endif %} by ${{ correction.reduction|amount }}. {% elif story.lookup.change %}{{ story.lookup.change.value }} in direct AI versus {{ prior.month|date:"F" }}. {% endif %}{% if difference == "0" %}The invoice agrees with reported costs before tax.{% elif difference %}The pretax invoice is {% if difference.0 == "-" %}below{% else %}above{% endif %} recorded costs. Check the scope first.{% elif report.comparable %}No invoice checked yet.{% else %}{{ story.action }}{% endif %}</p>
+  <div class="ledger-foot"><span>Recorded &nbsp; ${{ report.total|amount }}</span>{% if invoice %}<span>Pretax &nbsp; ${{ invoice.before|amount }}</span>{% endif %}
+  {% if scope_held %}<span>Prior scope differs · Comparison held</span>{% elif new_basis.gap %}<span>{{ prior.month|date:"M" }} gap &nbsp; ${{ new_basis.gap|amount }}</span>{% endif %}</div>
+</div>
+<div class="paper">
+  {% if issue_ready and last_issue %}<span class="tag warn">Issue {{ last_issue.number }} · Review changes</span>
+  {% elif difference and difference != "0" %}<span class="tag warn">Open difference</span>
+  {% elif last_issue %}<span class="tag">Issue {{ last_issue.number }} · Current</span>
+  {% elif not invoice %}<span class="tag warn">Costs only</span>
+  {% else %}<span class="tag">Totals agree</span>{% endif %}
+  {% if basis_changed and not source_changed %}
+  <h2>{% if last_issue %}Recheck the comparison{% else %}New comparison basis{% endif %}</h2>
+  <p>{{ prior.month|date:"F"|default:"Prior" }} evidence changed. {{ selected.month|date:"F" }} amounts are unchanged. {% if basis_correction.new.gap == "0" and basis_correction.old.gap != "0" %}The prior ${{ basis_correction.old.gap|amount }} difference cleared arithmetically.{% endif %}</p>
+  {% elif difference and difference != "0" %}
+  <h2>Trace the difference</h2><p>Check for excluded services, credits and adjustments with the billing owner.</p>
+  {% elif not invoice and report.comparable %}<h2>Check the invoice</h2><p>Compare the original subtotal to the complete export. Saved costs stand on their own.</p>
+  {% elif issue_ready and last_issue %}<h2>Review the changes</h2><p>Compare this evidence with issue {{ last_issue.number }} below. Reissuing preserves the original copy.</p>
+  {% elif not report.comparable %}<h2>Check the scope</h2><p>These rows support a limited observation. Keep the invoice separate.</p>
+  {% elif case_count %}<h2>Follow up on {{ case_count }} case{{ case_count|pluralize }}</h2><p>Check the evidence and any reviewer findings before sharing this brief.</p>
+  {% else %}<h2>{% if last_issue %}Brief on file{% else %}Prepare the brief{% endif %}</h2><p>Agreement checks arithmetic only. Verify coverage separately. Issuing saves a local copy and sends nothing.</p>{% endif %}
+  <div class="report-actions">
+  {% if owner and issue_ready and last_issue or owner and issue_ready and difference == "0" and not case_count %}
+  {% include "issue_button.html" %}
+  {% elif owner and not invoice and report.comparable %}<a class="primary" href="#check-invoice" data-open>Add invoice →</a>
+  {% elif last_issue and can_export and not issue_ready %}<a class="primary" href="{{ last_issue.url }}">Open issue {{ last_issue.number }} →</a>
+  {% else %}<a class="primary" href="{{ case_url }}">{% if owner and not case_count %}Investigate{% else %}Review cases{% endif %} →</a>{% endif %}
+  {% if owner and issue_ready and not last_issue %}{% if difference != "0" or case_count %}{% include "issue_button.html" %}{% endif %}{% endif %}
+  </div>
+</div>
+</section>
+<div class="case-link">
+  {% if case_count or case_note or last_issue or invoice and difference == "0" %}<a href="{{ case_url }}">{% if case_count %}{{ case_count }} open case{{ case_count|pluralize }}{% elif case_note %}View case history{% elif owner %}Assign an investigation{% else %}View investigations{% endif %} ↗</a>{% elif owner and report.comparable %}<a href="#check-invoice" data-open>Check invoice evidence ↗</a>{% endif %}
+  {% if last_issue and can_export and issue_ready %}<a href="{{ last_issue.url }}">View issue {{ last_issue.number }} ↗</a>{% endif %}
+  {% if changed and not scope_held %}<a href="?review={{ selected.pk }}&amp;basis={{ original }}">As saved ↗</a>{% endif %}
+  <span>Local copy only · No payment or delivery</span>
+</div>
+{% if correction or basis_correction or issue_changes or case_note %}
+<div class="edition-pair">
+  <div>
+  {% if correction %}{% include "invoice_table.html" with delta=correction period=selected.month %}{% endif %}
+  {% if basis_correction %}{% include "invoice_table.html" with delta=basis_correction period=prior.month %}{% endif %}
+  {% if not correction and not basis_correction %}<h2>Review record</h2>
+    {% if issue_changes %}{% for line in issue_changes %}<p>{{ line }}</p>{% endfor %}{% else %}<p>Findings refer to the evidence each reviewer inspected.</p>{% endif %}
+  {% endif %}
+  </div>
+  <div><h2>{% if case_note %}Investigations{% else %}What changed{% endif %}</h2>
+    {% if case_note %}<p class="review-notes">{{ case_note }}</p><a href="{{ case_url }}">See activity ↗</a>
+    {% elif correction or basis_correction %}<p>{% if same_charges %}Recorded charges haven’t changed. {% endif %}{% if basis_correction %}Compare both versions of {{ prior.month|date:"F" }} before relying on the comparison.{% else %}The invoice total, including tax, changed by {{ correction.gross|amount }} USD.{% endif %} A correction alone cannot establish savings.</p>
+    {% else %}<p>Review the evidence and any open questions before issuing a new copy.</p>{% endif %}
+    {% if last_issue %}<p class="note">Issue {{ last_issue.number }} · {{ last_issue.issued|date:"j M Y, H:i" }} UTC · Review {{ last_issue.review }}{% if last_issue.basis %} vs {{ last_issue.basis }}{% endif %}</p>{% endif %}
+  </div>
+</div>
+{% endif %}
+{% endif %}
+{% if editions %}
+<details class="fold" id="editions"><summary>Issue history · {{ editions|length }}</summary>
+{% for issue in editions %}<div class="case-link"><strong>Issue {{ issue.number }} · {% if forloop.first %}Last issued{% else %}Superseded{% endif %}</strong>
+<span>Review {{ issue.review }}{% if issue.basis %} vs {{ issue.basis }}{% endif %} · {{ issue.issued|date:"j M Y, H:i" }} UTC</span>
+{% if can_export %}<a href="{{ issue.url }}">Open {{ issue.identifier }} ↗</a>{% endif %}</div>{% endfor %}
+{% if not can_export %}<p>Ask the owner for export access to open issued copies.</p>{% endif %}</details>
+{% endif %}

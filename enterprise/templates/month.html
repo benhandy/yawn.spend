@@ -2,17 +2,18 @@
 <section class="journal" aria-labelledby="edition">
 <div class="mast">
   <div><p class="label">{{ business }} · {% if owner %}Owner{% else %}Read-only{% endif %} · Fictional data only</p>
-  <div class="review-context">Saved bill · separate from the <a href="/budget/">budget monitor</a></div>
   <h1 id="edition">{{ story.month }} <span>{{ report.provider }} · v{{ selected.revision }}</span></h1></div>
   <div class="links"><a href="#overview" data-open>Overview ↓</a>
     <a href="#history" data-open>History</a>
     {% if owner %}<a href="#another" data-open>New review</a>{% endif %}
   </div>
 </div>
-{% if historical %}<p class="notice">Historical only · {% if not latest %}Superseded v{{ selected.revision }}{% else %}Original comparison{% endif %}. <a href="/budget/full/">See latest review</a></p>
-{% elif changed %}<p class="notice">The previous month has changed since this review was saved. Showing its latest revision. <a href="?review={{ selected.pk }}&amp;basis={{ original }}">As saved ↗</a></p>
+{% if historical %}<p class="notice">Historical only · {% if not latest %}Superseded v{{ selected.revision }}{% elif basis == original|stringformat:"s" %}Original comparison{% else %}Earlier comparison{% endif %}. <a href="?review={{ current_review }}">See latest review</a></p>
+{% elif changed and not basis_changed and not scope_held %}<p class="notice">The previous month has changed since this review was saved. Showing its latest revision.</p>
 {% elif revisit %}<p class="notice">{{ revisit }}</p>{% endif %}
+{% include "issue_panel.html" %}
 <div class="chapters" tabindex="0" role="region" aria-label="Monthly review. Use left and right arrows to move.">
+  <div class="micro chapter-label"><span>Explore the findings</span><span>{{ story.items_list|length }} checks · Select a step</span></div>
   <div class="steps" hidden>{% for item in story.items_list %}<button type="button" aria-label="{{ item.number }} · {{ item.title }}" title="{{ item.title }}"></button>{% endfor %}</div>
   <div class="leaves" aria-live="polite" aria-atomic="true">
     {% for item in story.items_list %}
@@ -46,7 +47,7 @@
     <a data-proof href="{{ review_url }}&amp;ref={{ item.key }}" title="Open evidence"><span>{% if item.key == "driver" %}Daily shift{% elif item.key == "change" %}AI vs {{ prior.month|date:"M" }}{% elif item.key == "ai" %}Direct AI{% else %}{{ item.title }}{% endif %} [{{ item.number }}] ↗</span><strong>{{ item.value }}{% if item.key == "invoice" %} difference{% endif %}</strong></a>
     {% endif %}{% endfor %}
   </div>
-  {% if can_export and not historical %}<form method="post">{% include "budget_token.html" %}<button name="action" value="export">Download brief ↓</button></form>{% endif %}
+  {% if can_export and not historical %}<form method="post">{% include "budget_token.html" %}<button name="action" value="export">Download brief ↓ · Draft</button></form>{% endif %}
 </div>
 {% if story.lookup.limits %}<p class="notice">{{ story.lookup.limits.text }}</p>{% endif %}
 <details class="fold" id="overview" {% if request.GET.summary %}open{% endif %}>

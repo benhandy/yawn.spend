@@ -1,0 +1,12 @@
+{% load ledger %}
+<h2>{{ period|date:"F" }} · Invoice revision</h2>
+<table class="basis-grid" aria-label="{{ period|date:'F Y' }} invoice revision in USD">
+<thead><tr><th scope="col">USD</th><th scope="col">{% if last_issue %}As issued{% else %}Previous{% endif %}</th><th scope="col">Current</th></tr></thead>
+<tbody>
+<tr><th scope="row">Recorded charges</th><td>{{ delta.old.total|usd_amount }}</td><td>{{ delta.new.total|usd_amount }}</td></tr>
+<tr><th scope="row">Invoice before tax</th><td>{{ delta.old.before|usd_amount }}</td><td>{{ delta.new.before|usd_amount }}</td></tr>
+<tr class="decisive"><th scope="row">Difference</th><td>{{ delta.old.gap|usd_amount }}</td><td>{{ delta.new.gap|usd_amount }}</td></tr>
+<tr><th scope="row">Tax</th><td>{{ delta.old.tax|usd_amount }}</td><td>{{ delta.new.tax|usd_amount }}</td></tr>
+<tr><th scope="row">Invoice total</th><td>{{ delta.old.payable|usd_amount }}</td><td>{{ delta.new.payable|usd_amount }}</td></tr>
+<tr><th scope="row">Evidence</th><td><a href="?review={{ delta.old.id }}">{{ delta.old.id }} · v{{ delta.old.revision }} ↗</a></td><td><a href="?review={{ delta.new.id }}">{{ delta.new.id }} · v{{ delta.new.revision }} ↗</a></td></tr>
+</tbody></table>

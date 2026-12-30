@@ -1,0 +1,29 @@
+{% extends "base.html" %}{% load ledger %}
+{% block title %}{{ item.identifier }}{% endblock %}
+{% block content %}
+<article class="published">
+<div class="micro"><span>{{ business }} · Fictional data only</span><span>{{ item.identifier }}</span></div>
+<h1>{{ item.month|date:"F Y" }} · {{ item.provider }}</h1>
+<div class="micro"><span>Issue {{ item.number }} · {{ item.issued|date:"j F Y, H:i:s" }} UTC · Owner seat {{ item.issuer }}</span>
+{% if latest.pk != item.pk %}<a class="tag warn" href="{{ latest.url }}">Superseded · See issue {{ latest.number }} ↗</a>
+{% elif changed %}<a class="tag warn" href="/budget/full/?review={{ current.pk }}">Evidence or findings changed ↗</a>
+{% elif plan_changed %}<a class="tag warn" href="/budget/full/?review={{ current.pk }}">Separate plan changed ↗</a>
+{% else %}<span class="tag">Last issued</span>{% endif %}</div>
+{% if previous %}<p>Supersedes <a href="{{ previous.url }}">{{ previous.identifier }}</a></p>{% endif %}
+<div class="file-actions">
+<a class="primary" download href="?download=1">Download issue {{ item.number }} ↓</a>
+<button type="button" id="print" hidden>Print or save PDF</button>
+<a href="/budget/full/?review={{ current.pk }}">Current review ↗</a>
+<a href="/desk/">Review desk ↗</a>
+</div>
+<div class="evidence-trail">
+<a href="/budget/full/?review={{ item.review }}{% if pinned_basis != None %}&amp;basis={{ pinned_basis }}{% endif %}">Open recorded evidence ↗</a>
+{% if item.basis %}<a href="/budget/full/?review={{ item.basis }}">Prior source ↗</a>{% endif %}
+</div>
+<div class="issued-body">
+{% for block in body %}<section>{{ block }}</section>{% endfor %}
+</div>
+<p class="note">Issued text · SHA-256 {{ digest }}<br>Local snapshot only. Check for a later issue before relying on it.</p>
+</article>
+<script nonce="{{ nonce }}">const printButton = document.querySelector('#print'); printButton.hidden=false; printButton.onclick=()=>window.print();</script>
+{% endblock %}

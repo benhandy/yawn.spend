@@ -1,0 +1,127 @@
+/* Financial review surfaces. Keep the existing workspace shell and controls. */
+:root { --pine:#006854; --biscuit:#faead7; --quiet:#585952; --mint:#b6edd2 }
+body > header { flex-wrap:wrap; gap:0 16px }
+body > header nav { flex-wrap:wrap; gap:0 clamp(14px,1.65vw,24px) }
+body > header nav a { justify-content:center }
+.desk h1, .published h1, .journal #edition { font-size:clamp(35px,4vw,56px); letter-spacing:-.062em; font-weight:585; line-height:1.06; margin:.22em 0 .6em }
+.journal #edition { margin:6px 0 0 }
+.journal .mast .label, .micro, .blackbook .micro { font-size:11px; font-weight:695; letter-spacing:.065em; text-transform:uppercase; color:var(--quiet) }
+.micro, .ledger-foot, .report-actions, .case-link, .validate, .file-actions, .tasks a { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px 15px }
+.decision, .edition-pair { display:grid; grid-template-columns:minmax(0,1.8fr) minmax(0,1fr); gap:clamp(16px,1.8vw,25px); margin:28px 0 0 }
+.edition-pair { margin-bottom:18px }
+.decision>*, .edition-pair>*, .log-row>* { min-width:0 }
+.blackbook, .paper { padding:clamp(22px,2.45vw,36px); border-radius:10px }
+.paper { background:#fff; border:1px solid var(--line) }
+.blackbook { display:flex; flex-direction:column; align-items:flex-start; justify-content:center; color:#fff; background:#191a18 }
+.blackbook .micro, .ledger-foot { width:100%; color:#e7e6df }
+.ledger-foot { font-size:14px; font-weight:520; color:var(--mint); font-variant-numeric:tabular-nums; margin-top:.8em }
+.key-amount { font-size:clamp(42px,5.7vw,84px); letter-spacing:-.071em; font-weight:560; line-height:1.1; margin:12px 0 9px; max-width:100% }
+.decision .blackbook :is(p,h2) { color:#fff; max-width:38em }
+.decision p, .decision .blackbook p, .edition-pair p { font-size:16px; line-height:1.46; margin:12px 0; letter-spacing:-.018em }
+.decision .blackbook p { color:#f0f0ea }
+.decision h2, .edition-pair h2, .desk h2 { font-size:clamp(22px,1.9vw,26px); letter-spacing:-.046em; font-weight:585; line-height:1.18; margin:10px 0 14px }
+.desk .blackbook h2 { font-size:clamp(32px,3.15vw,49px); margin:.6em 0 0; letter-spacing:-.057em }
+.blackbook .primary { margin-top:18px; background:#fff; color:var(--ink) }
+.blackbook .primary:focus-visible { outline-color:var(--mint) }
+.blackbook .primary:hover { background:var(--mint) }
+.report-actions, .file-actions { justify-content:flex-start; gap:4px 18px; margin:20px 0 0 }
+.report-actions form, .report-actions button { margin:0 }
+.journal .report-actions form:first-child button, .report-actions .primary, .published .primary {
+  display:inline-flex; align-items:center; padding:12px 17px; min-height:44px; border-radius:6px; border:none;
+  background:var(--pine); color:white; font-size:15px; font-weight:580; line-height:1.35; text-align:left
+}
+.journal .report-actions form:first-child button:hover, .report-actions .primary:hover, .published .primary:hover { background:#004e3f; text-decoration:none }
+.report-actions form+form button, .report-actions a+form button { font-size:14px; color:var(--pine); text-decoration:underline; text-underline-offset:4px }
+.tag { display:inline-block; max-width:100%; color:#005e48; background:#e1f3e9; border-radius:4px; padding:5px 9px; font-weight:625; font-size:12px; line-height:1.4; text-transform:none; letter-spacing:-.01em }
+.tag.warn { background:var(--biscuit); color:#893e0b }
+.case-link { justify-content:flex-start; margin:7px 0; gap:0 22px; font-size:14px }
+.case-link span:last-child { color:var(--quiet); margin-left:auto }
+.journal .case-link a { font-size:14px; font-weight:550 }
+.journal .revised { background:#fff; padding:8px 16px; border-left:3px solid var(--pine) }
+.edition-pair .review-notes { white-space:pre-line; font-size:14px }
+.basis-grid { width:100%; border-collapse:collapse; table-layout:fixed; font-size:14px; font-variant-numeric:tabular-nums }
+.basis-grid td, .basis-grid th { text-align:right; border-bottom:1px solid var(--line); padding:11px 4px; font-weight:450 }
+.basis-grid tr>th:first-child { width:42%; text-align:left }
+.basis-grid thead th { color:var(--quiet); font-weight:530 }
+.basis-grid .decisive>* { font-weight:670; color:var(--pine) }
+.basis-grid tr:last-child>* { padding-block:2px }
+.tasks a { flex-wrap:nowrap; font-size:15px; min-height:48px; text-decoration:none; font-weight:535; padding-block:11px; border-top:1px solid var(--line) }
+.tasks a span { color:var(--quiet); text-align:right; font-size:14px }
+.tasks a:hover { color:var(--pine); text-decoration:underline }
+.tasks.paper h2 { margin:0 0 19px }
+.route input { max-width:100% }
+.desk #months { margin-top:44px; scroll-margin-top:22px }
+.log-row { border-block-start:1px solid var(--line); padding:18px 0; display:grid; grid-template-columns:1.2fr 1fr 1fr 1fr; gap:12px; font-size:14px; font-variant-numeric:tabular-nums }
+.log-row strong { font-size:17px; font-weight:560 }
+.log-row>:last-child { text-align:right }
+.validate { padding:18px 22px; background:white; border:1px solid var(--line); font-size:14px; border-radius:8px; margin:22px 0 }
+.published { width:min(100%,920px); margin-inline:auto }
+.published .file-actions { gap:8px 26px; font-size:15px; margin:16px 0 28px }
+.issued-body section { padding:20px 0; border-top:1px solid var(--line); white-space:pre-line; line-height:1.75; font-size:15px; font-variant-numeric:tabular-nums }
+.issued-body section:first-child { background:#191a18; color:#fff; padding:26px; border-radius:9px; margin-bottom:22px; font-size:17px }
+.issued-body section::first-line { font-weight:640; font-size:1.14em; line-height:2.1 }
+.journal .chapters { margin-top:18px }
+@media (max-width:1120px) {
+  body > header nav { width:100%; order:3; justify-content:space-between; gap:0 13px }
+  .decision, .edition-pair { grid-template-columns:minmax(0,1.35fr) minmax(0,1fr) }
+}
+@media (max-width:760px) {
+  .decision, .edition-pair { grid-template-columns:minmax(0,1fr); margin-top:18px }
+  .blackbook, .paper { padding:22px }
+  .case-link span:last-child { margin-left:0 }
+  .log-row { grid-template-columns:minmax(0,1fr) minmax(0,1fr) }
+  .log-row>:nth-child(2) { text-align:right }
+  .basis-grid { font-size:13px }
+  .micro, .blackbook .micro { font-size:10px }
+  .key-amount { font-size:clamp(40px,12vw,60px) }
+  .issued-body section:first-child { padding:18px; font-size:15px }
+}
+header .compact-label { display:none }
+@media (min-width:365px) and (max-width:540px) {
+  body > header { column-gap:4px }
+  body > header nav { gap:0 2px }
+  body > header nav a { font-size:13px; padding:6px 0; min-height:44px }
+  header .compact-label { display:inline }
+  header .full-label { display:none }
+  header:has(nav) .session { gap:7px; font-size:12px }
+}
+@media (max-width:364px) {
+  body > header nav { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:0 4px }
+  body > header nav a { padding:6px 0; min-height:44px; text-align:center; font-size:13px }
+  .journal .mast .links a { min-height:44px }
+}
+@media print {
+  header, footer, .skip, .file-actions, .published .file-actions, .report-actions, .case-link, .journal .fold#editions { display:none }
+  body, main, .published { display:block; width:100%; margin:0; max-width:none; background:white; color:black }
+  .issued-body section, .issued-body section:first-child { padding:9pt 0; color:black; background:white; line-height:1.45; font-size:10pt; margin:0; orphans:3; widows:3 }
+  .published h1 { margin-bottom:8pt }
+  .issued-body section:nth-child(-n+3), .decision, .basis-grid { break-inside:avoid }
+  .decision .blackbook, .decision .blackbook *, .decision .blackbook p { background:white; color:black }
+  .published h1 { font-size:25pt }
+  .published .micro { font-size:9pt }
+}
+/* The open decision owns the dark panel. Evidence stays on the reading surface. */
+.journal .chapters { --ink:#181916; --paper:#fff; --muted:#585952; --line:#d8d8d1;
+  color:var(--ink); background:var(--paper); border:1px solid var(--line); border-radius:10px; padding:0 clamp(20px,3vw,42px) }
+.journal .chapter-label { margin-top:25px; gap:4px }
+.journal .steps button[aria-current=true]::after { background:var(--pine) }
+.journal .spread .figure { font-size:clamp(42px,5vw,66px); letter-spacing:-.064em }
+.journal .spread p:not(.note) { font-weight:460; font-size:clamp(18px,1.55vw,22px) }
+.journal .spread { min-height:270px }
+.journal .decision p, .journal .edition-pair p { font-weight:435 }
+.journal .decision .blackbook p { font-weight:460 }
+.journal .columns svg, .journal .run>svg { height:clamp(100px,15svh,160px) }
+.journal .key-amount { font-variant-numeric:proportional-nums }
+.published .micro span:last-child { text-transform:none }
+.evidence-trail { display:flex; gap:8px 20px; flex-wrap:wrap; margin-bottom:20px; font-size:14px }
+@media screen and (max-width:760px) {
+  .journal .chapters { padding-inline:18px }
+  .journal .spread { min-height:0 }
+  .journal .spread .figure { font-size:clamp(38px,12vw,54px) }
+  .journal .spread .figure.precise { font-size:clamp(22px,6vw,33px) }
+  .journal .chapter-label { margin-top:20px }
+}
+@media print {
+  .evidence-trail, .chapter-label { display:none }
+  .journal .chapters { border:none; padding:0 }
+}

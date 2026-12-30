@@ -26,6 +26,8 @@
         {% endif %}
         {% if inventory.connected %}<li>Scheduled source{% if inventory.queued %} and queued delivery{% endif %}</li>{% endif %}
         {% if inventory.imports %}<li>{{ inventory.imports }} import record{{ inventory.imports|pluralize }}</li>{% endif %}
+        {% if inventory.issues %}<li>{{ inventory.issues }} issued report{{ inventory.issues|pluralize }}</li>{% endif %}
+        {% if inventory.cases %}<li>{{ inventory.cases }} investigation{{ inventory.cases|pluralize }} and all related responses and activity</li>{% endif %}
         {% if inventory.reviews %}<li>{{ inventory.reviews }} cost review{{ inventory.reviews|pluralize }}</li>{% endif %}
         {% if inventory.plan %}<li>Saved agent capacity plan</li>{% endif %}
       </ul>

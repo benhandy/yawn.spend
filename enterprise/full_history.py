@@ -13,6 +13,10 @@ def group_key(g):
     return g["account"], g["service"], g["kind"], g["category"]
 
 
+def restores_intervals(old, new):
+    return old.get("interval_gaps") and not new.get("interval_gaps") and old["provider"] == "AWS"
+
+
 def replacement(old, new):
     check(all(old[k] == new[k] for k in ("provider", "ref", "payer", "profile", "seller", "version")),
           "Different invoice or billing identity. Keep separate sources in different workspaces.")
@@ -23,7 +27,7 @@ def replacement(old, new):
               "This run is already saved. Request a new delivery ID for corrected charges.")
     check(old["coverage"] == new["coverage"],
           "The correction changes accounts, services or observed meter days. Verify the original scope first.")
-    check(old["fingerprint"] != new["fingerprint"], "These charges are already saved, even if the order changed.")
+    check(old["fingerprint"] != new["fingerprint"] or restores_intervals(old, new), "These charges are already saved, even if the order changed.")
 
 
 def require_identity(report):
@@ -42,6 +46,9 @@ def pairing_limit(report):
         dates = ", ".join(f"{report['start'][:8]}{day:02}" for day in days)
         reasons.append(f"Missing rows in {report['gaps']} usage series" + (f" · {dates}" if dates else "") +
                        ". Check export dates and filters. No zeros assumed.")
+    if report.get("interval_gaps"):
+        reasons.append(f"Uncovered UTC intervals near {coordinate(report, report['interval_row'])}. "
+                       "Check the original AWS delivery. No zero usage assumed.")
     if report["exceptions"]:
         kinds = sorted({g["kind"] for g in report["groups"] if g["category"] == "exception"})
         reasons.append("Separate postings need review · " + ", ".join(kinds) + ".")
@@ -127,8 +134,10 @@ def brief(row, movement, story=None, prior=None, business="", note=""):
                      "Inspect the units on each source row before comparing usage.")
     if r["unknown"] != "0":
         lines.append(f"Investigate USD {r['unknown']} of unclassified usage before estimating AI share.")
-    if r["gaps"]:
+    if r["gaps"] or r.get("interval_gaps"):
         lines.append(pairing_limit(r))
+    if r.get("overlapping_rows"):
+        lines.append("Concurrent AWS intervals · distinct line IDs retained. Check overlapping usage separately.")
     if r["exceptions"]:
         lines.append("Inspect the individual postings below. Their signed sum can conceal offsets.")
     if row.invoice:

@@ -3,7 +3,7 @@ from datetime import date
 from fractions import Fraction
 from itertools import accumulate
 
-from . import review_signal, forecast_evidence, intervention, issued, pace_review, review_context, watch_math
+from . import forecast_change, review_signal, forecast_evidence, intervention, issued, pace_review, review_context, watch_math
 
 
 def plot(policy, rows, result):
@@ -87,6 +87,7 @@ def brief(state, coverage=None):
                            "accepted native cost export" if state.get("native") else
                            "scheduled " + provenance["kind"] if provenance else "owner-confirmed daily CSV"),
              "Responsible · workspace owner", "", *overview, result["detail"], action]
+    lines += forecast_change.lines(forecast_change.compare(state, coverage))
     if policy.get("plans"):
         lines += ["", "Scheduled spending · owner assumptions, one minimum per UTC day",
                   "A covered day uses recorded usage only. No invoice match or payment is inferred."]

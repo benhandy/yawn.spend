@@ -120,6 +120,10 @@ def _flat(raw):
     return bill
 
 
+# Identified cost rows are bounded separately from ambiguous daily tables.
+NATIVE_LIMIT = 4096
+
+
 def _native_rows(rows, provider, expected):
     """Use each original line exactly once, never infer a printed control."""
     bill = _canonical(intake.FIELDS, ((day, provider, amount, "USD") for day, amount in rows))
@@ -135,6 +139,69 @@ class _Input:
     scope: tuple = ()
     reference: str | None = None
     cost: dict | None = None
+
+
+def _cost_bill(report, *, azure=False):
+    """Project verified source lines onto days for arithmetic only.
+
+    The native readers have already checked identity, scope and coverage.
+    The daily parser cannot discriminate different charges of the same amount.
+    Keep physical source rows distinct and never send raw IDs to the page.
+    """
+    provider = "Microsoft Azure" if azure else report["provider"]
+    totals, meters, records = {}, {}, []
+    for line in report["lines"]:
+        date = line["day"] if azure else line["start"][:10]
+        totals[date] = totals.get(date, 0) + money(line["amount"])
+        row = dict(number=line["number"], date=date, provider=provider,
+                   amount=finance._amount(line["amount"]))
+        if azure:
+            # Ordinals are scoped to one export. They do not link two files.
+            row["source"] = "Meter " + str(meters.setdefault(line["meter"].casefold(), len(meters)+1))
+        else:
+            start, end = line["start"][:19], line["end"][:19]
+            stop = "24:00:00" if end[:10] != date else end[11:]
+            row["source"] = start[11:] + "–" + stop + " UTC"
+        records.append(row)
+    charges = [(date, display(value)) for date, value in sorted(totals.items())]
+    bill = _native_rows(charges, provider, report["cost" if azure else "total"])
+    bill["rows"] = records
+    bill["scopeInfo"] = ("One account, profile, subscription and meter category · "
+                         + str(len(meters)) + (" meter" if len(meters) == 1 else " meters") if azure else
+                         "One account and service · " + ("Distinct line IDs" if report["profile"] == native_cost.AWS
+                                                       else "Distinct usage records"))
+    if not azure:
+        # Shared time does not imply a repeated posting. Surface it for review
+        # instead of deleting a resource or silently assuming coverage.
+        through, overlaps, gap = "", 0, False
+        for record in sorted(report["lines"], key=lambda r: r["start"][:19]):
+            start = record["start"][:19]
+            if through and start < through:
+                overlaps += 1
+            if through and start > through:
+                gap = True
+            through = max(through, record["end"][:19])
+        bill["overlaps"] = overlaps
+        bill["intervalGaps"] = gap or min(r["start"][:19] for r in report["lines"])[11:] != "00:00:00" or through[11:] != "00:00:00"
+    return bill
+
+
+def _daily(source):
+    """Use one exact amount per provider-day when the source spans many rows."""
+    bill = source.bill
+    if not source.cost:
+        return bill
+    by_day = {}
+    for row in bill["rows"]:
+        by_day.setdefault(row["date"], []).append(row)
+    rows = []
+    for items in by_day.values():
+        if len(items) == 1:
+            rows.append(items[0])
+        else:
+            rows.append(dict(date=items[0]["date"], provider=items[0]["provider"],
+                             amount=display(sum(money(r["amount"]) for r in items)), number=None))
+    return dict(bill, rows=rows)
 
 
 def _csv(raw):
@@ -153,32 +220,32 @@ def _csv(raw):
             return _Input(bill, (identity["account"], identity["scope"]), identity["document"])
     elif azure_invoice.REQUIRED <= {name.lower() for name in fields}:
         try:
-            report = azure_invoice.read_cost(raw)
+            report = azure_invoice.read_cost(raw, max_rows=NATIVE_LIMIT)
         except ValueError as error:
             raise finance.Hold(str(error)) from None
-        rows = ((line["day"], line["amount"]) for line in report["lines"])
-        bill = _native_rows(rows, "Microsoft Azure", report["cost"])
+        bill = _cost_bill(report, azure=True)
         bill.update(profile="Azure MCA · actual cost", cycleEnd=report["end"], invoiceEligible="Azure",
                     invoiceIssuerBound=True)
         scope = tuple(report[k] for k in ("payer", "profile", "subscription", "service"))
+        scope += (frozenset(r["meter"].casefold() for r in report["lines"]),)
         return _Input(bill, scope, report["ref"], report)
     elif set(native_cost.CUR) <= set(fields) or set(native_cost.FOCUS) <= set(fields):
         try:
-            report = native_cost.project(raw)
+            report = native_cost.project(raw, max_rows=NATIVE_LIMIT)
         except ValueError as error:
             raise finance.Hold(str(error)) from None
-        rows = ((line["start"][:10], line["amount"]) for line in report["lines"])
-        bill = _native_rows(rows, report["provider"], report["total"])
+        bill = _cost_bill(report)
         bill.update(profile=report["profile"], cycleEnd=report["end"])
         scope = tuple(report[k] for k in ("rule", "schema", "label", "entity", "seller"))
-        if (report["profile"] == native_cost.AWS and report["account"] == report["payer"]
-                and report["through"] == report["end"] and report["invoice"]
-                and report["invoice"].casefold() not in {"none", "unknown", "null", "n/a", "pending"}):
+        if invoice_math.eligible_cost(report):
             bill["invoiceEligible"] = "AWS"
             # CUR can omit the issuer. A single check still works, but only a
             # named seller binds successive matched documents to one issuer.
             bill["invoiceIssuerBound"] = bool(report.get("seller"))
         return _Input(bill, scope, report["invoice"], report)
+    if "line_item_unblended_cost" in fields:
+        raise finance.Hold("This looks like AWS CUR 2.0. This reader needs an original legacy CUR CSV "
+                           "or a supported FOCUS export. Keep this file intact.")
     return _Input(finance.parse(raw, "csv"))
 
 
@@ -383,9 +450,54 @@ def _peak(bills, analysis):
     return rows[amounts.index(highest)]
 
 
+def _service_detail(files, confirmed):
+    """Compare two independent detail lists without claiming a printed invoice check."""
+    _require(len(files) == 2, "Select the usage and statement CSV files together.")
+    sources = {}
+    for file in files:
+        raw, kind, _ = _payload(file)
+        _require(kind == "csv" and len(raw) <= close_math.LIMIT,
+                 "Choose a usage CSV and a statement CSV, each up to 200 KB.")
+        text = raw.decode("utf-8-sig")
+        reader = csv.reader(StringIO(text, newline=""), strict=True)
+        _require(next(reader, []) == close_math.HEADER.split(","),
+                 "Use service-detail CSVs with the 12 headings in the file guide.")
+        role = next(reader, [""])[0]
+        _require(role in ("usage", "statement") and role not in sources,
+                 "Select one usage file and one independent statement detail file.")
+        sources[role] = text
+    try:
+        pair = close_math.compare(sources["usage"], sources["statement"])
+    except ValueError as exc:
+        raise finance.Hold(str(exc)) from None
+    # Daily validation also rejects open dates, disguised adjustments and malformed labels.
+    usage = _native_rows(((r["date"], r["amount"]) for r in pair["usage"]["rows"]),
+                         "Metered usage", pair["usage"]["total"])
+    statement = _canonical(intake.FIELDS, ((r["date"], r["provider"], r["amount"], "USD")
+                                           for r in pair["statement"]["rows"]))
+    usage.update(profile="Usage detail", invoiceEligible="", cycleEnd=usage["end"])
+    statement.update(profile="Statement detail", invoiceEligible="", cycleEnd=statement["end"])
+    result = dict(bills=[usage], analysis=finance.review(usage), needsScope=not confirmed,
+                  order=[0], offset=None, peak=None, budgetEligible=False,
+                  detail=dict(statement=statement))
+    if confirmed:
+        changes = close_math.differences(pair)
+        signed = [(-1 if r["difference"].startswith("-") else 1)
+                  * money(r["difference"].lstrip("+-"), aggregate=True) for r in changes]
+        _require(display(sum(signed)) == pair["difference"],
+                 "The daily differences do not reconcile to the period. Recheck both sources.")
+        result["detail"].update(changes=changes, delta=pair["difference"],
+                                absolute=display(sum(map(abs, signed))))
+    return result
+
+
 def _review(request):
     files = request["files"]
     _require(isinstance(files, list) and 1 <= len(files) <= 2, "Choose one or two billing exports.")
+    if request.get("dailyPair") is True:
+        _require(request.get("invoice") is None and request.get("budget") is None,
+                 "Review usage and statement detail separately from invoice or budget checks.")
+        return _service_detail(files, request.get("sameScope") is True)
     parsed = list(map(_parse, files))
     order = sorted(range(len(parsed)), key=lambda i: parsed[i].bill["start"])
     inputs = [parsed[i] for i in order]
@@ -407,7 +519,11 @@ def _review(request):
         _require(first["end"] < latest["start"], "Choose different periods. Dates cannot overlap.")
         _require(len({r["date"] for r in first["rows"]}) == len({r["date"] for r in latest["rows"]}),
                  "Choose two periods with the same number of calendar days.")
-    analysis = finance.review(latest, bills[0] if len(bills) == 2 and not needs_scope else None, include_match=True)
+    comparison = _daily(inputs[0]) if len(bills) == 2 and not needs_scope else None
+    analysis = finance.review(_daily(inputs[-1]), comparison, include_match=True)
+    # Never present a synthesized day as a single source citation.
+    if "match" in analysis and any(r["number"] is None for r in analysis["match"]["rows"]):
+        del analysis["match"]
     result = dict(bills=bills, analysis=analysis, needsScope=needs_scope, order=order, offset=_offset(analysis),
                   peak=None if needs_scope else _peak(bills, analysis))
     rows = _budget_rows(latest)
@@ -456,7 +572,9 @@ def dispatch(request):
         _require(request["op"] == "review", "Choose a billing review.")
         return dict(ok=True, **_review(request))
     except (finance.Hold, intake.Invalid) as error:
-        return dict(ok=False, error=str(error))
+        detail = str(error).replace("Duplicate charge. Verify identical rows or combine confirmed charges.",
+            "These entries are indistinguishable. Request original source records with separate line IDs.")
+        return dict(ok=False, error=detail)
     except (UnicodeError, csv.Error):
         return dict(ok=False, error="Check the UTF-8 encoding, columns and quotation marks.")
     except (ValueError, KeyError, TypeError, IndexError, OverflowError, RecursionError):

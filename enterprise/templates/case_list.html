@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block title %}Investigations{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="/cases/style.css">{% endblock %}
+{% block content %}
+<section class="cases">
+<div class="case-strip">
+<span>{{ business }} · {% if owner %}Owner{% else %}Reviewer{% endif %}</span>
+<a href="/budget/full/{% if selected %}?review={{ selected.pk }}{% endif %}">Monthly review ↗</a>
+</div>
+<h1>Investigations</h1>
+{% if menu %}
+<form class="case-select" method="get">
+<label for="case-period">Monthly evidence</label>
+<select name="review" id="case-period"><option value="">All reviews</option>
+{% for row in menu %}<option value="{{ row.pk }}"{% if row.pk == selected.pk %} selected{% endif %}>{{ row.provider }} · {{ row.month|date:"M Y" }} · v{{ row.revision }}</option>{% endfor %}</select>
+<button class="primary">Show review →</button>
+</form>
+<div class="case-columns">
+<section aria-label="Case list">
+<div class="case-filters">{% for value,label,count in filters %}<a href="?show={{ value }}{% if selected %}&amp;review={{ selected.pk }}{% endif %}"{% if show == value %} aria-current="page"{% endif %}>{{ label }} <span>{{ count }}</span></a>{% endfor %}</div>
+{% for item in items %}
+<a class="case-line" href="/cases/{{ item.pk }}/">
+  <div class="case-strip"><span>{{ item.provider }} · {{ item.month|date:"M Y" }} · {{ item.basis.title }}</span>
+    <strong class="{% if item.closed %}case-green{% elif item.overdue %}case-red{% endif %}">{{ item.label }} ↗</strong>
+  </div>
+  <h2>{{ item.question }}</h2>
+  <div class="case-strip"><strong>{{ item.basis.amount }}</strong>
+    <span>{% if item.inactive and not item.closed %}Reassign · {% endif %}{{ item.person }} ·
+      {% if item.closed %}Closed {{ item.updated|date:"j M Y" }}{% else %}<span{% if item.overdue %} class="case-red"{% endif %}>{% if item.overdue %}Overdue{% else %}Due{% endif %} {{ item.due|date:"j M Y" }}</span>{% endif %}
+    </span>
+  </div>
+  {% if item.can_respond %}<p class="case-green">Your finding is requested →</p>{% elif item.last.action == 'revision' %}<p class="case-red">{{ item.last.note }}</p>{% endif %}
+</a>
+{% empty %}
+<h2>{% if show == 'open' %}No open investigations{% elif show == 'late' %}Nothing overdue{% elif show == 'mine' %}Nothing assigned for your attention{% else %}No resolutions yet{% endif %}</h2>
+<p>These are questions raised by the team. Unmatched invoices can still need attention in the monthly review.</p>
+{% endfor %}
+</section>
+<aside class="case-form">
+{% if choices %}
+<h2>Open an investigation</h2>
+<p>{{ selected.provider }} · {{ selected.month|date:"F Y" }} · Review {{ selected.pk }} v{{ selected.revision }}</p>
+<form method="post" action="?review={{ selected.pk }}">
+{% csrf_token %}<input type="hidden" name="token" value="{{ token }}">
+<label>Finding<select name="topic" required>{% for key,title in choices %}<option value="{{ key }}">{{ title }}</option>{% endfor %}</select></label>
+<label>Question<textarea rows="3" maxlength="500" name="question" required placeholder="Which items explain the difference?"></textarea></label>
+{% include "case_assignment.html" %}
+<button class="primary" name="action" value="create">Open investigation →</button>
+</form>
+{% elif not selected and owner %}
+<h2>Raise a question</h2>
+<p>Choose a saved review to attach the exact source revision and assign a follow-up.</p>
+<a class="primary" href="?review={{ menu.0.pk }}">Use {{ menu.0.provider }} · {{ menu.0.month|date:'M Y' }} →</a>
+{% elif owner %}
+<h2>All findings have a case</h2><p>Reopen a resolved question to keep its history together.</p>
+{% else %}
+<h2>Your review access</h2><p>You can inspect the evidence. An owner can ask for your finding on a specific case. Financial records stay read-only.</p>
+{% endif %}
+{% if previous %}<p><a href="?review={{ previous.pk }}">Review {{ previous.month|date:"F" }} separately →</a></p>{% endif %}
+</aside>
+</div>
+{% else %}
+<h2>No monthly evidence yet</h2><p>{% if owner %}Save an Azure or AWS monthly cost review first. Each investigation stays linked to the figures you reviewed.{% else %}An owner needs to save a monthly review before you can inspect it here.{% endif %}</p>
+<a class="primary" href="/budget/full/">Open monthly review →</a>
+{% endif %}
+</section>
+{% endblock %}

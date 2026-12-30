@@ -28,6 +28,10 @@
         {% elif day.work.hold %}<p>Workload comparison on hold. {{ day.work.hold }}</p>
         {% elif d.state == "split" %}<p>{{ d.why }}</p>{% endif %}
         {% if d.distinct and d.state == "over" and d.label != "Trend" and not day.batch and not d.schedule %}<p class="day-reason">{{ d.why }}</p>{% endif %}
+        {% if day.movement %}
+        <p><a href="/budget/#forecast-movement">Forecast change {{ day.movement.delta }} →</a><br>
+          {% if day.movement.revised %}Earlier days {{ day.movement.changed }}. {% endif %}{{ day.movement.old_method }} → {{ day.movement.new_method }}</p>
+        {% endif %}
         {% if day.response.deadline %}
           <p class="day-date">{% if day.response.due %}Review now{% else %}Start by {{ day.response.deadline|billing_date|date:"j M" }}{% endif %} · May go over {{ day.response.crossing|billing_date|date:"j M" }} UTC</p>
         {% endif %}
@@ -39,7 +43,8 @@
         {% else %}
         <p class="day-reason">{{ settlement.count }} day{{ settlement.count|pluralize }} to check{% if settlement.day %} · {{ settlement.day|billing_date|date:"j M Y" }}{% endif %}.</p>
         {% endif %}
-        <p>Check rates and charges with the issuer before approval.</p>
+        {% if settlement.absolute %}<p>Absolute movement · <strong>USD {{ settlement.absolute }}</strong> across the dates. This is a review signal only.</p>{% endif %}
+        <p>{% if settlement.offset %}Ask the issuer to confirm the daily allocation.{% else %}Check rates and charges with the issuer before approval.{% endif %}</p>
         {% else %}<p class="day-reason">The earlier comparison no longer applies. Check the current sources.</p>{% endif %}
         {% if day.observed_excess %}<p><strong>Recorded usage is {{ day.observed_excess }} over budget.</strong></p>{% endif %}
       {% elif day.current or day.closed %}

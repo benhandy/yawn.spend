@@ -41,3 +41,9 @@ Only a previously issued, eligible outlook with the same accepted rows, terms an
 The fictional AWS regression starts with a $240,000 outlook. Revising an observed day adds $100. Later days came in $200 below projection, so recorded usage is $239,900. The $2,500 pretax gap and $19,392 tax bring the invoice to $261,792. The gap may include other services or adjustments. Verify those against itemized charges before drawing conclusions. Neither the note nor the invoice establishes that an action occurred, saved money or settled a balance.
 
 Run `python -m enterprise test enterprise.test_close_review enterprise.test_issued enterprise.test_invoice` in the disposable PostgreSQL environment.
+
+## When totals agree but dates differ
+
+**Budget → Daily statement check** compares service charges minus recorded usage for each complete UTC date. Each day contributes its unsigned difference to absolute movement after its statement lines are summed. Opposite differences on the same date can therefore remain invisible. A daily usage total alone cannot identify which provider caused a difference.
+
+For example, start with $45,000 per day for April 1–4. On the statement use $42,600 on April 3 and $47,400 on April 4. Both sources total $180,000. The $0 net difference still leaves two exceptions, −$2,400 and +$2,400. Their absolute movement is $4,800. Treat that figure as a reason to check the allocation with the issuer. It creates no amount due. Expand each date for the source rows or download the brief for the checked revisions. A corrected source requires another check.

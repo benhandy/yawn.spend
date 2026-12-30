@@ -184,3 +184,58 @@ class InboxObject(models.Model):
     publisher_hash = models.CharField(max_length=64, blank=True)
     envelope = models.BinaryField(default=bytes)
     pending = models.JSONField(default=list)
+
+
+class ReviewCase(models.Model):
+    """One monthly question per finding. Seat IDs cannot follow a re-invitation."""
+    watch = models.ForeignKey(BudgetWatch, db_column="workspace_id", on_delete=models.CASCADE)
+    provider = models.CharField(max_length=12)
+    month = models.DateField()
+    topic = models.CharField(max_length=16)
+    source = models.ForeignKey(CostReview, on_delete=models.CASCADE)
+    basis = models.JSONField()
+    question = models.CharField(max_length=500)
+    assignee = models.PositiveBigIntegerField()
+    due = models.DateField()
+    respond = models.BooleanField(default=False)
+    status = models.CharField(max_length=16)
+    turn = models.PositiveIntegerField(default=1)
+    updated = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["watch", "provider", "month", "topic"], name="one_review_case")
+        ]
+
+
+class CaseEvent(models.Model):
+    """Owner action or revision. History is erased with the source, never reassigned."""
+    watch = models.ForeignKey(BudgetWatch, db_column="workspace_id", on_delete=models.CASCADE)
+    case = models.ForeignKey(ReviewCase, on_delete=models.CASCADE, related_name="events")
+    actor = models.PositiveBigIntegerField()
+    action = models.CharField(max_length=32)
+    note = models.CharField(max_length=600)
+    basis = models.JSONField()
+    turn = models.PositiveIntegerField()
+    created = models.DateTimeField(auto_now_add=True)
+
+
+class CaseResponse(models.Model):
+    """A scoped response is a separate insert and cannot edit the case or charges."""
+    watch = models.ForeignKey(BudgetWatch, db_column="workspace_id", on_delete=models.CASCADE)
+    case = models.ForeignKey(ReviewCase, on_delete=models.CASCADE, related_name="responses")
+    actor = models.PositiveBigIntegerField()
+    turn = models.PositiveIntegerField()
+    finding = models.CharField(max_length=16)
+    note = models.CharField(max_length=600)
+    basis = models.JSONField()
+    created = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["case", "turn"], condition=~models.Q(finding="comment"),
+                                    name="one_conclusion_per_request")
+        ]
+
+
+from .issue_model import BriefIssue  # noqa: E402,F401

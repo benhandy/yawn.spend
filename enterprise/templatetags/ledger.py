@@ -20,3 +20,9 @@ def amount(value):
 @register.filter
 def billing_date(day):
     return date.fromisoformat(day)
+
+
+@register.filter
+def usd_amount(value):
+    """Show both cent digits where needed. Keep all sub-cent precision."""
+    return amount(value + "0" if len(value.partition(".")[2]) == 1 else value)

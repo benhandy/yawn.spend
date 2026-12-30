@@ -189,6 +189,28 @@ class Close(Rehearsal):
             self.assertNotContains(self.client.get(URL), "S123")
             self.assertEqual(self.client.post(URL, dict(token=old, action="export")).status_code, 409)
 
+    def test_two_offsetting_dates_reconcile_net_and_absolute_movement(self):
+        rows = "date,provider,amount,currency\n" + "".join(
+            f"{day},Pine,{value},USD\n" for (day, _), value in zip(ROWS, (45000, 45000, 42600, 47400)))
+        statement = finance.parse((rows + ",Total,180000,USD\n").encode(), "csv")
+        new = store.save(self.a, 1, statement)
+        detail = proof("statement", "47400").replace("S2,45000", "S2,42600")
+        self.assertEqual(self.bind(bill=new.pk, statement=detail).status_code, 302)
+        for client in (self.client, self.read):
+            screen = client.get(URL)
+            self.assertContains(screen, "2 daily exceptions")
+            self.assertContains(screen, "$4,800")
+            self.assertContains(client.get("/"), "USD 4,800")
+        result = self.client.post(URL, dict(action="export", token=self.token()))
+        for line in ("Statement minus usage · USD 0", "Absolute movement · USD 4,800",
+                     "2025-04-03 · USD -2400", "2025-04-04 · USD +2400"):
+            self.assertContains(result, line)
+        clean = store.save(self.a, 3, bill("45000", "180000"))
+        self.assertEqual(self.bind(bill=clean.pk, statement=proof("statement")).status_code, 302)
+        result = self.read.get(URL)
+        self.assertContains(result, "0 daily exceptions")
+        self.assertNotContains(result, "4,800")
+
     def test_offsetting_daily_differences_are_explicit(self):
         daily = [list(row) for row in ROWS]
         daily[0][1] = "47400"

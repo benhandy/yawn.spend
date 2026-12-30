@@ -138,6 +138,29 @@ class Overview(Rehearsal):
             self.assertContains(home, "$87,500 → $87,530")
             self.assertContains(home, "/budget/#comparison")
 
+    def test_penny_change_without_a_note_reaches_both_roles_and_export(self):
+        self.assertEqual(self.submit(limit="240000").status_code, 302)
+        state = watch.read(self.seat)
+        for price in ("4123.08", "4123.07"):
+            rows = [r[:] for r in state["rows"]]
+            rows[0][1] = price
+            state = watch.change(self.seat, state["version"], "import", dict(rows=rows, corrected=True))
+        self.assertEqual(state["priority"], "Review now")
+        self.assertIn("Forecasts disagree", state["notice"])
+        for client in (self.client, self.reader):
+            self.assertContains(client.get("/"), "Forecast change +$49,107.77")
+            page = client.get("/budget/")
+            for label in ("+$49,107.77", "−$0.01", "+$49,107.78", "$215,123.07", "$264,230.85"):
+                self.assertContains(page, label)
+        token = self.client.get("/budget/").context["token"]
+        brief = self.client.post("/budget/", dict(action="export", token=token))
+        self.assertContains(brief, "Total forecast change · +$49,107.77")
+        self.assertContains(brief, "Change of method vs recent pace · +$49,107.78")
+        self.assertNotContains(self.other.get("/budget/"), "49,107.77")
+        watch.change(self.seat, state["version"], "pause", {})
+        self.assertNotContains(self.client.get("/budget/"), 'id="forecast-movement"')
+        self.assertEqual(self.client.post("/budget/", dict(action="export", token=token)).status_code, 409)
+
     def test_cloud_picker_only_authorizes_preview(self):
         export = Path(__file__).resolve().parents[1]/"evaluation/full96/example/azure-full.csv"
         def post(client, action):

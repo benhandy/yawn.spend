@@ -28,16 +28,23 @@
     <section id="start" class="spread">
       <div>
         <p class="eyebrow">Private review &nbsp; / &nbsp; Desktop</p>
-        <h1 tabindex="-1">What changed on your AI bill?</h1>
-        <p class="intro">Check a bill against your budget. Compare two equal-length periods to see which providers moved the total.</p>
+        <h1 tabindex="-1">What changed on your bill?</h1>
+        <p class="intro">Start with your cost export. Check the original rows, investigate a difference or compare two periods.</p>
+        <div id="intent" role="group" aria-label="Choose a review">
+          <button data-intent="open" aria-pressed="true">Review a bill</button>
+          <button data-intent="compare" aria-pressed="false">Compare periods</button>
+          <button data-intent="gap" aria-pressed="false">Investigate a gap</button>
+          <button data-intent="invoice" aria-pressed="false">Check an invoice</button>
+          <button data-intent="budget" aria-pressed="false">Check a budget</button>
+        </div>
       </div>
       <div>
         <div id="drop">
           <p class="quiet">On this device · Nothing is uploaded</p>
-          <h2>Drop daily exports here</h2>
-          <p id="fileHint">One de-identified file per period. Standard tables need date, provider, amount and currency.</p>
+          <h2 id="dropTitle">Drop daily exports here</h2>
+          <p id="fileHint" aria-live="polite">Preview one original file per period. Standard tables need date, provider, amount and currency.</p>
           <button id="choose" class="primary" aria-describedby="fileHint fileLimits">Choose files <span aria-hidden="true">→</span></button>
-          <p class="quiet" id="fileLimits">@formats · 1–2 files · 1 MB and 500 charges each</p>
+          <p class="quiet" id="fileLimits">@formats · 1 MB per file<br>500 daily charges or 4,096 native cost rows</p>
         </div>
         <div class="shortcuts">
           <button id="example">Try fictional bills →</button>
@@ -51,8 +58,11 @@
 2026-03-02,South,900.50,USD</pre>
           <button id="template">Download fictional CSV ↓</button>
           <p>@guide</p>
-          <p>Selected native layouts work without these headings. Daily OpenAI and Claude API cost exports, AWS CUR, Azure MCA, FOCUS and service statements are supported for specific layouts. Use one account and service. Multi-service reports, multipart files, PDFs and subscriptions without daily charges need a different review.</p>
-          <p>For an eligible AWS or Azure CSV, add the corresponding invoice JSON after opening the bill.</p>
+          <p>For structured costs, choose a legacy AWS CUR, FOCUS usage CSV or Azure MCA actual cost CSV. Use one service and account, USD usage and complete days. Azure needs all meters on each day for one subscription and category. Limit each export to 4,096 rows and 1 MB.</p>
+          <p>For an invoice check, start with a full month of eligible AWS or Azure costs. Then add one AWS ListInvoiceSummaries or Microsoft Invoices Get JSON, up to 200 KB. Keep taxes, payments and budget checks separate.</p>
+          <p><strong>Investigate a gap</strong> compares two independent service-detail CSVs with these exact headings. Use one usage total per day with provider ALL, and separate statement lines. This checks daily records only. For a statement with a printed Total, use the team service workflow.</p>
+          <pre>source,document,account,scope,start,end,currency,basis,date,provider,line,amount</pre>
+          <p>Daily OpenAI and Claude API costs and service statements need specific layouts. For mixed services, multipart exports, credits, adjustments, PDFs or subscriptions, keep the original files intact and use an appropriate separate review.</p>
         </details>
       </div>
     </section>
@@ -62,11 +72,14 @@
       <div id="scope" hidden>
         <h1 tabindex="-1">Do these cover the same accounts?</h1>
         <div id="scopeBills"></div>
+        <div id="scopeSources"></div>
         <p id="scopeNote" class="quiet"></p>
-        <p>Confirm the same accounts, services and charge types. Matching dates or totals alone cannot verify coverage.</p>
+        <p id="confirmScope">Confirm the same accounts, services and charge types. Matching dates or totals alone cannot verify coverage.</p>
         <div class="actions"><button class="primary" id="confirm">Yes, compare bills →</button><button id="reject">Cancel comparison</button></div>
       </div>
       <div id="accepted">
+        <div id="retained" role="status" hidden></div>
+        <div id="invoice" tabindex="-1" hidden></div>
         <div class="answer">
           <div>
             <p id="label"></p>
@@ -82,6 +95,7 @@
             <button id="trace" aria-controls="charges">See charges [2]</button>
           </div>
         </div>
+        <div id="validation"></div>
         <p id="resumed" class="quiet" hidden></p>
         <div class="actions" id="steps">
           <button id="useOwn" class="primary" hidden>Review my files →</button>
@@ -90,7 +104,7 @@
           <button id="setLimit">Check budget</button>
           <button id="checkInvoice" hidden>Check invoice</button>
         </div>
-        <div id="invoice" class="notice" tabindex="-1" hidden></div>
+
         <section id="budget" class="lined" hidden>
           <form id="budgetForm" autocomplete="off">
             <h2 tabindex="-1">Check your budget</h2>
@@ -114,7 +128,7 @@
         <details id="report">
           <summary>Finance brief</summary>
           <pre id="summary"></pre>
-          <p class="quiet">The summary includes amounts, provider names and references. Full evidence and printouts include every charge. Share only with authorized readers.</p>
+          <p class="quiet">This local snapshot has no live revision tracking. Confirm the latest file with the reviewer. The summary includes amounts, provider names and references. Full evidence and printouts include every charge. Share only with authorized readers.</p>
           <div class="actions"><button id="executive" class="primary">Download summary · TXT ↓</button><button id="download">Full evidence · TXT ↓</button><button id="print">Print full review</button></div>
         </details>
       </div>
@@ -140,6 +154,7 @@
       </form>
       <div id="scenario" tabindex="-1" hidden></div>
     </section>
+    <p class="quiet trial">Local candidate · Fictional files only · No uploads, payments or notifications.</p>
     <details id="privacy">
       <summary>What stays on my device?</summary>
       <p>This page runs its calculations here. It sends no billing files or results to a server and writes no review to browser storage. Clear or reload to discard this session. Downloads and printouts remain until you remove them.</p>
