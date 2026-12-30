@@ -36,9 +36,10 @@ def member(user, session=None):
     try:
         query = _members()
         if BUSINESSES:
-            query = query.filter(workspace_id=session.get("workspace"))
-            if "workspace_seat" in session:
-                query = query.filter(pk=session["workspace_seat"])
+            # A pre-upgrade session must select a seat before accessing a workspace.
+            if not session or not session.get("workspace_seat"):
+                raise PermissionDenied
+            query = query.filter(workspace_id=session.get("workspace"), pk=session["workspace_seat"])
         return query.get(user=user)
     except Membership.DoesNotExist:
         raise PermissionDenied from None

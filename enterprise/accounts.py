@@ -278,19 +278,20 @@ def _identifier(request, field):
 @transaction.atomic
 def team(request):
     workspace_id = request.session.get("workspace")
-    if not workspace_id:
+    seat_id = request.session.get("workspace_seat")
+    if not workspace_id or not seat_id:
         return redirect("/choose/")
     action = request.POST.get("action")
     if action == "transfer":
         # Same lock order as join, directory sync and account closure.
-        get_object_or_404(Membership, workspace_id=workspace_id, user=request.user, role="owner")
+        get_object_or_404(Membership, pk=seat_id, workspace_id=workspace_id, user=request.user, role="owner")
         target = get_object_or_404(Membership, workspace_id=workspace_id,
                                    pk=_identifier(request, "membership"), role="reviewer")
         recipient = get_object_or_404(User.objects.select_for_update(no_key=True),
                                       pk=target.user_id, is_active=True)
     workspace = get_object_or_404(Workspace.objects.select_for_update(), pk=workspace_id)
     members = Membership.objects.filter(workspace=workspace).select_related("user")
-    owner = get_object_or_404(members, user=request.user, role="owner", user__is_active=True)
+    owner = get_object_or_404(members, pk=seat_id, user=request.user, role="owner", user__is_active=True)
     pending = _pending().filter(workspace=workspace)
     form = Address(request.POST if action == "invite" else None)
     if getattr(settings, "MANAGED_IDENTITY", False):

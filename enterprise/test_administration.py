@@ -33,6 +33,25 @@ class Administration(Rehearsal):
         return dict(action=action, seat=(seat or self.peer).pk, confirm="yes",
                     token=self.c.get(URL).context["token"])
 
+    def test_legacy_and_regranted_owner_seats_require_reselection(self):
+        session = self.c.session
+        session.pop("workspace_seat")
+        session.save()
+        self.assertEqual(self.c.get(URL).status_code, 403)
+        self.assertEqual(self.c.get("/team/").url, "/choose/")
+        self.assertEqual(self.c.post("/choose/", dict(action="open", membership=self.owner_seat.pk)).status_code, 302)
+        self.assertEqual(self.c.get(URL).status_code, 200)
+        user = self.owner_seat.user
+        self.owner_seat.delete()
+        replacement = Membership.objects.create(user=user, workspace=self.ws, role="owner")
+        self.assertEqual(self.c.get(URL).status_code, 403)
+        self.assertEqual(self.c.get("/team/").status_code, 404)
+        self.assertEqual(self.c.post("/team/", dict(action="transfer", membership=self.peer.pk,
+            confirm="yes", workspace=self.ws.pk)).status_code, 404)
+        self.assertTrue(Membership.objects.filter(pk=replacement.pk, role="owner").exists())
+        self.c.post("/choose/", dict(action="open", membership=replacement.pk))
+        self.assertEqual(self.c.get("/team/").status_code, 200)
+
     def test_authorization_and_seat_lifecycle(self):
         page = self.c.get(URL)
         self.assertContains(page, "Downloads blocked")
