@@ -107,6 +107,26 @@ async function run(browser) {
   console.log(engine,'unbound AWS issuer withholds comparison while preserving individual checks');
   await click('clear');await p.click('[value=clear]');
   for (const id of ['invoice','summary','paper','previousNote']) assert.equal(await el(id).textContent(),'');
+  const azure='evaluation/multi95/example/';
+  await pick('choose',azure+'azure.csv');
+  await attach(azure+'azure.json');
+  const json=fs.readFileSync(azure+'azure.json','utf8');
+  const azureFile=source=>({name:'azure.json',mimeType:'application/json',buffer:Buffer.from(source)});
+  const corrected=json.replaceAll('189000','180000').replaceAll('204120','195120');
+  await attach(azureFile(corrected));
+  await pair(1,2);
+  assert.match(await text(),/USD 9,000 pretax difference is resolved/);
+  for (const other of [corrected.replace('BP-444','BP-555'),corrected.replaceAll('G95000425','G95000426'),
+                       corrected.replace('USD','EUR'),corrected.replace('"value": 0','"value": 15')]) {
+    await attach(azureFile(other));
+    assert(await el('problem').isVisible());
+    await pair(1,2);
+    assert.doesNotMatch(await report(),/BP-444|CEDAR-427|G95000425/);
+  }
+  const tiny=corrected.replaceAll('180000','180000.000000000001').replaceAll('195120','195120.000000000001');
+  await attach(azureFile(tiny));await pair(2,3);
+  assert.match(await report(),/0\.000000000001 higher/);
+  console.log(engine,'Azure resolution, profile, ID, currency, credits and exact fractional overage passed');
   assert.deepEqual(errors,[]);
   console.log(engine,'return, rejected middle file, repeated correction, reset and clear passed');
 }
