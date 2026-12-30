@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+{% block title %}Access review · {{ business }}{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="/administration/style.css">{% endblock %}
+{% block content %}
+<article class="admin-review">
+<div class="admin-top"><span class="micro">{{ business }} · Owner</span><a href="/team/">Manage team ↗</a></div>
+<h1>Access review</h1>
+<div class="review-access">
+<section aria-label="Team permissions">
+  <div class="admin-top"><h2>Who has access?</h2><a href="#activity">Audit history ↓</a></div>
+  <p>{{ members|length }} member{{ members|length|pluralize }} · {{ enabled }} reviewer{{ enabled|pluralize }} can download briefs{% if invited %} · <a href="/team/">{{ invited }} pending invitation{{ invited|pluralize }}</a>{% endif %}</p>
+  {% for member in members %}
+  <div class="seat">
+    <div class="admin-top"><strong>{{ member.user.get_full_name|default:member.user.username }}</strong>
+      <span class="tag{% if not member.user.is_active or member.role != 'owner' and member.can_export %} warn{% endif %}">{% if not member.user.is_active %}Inactive{% elif member.role == 'owner' %}Owner{% elif member.can_export %}Downloads allowed{% else %}Downloads blocked{% endif %}</span>
+    </div>
+    <p>Seat {{ member.pk }} · {% if member.directory_id %}Directory reviewer{% elif member.role == "owner" %}Manages evidence, access and deletion{% else %}Reviewer{% endif %}{% if member.assigned %} · <a href="/cases/">{{ member.assigned }} open case{{ member.assigned|pluralize }}</a>{% endif %}{% if member.awaiting %} · {{ member.awaiting }} awaiting a response{% endif %}</p>
+    {% if member.role == "reviewer" %}
+    <details>
+      <summary>Change access for seat {{ member.pk }}</summary>
+      <form method="post" action="/administration/">
+        {% csrf_token %}<input type="hidden" name="token" value="{{ token }}"><input type="hidden" name="seat" value="{{ member.pk }}">
+        <label>Permission change
+          <select name="action" required>
+            <option value="">Choose an action</option>
+            {% if member.user.is_active %}
+            {% if member.can_export %}<option value="block">Block brief downloads</option>
+            {% else %}<option value="allow">Allow brief downloads</option>{% endif %}
+            {% endif %}
+            <option value="remove">Remove workspace access</option>
+          </select>
+        </label>
+        <p class="note">Removal ends access on the next request and leaves open cases for reassignment. Earlier downloads cannot be recalled.</p>
+        <label class="check"><input type="checkbox" name="confirm" value="yes" required>Apply this change to seat {{ member.pk }} in this workspace.</label>
+        <button class="primary">Save change →</button>
+      </form>
+    </details>
+    {% endif %}
+  </div>
+  {% endfor %}
+  <p class="note">Reviewers see saved evidence. Responding to an investigation requires a separate request on that case. Brief access also allows opening issued copies.</p>
+</section>
+<aside>
+<section class="check-access">
+  <span class="micro">Workspace access · UTC</span>
+  {% if unassigned %}
+  <h2>{{ unassigned|length }} case{{ unassigned|pluralize }} need{{ unassigned|pluralize:"s," }} a new owner</h2>
+  <p>A seat is inactive or gone. Reassign the work before relying on a response.</p>
+  {% for case in unassigned|slice:":3" %}<a href="/cases/{{ case.pk }}/">Case {{ case.pk }} · {{ case.provider }} · {{ case.month|date:"M Y" }} ↗</a>{% endfor %}
+  {% if unassigned|length > 3 %}<a href="/cases/">All investigations →</a>{% endif %}
+  {% elif not review %}<h2>Check every seat</h2><p>Confirm who still needs this workspace and who may take copies.</p>
+  {% elif access_changed %}<h2>Access has changed</h2><p>Review the current team before recording a new decision.</p>
+  {% else %}<h2>Review recorded</h2><p>No further membership or permission changes recorded.</p>{% endif %}
+  {% if review %}<p>Last review · {{ review.created|date:"j M Y, H:i" }} · Seat {{ review.actor_seat|default:"unknown" }}</p>{% endif %}
+  {% if not review or access_changed %}
+  <form action="/administration/" method="post">
+    {% csrf_token %}<input type="hidden" name="token" value="{{ token }}">
+    <label class="check"><input type="checkbox" name="confirm" value="yes" required>I checked current access and invitations.</label>
+    <button class="primary" name="action" value="review">Record access review →</button>
+  </form>{% endif %}
+</section>
+<section class="data-control">
+  <h2>Data retention</h2>
+  <p>{% if workspace.review_due %}{% if workspace.review_due <= today %}Review due{% else %}Review again{% endif %} {{ workspace.review_due|date:"j M Y" }} UTC.{% else %}No reminder set.{% endif %} Records stay until explicitly removed.</p>
+  <a href="/governance/#retention">Review retention and deletion ↗</a>
+</section>
+</aside>
+</div>
+<section id="activity">
+<div class="admin-top"><h2>Audit history</h2>{% if earlier %}<a href="?{{ params }}#activity">First page ↑</a>{% endif %}</div>
+<p>Each row shows the seat that acted and the seat affected when recorded. Earlier or system events may lack a seat. Private details are withheld.</p>
+<form method="get" action="#activity" class="audit-filters">
+  <label>Activity
+    <select name="group">
+      <option value="">All activity</option>
+      {% for group in groups %}<option{% if filters.group == group %} selected{% endif %}>{{ group }}</option>{% endfor %}
+    </select>
+  </label>
+  <label>Acting seat<input type="number" min="1" name="seat" value="{{ filters.seat }}" placeholder="Any"></label>
+  <label>From · UTC<input type="date" name="from" value="{{ filters.from }}"></label>
+  <label>Through · UTC<input type="date" name="through" value="{{ filters.through }}"></label>
+  <button class="primary">Filter</button><a href="/administration/#activity">Clear</a>
+</form>
+{% if items %}
+<div class="admin-top"><span class="note">All matching events through #{{ mark }} · Up to {{ max_export }} per download</span>
+<a href="export/?{{ params }}">Download matching JSON ↓</a></div>
+<ol class="audit-history">
+{% for event in items %}
+<li><span>#{{ event.event }}</span><time datetime="{{ event.utc }}">{{ event.when|date:"j M Y, H:i:s" }} UTC</time>
+<strong>{{ event.action }}</strong>
+<span>{% if event.actor %}Seat {{ event.actor }}{% else %}Unattributed{% endif %}{% if event.subject %} → Seat {{ event.subject }}{% endif %}</span></li>
+{% endfor %}
+</ol>
+{% if more %}{% with last=items|last %}<a href="?{{ params }}&amp;before={{ last.event }}#activity">Earlier activity →</a>{% endwith %}{% endif %}
+{% else %}<p>No matching events. <a href="/administration/#activity">Show all activity</a></p>{% endif %}
+</section>
+</article>
+{% endblock %}

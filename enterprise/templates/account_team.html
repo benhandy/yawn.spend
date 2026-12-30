@@ -3,7 +3,7 @@
 {% block content %}
 <p class="label">{{ business }} · Workspace {{ workspace.pk }}</p>
 <h1>Team and access</h1>
-<div class="actions"><a href="/governance/">Exports and retention</a><a href="/access/">Review access and activity →</a></div>
+<div class="actions"><a class="primary" href="/administration/">Review access and audit history →</a><a href="/governance/">Exports and retention</a><a href="/access/">Exit checklist →</a></div>
 <div class="spread team">
   <div>
     <h2>{{ user.username }}</h2>
@@ -24,7 +24,7 @@
           {% csrf_token %}
           <input type="hidden" name="workspace" value="{{ workspace.pk }}">
           <input type="hidden" name="membership" value="{{ member.pk }}">
-          <label class="check"><input type="checkbox" required name="confirm" value="yes">I understand I’ll become a reviewer and this person can delete billing data and remove my access. Scheduled imports and alert delivery disconnect. The new owner must set them up again.</label>
+          <label class="check"><input type="checkbox" required name="confirm" value="yes">I understand I’ll become a reviewer without downloads and this person can delete billing data and remove my access. Scheduled imports and alert delivery disconnect. The new owner must set them up again.</label>
           <button name="action" value="transfer">Transfer ownership</button>
         </form>
         {% endif %}
@@ -32,12 +32,12 @@
     {% endfor %}
     <details>
       <summary>Recent activity · Last 50 events</summary>
-      {% for event in events %}<p>{{ event.created|date:"Y-m-d H:i T" }} · {{ event.actor|default:"System" }} · {{ event.action }}</p>{% endfor %}
+      {% for event in events %}<p>{{ event.created|date:"Y-m-d H:i T" }} · {{ event.actor|default:"System" }} · {{ event.label }}</p>{% endfor %}
     </details>
   </div>
   <div class="sheet">
     <h2>Invite a reviewer</h2>
-    <p>Reviewers can read evidence and capacity plans. They can’t edit or manage access. You control brief downloads.</p>
+    <p>Reviewers can read evidence and capacity plans. They can’t edit or manage access. Brief downloads start blocked. You can grant them after the reviewer joins.</p>
     <p>The invitation appears in Workspaces for seven days at the verified address. No email is sent.</p>
     <form method="post">
       {% csrf_token %}
