@@ -16,6 +16,7 @@ def records(plan, sources, columns, *, local=False):
     headers = None
     cursor = 2
     expansion = Expansion(local=local)
+    expansion.preflight(plan)
     hashes = set()
     for part, expected in plan:
         digest = part.sha()
@@ -50,9 +51,15 @@ def read(source, name, accumulate, limit, *, pair=False):
     check(0 < size <= limit, "Choose one delivery up to 160 MB.")
     try:
         digest = Part("", source, 0, size).sha()
-        parts = select(source, size, name)
+        parts = select(source, size, name, pair=pair)
         files, invoice = separate(parts) if pair else (parts, None)
         meta, plan = manifests.plan(files)
+        if meta:
+            from .full_bill import MAX_ROWS, LOCAL_ROWS
+            ceiling = LOCAL_ROWS if pair else MAX_ROWS
+            declared = meta.get("rows", sum(count or 0 for _, count in plan))
+            check(declared <= ceiling,
+                  f"Manifest exceeds {ceiling:,} records. No totals accepted. Keep the full delivery together.")
         sources = []
         columns = meta.pop("columns", None) if meta else None
         native_cur2 = bool(meta and meta.get("format") == "CUR 2.0")

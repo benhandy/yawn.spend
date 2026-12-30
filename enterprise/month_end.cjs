@@ -3,6 +3,7 @@ const assert = require("node:assert/strict"), fs = require("fs"), path = require
 const {createHash} = require("node:crypto");
 const [base, dir, out, engine = "chromium", mode = "verify"] = process.argv.slice(2);
 assert(/^http:\/\/127\.0\.0\.1:\d+\/demo\/$/.test(base));
+const annual = ["year","year-seed"].includes(mode);
 const ref = JSON.parse(fs.readFileSync(path.join(dir, "controls.json")));
 const file = name => path.join(out, name);
 const sha = b => createHash("sha256").update(b).digest("hex");
@@ -50,7 +51,7 @@ async function exercise(){
     return b;
   }
   try {
-    for (const org of ["aster","cedar"]){
+    for (const org of annual ? ["cedar"] : ["aster","cedar"]){
       const c=await launch(org==="cedar"?"cedar-desk":"aster-owner"), r=await launch(org==="cedar"?"cedar-read-desk":"aster-reviewer");
       current=c;
       const at = key => org==="cedar" ? key : "";
@@ -61,14 +62,15 @@ async function exercise(){
         await hit(c.getByRole("link",{name:/Review a bill/}));
         await c.waitForSelector("#upload input[multiple]:visible");
         await c.waitForLoadState();
-        await c.setInputFiles("#upload input[type=file]",[".csv",".json"].map(ext=>path.join(dir,key+ext)));
+        await c.setInputFiles("#upload input[type=file]",annual ? ["cost.csv","invoice.json"].map(n=>path.join(dir,key,n)) : [".csv",".json"].map(ext=>path.join(dir,key+ext)));
         await c.waitForSelector("#selection li:nth-child(2)");
         await button(c,"preview");
         await c.waitForSelector('[value="save"]');
         assert((await c.innerText("main")).includes(money(data.total)));
         console.log(key,"preview",Date.now()-start,"ms");
+        if(key==="2024-06") await snap(c,"delivery");
         if(key==="cedar-3") await snap(c,"intake");
-        if(key.endsWith("revised")) await c.check('[name="corrected"]');
+        if(key.endsWith("revised") || key.endsWith("-v2")) await c.check('[name="corrected"]');
         await c.check('[name="confirm"]'); await button(c,"save");
         await c.waitForSelector(".journal");
         if(key==="cedar-4") await snap(c,"match");
@@ -83,7 +85,7 @@ async function exercise(){
           await hit(c.locator(".next .primary"));
           await hit(c.getByText("Request clarification",{exact:true}));
           const clarify=c.locator("form:has([value=clarify])");
-          await clarify.locator('[name=note]').fill("Check the revised cost split against the unchanged total.");
+          await clarify.locator('[name=note]').fill(key==="2025-01-v2" ? "Verify the new invoice tax against unchanged pretax charges." : "Check the revised cost split against the unchanged total.");
           await clarify.locator('[name=respond]').check();
           await button(c,"clarify");
           await c.waitForSelector(".case-panel");
@@ -119,6 +121,7 @@ async function exercise(){
         await c.waitForSelector("button[value=close]");
       };
       const close=async key=>{
+        current=c;
         const data=ref[key];
         await c.check("[name=confirm]"); await button(c,"close");
         await c.getByText("Close recorded",{exact:true}).waitFor();
@@ -150,8 +153,9 @@ async function exercise(){
         await desk(c);
       };
       assert.equal(await c.locator(".log-row").count(),0);
-      for(const m of [3,4,5]){
-        const key=org+"-"+m, start=Date.now(), n=clicks;
+      const keys = annual ? Object.keys(ref).filter(k=>!k.endsWith("-v2")) : [3,4,5].map(m=>org+"-"+m);
+      for(const key of keys){
+        const start=Date.now(), n=clicks;
         await intake(key);
         await hit(c.getByText("Set target",{exact:true}));
         await c.fill("[name=amount]",ref[key].target); await button(c,"target");
@@ -161,6 +165,12 @@ async function exercise(){
         if(key==="cedar-5")await snap(c,"ready");
         await close(key);
         console.log(key,"script elapsed",Date.now()-start,"ms ·",clicks-n,"activations");
+      }
+      if(annual){
+        await require("./year_check.cjs")({c,r,mode,ref,dir,engine,file,months,desk,go,hit,button,
+          snap,download,verify,intake,close});
+        await c.close(); await r.close();
+        continue;
       }
       assert.match(await c.innerText("main"),/3 of 3 closed/);
       await snap(c,at("closed"));

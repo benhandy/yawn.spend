@@ -34,15 +34,15 @@ def usd(cents):
     return f"{cents // 100}.{cents % 100:02d}"
 
 
-def azure(company, month, size, *, correction=0):
+def azure(company, month, size, *, correction=0, destination=None):
     """A complete monthly file with three subscriptions and shared resources."""
     calendar = dates(month)
     org = COMPANIES[company]
     meters = (("Azure OpenAI", "Microsoft.CognitiveServices", "Product", "1K Tokens"),
               ("Storage", "Microsoft.Storage", "Operations", "GB"),
               ("Observability", "Microsoft.Insights", "Shared", "Units"))
-    buf = io.BytesIO()
-    with gzip.GzipFile(fileobj=buf, mode="wb", compresslevel=3, mtime=0) as compressed, \
+    buf = io.BytesIO() if destination is None else destination
+    with gzip.GzipFile(filename="", fileobj=buf, mode="wb", compresslevel=3, mtime=0) as compressed, \
             io.TextIOWrapper(compressed, encoding="utf-8", newline="") as rows:
         writer = csv.writer(rows, lineterminator="\n")
         writer.writerow(MCA)
@@ -82,7 +82,8 @@ def azure(company, month, size, *, correction=0):
             fields[42:45] = [usd(cents)] * 3
             fields[45:47] = [f"{cents * 12 // 1000}.{cents * 12 % 1000:03d}"] * 2
             writer.writerow(fields)
-    return buf.getvalue()
+    if destination is None:
+        return buf.getvalue()
 
 
 def azure_invoice(company, month, before):
@@ -114,7 +115,7 @@ line_item_currency_code line_item_unblended_cost line_item_net_unblended_cost li
 def aws(month, *, run="run-A", correction=0, gap=60000, hours=1):
     """Harbor Robotics moves compute onto AWS, billed under one fictional payer."""
     calendar = dates(month)
-    next_month = dates(month+1)[0]
+    next_month = dates(month+1)[0] if month < 12 else "2026-01-01"
     payer = "999999999999"
     ref = f"AB-{month:02}"
     issuer = "Amazon Web Services, Inc."

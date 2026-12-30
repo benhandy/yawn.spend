@@ -48,3 +48,7 @@ For a [read-only browser tour](docs/interactive-review.md), run `python3 demo.py
 The team demo saves changes locally. Anyone on this computer can choose either role while it runs. Use fictional files only.
 
 [Product guide](docs/guide.md) · [Supported files](docs/workspace.md#choose-the-evidence-you-have) · [Contributing](CONTRIBUTING.md) · [MIT license](LICENSE)
+
+## Review a full year
+
+[Trace twelve decisions and inspect corrections](docs/year-review.md) · [Verify a supplier delivery](docs/supplier-cycle.md) · [Release gates](docs/year-acceptance.md)

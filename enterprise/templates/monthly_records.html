@@ -9,6 +9,10 @@
 <p>This ZIP contains normalized rows, invoice checks, identifiers, filenames, reviewer notes and previous editions. Keep the original supplier files separately. The export cannot restore a workspace.</p>
 <p>Download <a href="/governance/">Spending statements</a> and <a href="/administration/#activity">access history</a> separately.</p>
 {% if inventory.reviews %}
+<details><summary>Check an original supplier delivery</summary>
+<p>Keep one month's unmodified cost files and invoice together. Match the workspace and review numbers to the selected evidence, then run this on your own machine.</p>
+<p><code>python -m enterprise.custody check ORIGINAL_FOLDER --records MONTHLY_ZIP --workspace {{ workspace_id }} --review REVIEW_NUMBER</code></p>
+<p>Use the supplier-cycle guide to add independent controls. Matching amounts and rows alone cannot prove who sent the files or whether anything is missing.</p></details>
 <form method="post">{% csrf_token %}<input type="hidden" name="token" value="{{ token }}">
 <label class="check"><input type="checkbox" name="confirm" value="yes" required><span>I’ll protect the copy. Deleting this workspace cannot remove downloads.</span></label>
 <button class="primary">Download monthly ZIP ↓</button></form>

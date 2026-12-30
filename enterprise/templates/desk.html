@@ -39,6 +39,7 @@
 <h2>Work queue</h2>
 <a href="/cases/?show=mine">My attention <span>{{ mine|length }} of {{ unresolved }} open ↗</span></a>
 {% if late %}<a href="/cases/?show=late">Overdue <span>{{ late }} ↗</span></a>{% endif %}
+{% for end in year_ends %}<a href="/desk/year/{{ end.pk }}/">Year in review <span>{{ end.provider }} · {{ end.month|date:"m/Y" }} ↗</span></a>{% endfor %}
 <a href="#months">Invoice checks <span>{{ missing }} missing · {{ gaps }} gap{{ gaps|pluralize }}</span></a>
 {% if owner %}<a href="/budget/full/?new=1#upload">Review a bill <span>↗</span></a>{% endif %}
 <a href="/budget/">Check a budget <span>↗</span></a>

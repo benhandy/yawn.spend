@@ -66,15 +66,15 @@ class Part:
         return self.digest
 
 
-def select(source, size, name):
+def select(source, size, name, *, pair=False):
     source.seek(0)
     if source.read(len(MAGIC)) != MAGIC:
         return [Part(name, source, 0, size)]
     line = source.readline(32000)
     check(line.endswith(b"\n"), CORRUPT)
     inputs = json.loads(line.decode("utf8"))
-    check(isinstance(inputs, list) and 1 <= len(inputs) <= MAX_PARTS+1,
-          "Choose one delivery with up to 32 report files and one manifest.")
+    check(isinstance(inputs, list) and 1 <= len(inputs) <= MAX_PARTS+1+int(pair),
+          "Choose up to 32 report files and one manifest." + (" Include at most one invoice." if pair else ""))
     offset = source.tell()
     parts = []
     for item in inputs:
@@ -154,6 +154,19 @@ class Expansion:
     def __init__(self, *, local=False):
         self.total = 0
         self.limit = 768_000_000 if local else MAX_EXPANDED
+
+    def preflight(self, plan):
+        # GZIP ISIZE gives a lower bound only (modulo 2**32). An over-limit
+        # value can reject early. Small or wrapped values cannot waive the
+        # streaming byte cap, integrity check or the single-stream rule.
+        minimum = 0
+        for part, _ in plan:
+            if part.encoding() == "GZIP" and part.size >= 18:
+                part.source.seek(part.offset + part.size - 4)
+                lower = int.from_bytes(part.source.read(4), "little")
+                check(lower <= max(1_000_000, part.size * 500), LIMIT)
+                minimum += lower
+        check(minimum <= self.limit, LIMIT)
 
     def lines(self, part):
         buf = b""

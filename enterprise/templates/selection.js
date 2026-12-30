@@ -14,8 +14,8 @@ document.addEventListener('change', event => {
   status.textContent = files.length ? files.length+' selected · Nothing saved.' : 'Selection cleared.';
   tray.replaceChildren();
   if (!files.length || !window.DataTransfer) return;
-  if (files.length > 33) {
-    status.textContent = 'Too many files. Choose up to 33 together.';
+  if (files.length > Number(input.dataset.limit)) {
+    status.textContent = 'Too many files. Choose up to '+input.dataset.limit+' together.';
     return;
   }
   const list = document.createElement('ul');

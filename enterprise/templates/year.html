@@ -1,0 +1,51 @@
+{% extends "base.html" %}{% load ledger %}
+{% block title %}Year in review · {{ business }}{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="/year.css">{% endblock %}
+{% block content %}
+<article class="desk fiscal">
+<div class="micro"><a href="/desk/">← Review desk</a><span>{{ business }} · {{ anchor.provider }} · USD</span></div>
+<h1>Year in review</h1>
+<div class="year-range"><span>{{ start|date:"F Y" }} – {{ end|date:"F Y" }}</span>
+<details><summary>Change end month</summary><div>{% for choice in choices %}<a href="/desk/year/{{ choice.pk }}/"{% if choice == anchor %} aria-current="page"{% endif %}>{{ choice.month|date:"M Y" }}</a>{% endfor %}</div></details></div>
+{% if holds %}
+<section class="year-result waiting">
+<div><div class="micro">Annual total on hold</div><h2>{{ confirmed }} of 12 months ready.</h2>
+<p>{% if absent %}{{ absent }} missing month{{ absent|pluralize }}. Missing records never count as zero. {% endif %}{% if action.row %}{{ action.month|date:"F Y" }} · {{ action.hold }}. {% if action.row.change %}{{ action.row.change }}{% elif action.row.reason_detail %}{{ action.row.reason_detail }}{% endif %}{% else %}Check coverage before combining the year.{% endif %}</p></div>
+<div>{% if action.row %}<a class="primary" href="{{ action.row.url }}">Review {{ action.month|date:"F" }} →</a>{% elif owner %}<a class="primary" href="/budget/full/?new=1#upload">Review a bill →</a>{% else %}<a class="primary" href="/desk/">Return to the desk →</a>{% endif %}</div>
+</section>
+{% else %}
+<section class="year-result">
+<div><div class="micro">Direct AI · 12 closed months</div><h2>${{ amounts.ai|usd_amount }}</h2>
+<p>{% if direction == 'even' %}On target across the year.{% elif direction %}${{ magnitude|usd_amount }} {{ direction }} the combined ${{ amounts.target|usd_amount }} target.{% else %}Only {{ targets }} of 12 targets recorded. Annual variance withheld.{% endif %}</p></div>
+<div>{% if peak_row %}<h3>{{ peak_row.month|date:"F" }} went furthest over.</h3><p>{{ amounts.over_months }} month{{ amounts.over_months|pluralize }} over target by ${{ amounts.excess|usd_amount }} in total. Other months offset ${{ amounts.below|usd_amount }}.</p>
+<a href="{{ peak_row.url }}">Inspect {{ peak_row.month|date:"F" }}’s ${{ peak|usd_amount }} overrun →</a>
+{% else %}<h3>Check what is included.</h3><p>Only direct AI charges enter the target comparison.</p><a href="#ledger">Check each month →</a>{% endif %}</div>
+</section>
+<div class="annual-sums"><span>All reported costs before tax <b>${{ amounts.total|usd_amount }}</b></span><span>Invoice tax <b>${{ amounts.tax|usd_amount }}</b></span><span>Invoiced including tax <b>${{ amounts.payable|usd_amount }}</b></span></div>
+{% if revisions %}
+<details class="amendments"><summary>Since the original closes · {{ revisions|length }} decisions replaced</summary>
+<p>{% for diff in adjustments %}{{ diff.label }} {{ diff.sign }}{% if diff.amount != '0' %} ${{ diff.amount|usd_amount }}{% endif %}{% if not forloop.last %} · {% endif %}{% endfor %}</p>
+<div>{% for revision in revisions %}<a href="{{ revision.row.url }}">{{ revision.row.month|date:"M Y" }} · #{{ revision.original }} → #{{ revision.row.last.pk }}</a>{% endfor %}</div>
+</details>{% endif %}
+{% endif %}
+<section id="ledger"><h2>Monthly decisions</h2>
+<p class="year-note">Direct AI excludes infrastructure and unclassified charges. Targets are set here by the owner, separately from the budget monitor.</p>
+<div class="year-row labels" aria-hidden="true"><span>Month</span><span>Direct AI</span><span>Against target</span><span class="axis">Below ← target → Above</span><span>Latest evidence</span></div>
+{% for item in lines %}
+<div class="year-row{% if item.hold %} hold{% endif %}">
+{% if item.row %}<a href="{{ item.row.url }}">{{ item.month|date:"M Y" }} ↗</a>
+<span>{% if item.ai != None %}<span class="year-key">Direct AI </span>${{ item.ai|usd_amount }}{% else %}Unconfirmed{% endif %}</span>
+<span>{% if item.hold %}{{ item.hold }}{% elif item.direction == 'even' %}On target{% elif item.direction %}<span class="shift {{ item.direction }}">${{ item.delta|usd_amount }} {{ item.direction }}</span>{% else %}No target{% endif %}</span>
+<span class="axis" aria-hidden="true">{% if item.width != None %}<svg viewBox="0 0 2000 160" focusable="false"><rect x="995" y="0" height="160" width="10" fill="#82827b"/><rect x="{{ item.offset }}" y="38" width="{{ item.width }}" height="84" fill="{% if item.direction == 'above' %}#9d490b{% else %}#00765c{% endif %}"/></svg>{% endif %}</span>
+<a href="{{ item.row.source_url }}">Review {{ item.row.pk }} · v{{ item.row.revision }} ↗</a>
+{% else %}<span>{{ item.month|date:"M Y" }}</span><span>Missing month</span>{% endif %}
+</div>
+{% endfor %}
+</section>
+<p class="year-note">{% if holds %}Monthly amounts show the latest evidence, including open reviews. A full year needs twelve closed months with consistent scope and service coverage.{% else %}Snapshot · {% now "d M Y H:i" %} UTC. The current twelve decisions agree before tax. This summary cannot establish supplier completeness, payment or company-wide coverage. Earlier issues remain in the monthly history.{% endif %}</p>
+{% if token %}<form method="post" class="annual-file">{% csrf_token %}<input type="hidden" name="token" value="{{ token }}">
+<label class="check"><input type="checkbox" name="confirm" value="yes" required><span>I’ll protect this snapshot and recheck the live decisions before relying on it.</span></label>
+<button class="primary">Download year record ↓</button>
+<p>JSON includes amounts, decision IDs and evidence hashes. Compare with <a href="/desk/records/">Monthly records</a>.</p></form>{% endif %}
+</article>
+{% endblock %}
