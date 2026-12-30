@@ -166,6 +166,11 @@ class MonthEnd(Rehearsal):
         with ZipFile(BytesIO(b"".join(result.streaming_content))) as z:
             manifest = json.loads(z.read("manifest.json"))
             self.assertEqual(manifest["workspace"], self.s.workspace_id)
+            content_size = sum(f["bytes"] for f in manifest["files"].values())
+            with patch("enterprise.monthly_records.MAX_BYTES", content_size+1):
+                self.assertEqual(self.send("download", path=path, confirm="yes").status_code, 503)
+            meta = json.loads(z.read(f"issues/{month.issue.pk}.json"))
+            self.assertEqual((meta["number"], meta["provider"]), (1, month.issue.provider))
             for name, info in manifest["files"].items():
                 self.assertEqual(sha256(z.read(name)).hexdigest(), info["sha256"])
             self.assertEqual(len(z.read(f"reviews/{month.pk}/rows.jsonl").splitlines()), 90)

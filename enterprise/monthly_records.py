@@ -59,19 +59,23 @@ def write_bundle(dest, owner):
             name = f"issues/{item.pk}"
             add(name+".txt", [item.document.encode()])
             add(name+".json", [encode(dict(id=item.pk, identifier=item.identifier, issued=item.issued,
-                issuer=item.issuer, review=item.review, basis=item.basis, previous=item.previous, inputs=item.inputs))])
+                provider=item.provider, month=item.month, number=item.number, issuer=item.issuer,
+                review=item.review, basis=item.basis, previous=item.previous, inputs=item.inputs))])
         for name, model in (("investigations", ReviewCase), ("activity", CaseEvent),
                             ("findings", CaseResponse), ("decisions", CloseEvent)):
             query = model.objects.filter(**scope).order_by("pk").values().iterator(chunk_size=100)
             add(name+".jsonl", (encode(r) for r in query))
-        archive.writestr("manifest.json", encode(dict(
+        manifest = encode(dict(
             schema="yawn.monthly.v1", workspace=owner.workspace_id, as_of=timezone.now(), files=inventory,
             currency="USD", amounts="Decimal strings. Preserve signs and precision.",
             rows=["combined_csv_row", "zero_based_summary_group", "day", "line_or_meter",
                   "resource_digest", "amount", "optional_measurement_or_interval"],
             scope="Retained monthly evidence and local decisions. Original uploads are not retained. "
                   "Use the highest issue number per provider and month, then recheck live status. "
-                  "Digests can detect changes but cannot authenticate suppliers. Store securely.")))
+                  "Digests can detect changes but cannot authenticate suppliers. Store securely."))
+        if len(manifest) > remaining:
+            raise OSError("Archive budget exceeded")
+        archive.writestr("manifest.json", manifest)
 
 
 @login_required

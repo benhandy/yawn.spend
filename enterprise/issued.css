@@ -56,6 +56,8 @@ body > header nav a { justify-content:center }
 .log-row>:last-child { text-align:right }
 .validate { padding:18px 22px; background:white; border:1px solid var(--line); font-size:14px; border-radius:8px; margin:22px 0 }
 .published { width:min(100%,920px); margin-inline:auto }
+.published .check { margin-block:22px }
+.published .check input[type=checkbox] { width:24px; height:24px; margin:0 }
 .published .file-actions { gap:8px 26px; font-size:15px; margin:16px 0 28px }
 .issued-body section { padding:20px 0; border-top:1px solid var(--line); white-space:pre-line; line-height:1.75; font-size:15px; font-variant-numeric:tabular-nums }
 .issued-body section:first-child { background:#191a18; color:#fff; padding:26px; border-radius:9px; margin-bottom:22px; font-size:17px }
