@@ -43,6 +43,11 @@ def local(action):
     django.setup()
     from . import health, jobs, readiness, retention
 
+    if action == "overview":
+        from . import overview
+        snapshot = overview.collect(port)
+        event("operator_overview", **snapshot, hosting_enabled=False)
+        return {"clear": 0, "stop": 1, "review": 2}[snapshot["verdict"]]
     if action in ("diagnose", "operations"):
         checks = readiness.diagnose()
         if action == "operations":
@@ -81,7 +86,7 @@ def local(action):
 def main():
     os.umask(0o077)
     cli = argparse.ArgumentParser(description=__doc__)
-    cli.add_argument("action", choices=("web", "worker", "check", "diagnose", "operations", "preflight"))
+    cli.add_argument("action", choices=("web", "worker", "check", "diagnose", "operations", "overview", "preflight"))
     action = cli.parse_args().action
     env = os.getenv("YAWN_ENV", "local")
     try:
