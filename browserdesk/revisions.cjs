@@ -41,6 +41,8 @@ async function run(browser) {
   await pick('choose',root+'cost.csv');
   await attach(a);
   assert.equal(await compare.count(),0);
+  assert.equal(await el('checkInvoice').innerText(),'Check revised AWS invoice');
+  assert.match(await el('another').innerText(),/another period/);
   await attach(b);
   assert.match(await text(),/narrowed by USD 1,800/);
   await pair(1,2);
@@ -64,6 +66,7 @@ async function run(browser) {
   const full=fs.readFileSync(await d.path(),'utf8');
   assert(full.startsWith(await report()));
   assert.match(full,/Earlier AWS invoice/);
+  assert.match(full,/Correct and resubmit.*Check 3/);
   assert.match(full,/261,792.*259,848.*-1,944/);
   assert.doesNotMatch(full,/261,793|same-name|9000000425/);
   await attach(c);await pair(3,4);

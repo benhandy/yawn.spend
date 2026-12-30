@@ -366,7 +366,7 @@ by('save').onclick = ()=>{
   download(JSON.stringify({version:1,files:active.request.files}),'billing-sources.yawn','application/json');
   const latest = active.data.bills.at(-1);
   const count = new Set(latest.rows.map(row=>row.date)).size;
-  const step = active.data.bills.length===2 ? 'Compare next period' : 'Compare another bill';
+  const step = by('another').textContent.replace(' →','');
   by('savedNote').textContent = 'Check your downloads for billing-sources.yawn. Next time, open the saved review and choose '+
     step+'. Use '+count+(count===1?' complete day':' complete days')+' for the same accounts and services.';
 };

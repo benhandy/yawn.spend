@@ -268,7 +268,8 @@ function revisionStory(invoice) {
   const detail = directionChanged ? gap : position;
   const action = invoice.delta==='0' ? 'Agreement does not verify payment or authenticity.' :
     'Check the difference with the issuer before approving.';
-  const totalNote = total==='0' ? 'Invoice total unchanged.' : 'Invoice total '+movement(total)+'.';
+  const totalNote = outcome==='unchanged' && tax==='0' ? '' :
+    total==='0' ? 'Invoice total unchanged.' : 'Invoice total '+movement(total)+'.';
   return {title,detail,action,totalNote};
 }
 function invoiceRows(invoice) {
@@ -296,7 +297,7 @@ function renderInvoice(invoice) {
   const story = revisionStory(invoice);
   const unchanged = invoice.revision.outcome==='unchanged';
   const note = unchanged ? 'Pretax difference unchanged. '+story.detail : story.detail;
-  panel.append(node('h2',story.title),node('p',note+' '+story.totalNote),node('p',story.action));
+  panel.append(node('h2',story.title),node('p',[note,story.totalNote].filter(Boolean).join(' ')),node('p',story.action));
   const reference = node('p',invoice.reference);
   reference.className = 'quiet';
   panel.append(reference);
@@ -396,7 +397,10 @@ function brief(review, includeRows=true) {
     if (inv.withheld) lines.push(inv.withheld);
     if (inv.revision) {
       const story = revisionStory(inv);
-      lines.push('',story.title+(inv.revision.directionChanged?' '+story.detail:'')+' '+story.totalNote);
+      const context = inv.revision.directionChanged ? story.detail :
+        inv.revision.outcome==='unchanged' ? 'Pretax difference unchanged.' : '';
+      lines.push('',[story.title,context,story.totalNote].filter(Boolean).join(' '));
+      if (review.rejected.has('invoice')) lines.push('Correct and resubmit the rejected invoice. The comparison still uses '+inv.check+'.');
     }
     lines.push('','Invoice before tax · USD '+money(data.invoice.before)+' · Tax '+money(data.invoice.tax)+
       ' · Total '+money(data.invoice.total));
@@ -471,9 +475,10 @@ function showReview() {
   by('next').hidden = Boolean(data.invoice || data.budget);
   by('limitNote').hidden = bills.length===1;
   by('limitNote').textContent = coverageNote(a) || 'The bill shows the change. Check usage logs to confirm why.';
-  by('another').textContent = bills.length===1?'Compare another bill →':'Compare next period →';
+  by('another').textContent = bills.length===2 ? 'Compare next period →' :
+    data.invoice ? 'Compare another period →' : 'Compare another bill →';
   by('checkInvoice').hidden = !latest.invoiceEligible;
-  by('checkInvoice').textContent = 'Check '+latest.invoiceEligible+' invoice';
+  by('checkInvoice').textContent = (data.invoice?'Check revised ':'Check ')+latest.invoiceEligible+' invoice';
   by('invoice').hidden = !data.invoice;
   renderInvoice(data.invoice);
   by('setLimit').hidden = !data.budgetEligible;
