@@ -5,50 +5,63 @@
 <div class="micro"><span>{{ business }} · {% if owner %}Owner{% else %}Reviewer{% endif %}</span><span>Fictional data only</span></div>
 <h1>Review desk</h1>
 <div class="decision">
-  <section class="blackbook">
-    {% if attention %}
-    <div class="micro"><span>Report follow-up</span><span>{{ attention }} to review</span></div>
-    <h2>Review the {{ months.0.month|date:"F" }} brief.</h2>
-    <p>{% if months.0.reason_detail %}{{ months.0.reason_detail }}{% else %}{{ months.0.reason }} since issue {{ months.0.issue.number }}. Check what changed before sharing the {{ months.0.provider }} brief.{% endif %}</p>
-    <a class="primary" href="/budget/full/?review={{ months.0.pk }}">Compare versions →</a>
-    {% elif months %}
-    <div class="micro"><span>{{ months.0.provider }} · {{ months.0.month|date:"F Y" }} · USD</span><span>Recorded charges</span></div>
-    <strong class="key-amount">${{ months.0.summary.total|amount }}</strong>
-    <p>{% if months.0.gap == "0" %}The invoice agrees before tax.{% elif months.0.gap %}Pretax difference · ${{ months.0.gap|amount }}. Check scope before attributing it.{% else %}No invoice checked for this revision.{% endif %}</p>
-    <a class="primary" href="/budget/full/?review={{ months.0.pk }}">Resume {{ months.0.month|date:"F" }} →</a>
-    {% else %}
-    <div class="micro"><span>Monthly review</span><span>Azure · AWS</span></div>
-    <h2>Start with one bill.</h2>
-    <p>{% if owner %}Bring a closed month of costs in USD. Add the invoice now or later. You can check every figure before saving.{% else %}The owner can save a monthly bill here for your review.{% endif %}</p>
-    {% if owner %}<a class="primary" href="/budget/full/">Review a bill →</a>{% else %}<a class="primary" href="/">Check spending →</a>{% endif %}
-    {% endif %}
-  </section>
-  <section class="paper tasks">
-    <h2>What do you need?</h2>
-    {% if months and owner %}<a href="/budget/full/?new=1#upload">Review a bill <span>↗</span></a>{% endif %}
-    <a href="/budget/full/{% if months %}?review={{ months.0.pk }}&amp;summary=1#overview{% endif %}">Compare spending periods <span>↗</span></a>
-    <a href="{% if months %}#months{% else %}/budget/full/{% endif %}">Check an invoice <span>→</span></a>
-    <a href="/cases/">Investigate a discrepancy <span>{{ unresolved }} open →</span></a>
-    <a href="/budget/">Check a budget <span>↗</span></a>
-  </section>
+<section class="blackbook">
+{% if not owner and mine %}
+<div class="micro"><span>Independent review</span><span>{{ mine|length }} awaiting you</span></div>
+<h2>{{ mine.0.month|date:"F" }} · {{ mine.0.basis.amount }}</h2>
+<p>{{ mine.0.question }}</p><a class="primary" href="/cases/{{ mine.0.pk }}/">Record your finding →</a>
+{% elif attention %}
+<div class="micro"><span>Report follow-up</span><span>{{ attention }} to review</span></div>
+<h2>Review the {{ months.0.month|date:"F" }} brief.</h2>
+<p>{% if months.0.reason_detail %}{{ months.0.reason_detail }}{% else %}{{ months.0.reason }} since issue {{ months.0.issue.number }}. Check what changed before sharing the {{ months.0.provider }} brief.{% endif %}</p>
+<a class="primary" href="{{ months.0.source_url }}">Compare versions →</a>
+{% elif months %}
+{% with row=months.0 %}
+<div class="micro"><span>{{ row.provider }} · {{ row.month|date:"F Y" }} · USD</span><span>{{ row.state }}</span></div>
+<strong class="key-amount">{% if row.gap and row.gap != "0" %}${{ row.gap|usd_amount }}{% else %}${{ row.summary.total|usd_amount }}{% endif %}</strong>
+<p>{% if row.gap == "0" %}Recorded charges agree with the invoice before tax.{% if row.variance %} Direct AI usage is {{ row.variance }}.{% endif %}{% elif row.gap %}Pretax difference. Check the export and invoice before assigning a cause.{% elif row.summary.comparable %}Recorded charges. No invoice checked for this revision.{% else %}Only the supplied records are included. Invoice comparison is held.{% endif %}</p>
+<a class="primary" href="{% if row.action_url == row.url or row.closed %}{{ row.url }}{% else %}{{ row.action_url }}{% endif %}">{{ row.step }} →</a>
+{% endwith %}
+{% else %}
+<div class="micro"><span>Monthly review</span><span>Azure · AWS</span></div>
+<h2>Start with one bill.</h2>
+<p>{% if owner %}Bring a closed month of costs in USD. Add the invoice now or later. You can check every figure before saving.{% else %}The owner can save a monthly bill here for your review.{% endif %}</p>
+{% if owner %}<a class="primary" href="/budget/full/">Review a bill →</a>{% else %}<a class="primary" href="/">Check spending →</a>{% endif %}
+{% endif %}
+</section>
+<section class="paper tasks">
+{% if months %}
+<h2>Work queue</h2>
+<a href="/cases/?show=mine">My attention <span>{{ mine|length }} of {{ unresolved }} open ↗</span></a>
+{% if late %}<a href="/cases/?show=late">Overdue <span>{{ late }} ↗</span></a>{% endif %}
+<a href="#months">Invoice checks <span>{{ missing }} missing · {{ gaps }} gap{{ gaps|pluralize }}</span></a>
+{% if owner %}<a href="/budget/full/?new=1#upload">Review a bill <span>↗</span></a>{% endif %}
+<a href="/budget/">Check a budget <span>↗</span></a>
+{% else %}
+<h2>What do you need?</h2>
+<a href="/budget/full/">Compare spending periods <span>↗</span></a>
+<a href="/budget/full/">Check an invoice <span>→</span></a>
+<a href="/cases/">Investigate a discrepancy <span>{{ unresolved }} open →</span></a>
+<a href="/budget/">Check a budget <span>↗</span></a>
+{% endif %}
+</section>
 </div>
 {% if months %}
 <section id="months">
-  <h2>Reopen a monthly review</h2>
-  {% for row in months %}
-  <div class="log-row">
-    <a href="/budget/full/?review={{ row.pk }}"><strong>{{ row.month|date:"F Y" }} ↗</strong><br>{{ row.provider }} · v{{ row.revision }}</a>
-    <span>Recorded · USD<br><strong>{{ row.summary.total|amount }}</strong></span>
-    <span>{% if row.reason %}<span class="tag warn">{{ row.reason }}</span>{% elif row.issue %}Last issued{% else %}Draft{% endif %}<br>{% if row.issue %}{% if can_export %}<a href="{{ row.issue.url }}">Issue {{ row.issue.number }} ↗</a>{% else %}Issue {{ row.issue.number }}{% endif %}{% endif %}</span>
-    <span>{% if row.gap == "0" %}Agrees before tax{% elif row.gap %}Gap · ${{ row.gap|amount }}{% else %}No invoice check{% endif %}<br>
-    {% if owner and row.summary.comparable %}<a href="/budget/full/?review={{ row.pk }}&amp;invoice=1#check-invoice">{% if row.invoice %}Update{% else %}Check{% endif %} invoice →</a>{% else %}<a href="/budget/full/?review={{ row.pk }}">Inspect →</a>{% endif %}</span>
-  </div>
-  {% endfor %}
+<div class="close-header"><h2>Monthly close</h2><span>{{ closed }} of {{ months|length }} closed · {{ ready }} ready</span></div>
+{% for row in months %}
+<div class="log-row">
+<a href="{{ row.url }}"><strong>{{ row.month|date:"F Y" }} ↗</strong><br>{{ row.provider }} · {{ row.state }}</a>
+<span>Recorded · USD<br><strong>{{ row.summary.total|usd_amount }}</strong></span>
+<span>{% if row.reason %}<span class="tag warn">{{ row.reason }}</span>{% elif row.gap == "0" %}Agrees before tax{% elif row.gap %}Gap · ${{ row.gap|usd_amount }}{% else %}No invoice check{% endif %}<br>{% if row.issue %}{% if can_export %}<a href="{{ row.issue.url }}">Issue {{ row.issue.number }} ↗</a>{% else %}Issue {{ row.issue.number }}{% endif %}{% else %}Draft{% endif %}</span>
+<span><a href="{{ row.action_url }}">{{ row.step }} →</a><br><a href="{{ row.source_url }}">Evidence · v{{ row.revision }} ↗</a></span>
+</div>
+{% endfor %}
 </section>
 {% endif %}
 <div class="edition-pair">
 <section><h2>Other reviews</h2>
-<div class="tasks"><a href="/">Compare itemized bills <span>CSV · XLSX ↗</span></a>
+<div class="tasks">{% if owner %}<a href="/administration/">Access &amp; activity <span>Administration ↗</span></a>{% endif %}<a href="/">Compare itemized bills <span>CSV · XLSX ↗</span></a>
 <a href="/budget/close/">Check daily exceptions <span>Statement ↗</span></a>
 <a href="/budget/native/">Track one service <span>CUR · FOCUS ↗</span></a>
 <a href="/budget/invoice/">Review an AWS invoice <span>JSON · PDF ↗</span></a>

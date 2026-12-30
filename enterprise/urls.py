@@ -2,7 +2,7 @@ from django.conf import settings
 from django.urls import include, path
 from pilot.urls import shared, asset
 from .accounts import urlpatterns as identity
-from . import briefs, full_review, agent, close_review, invoice_review, provider_review, monitor, native_review
+from . import briefs, close_desk, full_review, agent, close_review, invoice_review, provider_review, monitor, native_review
 from . import programme, followup, duration, governance, access_review, crosscheck, intake, reviews
 
 urlpatterns = identity + governance.urlpatterns + shared + [
@@ -33,6 +33,8 @@ urlpatterns = identity + governance.urlpatterns + shared + [
     path("budget/invoice/", invoice_review.review),
     path("budget/providers/", provider_review.review),
     path("desk/", briefs.desk),
+    path("desk/<int:pk>/", close_desk.period),
+    path("administration/", include("enterprise.administration")),
     path("issued.css", asset, {"file": settings.ROOT / "enterprise/issued.css"}),
     path("budget/full/issues/<int:pk>/", briefs.archive),
     path("cases/", include("enterprise.cases")),

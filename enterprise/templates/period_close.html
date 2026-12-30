@@ -1,0 +1,79 @@
+{% extends "base.html" %}{% load ledger %}
+{% block title %}{{ row.month|date:"F" }} close · {{ business }}{% endblock %}
+{% block content %}
+<article class="desk closing">
+<div class="micro"><a href="/desk/">← Review desk</a><span>{{ business }} · {{ row.provider }} · Review {{ row.pk }} v{{ row.revision }}</span></div>
+<h1>{{ row.month|date:"F Y" }} close</h1>
+<div class="decision">
+<section class="blackbook">
+<div class="micro"><span>{% if row.gap and row.gap != "0" %}Pretax difference{% elif story.lookup.ai %}Direct AI usage{% else %}Recorded charges{% endif %} · USD</span><span>{{ row.state }}</span></div>
+<strong class="key-amount">{% if row.gap and row.gap != "0" %}${{ row.gap|usd_amount }}{% elif story.lookup.ai %}${{ row.summary.ai|usd_amount }}{% else %}${{ row.summary.total|usd_amount }}{% endif %}</strong>
+{% if row.gap and row.gap != "0" %}<p>The invoice is {% if row.gap.0 == "-" %}below{% else %}above{% endif %} recorded charges before tax. The cause is open.</p>
+{% elif row.variance %}<p>{{ row.variance }} of ${{ row.target|usd_amount }}.{% if story.lookup.change %} {{ story.lookup.change.value }} versus {{ row.prior.month|date:"F" }}.{% endif %}</p>
+{% elif story.lookup.change %}<p>{{ story.lookup.change.value }} in direct AI since {{ row.prior.month|date:"F" }}.</p>
+{% else %}<p>{{ story.action }}</p>{% endif %}
+{% if pace %}<p>{{ pace }}</p>{% endif %}
+<div class="ledger-foot"><a href="{{ row.source_url }}">Recorded · ${{ row.summary.total|usd_amount }} ↗</a>{% if row.invoice %}<a href="{{ row.source_url }}&amp;ref=invoice">Pretax · ${{ row.invoice.before|usd_amount }} ↗</a>{% else %}<span>No invoice checked</span>{% endif %}</div>
+</section>
+<section class="paper next">
+{% if row.closed %}
+<span class="tag">Closed · Issue {{ row.issue.number }}</span>
+<h2>Close recorded</h2><p>Owner seat {{ row.last.actor }} · {{ row.last.created|date:"j M Y, H:i" }} UTC. Payment remains separate.</p>
+{% if can_export %}<a class="primary" href="{{ row.issue.url }}">Open signed-off brief →</a>{% endif %}
+{% elif row.gap != "0" or row.prior and row.prior.gap != "0" %}
+<span class="tag warn">Close held</span><h2>{{ row.state }}</h2>
+<p>{% if row.gap == "0" %}This comparison also uses {{ row.prior.month|date:"F" }}. Check its invoice first.{% else %}{{ story.action }}{% endif %}</p>
+<a class="primary" href="{{ row.action_url }}">{{ row.step }} →</a>
+{% elif row.open_items %}
+<span class="tag warn">Close held</span><h2>{{ row.open_items|length }} open investigation{{ row.open_items|length|pluralize }}</h2>
+<p>{{ row.open_items.0.question }}</p><a class="primary" href="{{ row.action_url }}">{% if row.open_items.0.can_respond %}Record your finding{% elif row.open_items.0.result and owner %}Review the finding{% else %}Open case{% endif %} →</a>
+{% elif not row.verified %}
+<h2>Check the evidence</h2>
+{% if owner and people %}
+<p>Ask a reviewer to verify the original charges and invoice. No messages leave this workspace.</p>
+<form method="post" class="compact-form">{% csrf_token %}<input type="hidden" name="token" value="{{ token }}">
+<label>Reviewer<select name="assignee" required>{% for id,name in people %}<option value="{{ id }}">{{ name }}</option>{% endfor %}</select></label>
+<label>Due by · UTC<input type="date" name="due" required min="{{ today|date:'Y-m-d' }}" value="{{ suggested|date:'Y-m-d' }}"></label>
+<button class="primary" name="action" value="request">Request check →</button></form>
+{% elif owner %}<p>A separate reviewer is needed to close this period.</p><a href="/administration/">Review access →</a>
+{% else %}<p>Waiting for an owner to request a check from a reviewer.</p>{% endif %}
+{% else %}
+<span class="tag">Figures verified</span><h2>Ready to close</h2>
+{% if owner %}
+<p>Review the <a href="#preview">decision summary</a>. {% if issue_ready %}This will save {% if last_issue %}a new issue{% else %}the first issue{% endif %} and record the close.{% else %}The current brief will stay on file.{% endif %}</p>
+<form method="post">{% csrf_token %}<input type="hidden" name="token" value="{{ token }}">
+<label class="check"><input type="checkbox" required name="confirm" value="yes"><span>I checked the scope, source coverage and findings. No payment is authorized.</span></label>
+<button class="primary" name="action" value="close">{% if issue_ready %}{% if last_issue %}Reissue{% else %}Issue{% endif %} &amp; close{% else %}Close {{ row.month|date:"F" }}{% endif %} →</button></form>
+{% else %}<p>The owner can now record the close.</p>{% endif %}
+{% endif %}
+</section>
+</div>
+{% if row.reason %}<p class="notice"><strong>{{ row.reason }}.</strong> Check issue {{ row.issue.number }} before sharing it. <a href="{{ row.source_url }}">Compare versions →</a></p>{% endif %}
+<div class="edition-pair close-body">
+<section><h2>Evidence &amp; decisions</h2>
+<div class="close-line"><a href="{{ row.source_url }}">Cost export ↗</a><span>{{ row.summary.count }} rows · v{{ row.revision }}</span></div>
+<div class="close-line"><a href="{{ row.source_url }}{% if row.invoice %}&amp;ref=invoice{% endif %}">Invoice ↗</a><span>{% if row.gap == "0" %}Agrees before tax{% elif row.gap %}Gap · ${{ row.gap|usd_amount }}{% else %}Unchecked{% endif %}</span></div>
+{% if row.prior %}<div class="close-line"><a href="{{ row.prior.url }}">{{ row.prior.month|date:"F" }} comparison ↗</a><span>{{ row.prior.state }} · v{{ row.prior.revision }}</span></div>{% endif %}
+{% for case in row.related %}<div class="close-line"><a href="/cases/{{ case.pk }}/">{{ case.month|date:"M" }} · {{ case.basis.title }} ↗</a><span>{{ case.label }}{% if not case.closed %} · {% if case.overdue %}Overdue{% else %}Due{% endif %} {{ case.due|date:"j M" }}{% endif %}</span></div>{% endfor %}
+{% if not row.check %}<div class="close-line"><span>Independent check</span><span>Not requested</span></div>{% endif %}
+<div class="close-line"><a href="{{ row.source_url }}">Leadership brief ↗</a><span>{% if row.issue %}{% if can_export %}<a href="{{ row.issue.url }}">Issue {{ row.issue.number }} ↗</a>{% else %}Issue {{ row.issue.number }}{% endif %}{% if row.reason %} · Review{% endif %}{% else %}Draft{% endif %}</span></div>
+<a class="minor" href="{{ case_url }}">Investigations →</a>
+</section>
+<aside><h2>Direct AI target</h2>
+{% if row.target %}<strong class="target-figure">${{ row.target|usd_amount }}</strong><p>{{ row.variance|default:"Comparison held" }}</p>{% endif %}
+{% if can_target %}<p class="note">Entered for this review only. The separate budget monitor is unchanged.</p>
+{% if owner and not row.closed %}<details><summary>{% if row.target %}Revise{% else %}Set{% endif %} target</summary>
+<form method="post">{% csrf_token %}<input type="hidden" name="token" value="{{ token }}">
+<label>{{ row.month|date:"F" }} target · USD<input required name="amount" inputmode="decimal" maxlength="28" value="{{ row.target|default_if_none:'' }}"></label>
+<button class="primary" name="action" value="target">Save target</button></form></details>
+{% elif not row.target %}<p>No target recorded.</p>{% endif %}
+{% else %}<p>Needs comparable, explicitly labeled direct AI usage.</p>{% endif %}
+</aside></div>
+{% if owner and not row.closed %}<details id="preview" class="close-history" open><summary>Decision summary · working copy</summary><p class="close-preview">{{ preview }}</p><a href="{{ row.source_url }}">Review full evidence →</a></details>{% endif %}
+{% if events %}<section class="close-history"><h2>Close history</h2>
+{% for event in events %}<div class="close-line"><span><strong>{{ event.title }}</strong> · Seat {{ event.actor }}<br>{{ event.created|date:"j M Y · H:i:s" }} UTC</span>
+<span>{% if event.kind == "closed" %}{{ event.detail.identifier }}{% if can_export %}<br><a href="?receipt={{ event.pk }}">Download close record ↓</a>{% endif %}{% elif event.kind == "target" %}${{ event.detail.amount|usd_amount }}{% else %}{{ event.detail.reason }}{% endif %}</span></div>{% endfor %}</section>{% endif %}
+{% if owner and row.closed %}<details class="close-history"><summary>Reopen this period</summary><p>Keep all previous decisions and issued copies. Corrections automatically return affected months to review.</p>
+<form method="post">{% csrf_token %}<input type="hidden" name="token" value="{{ token }}"><label>Reason<textarea name="note" maxlength="300" required></textarea></label><button name="action" value="reopen">Reopen month →</button></form></details>{% endif %}
+</article>
+{% endblock %}

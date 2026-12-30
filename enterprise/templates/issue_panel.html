@@ -37,6 +37,7 @@
 </div>
 </section>
 <div class="case-link">
+  <a href="/desk/{{ selected.pk }}/">{{ selected.month|date:"F" }} close →</a>
   {% if case_count or case_note or last_issue or invoice and difference == "0" %}<a href="{{ case_url }}">{% if case_count %}{{ case_count }} open case{{ case_count|pluralize }}{% elif case_note %}View case history{% elif owner %}Assign an investigation{% else %}View investigations{% endif %} ↗</a>{% elif owner and report.comparable %}<a href="#check-invoice" data-open>Check invoice evidence ↗</a>{% endif %}
   {% if last_issue and can_export and issue_ready %}<a href="{{ last_issue.url }}">View issue {{ last_issue.number }} ↗</a>{% endif %}
   {% if changed and not scope_held %}<a href="?review={{ selected.pk }}&amp;basis={{ original }}">As saved ↗</a>{% endif %}

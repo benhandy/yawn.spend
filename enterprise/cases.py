@@ -17,7 +17,7 @@ from django.views.decorators.http import require_http_methods
 from pilot import store
 from pilot.urls import asset
 from pilot.views import _context, _issue, _read
-from . import full_history, month_story, ops
+from . import close_book, full_history, month_story, ops
 from .models import BriefIssue, CaseEvent, CaseResponse, CostReview, Membership, ReviewCase, Workspace
 
 PURPOSE = "monthly-investigation-v1"
@@ -31,7 +31,7 @@ STATES = {
     "disputed": "Disputed", "resolved": "Resolved", "reopened": "Reopened",
 }
 TOPICS = {
-    "invoice": "Invoice check", "change": "Direct AI change",
+    "close": "Month-end evidence", "invoice": "Invoice check", "change": "Direct AI change",
     "ai": "Direct AI charges", "total": "Reported charges",
 }
 
@@ -71,6 +71,12 @@ def _choices(row, prior):
 def _snapshot(row, prior, topic):
     r = row.summary
     fact = month_story.findings(r, row.invoice, prior)["lookup"]
+    if topic == "close":
+        return dict(review=row.pk, revision=row.revision, month=str(row.month), provider=row.provider,
+                    prior=None, prior_revision=None, title=TOPICS[topic], amount=month_story.usd(r["total"]),
+                    reason="Check scope, account, original rows and the pretax invoice. Totals alone cannot confirm coverage.",
+                    ref="invoice" if row.invoice else "", invoice=row.invoice["digest"] if row.invoice else "",
+                    usage=r["digest"], previous="")
     ref = {"total": "total" if "total" in fact else "limits",
            "invoice": "invoice" if row.invoice else "unchecked" if "unchecked" in fact else "limits",
            "change": "change" if "change" in fact else "scope", "ai": "ai"}[topic]
@@ -107,11 +113,15 @@ def _event(seat, case, action, note):
     CaseEvent.objects.create(watch_id=seat.workspace_id, case=case, actor=seat.pk,
                              action=action, note=note, basis=case.basis, turn=case.turn)
     ops.audit(seat, "case." + action)
+    if action in ("create", "reopen"):
+        close_book.invalidate(seat, case.source, f"Investigation {case.pk} opened.",
+                              following=case.topic == "invoice")
 
 
 def refresh(seat, saved):
     """Called under the same owner workspace lock and transaction as the accepted revision."""
     saved.month = date.fromisoformat(saved.summary["start"])
+    close_book.invalidate(seat, saved, "Source evidence changed.", following=True)
     following = (saved.month.replace(day=28) + timedelta(days=4)).replace(day=1)
     items = ReviewCase.objects.filter(watch_id=seat.workspace_id, provider=saved.provider).filter(
         Q(month=saved.month) | Q(month=following, topic="change"))
@@ -120,6 +130,8 @@ def refresh(seat, saved):
         prior = _prior(seat, row) if row is saved else saved
         now = _snapshot(row, prior, case.topic)
         reason = _revision(case.basis, now)
+        if case.topic == "close" and case.basis["review"] != row.pk:
+            reason = "Check this revision against the current invoice and original records."
         if reason:
             case.turn += 1
             case.status, case.respond = "reopened", False
