@@ -20,11 +20,11 @@
     {% if business %}
       {% with current=request.path|section %}
       <nav aria-label="Workspace">
-        <a href="/desk/"{% if current == 'desk' %} aria-current="page"{% endif %}>Review desk</a>
+        <a href="/desk/"{% if current == 'desk' %} aria-current="page"{% endif %}><span class="full-label">Review desk</span><span class="compact-label">Desk</span></a>
         <a href="/cases/"{% if current == 'cases' %} aria-current="page"{% endif %}>Cases</a>
-        <a href="/"{% if request.path == '/' %} aria-current="page"{% elif current == 'spending' %} aria-current="true"{% endif %}>Spending</a>
+        <a href="/"{% if request.path == '/' %} aria-current="page"{% elif current == 'spending' %} aria-current="true"{% endif %}><span class="full-label">Spending</span><span class="compact-label">Spend</span></a>
         <a href="/budget/"{% if request.path == '/budget/' %} aria-current="page"{% elif current == 'budget' %} aria-current="true"{% endif %}>Budget</a>
-        <a href="/capacity/"{% if request.path == '/capacity/' %} aria-current="page"{% endif %}>Agent capacity</a>
+        <a href="/capacity/"{% if request.path == '/capacity/' %} aria-current="page"{% endif %}><span class="full-label">Agent capacity</span><span class="compact-label">Capacity</span></a>
         {% if owner %}
           <a href="/team/"{% if request.path == '/team/' %} aria-current="page"{% elif current == 'team' %} aria-current="true"{% endif %}>Team</a>
         {% endif %}
