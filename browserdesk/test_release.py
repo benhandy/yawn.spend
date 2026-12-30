@@ -1,5 +1,4 @@
 """Build provenance, exact inventory and local-only release boundaries."""
-from io import BytesIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
@@ -28,13 +27,18 @@ class Distribution(TestCase):
             root = output / 'site'
             with ZipFile(output / 'site.zip') as bundle:
                 self.assertEqual(sorted(bundle.namelist()), sorted(release.FILES))
-                with ZipFile(BytesIO(bundle.read(build.DOWNLOAD))) as offline:
-                    self.assertEqual(offline.namelist(), ['on-device.html'])
-                    body = offline.read('on-device.html')
-                    self.assertNotIn(b'href="/yawn-spend-offline.zip"', body)
-                    self.assertEqual(body, (output / 'on-device.html').read_bytes())
+                self.assertEqual(set(bundle.namelist()), {'404.html', '_headers', 'index.html'})
+                body = bundle.read('index.html')
+                self.assertNotIn(b'yawn-spend-offline.zip', body)
+                self.assertNotIn(b'Use offline', body)
+                self.assertEqual(body, (output / 'on-device.html').read_bytes())
+                self.assertEqual(body, build.render(restricted=True).encode())
             expected = {k: (root / k).read_bytes() for k in release.FILES}
-            self.assertIn(b'href="/yawn-spend-offline.zip"', expected['index.html'])
+            legacy = root / 'yawn-spend-offline.zip'
+            legacy.write_bytes(release.archive({'on-device.html': body}))
+            with self.assertRaises(ValueError):
+                release.check(output)
+            legacy.unlink()
             extra = root / 'private'
             extra.mkdir()
             with self.assertRaises(ValueError):
