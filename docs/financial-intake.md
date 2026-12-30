@@ -87,3 +87,16 @@ pg_ctl -D private/enterprise/db -m fast -w stop
 The local envelope is 160 MB including multipart framing, at most 32 cost parts plus a manifest and an optional invoice, 768 MB expanded, 320 MB per ZIP member, 1 million data rows, 256 columns, 1,000 groups and 28 MB of encoded evidence. The parser has 80 CPU seconds, 105 seconds elapsed and a 256 MiB memory ceiling. An invoice control must fit 200 KB compressed and expanded. A local workspace has 60 revisions and 96 MB of serialized evidence pages. Shared rehearsal retains the smaller 100,000-row, 320 MB expanded, 8 MB evidence, 32 MB workspace, 18 CPU and 25 elapsed second limits. A smaller transport cap may apply first.
 
 Sorted batches retain full posting digests and check duplicates across all parts before any result is returned. The reader packs AWS interval endpoints at their accepted whole-second resolution. Opening a row reads one 250-record block from the saved revision. The digest still covers the original bytes. An upload is temporary. Keep the originals separately for reinspection. See [delivery and recovery rules](deliveries.md) for cancellation, stale submission and retry handling. Preview cancellation interrupts the browser request, while the bounded server parse may finish. Resume from checkpoints and durable background imports remain unavailable.
+
+### Beyond the local row ceiling
+
+Run `python -m evaluation.enterprise_finance.oversize` in the locked application environment for two opt-in **rejection** probes. Allow several minutes of CPU time and at least 1 GB free in the temporary directory. The generator writes one synthetic 67-column MCA file at a time. A separate streaming count verifies the actual physical lines and expanded bytes. Each original GZIP then reaches the application's local parser interface. No database or persistent financial record is created.
+
+| Generated records | Compressed bytes | Expanded bytes | Generate s | Control s | Refusal s | First binding check |
+|---:|---:|---:|---:|---:|---:|---|
+| 5,000,000 | 102,843,079 | 2,627,689,019 | 104.122 | 4.995 | 0.362 | GZIP expansion lower bound |
+| 10,000,000 | 209,808,900 | 5,258,714,793 | 278.510 | 9.965 | 0.002 | Original file over 160 MB |
+
+Single observations on the local 8 GB M3 under concurrent workloads, using Python 3.13.2. Peak RSS was 52 MiB for the generator and 28.84 MiB for the child. These are cumulative high-water marks. The second refusal happened before child startup. Prior to the GZIP preflight a five-million-row input with the same generated records but a different temporary GZIP filename hit the row cap after 90.254 seconds. These timings are neither throughput measurements nor a service guarantee.
+
+GZIP trailers report expanded size modulo 2³². An excessive declared minimum can hold a delivery early. A smaller value cannot approve one. Every accepted stream must still pass the decoder, byte bounds, row count and accounting checks. Likewise, a declared oversized Azure or CUR 2.0 manifest can hold before expansion. Understated declarations must agree with all delivered records.
