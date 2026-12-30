@@ -47,6 +47,18 @@ class Overview(Rehearsal):
         self.assertEqual([a["severity"] for a in overview.actions(
             checks, "local_accounts", {"support": "listed"}, ["server_error"])], ["stop", "review", "review"])
 
+    def test_probe_refusals_are_visible_without_counting_poll_traffic(self):
+        from django.conf import settings
+        from django.http import HttpResponse
+        from django.test import RequestFactory
+        from . import ops
+
+        request = RequestFactory().get("/health/ready/")
+        ops.measure(lambda _: HttpResponse(status=503))(request)
+        ops.measure(lambda _: HttpResponse(status=200))(request)
+        self.assertEqual(ops.alerts(settings.OPS_PATH), ["health_refusal"])
+        self.assertEqual(set(ops.summary(settings.OPS_PATH)), {"health_refusal"})
+
     def test_web_refuses_redirect_and_malformed_reply(self):
         with patch.object(overview, "HTTPConnection") as factory:
             response = factory.return_value.getresponse.return_value

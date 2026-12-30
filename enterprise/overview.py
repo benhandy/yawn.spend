@@ -39,6 +39,7 @@ REVIEW = {
     "failed": "Investigate recent import failures before resubmission.",
     "purge_failed": "Reconcile failed deletions against the ledger before any recovery.",
     "server_error": "Investigate recent server errors using restricted local records.",
+    "health_refusal": "Check recent readiness failures against the service restart history.",
     "slow_import": "Review import capacity and worker progress against the 15 second target.",
 }
 
