@@ -35,6 +35,7 @@ GROUPS = {
         "ownership.transferred": "Ownership transferred", "export.allowed": "Brief downloads allowed",
         "export.blocked": "Brief downloads blocked", "directory.provisioned": "Directory seat added",
         "directory.removed": "Directory seat removed", "directory.disabled": "Directory access disabled",
+        "directory.delegated": "Temporary directory access issued", "directory.revoked": "Directory client stopped",
     },
     "Financial reviews": {
         "cost.recorded": "Monthly charges saved", "cost.matched": "Invoice check saved",

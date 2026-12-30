@@ -21,7 +21,7 @@ from . import issuer, oidc, stage_factors
 from .shared import admit, registration_available
 
 BACKEND = "enterprise.managed.SessionOnly"
-TARGETS = {"sessions": "/account/", "close": "/closure/", "delete": "/workspace/close/"}
+TARGETS = {"directory": "/directory/", "sessions": "/account/", "close": "/closure/", "delete": "/workspace/close/"}
 
 
 def configure(config):
@@ -102,6 +102,8 @@ def landing(request, intent="login", error=None):
 
 @require_GET
 def start(request, intent):
+    if intent == "directory" and not getattr(settings, "OIDC_ACR", None):
+        raise PermissionDenied
     if intent in TARGETS:
         if not request.user.is_authenticated:
             return redirect("/login/")

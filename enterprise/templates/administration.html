@@ -59,6 +59,11 @@
     <button class="primary" name="action" value="review">Record access review →</button>
   </form>{% endif %}
 </section>
+{% if two_steps %}
+<section class="data-control"><h2>Directory access</h2>
+<p>Both sign-in steps are required. Use a temporary credential to manage one reviewer.</p>
+<a href="/directory/">Manage the local directory →</a></section>
+{% endif %}
 <section class="data-control">
   <h2>Data retention</h2>
   <p>{% if workspace.review_due %}{% if workspace.review_due <= today %}Review due{% else %}Review again{% endif %} {{ workspace.review_due|date:"j M Y" }} UTC.{% else %}No reminder set.{% endif %} Records stay until explicitly removed.</p>

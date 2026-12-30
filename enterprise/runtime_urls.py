@@ -8,6 +8,9 @@ identity = []
 if getattr(settings, "MANAGED_IDENTITY", False):
     from . import managed
     identity = managed.urlpatterns
+    if getattr(settings, "STAGE_REHEARSAL", False) and getattr(settings, "OIDC_ACR", None):
+        from . import directory
+        identity = identity + directory.urlpatterns
 
 urlpatterns = [
     *identity,
