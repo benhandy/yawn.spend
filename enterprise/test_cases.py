@@ -44,6 +44,33 @@ class Cases(Rehearsal):
         response = c.get(path)
         return c.post(path, dict(action=action, token=response.context["token"], **kwargs))
 
+    def test_my_attention_matches_desk_and_response_permission(self):
+        path = self.create(ask=False)
+
+        def check(requested):
+            case = self.b.get(path).context["case"]
+            self.assertEqual(case.can_respond, requested)
+            for client, expected in ((self.b, requested), (self.a, not requested)):
+                desk = client.get("/desk/")
+                self.assertEqual(desk.context["unresolved"], 1)
+                self.assertEqual(desk.context["mine"], [case] if expected else [])
+                listing = client.get("/cases/?show=mine")
+                self.assertEqual(listing.context["items"], desk.context["mine"])
+                self.assertContains(listing, f"My attention <span>{int(expected)}</span>")
+                if client is self.b and not requested:
+                    self.assertContains(listing, "No response requested")
+                    self.assertContains(client.get("/cases/"), "Check the change")
+
+        check(False)
+        self.assertEqual(self.change(self.a, path, "clarify", respond="yes", note="Verify?").status_code, 302)
+        check(True)
+        self.assertEqual(self.change(self.b, path, "respond", note="Verified", finding="verified",
+                                     confirm="yes").status_code, 302)
+        check(False)
+        self.assertEqual(self.change(self.a, path, "resolve", note="Done", confirm="yes").status_code, 302)
+        self.assertEqual(self.change(self.a, path, "reopen", note="New detail").status_code, 302)
+        check(False)
+
     def test_response_and_authority(self):
         path = self.create(ask=False)
         self.assertNotContains(self.b.get(path), "Record response")
@@ -103,6 +130,8 @@ class Cases(Rehearsal):
         correction = post(self.a, original, "invoice", DOC)
         self.assertEqual(post(self.a, correction, "match", confirm="yes", corrected="yes").status_code, 302)
         self.assertContains(self.b.get(april), "7,240 USD → 0 USD")
+        self.assertEqual(self.b.get("/desk/").context["mine"], [])
+        self.assertContains(self.b.get("/cases/?show=mine"), "No response requested")
         self.assertContains(self.b.get(april), "Figures verified")
         self.assertContains(self.b.get(change), "Investigation resolved")
         with transaction.atomic():

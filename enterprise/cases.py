@@ -379,7 +379,7 @@ def _list(request, seat, items, ctx, members, today):
         choices = [item for item in choices if item[0] not in opened]
         ctx.update(token=_issue(request, seat, PURPOSE, [seat.pk, seat.role, row.pk, prior.pk if prior else None]))
     active = [c for c in items if not c.closed]
-    attention = [c for c in active if c.mine and not c.result or ctx["owner"] and c.needs_owner]
+    attention = [c for c in active if c.can_respond or ctx["owner"] and (c.needs_owner or c.mine)]
     filters = {"open": active, "mine": attention,
                "late": [c for c in active if c.overdue], "closed": [c for c in items if c.closed]}
     chosen = request.GET.get("show", "open")
