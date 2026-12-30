@@ -13,8 +13,8 @@
 <strong class="case-amount">{{ case.basis.amount }}</strong>
 <p>{{ case.basis.reason }}</p>
 <div class="case-strip">
-<a href="/budget/full/?review={{ case.basis.review }}{% if case.basis.ref %}&amp;ref={{ case.basis.ref }}{% endif %}">Inspect source records ↗</a>
-{% if case.basis.prior %}<a href="/budget/full/?review={{ case.basis.prior }}&amp;ref=ai">Prior charges · v{{ case.basis.prior_revision }} ↗</a>{% endif %}
+<a href="/budget/full/?review={{ case.basis.review }}{% if case.basis.prior %}&amp;basis={{ case.basis.prior }}{% endif %}{% if case.basis.ref %}&amp;ref={{ case.basis.ref }}{% endif %}">Inspect source records ↗</a>
+{% if case.basis.prior %}<a href="/budget/full/?review={{ case.basis.review }}&amp;basis={{ case.basis.prior }}&amp;ref={{ case.basis.ref }}&amp;side=prior">Prior charges · v{{ case.basis.prior_revision }} ↗</a>{% endif %}
 </div>
 </section>
 <div class="case-strip case-owner"><span>{{ case.person }}</span>
@@ -57,7 +57,7 @@
 <details><summary>Change assignment or due date</summary>
 <form method="post">{% csrf_token %}<input type="hidden" name="token" value="{{ token }}">
 {% include "case_assignment.html" %}
-<p class="note">Reassigning or requesting a new finding starts a fresh round. Earlier responses stay in history.</p>
+<p class="note">Leave the box unchecked to withdraw a pending request. Changing the person or requesting a new finding starts a fresh round. Earlier responses stay in history.</p>
 <button class="primary" name="action" value="assign">Save assignment →</button></form></details>
 {% if not case.respond or case.result %}
 <details><summary>Resolve investigation</summary>
@@ -78,8 +78,8 @@
 <ol>{% for event in case.activity %}<li>
 <div><strong>{{ event.label }}</strong> · {{ event.by }}<p>{{ event.note }}</p></div>
 <div><time datetime="{{ event.created|date:'c' }}">{{ event.created|date:"j M Y, H:i" }} UTC</time>
-<a href="/budget/full/?review={{ event.basis.review }}">Review {{ event.basis.review }} v{{ event.basis.revision }} ↗</a>
-{% if event.basis.prior %}<a href="/budget/full/?review={{ event.basis.prior }}">Prior {{ event.basis.prior }} v{{ event.basis.prior_revision }} ↗</a>{% endif %}
+<a href="/budget/full/?review={{ event.basis.review }}{% if event.basis.prior %}&amp;basis={{ event.basis.prior }}{% endif %}{% if event.basis.ref %}&amp;ref={{ event.basis.ref }}{% endif %}">Review {{ event.basis.review }} v{{ event.basis.revision }} ↗</a>
+{% if event.basis.prior %}<a href="/budget/full/?review={{ event.basis.review }}&amp;basis={{ event.basis.prior }}&amp;ref={{ event.basis.ref }}&amp;side=prior">Prior {{ event.basis.prior }} v{{ event.basis.prior_revision }} ↗</a>{% endif %}
 </div>
 </li>{% endfor %}</ol></section>
 </section>

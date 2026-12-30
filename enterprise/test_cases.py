@@ -4,7 +4,7 @@ from datetime import timedelta
 from threading import Barrier
 
 from django.contrib.auth.models import User
-from django.db import connections, transaction
+from django.db import DatabaseError, connections, transaction
 from django.utils import timezone
 
 from pilot import store
@@ -60,10 +60,13 @@ class Cases(Rehearsal):
         self.assertEqual(self.change(self.b, path, "respond", note="Retry", finding="verified",
                                      confirm="yes").status_code, 403)
         self.assertContains(self.a.get(path), "Additional evidence required")
+        self.assertContains(self.a.get("/cases/?show=mine"), "Check the change")
+        self.assertNotContains(self.b.get("/cases/?show=mine"), "Check the change")
         self.assertContains(self.a.get(path), "&lt;ledger&gt;")
         self.assertEqual(post(self.b, self.b.get(URL), "export").status_code, 403)
         self.assertEqual(self.change(self.a, path, "resolve", note="Closed by owner", confirm="yes").status_code, 302)
         self.assertContains(self.b.get('/cases/?show=closed'), "Check the change")
+        self.assertContains(self.b.get(self.b.get(URL).context["case_url"]), "Check the change")
         self.assertEqual(self.change(self.a, path, "reopen", note="New detail").status_code, 302)
         self.assertContains(self.b.get(path), "New detail")
         self.assertNotContains(self.b.get(path), "Record response")
@@ -185,3 +188,66 @@ class Cases(Rehearsal):
         self.assertContains(self.b.get(ledger), "Reopened after revision")
         self.assertNotContains(self.b.get(ai), "Reopened after revision")
         self.assertEqual(self.b.get(ai).context["case"].result.finding, "verified")
+
+    def test_different_billing_identity_keeps_prior_cases_out(self):
+        self.create()
+        may = save(self.a, MAY.replace(b"BP-444", b"BP-445"))
+        self.assertEqual(may.status_code, 302)
+        page = self.a.get(may.url)
+        self.assertEqual(page.context["case_count"], 0)
+        self.assertNotContains(self.a.get(page.context["case_url"]), "Check the change")
+        self.assertNotContains(post(self.a, page, "export"), "Invoice check · Assigned")
+
+    def test_historical_finding_links_pin_an_intermediate_comparison(self):
+        from .test_full import FIX
+        self.assertEqual(save(self.a, MAY).status_code, 302)
+        may = self.a.get(URL).context["selected"]
+        path = self.create("change", month=may)
+        edit = save(self.a, FIX, corrected="yes")
+        middle = self.a.get(edit.url).context["selected"]
+        case = self.b.get(path).context["case"]
+        self.assertEqual(case.basis["prior"], middle.pk)
+        self.assertEqual(case.basis["amount"], "+6,400 USD")
+        self.assertEqual(self.change(self.a, path, "clarify", respond="yes", note="Verify April").status_code, 302)
+        self.assertEqual(self.change(self.b, path, "respond", note="Checked both", finding="verified",
+                                     confirm="yes").status_code, 302)
+        last = save(self.a, AZ.replace(b",5500,", b",5501,", 1), corrected="yes")
+        self.assertEqual(last.status_code, 302)
+        current = self.b.get(path)
+        self.assertNotEqual(current.context["case"].basis["prior"], middle.pk)
+        proof = f"{URL}?review={may.pk}&basis={middle.pk}&ref=change&side=prior"
+        self.assertContains(current, proof.replace("&", "&amp;"))
+        old = self.b.get(proof)
+        self.assertEqual(old.status_code, 200)
+        self.assertEqual(old.context["row"].pk, middle.pk)
+        self.assertContains(old, "+6,400 USD")
+        self.assertTrue(old.context["historical"])
+
+    def test_issued_only_basis_and_unrecorded_revision(self):
+        self.assertEqual(save(self.a, MAY).status_code, 302)
+        may = self.a.get(URL).context["selected"]
+        for value in (5501, 5502, 5503):
+            edit = save(self.a, AZ.replace(b",5500,", f",{value},".encode(), 1), corrected="yes")
+            april = self.a.get(edit.url).context["selected"]
+            path = f"{URL}?review={may.pk}&basis={april.pk}"
+            if value == 5501:
+                self.assertEqual(post(self.a, self.a.get(URL), "issue").status_code, 302)
+                issued = path
+            elif value == 5502:
+                missing = path
+        self.assertContains(self.a.get(issued), "Historical only")
+        self.assertEqual(self.a.get(missing).status_code, 409)
+        self.assertEqual(self.a.get(issued+"00000000000000000000000").status_code, 409)
+
+    def test_database_response_scope(self):
+        path = self.create()
+        case = self.a.get(path).context["case"]
+        other = self.reviewer("Different")
+        attrs = dict(watch_id=self.own.workspace_id, case=case, actor=self.peer.pk,
+                     turn=case.turn, finding="verified", note="No", basis=case.basis)
+        for actor, changed in [(other, dict(actor=other.pk)), (self.peer, dict(turn=case.turn + 1)),
+                               (self.peer, dict(basis={})), (self.peer, dict(actor=self.own.pk))]:
+            with self.assertRaises(DatabaseError), transaction.atomic():
+                store._workspace(actor)
+                CaseResponse.objects.create(**{**attrs, **changed})
+        self.assertFalse(self.a.get(path).context["case"].result)

@@ -18,7 +18,7 @@ from pilot import store
 from pilot.urls import asset
 from pilot.views import _context, _issue, _read
 from . import full_history, month_story, ops
-from .models import CaseEvent, CaseResponse, CostReview, Membership, ReviewCase, Workspace
+from .models import BriefIssue, CaseEvent, CaseResponse, CostReview, Membership, ReviewCase, Workspace
 
 PURPOSE = "monthly-investigation-v1"
 FINDINGS = {
@@ -78,8 +78,6 @@ def _snapshot(row, prior, topic):
     title = TOPICS[topic]
     amount = item.get("value", "Check scope")
     reason = item.get("why", "Confirm the financial scope before comparing these periods.")
-    if topic == "change" and prior:
-        ref = "ai" if "ai" in fact else ""
     if topic == "ai":
         reason = "Direct AI charges only. Infrastructure and other unclassified costs are outside this check."
     if topic == "invoice" and not row.invoice:
@@ -129,11 +127,31 @@ def refresh(seat, saved):
             _event(seat, case, "revision", reason + " Earlier findings remain in history.")
 
 
-def _related(items, row, prior):
-    scope = Q(provider=row.provider, month=row.month)
-    if prior and row.provider == prior.provider:
-        scope |= Q(provider=prior.provider, month=prior.month, topic="invoice")
-    return items.filter(scope)
+def compatible(row, prior):
+    """The billing identities and boundary must allow a comparison in the existing ledger."""
+    return prior is not None and full_history.trend(row.summary, prior) is not None
+
+
+def related(items, row, prior):
+    month = prior.month if compatible(row, prior) else None
+    return [c for c in items if c.provider == row.provider and (
+        c.month == row.month or (c.month == month and c.topic == "invoice"))]
+
+
+def recorded_basis(seat, row, key):
+    """A historical comparison has to be one the team actually reviewed."""
+    if (not isinstance(key, str) or not key.isascii() or not key.isdecimal() or
+            len(key) > 19 or not 0 < int(key) < 2**63 or key != str(int(key))):
+        raise store.Conflict
+    pk = int(key)
+    month = (row.month - timedelta(days=1)).replace(day=1)
+    prior = _reviews(seat).filter(provider=row.provider, month=month, pk=pk).first()
+    if not prior:
+        raise store.Conflict
+    if (CaseEvent.objects.filter(watch_id=seat.workspace_id, basis__review=row.pk, basis__prior=pk).exists()
+            or BriefIssue.objects.filter(watch_id=seat.workspace_id, review=row.pk, basis=pk).exists()):
+        return prior
+    raise store.Conflict
 
 
 def _current(case):
@@ -151,9 +169,11 @@ def _status(case, finding):
 
 def context(seat, old, prior):
     """No writes or personal contact data. The issuing service freezes this exact text."""
-    items = _related(ReviewCase.objects.filter(watch_id=seat.workspace_id), old, prior)
-    note, count = note_for(items.prefetch_related("responses").order_by("pk"))
-    return {"case_url": f"/cases/?review={old.pk}", "case_count": count, "case_note": note}
+    months = [old.month, prior.month] if prior else [old.month]
+    items = ReviewCase.objects.filter(watch_id=seat.workspace_id, provider=old.provider, month__in=months)
+    note, count = note_for(related(items.prefetch_related("responses"), old, prior))
+    path = f"/cases/?review={old.pk}" + ("&show=closed" if note and not count else "")
+    return {"case_url": path, "case_count": count, "case_note": note}
 
 
 def note_for(items):
@@ -323,9 +343,8 @@ def _list(request, seat, items, ctx, members, today):
         ctx["selected"] = row
         if seat.role == "owner":
             choices = _choices(row, prior)
-        ctx["previous"] = prior
-        items = [c for c in items if c.provider == row.provider and
-                 (c.month == row.month or prior and c.month == prior.month and c.topic == "invoice")]
+        ctx["previous"] = prior if compatible(row, prior) else None
+        items = related(items, row, prior)
     if request.method == "POST":
         if seat.role != "owner":
             raise PermissionDenied
@@ -348,7 +367,8 @@ def _list(request, seat, items, ctx, members, today):
         choices = [item for item in choices if item[0] not in opened]
         ctx.update(token=_issue(request, seat, PURPOSE, [seat.pk, seat.role, row.pk, prior.pk if prior else None]))
     active = [c for c in items if not c.closed]
-    filters = {"open": active, "mine": [c for c in active if c.mine or ctx["owner"] and c.needs_owner],
+    attention = [c for c in active if c.mine and not c.result or ctx["owner"] and c.needs_owner]
+    filters = {"open": active, "mine": attention,
                "late": [c for c in active if c.overdue], "closed": [c for c in items if c.closed]}
     chosen = request.GET.get("show", "open")
     if chosen not in filters:
@@ -385,8 +405,10 @@ def view(request, pk=None):
             return _case(request, seat, items, pk, ctx, members, today)
         return _list(request, seat, items, ctx, members, today)
     except store.Conflict:
+        transaction.set_rollback(True)
         return render(request, "case_changed.html", ctx, status=409)
     except ValueError as e:
+        transaction.set_rollback(True)
         ctx["error"] = str(e)
         return render(request, "case_changed.html", ctx, status=422)
 
