@@ -23,6 +23,7 @@ unset YAWN_RECEIPTS_FILE
 export YAWN_DISPOSABLE="$(pwd -P)"
 bash enterprise/local.sh setup
 case "${1:-}" in
+  close) python -m enterprise.close_recovery; exit ;;
   shared) python -m enterprise.shared_rehearsal; exit ;;
   returning)
     python -m unittest evaluation.groups.test_controls evaluation.returning.test_controls ;;

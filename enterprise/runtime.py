@@ -45,8 +45,9 @@ def local(action):
     from . import health, jobs, readiness, retention
 
     if action == "diagnose":
+        from . import diagnostics
         checks = readiness.diagnose()
-        event("local_diagnostics", checks=checks, hosting_enabled=False)
+        event("local_diagnostics", checks=checks, operations=diagnostics.report(checks), hosting_enabled=False)
         return 0 if all(checks.values()) else 1
     if not all(readiness.isolation().values()):
         raise RuntimeError("Unexpected database privileges or policy inventory")
