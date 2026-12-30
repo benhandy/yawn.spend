@@ -239,3 +239,16 @@ class CaseResponse(models.Model):
 
 
 from .issue_model import BriefIssue  # noqa: E402,F401
+
+
+class CloseEvent(models.Model):
+    """Append-only owner decisions. History follows the billing evidence on erasure."""
+    watch = models.ForeignKey(BudgetWatch, db_column="workspace_id", on_delete=models.CASCADE)
+    provider = models.CharField(max_length=12)
+    month = models.DateField()
+    actor = models.PositiveBigIntegerField()
+    kind = models.CharField(max_length=16)
+    created = models.DateTimeField(auto_now_add=True)
+    review = models.PositiveBigIntegerField()
+    issue = models.PositiveBigIntegerField(null=True)
+    detail = models.JSONField()

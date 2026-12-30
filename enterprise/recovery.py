@@ -93,7 +93,7 @@ def inventory():
     """Opaque comparison of immutable revision identity, evidence and amounts."""
     from pilot import store
     from .models import AgentPlan, Audit, BudgetEvent, BudgetWatch, CostReview, Membership, Workspace
-    from .models import BriefIssue, ReviewCase, CaseEvent, CaseResponse
+    from .models import BriefIssue, CloseEvent, ReviewCase, CaseEvent, CaseResponse
     from .retention import CLOSED
     owners = list(Membership.objects.filter(role="owner").order_by("workspace_id"))
     closed = Audit.objects.filter(action__startswith=CLOSED).values("workspace_id")
@@ -112,7 +112,7 @@ def inventory():
             plan = AgentPlan.objects.filter(workspace=store._workspace(owner)).values().first()
             if plan:
                 digest.update(json.dumps(plan, sort_keys=True, default=str).encode())
-            for model in (BudgetWatch, BudgetEvent, CostReview, BriefIssue, ReviewCase, CaseEvent, CaseResponse):
+            for model in (BudgetWatch, BudgetEvent, CostReview, BriefIssue, CloseEvent, ReviewCase, CaseEvent, CaseResponse):
                 where = dict(watch_id=workspace.pk) if model not in (BudgetEvent, BudgetWatch) else dict(workspace=workspace)
                 rows = model.objects.filter(**where).order_by("pk").values().iterator(chunk_size=1)
                 for row in rows:

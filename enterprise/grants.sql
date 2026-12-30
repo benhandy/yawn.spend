@@ -5,7 +5,7 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON auth_user, django_session, enterprise_wo
   enterprise_membership, enterprise_invitation, enterprise_revision, enterprise_importjob,
   enterprise_agentplan, enterprise_budgetwatch, enterprise_usagesource, enterprise_reviewcase TO reader_writer;
 GRANT SELECT, INSERT, DELETE ON enterprise_budgetevent, enterprise_costreview,
-  enterprise_briefissue, enterprise_caseevent, enterprise_caseresponse TO reader_writer;
+  enterprise_briefissue, enterprise_closeevent, enterprise_caseevent, enterprise_caseresponse TO reader_writer;
 GRANT SELECT, INSERT, DELETE ON enterprise_admission TO reader_writer;
 GRANT SELECT, INSERT ON enterprise_audit TO reader_writer;
 GRANT SELECT, INSERT ON enterprise_managedidentity TO reader_writer;
