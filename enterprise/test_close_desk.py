@@ -142,3 +142,41 @@ class MonthEnd(Rehearsal):
         self.assertEqual(self.c.get(first.url).url, row.url)
         self.match(MATCH)
         self.assertEqual(self.send("close", confirm="yes").status_code, 409)
+
+    def test_archive_scope_stale_selection_and_storage_failure(self):
+        from io import BytesIO
+        import json
+        from zipfile import ZipFile
+
+        path = "/desk/records/"
+        stale = self.c.get(path)
+        self.verify()
+        month = self.close()
+        self.assertEqual(self.send("download", path=path, page=stale, confirm="yes").status_code, 409)
+        self.assertEqual(self.r.get(path).status_code, 403)
+        other = self.signed_in(self.owner("Outside"))
+        self.assertEqual(self.send("download", path=path, page=self.c.get(path), user=other, confirm="yes").status_code, 409)
+        with patch("enterprise.monthly_records.MAX_BYTES", 10):
+            self.assertEqual(self.send("download", path=path, confirm="yes").status_code, 503)
+        with patch("enterprise.monthly_records.write_bundle", side_effect=OSError("private directory")):
+            response = self.send("download", path=path, confirm="yes")
+            self.assertNotContains(response, "private directory", status_code=503)
+        result = self.send("download", path=path, confirm="yes")
+        self.assertIn("no-store", result["Cache-Control"])
+        with ZipFile(BytesIO(b"".join(result.streaming_content))) as z:
+            manifest = json.loads(z.read("manifest.json"))
+            self.assertEqual(manifest["workspace"], self.s.workspace_id)
+            for name, info in manifest["files"].items():
+                self.assertEqual(sha256(z.read(name)).hexdigest(), info["sha256"])
+            self.assertEqual(len(z.read(f"reviews/{month.pk}/rows.jsonl").splitlines()), 90)
+            self.assertEqual(json.loads(z.read("findings.jsonl"))["actor"], self.peer.pk)
+            self.assertEqual(json.loads(z.read("decisions.jsonl"))["detail"]["identifier"], month.issue.identifier)
+            self.assertEqual(z.read(f"issues/{month.issue.pk}.txt"), self.c.get(month.issue.url + "?download=1").content)
+
+    def test_close_view_keeps_incompatible_identity_warning(self):
+        self.assertEqual(save(self.c, MAY.replace(b"BP-444", b"BP-4444")).status_code,302)
+        url = self.c.get("/desk/").context["months"][0].url
+        self.assertContains(self.c.get(url), "Comparison held")
+        self.assertNotContains(self.c.get(url), "+6,500 USD")
+        self.assertIsNone(self.c.get(url).context["row"].prior)
+        self.assertNotIn("change", self.c.get(url).context["story"]["lookup"])
