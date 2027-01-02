@@ -1,6 +1,6 @@
 # Offline export benchmark
 
-Use Python 3.10+ and only the standard library, with a trusted checkout and the generated synthetic documents. Run from `yawn/`. Commands below use a temporary directory outside the checkout.
+Use Python 3.10+ and only the standard library, with a trusted checkout and the generated synthetic documents. Run from the application root. Commands below use a temporary directory outside the checkout.
 
 ```sh
 workdir="$(mktemp -d)"
@@ -11,7 +11,7 @@ This regenerates and checks all inputs and scores the current source and naive c
 
 ```sh
 mkdir -p "$workdir/base"
-git -C .. archive 3ddcc945c8b244e660688edc05baa6eaa5859755 | tar -xf - -C "$workdir/base"
+git archive 3ddcc945c8b244e660688edc05baa6eaa5859755 | tar -xf - -C "$workdir/base"
 python3 benchmark/run.py --split all --source . --compare "$workdir/base" --output "$workdir/paired.json"
 ```
 
