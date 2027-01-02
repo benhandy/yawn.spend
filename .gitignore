@@ -3,10 +3,10 @@ reports/
 .env
 .env.*
 *.csv
-!examples/daily-credits.csv
-!examples/backtest-daily-credits.csv
+!yawn/examples/daily-credits.csv
+!yawn/examples/backtest-daily-credits.csv
 *.json
-!examples/plan.json
+!yawn/examples/plan.json
 *.log
 *.pem
 *.key
@@ -14,16 +14,16 @@ __pycache__/
 .venv/
 .DS_Store
 
-!examples/teams.csv
-!examples/follow-up.csv
-!examples/budgets.json
-!examples/statement.json
-!examples/prior.csv
+!yawn/examples/teams.csv
+!yawn/examples/follow-up.csv
+!yawn/examples/budgets.json
+!yawn/examples/statement.json
+!yawn/examples/prior.csv
 
 node_modules/
 .yawn-demo/
 .stage-tools/
 
 # Build inputs for the separate on-device analyzer
-!browserdesk/package.json
-!browserdesk/package-lock.json
+!yawn/browserdesk/package.json
+!yawn/browserdesk/package-lock.json

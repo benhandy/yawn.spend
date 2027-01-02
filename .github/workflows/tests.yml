@@ -26,4 +26,5 @@ jobs:
           python-version: ${{ matrix.python-version }}
 
       - name: Run unit tests
-        run: python -m unittest discover -s tests -v
+        working-directory: yawn
+        run: python -m unittest discover -s tests/unit -v

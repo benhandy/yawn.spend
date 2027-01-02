@@ -8,6 +8,10 @@ on:
 permissions:
   contents: read
 
+defaults:
+  run:
+    working-directory: yawn
+
 jobs:
   tour:
     name: Read-only tour (${{ matrix.os }})
