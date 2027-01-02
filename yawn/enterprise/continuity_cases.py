@@ -102,6 +102,7 @@ def recovery_conditions(reference):
 def run(action, reference=None):
     root = Path.cwd().resolve()
     require(os.environ.get("YAWN_DISPOSABLE") == str(root) and not (root / ".git").exists()
+            and not (root.parent / ".git").exists()
             and (root.parent / ".continuity").read_text() == str(root),
             "Only run inside the disposable annual continuity exercise")
     os.umask(0o077)

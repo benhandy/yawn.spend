@@ -15,7 +15,7 @@ from time import monotonic, sleep
 from .recovery import CUSTODY, pg, require
 
 BASE = "0f7978bf4c41d596b10d9abacc03af240a43ff80"
-ROOT = Path(__file__).resolve().parent.parent
+REPO = Path(__file__).resolve().parents[2]
 STATE = Path("private/enterprise")
 RUNTIME = [sys.executable, "-m", "enterprise.runtime"]
 SETUP = ["bash", "enterprise/local.sh", "setup"]
@@ -26,7 +26,7 @@ PROBE = ("import django,sys; django.setup(); "
 def archive(root, revision):
     root.mkdir()
     with tempfile.TemporaryFile() as handle:
-        subprocess.run(["git", "archive", "--format=tar", revision], cwd=ROOT, stdout=handle, check=True)
+        subprocess.run(["git", "archive", "--format=tar", revision], cwd=REPO, stdout=handle, check=True)
         handle.seek(0)
         subprocess.run(["tar", "-xf", "-", "-C", root], stdin=handle, check=True)
 
@@ -198,9 +198,11 @@ def verify_loss(root, env, report):
 
 def exercise(folder, evidence_dir):
     old, new = folder / "prior", folder / "candidate"
-    head = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
+    head = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=REPO, text=True).strip()
+    # Both releases must run from the directory containing enterprise/.
+    # The pinned baseline predates the move into yawn/.
     archive(old, BASE)
-    archive(new, head)
+    archive(new, f"{head}:yawn")
     (folder / ".continuity").write_text(str(new))
 
     def report(name, data):
