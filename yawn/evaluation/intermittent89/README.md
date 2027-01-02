@@ -29,7 +29,7 @@ Of the 158 early warnings with corrections in confirmation, 107 were still early
 
 A diagnostic issues a notice on the very first projected risk, preserving later escalations. It cannot create evidence during a hold. On confirmation, coverage would reach 167 and 166, but repeats would rise to 302 and 744, with 138 and 143 within-budget investigations. This diagnostic is outside production. In the corrected group, 34 overruns had no eligible projection three dates ahead. These include 13 incident and eight prepaid cases. Scheduled commitments or earlier evidence would be more informative than additional reminders in such cases.
 
-## Reproduce from the repository root
+## Reproduce from `yawn/`
 
 Run with normal Python assertions enabled.
 

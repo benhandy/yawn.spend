@@ -36,7 +36,7 @@ falls by 21,000 (−23,000 + 1,000 + 1,000). That alone does not prove savings.
 
 ## Reproduce
 
-From the repository root, run `python -m scripts.aster_enterprise` to recreate
+From `yawn/`, run `python -m scripts.aster_enterprise` to recreate
 the three files. The generator sets the four South Tuesday charges and
 allocates each remaining provider balance by daily weights. Weekends are
 quieter, with smaller swings for Harbor. Cumulative integer-cent allocation

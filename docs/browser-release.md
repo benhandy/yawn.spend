@@ -2,7 +2,7 @@
 
 **Hold for withdrawal verification.** The [public tour](https://yawn-spend-demo.pages.dev/) uses fictional data. The previous analyzer preview was paused during its withdrawal drill. Stop using 1.1.0-rc.5. Close open tabs and discard the previous software download. Keep original evidence separate. The new desktop candidate is local only. No source merge authorizes publication.
 
-On 30 December 2026 the project returned the inert notice at the root. Two previously visited URLs still returned the old software archive with HTTP 200 and the exact prior SHA-256, despite no-store. A validator for the old archive returned 304. A fresh query and the retired deployment returned 404. This is a distribution failure. It prevents a new release until resolved. The [earlier verification record](browser-validation.md) covers the preceding build.
+On 30 December 2026 the project returned the inert notice at the root. Two previously visited URLs still returned the old software archive with HTTP 200 and the exact prior SHA-256, despite no-store. A validator for the old archive returned 304. A fresh query and the retired deployment returned 404. This is a distribution failure. It prevents a new release until resolved. The [earlier verification record](analyzer/browser-validation.md) covers the preceding build.
 
 ## Browser only
 
@@ -12,7 +12,7 @@ Only three entries belong in site.zip. They are index.html, 404.html and _header
 
 ## Build, inspect and rehearse
 
-Use a clean checkout, Python 3.13, OpenSSL and the [pinned npm and browser setup](on-device.md). At the repository root run
+Use a clean checkout, Python 3.13, OpenSSL and the [pinned npm and browser setup](analyzer/on-device.md). At `yawn/` run
 
 ```sh
 npm ci --prefix browserdesk --ignore-scripts --no-audit --no-fund
@@ -42,7 +42,7 @@ The HTTPS rehearsal starts two temporary ports. It uses a local certificate, pin
 
 After verifying the release, run `python3 -m browserdesk.device` once in a clean build directory. Run `node browserdesk/device.cjs` for the offline regression. Keep reports/device-check.html **outside** every upload. This test copy contains the offline analyzer with one additional pinned script, fictional bills and a simulated download destination. Open it directly in a browser, tap **Run check** and record the seven results or the first incomplete step. Record a document preview that cannot run scripts as an unavailable browser test.
 
-Use the actual release for the [manual return visit](browser-validation.md#reproduce-the-change) on each target. Record device, OS, browser, exact artifact digest, cold and repeat times and last successful step. Check cancellation, background and resume, reload, the system picker, download destination and saved review reopening. Include a wrong file and verify the previous brief survives. A diagnostic pass alone cannot confirm system file handling or memory limits.
+Use the actual release for the [manual return visit](analyzer/browser-validation.md#reproduce-the-change) on each target. Record device, OS, browser, exact artifact digest, cold and repeat times and last successful step. Check cancellation, background and resume, reload, the system picker, download destination and saved review reopening. Include a wrong file and verify the previous brief survives. A diagnostic pass alone cannot confirm system file handling or memory limits.
 
 ## Desktop coverage
 
@@ -76,7 +76,7 @@ python3 -m browserdesk.withdrawal "$PROJECT" --retired "$OLD" --paused "$PAUSE1"
 
 ## Release procedure after separate authorization
 
-1. The repository owner [@benhandy](https://github.com/benhandy) controls release, withdrawal and restoration. Confirm [private reporting](../SECURITY.md), response availability, Free plan, deployment inventory and [dependency review](browser-runtime.md). Preserve the hold while any old executable remains reachable. Require explicit approval for the digest, isolated project, desktop scope, audience and live withdrawal rehearsal. No automatic deployment or delegation.
+1. The repository owner [@benhandy](https://github.com/benhandy) controls release, withdrawal and restoration. Confirm [private reporting](../.github/SECURITY.md), response availability, Free plan, deployment inventory and [dependency review](analyzer/browser-runtime.md). Preserve the hold while any old executable remains reachable. Require explicit approval for the digest, isolated project, desktop scope, audience and live withdrawal rehearsal. No automatic deployment or delegation.
 2. Use the existing isolated Pages Direct Upload project only. No Git connection, Functions, analytics, DNS changes or accounts. Record the prior safe pause and verify retained operator bytes first. Upload only the checked three-entry site archive or its exact site tree using the [appropriate upload method](https://developers.cloudflare.com/pages/get-started/direct-upload/). Inspect the effective [headers](https://developers.cloudflare.com/pages/configuration/headers/).
 3. On both the canonical and deployment hosts verify trusted TLS, decoded HTML, all response protections, no unexpected cookies or injections, real 404s, previous URLs and missing private routes. Reject any app archive. Exercise the fictional pair, citations, TXT exports, saved sources, reopen, held replacement, third bill and Clear. Check for unexpected requests and retained data.
 4. During an explicitly approved drill, warm both hosts and query variants, switch to the exact withdrawal package and retire only the authorized superseded test deployment. Preserve response validators and test them after the switch. Recheck fresh and returning clients, including old aliases and prior query strings. The legacy diagnostic covers rc.5. Add each new deployment and test its own ETags and warmed paths independently. Keep the service paused on a failure. Require fresh approval after an incident.

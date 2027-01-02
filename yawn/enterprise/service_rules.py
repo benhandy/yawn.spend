@@ -6,7 +6,7 @@ from evidence.ingest import check, money
 from . import azure_invoice as az, native_cost as cur
 
 VERSION = "service-labels-1"
-# Published billing dimensions and synthetic label profiles in docs/full-bill.md.
+# Published billing dimensions and synthetic label profiles in docs/billing/full-bill.md.
 DIRECT = {"Azure": {"Azure OpenAI"}, "AWS": {"AmazonBedrock"}}
 INFRA = {"Azure": {"Storage", "Virtual Machines"}, "AWS": {"AmazonS3", "AmazonEC2"}}
 

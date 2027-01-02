@@ -4,7 +4,7 @@ A founder preparing a monthly budget review needs an amount, a traceable change 
 
 ## What to bring
 
-Use only fictional daily charges in this build. Follow the [four-column specification and limits](../docs/pilot.md#input-contract). For example, this UTF-8 CSV covers two completed UTC days.
+Use only fictional daily charges in this build. Follow the [four-column specification and limits](../../docs/workspace/pilot.md#input-contract). For example, this UTF-8 CSV covers two completed UTC days.
 
 ```csv
 date,provider,amount,currency
@@ -13,13 +13,13 @@ date,provider,amount,currency
 ,Total,9.990000000001,USD
 ```
 
-A values-only XLSX with a single Charges, Daily charges or Sheet1 tab can carry the same data. Maximum 1,000,000 bytes, 500 charges and 100 provider aliases. Use major units with up to 12 decimal places. Keep the final Total only if printed on the source. Without that row the sum is reported only. A match confirms addition. It cannot authenticate the file, prove payment or establish completeness. Send adjustments, taxes, credits and payment attribution to the [offline review](../docs/ordinary.md). Do not rename them to force a match.
+A values-only XLSX with a single Charges, Daily charges or Sheet1 tab can carry the same data. Maximum 1,000,000 bytes, 500 charges and 100 provider aliases. Use major units with up to 12 decimal places. Keep the final Total only if printed on the source. Without that row the sum is reported only. A match confirms addition. It cannot authenticate the file, prove payment or establish completeness. Send adjustments, taxes, credits and payment attribution to the [offline review](../../docs/workspace/ordinary.md). Do not rename them to force a match.
 
 Compare equal-length, non-overlapping spans in the same currency. The owner must verify the same accounts, aliases, units, filters, terms and complete date boundaries. The software cannot detect an omitted boundary day or an account hidden behind an alias. A missing provider remains absent. Never silently insert zeroes. For discrepancies return to the source, correct the export and preview again before replacing a saved period.
 
 ## Independent scoring
 
-Run `python -m unittest discover -s evaluation -v` from the repository root. The synthetic [answer key](panel.json) was fixed before running the panel. Its SHA-256 is `c4d62855b1132b812f56aaa57fa3e404e068e29f6c207481275b02b745cb321a`. New expectations require a separate finance review and a recorded reason. No customer observations are represented.
+Run `python -m unittest discover -s evaluation -v` from `yawn/`. The synthetic [answer key](panel.json) was fixed before running the panel. Its SHA-256 is `c4d62855b1132b812f56aaa57fa3e404e068e29f6c207481275b02b745cb321a`. New expectations require a separate finance review and a recorded reason. No customer observations are represented.
 
 The key uses integer cents for these two examples. Aster's South movement is (18975 − 10000) + (7150 − 6125) = 10000. North offsets 1500 and Harbor offsets 500. Birch's Slate movement is (9000 + 6500) − (12500 + 7500) = −4500. Willow offsets 1500. Neither difference identifies a cause. The worksheet case changes only the tab name of a known valid file. The other negative cases have explicit CSV bodies. Each incompatible comparison must first parse successfully on its own.
 
@@ -47,6 +47,6 @@ The first buyer is a small business with recurring, comparable provider exports 
 
 Keep public discovery anonymous. The private application starts empty and retains only accepted fields and provenance until correction or reviewed deletion. Keep identity, access and a minimal event trail separately. Any cross-business read, stale resurrection, untraceable conclusion or silent failed control blocks the release. The project owner decides whether to progress beyond local synthetic testing.
 
-The [independent blind evaluation](../docs/blind-evaluation.md) adds 62 cases, including 14 paired comparisons and a separate first-open holdout.
+The [independent blind evaluation](../../docs/research/blind-evaluation.md) adds 62 cases, including 14 paired comparisons and a separate first-open holdout.
 
 For synthetic warning timing, late corrections and notice volume, see the [matched reliability study](reliability88/README.md).

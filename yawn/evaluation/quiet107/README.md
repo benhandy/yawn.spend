@@ -35,20 +35,20 @@ In Budget, expand **Why watch?** or **Why review now?**. The owner sees whether 
 
 Next, test new contemporaneous evidence such as an owner-confirmed completed batch with a reliable end date. Require independent verification against repeated workloads, reversals, delayed exports and acknowledgement sequences before changing a warning.
 
-## Reproduce from the repository root
+## Reproduce from `yawn/`
 
 Use the full Git history and Python 3.13. The experiment was frozen before the independent panel was opened. The release comparison reuses that panel for regression only.
 
 ```sh
 out=$(mktemp -d)
 mkdir "$out/base" "$out/release" "$out/control"
-git archive 7eafc36 | tar -xf - -C "$out/control"
+git -C .. archive 7eafc36 | tar -xf - -C "$out/control"
 (cd "$out/control" && python3 -m evaluation.quiet107.replay "$out/base")
 python3 -m evaluation.quiet107.replay "$out/release"
 python3 -m evaluation.quiet107.diagnose "$out/base" "$out/release"
 python3 -m evaluation.reliability88.verify
-python3 evaluation/quiet107/blind/replay.py . 509a60e "$out/rejected"
-python3 evaluation/quiet107/blind/replay.py . HEAD "$out/paired" '{}'
+python3 evaluation/quiet107/blind/replay.py .. 509a60e "$out/rejected"
+python3 evaluation/quiet107/blind/replay.py .. 31ee890 "$out/paired" '{}'
 python3 -m evaluation.quiet107.check "$out/paired"
 ```
 

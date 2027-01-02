@@ -1,4 +1,4 @@
-"""Run in each target checkout. See docs/watch-priority.md."""
+"""Run in each target checkout. See docs/budget/watch-priority.md."""
 from datetime import date, timedelta
 import hashlib
 from itertools import accumulate, groupby

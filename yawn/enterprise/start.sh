@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Start both previews from the checkout root. Leave the private DB intact.
+# Start both previews from yawn/. Leave the private DB intact.
 set -eu
 bash enterprise/local.sh setup
 python -m enterprise worker &

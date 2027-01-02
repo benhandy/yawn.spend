@@ -115,7 +115,7 @@ The discordant map contains pre-event first signal times for overrun cycles
 where useful outcomes differed. Reconstruct event and delay from the
 generated ledger and labels.
 
-## Reproduce from the repository root
+## Reproduce from `yawn/`
 
 Run `python3 evaluation/forecast80/verify.py` for a fast checksum, fixture
 regeneration and accounting check. Run `sh evaluation/forecast80/replay.sh`

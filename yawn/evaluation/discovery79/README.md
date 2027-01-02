@@ -8,14 +8,14 @@ as a blind sample again.
 
 ## Reproduction
 
-From repository root with the enterprise Python 3.13 environment and both
+From `yawn/` with the enterprise Python 3.13 environment and both
 commits available, run the following. No database or provider connection is
 used. Choose a new scratch directory to preserve generated ledgers, labels,
 archived source trees and per-cycle results.
 
 ```sh
 scratch=$(mktemp -d)/run
-sh evaluation/discovery79/replay.sh "$scratch"
+GIT_DIR=$(git rev-parse --absolute-git-dir) sh evaluation/discovery79/replay.sh "$scratch"
 (cd "$scratch" && "$OLDPWD/.venv/bin/python" "$OLDPWD/evaluation/discovery79/verify_results.py")
 ```
 

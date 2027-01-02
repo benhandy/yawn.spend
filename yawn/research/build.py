@@ -31,7 +31,7 @@ def digest(data):
 def build():
     guide = {}
     for key in TOPICS:
-        raw = (ROOT.parent / ("docs/productivity82" if key in STUDY else "docs/customer81") / (key + ".md")).read_text()
+        raw = (ROOT.parent / "docs/research" / ("productivity82" if key in STUDY else "customer81") / (key + ".md")).read_text()
         html = markdown.markdown(raw, extensions=["tables", "sane_lists", "fenced_code"])
         # Source citations remain readable as text. Never follow a network link in a session.
         html = re.sub(r'<a href="([^"]+)">(.*?)</a>', r'\2 <small>〔\1〕</small>', html, flags=re.S)

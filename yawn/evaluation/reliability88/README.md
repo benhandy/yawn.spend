@@ -34,7 +34,7 @@ Notice totals include setup, missing evidence, stale evidence, risk changes, res
 
 ## Reproduce
 
-From the repository root with normal Python assertions enabled, run
+From `yawn/` with normal Python assertions enabled, run
 
 ```sh
 python3 -m unittest evaluation.test_reliability88

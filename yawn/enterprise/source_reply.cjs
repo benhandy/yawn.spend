@@ -1,5 +1,5 @@
 // Disposable billing custodian. No filesystem, app, scorer or exported bill inputs.
-// Values are fixed by docs/responsive-source.md. The index stays with the custodian.
+// Values are fixed by docs/workspace/responsive-source.md. The index stays with the custodian.
 const assert = require('node:assert/strict');
 
 function respond(request) {

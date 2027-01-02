@@ -1,6 +1,6 @@
 """Replay explicitly supplied public examples. No fetch, credentials or provider data in Git.
 
-Run against a private local directory as described in docs/browser-scale.md.
+Run against a private local directory as described in docs/analyzer/browser-scale.md.
 The original wrapper, a verbatim body slice, and rendered documentation examples
 are different forms of evidence. None constitute a matched customer pair.
 """

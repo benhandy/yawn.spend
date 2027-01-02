@@ -1,10 +1,10 @@
 # Matched review packets
 
-Facilitator only. Keep the [study cards](../../docs/productivity82/cards.md), keys, other forms and future files out of sight. The participant archive is a preparation bundle. Giving out the whole archive would reveal later periods.
+Facilitator only. Keep the [study cards](../../../docs/research/productivity82/cards.md), keys, other forms and future files out of sight. The participant archive is a preparation bundle. Giving out the whole archive would reveal later periods.
 
 ## Reproduce
 
-From the repository root use the pinned enterprise environment, with the same bundled spreadsheet runtime as [the original workbook](../workbook81/README.md).
+From `yawn/` use the pinned enterprise environment, with the same bundled spreadsheet runtime as [the original workbook](../workbook81/README.md).
 
 ```sh
 python3 evaluation/workbook82/forms.py

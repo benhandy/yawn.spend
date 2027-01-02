@@ -74,7 +74,7 @@ functions outside the application scheduler, storage and delivery paths.
 
 ## Reproduce
 
-From repository root run `sh evaluation/validation78/replay.sh` with full
+From `yawn/` run `sh evaluation/validation78/replay.sh` with full
 Git history and the enterprise environment in `.venv` (tested on CPython
 3.13.2, Django 5.2.20). An optional new directory argument retains both
 archived trees and the generated inputs and outputs. The runner uses an

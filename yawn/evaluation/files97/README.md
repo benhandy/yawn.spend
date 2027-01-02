@@ -1,8 +1,8 @@
 # Frozen delivery evaluation
 
-An independent AI evaluator prepared these fictional inputs and answers from the [existing cost contract](../../docs/full-bill.md), earlier public examples, [Microsoft's manifest example](https://learn.microsoft.com/en-us/azure/cost-management-billing/costs/tutorial-improved-exports#file-partitioning-for-large-datasets) and [AWS report version conventions](https://docs.aws.amazon.com/cur/latest/userguide/understanding-report-versions.html). The evaluator did not inspect the new reader or score it. No live account, customer data, genuine provider file or participant study is represented.
+An independent AI evaluator prepared these fictional inputs and answers from the [existing cost contract](../../../docs/billing/full-bill.md), earlier public examples, [Microsoft's manifest example](https://learn.microsoft.com/en-us/azure/cost-management-billing/costs/tutorial-improved-exports#file-partitioning-for-large-datasets) and [AWS report version conventions](https://docs.aws.amazon.com/cur/latest/userguide/understanding-report-versions.html). The evaluator did not inspect the new reader or score it. No live account, customer data, genuine provider file or participant study is represented.
 
-Run `python -m evaluation.files97.panel` from the repository root. Compare its output to `SHA256` before scoring. The digest covers length-prefixed IDs, sorted JSON answers, file counts and ordered filename and byte pairs. The reference environment used CPython 3.13.2 and zlib 1.2.12. If a compressor change alters the bytes, check the environment before scoring. Preserve the original digest and first score. Subsequent runs are regression checks.
+Run `python -m evaluation.files97.panel` from `yawn/`. Compare its output to `SHA256` before scoring. The digest covers length-prefixed IDs, sorted JSON answers, file counts and ordered filename and byte pairs. The reference environment used CPython 3.13.2 and zlib 1.2.12. If a compressor change alters the bytes, check the environment before scoring. Preserve the original digest and first score. Subsequent runs are regression checks.
 
 ## Fixed denominators
 

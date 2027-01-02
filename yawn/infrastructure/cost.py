@@ -1,4 +1,4 @@
-"""Planning in whole USD per month, independent of financial calculations. See docs/launch.md."""
+"""Planning in whole USD per month, independent of financial calculations. See docs/research/launch.md."""
 import csv
 import sys
 

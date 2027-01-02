@@ -14,4 +14,4 @@ The hand-calculated controls were fixed before running the financial engine. Eac
 
 Use the second-cycle hold file first where supplied. The clean file for Opal establishes independent eligibility but stays out of the simulated user flow. Keep all four eligible businesses in the comparison denominator. Distinguish first-attempt success from self-recovery and assisted recovery. Keep all three correctable holds in the recovery denominator. Exclude Vale only from equal-duration comparisons. Never sum amounts across businesses.
 
-Run `python -m unittest evaluation.cycles.test_answers` from the repository root. SHA256SUMS covers the manifest and all exports. A future revision requires a separately calculated answer and a recorded reason.
+Run `python -m unittest evaluation.cycles.test_answers` from `yawn/`. SHA256SUMS covers the manifest and all exports. A future revision requires a separately calculated answer and a recorded reason.

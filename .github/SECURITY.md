@@ -12,6 +12,6 @@ If the form is unavailable, keep the details private. Request a private channel 
 
 Even in private, use a synthetic example. Include the version from “What stays on my device?”, browser family, the expected behavior and what you saw. Never send bills, saved reviews, screenshots with financial information, account IDs, logs, tokens or credentials.
 
-The public tour uses fictional data. The standalone browser analyzer is a local release candidate. The [incident procedure](docs/browser-release.md#incident-and-recovery) covers withdrawal, corrections and replacing downloaded copies.
+The public tour uses fictional data. The standalone browser analyzer is a local release candidate. The [incident procedure](../docs/browser-release.md#incident-and-recovery) covers withdrawal, corrections and replacing downloaded copies.
 
 The owner verifies receipt privately, reproduces with synthetic evidence, assesses affected versions and decides whether to pause distribution. Keep investigation and any sensitive fix private until a coordinated disclosure is safe. Confirm corrections against the packaged artifact and tell affected users which versions to replace. There is no automatic update of downloaded copies.

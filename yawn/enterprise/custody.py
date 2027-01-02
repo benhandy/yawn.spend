@@ -1,7 +1,7 @@
 """Reconcile separately held supplier files, control register and optional owner export.
 
 No network, database, file extraction, or claim of supplier authentication.
-See docs/supplier-cycle.md for the independent custody assumptions.
+See docs/billing/supplier-cycle.md for the independent custody assumptions.
 """
 import argparse
 from contextlib import contextmanager

@@ -1,5 +1,5 @@
 // Cold import, revalidation, bounded source display and actual TXT downloads.
-// From the checkout root use node browserdesk/scale.cjs reports/distribution.html chromium
+// From yawn/ use node browserdesk/scale.cjs reports/distribution.html chromium
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');

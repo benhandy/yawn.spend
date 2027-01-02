@@ -69,7 +69,7 @@ a unique finished job. Any billing correction ends the comparison for the
 rest of this synthetic history. The panel tests one exact job in one fixed
 fictional account. It is not a provider ingestion adapter.
 
-Run from the repository root with Python 3.11 or later.
+Run from `yawn/` with Python 3.11 or later.
 
 ```sh
 python3 -m unittest evaluation.events109.test_replay

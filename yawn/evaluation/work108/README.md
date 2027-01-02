@@ -47,16 +47,16 @@ Vetoing even one nonmandatory first warning when a finished scenario fit the bud
 
 ## Reproduce
 
-Use Python 3.13 and full Git history from the repository root. Outputs are disposable and synthetic.
+Use Python 3.13 and full Git history from `yawn/`. Outputs are disposable and synthetic.
 
 ```sh
 out=$(mktemp -d)
 (cd evaluation/work108/blind && shasum -a 256 -c lock.sha256)
-python3 evaluation/work108/blind/replay.py . 3261861 "$out"
+python3 evaluation/work108/blind/replay.py .. 3261861 "$out"
 oracle="$PWD/evaluation/work108/oracle.py"
 (cd "$out" && python3 "$oracle")
 python3 -m evaluation.work108.report "$out"
 python3 -m unittest enterprise.test_workload enterprise.test_watch_priority
 ```
 
-3261861 was frozen before opening the holdout. Later changes bind sources and add UI, persistence and outcome checks. Repeating with HEAD is a regression check. For application verification use the existing isolated enterprise test and team demo checks. The case-level audit and veto files include each affected group and timestamp. Do not represent this study as customer evidence or savings.
+3261861 was frozen before opening the holdout. Later changes bind sources and add UI, persistence and outcome checks. To repeat the comparison, use a revision from before the move into `yawn/`. The frozen runner expects the original source tree. For application verification use the existing isolated enterprise test and team demo checks. The case-level audit and veto files include each affected group and timestamp. Do not represent this study as customer evidence or savings.

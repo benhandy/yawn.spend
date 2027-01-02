@@ -2,7 +2,7 @@
 
 This exercise uses two unrelated fictional businesses. The Aster provider accounts have one USD charge per day. Cedar has one USD compute account. The workbook never adds the businesses or the revisions together. Keep the solution, this page and [controls](controls.json) away from participants.
 
-## Reproduce from the repository root
+## Reproduce from `yawn/`
 
 ```sh
 # Standard library only. Read the committed evidence and recompute the controls.
@@ -21,7 +21,7 @@ Building uses the Codex bundled runtime with Node, Python and `@oai/artifact-too
 
 ## How to use it
 
-- Give the preparer **participant.xlsx** and one file at a time using the [exercise cards](../../docs/customer81/tasks.md). Enable automatic recalculation. Start with only Aster's previous cycle and Cedar's close populated. Give all methods the same numbered Cedar files 1 to 5 in order. Keep the directory listing, subsequent bills, prior attempts and solution out of sight. The file numbers correspond to close, delayed, current, duplicate and corrected.
+- Give the preparer **participant.xlsx** and one file at a time using the [exercise cards](../../../docs/research/customer81/tasks.md). Enable automatic recalculation. Start with only Aster's previous cycle and Cedar's close populated. Give all methods the same numbered Cedar files 1 to 5 in order. Keep the directory listing, subsequent bills, prior attempts and solution out of sight. The file numbers correspond to close, delayed, current, duplicate and corrected.
 - Start on Summary. START.HERE shows the paste ranges. Paste values only in the amber source blocks, without headers. Dates must be spreadsheet dates for Cedar. Aster also accepts YYYY-MM-DD text. Preserve file order and include Aster's Total line. When repeating, work on a copy, clear only the old input block and keep the earlier file with its decision.
 - **benchmark.xlsx** is the completed facilitator copy. Providers ranks 21 provider and weekday combinations, traces the largest positive change to four source rows, then follows it into the next cycle. Ties show the first in source order and highlight every tied maximum. The row checks enforce the fixed Aster export order and dates. A mismatch holds the comparison.
 - Forecast uses a 30-day cycle, a $180,000 approved budget and a 90% observed-spend alert. A submitted day needs one nonnegative USD amount to cents for the specified account. Fresh evidence requires coverage through yesterday. After at least seven complete days, add the remaining days at either the full-cycle mean or the last seven days' mean. Round the projected total once to cents. A delayed file retains the observed subtotal. A repeated date holds that version. Neither substitutes a zero.

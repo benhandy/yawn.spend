@@ -62,7 +62,7 @@ Last read {{ source.checked|date:"Y-m-d H:i"|default:"pending" }} · Last match 
 {% else %}<p>Include every closed UTC day from {{ policy.start }}. End with a newline.</p>{% endif %}
 <pre>date,scope,unit,amount
 {{ policy.start }},{{ policy.scope }},{{ policy.kind }},100</pre>
-{% else %}<p>Use a recorded organization costs bundle with the same scope and complete ungrouped USD pages. See docs/providers.md. No live connection.</p>{% endif %}
+{% else %}<p>Use a recorded organization costs bundle with the same scope and complete ungrouped USD pages. See docs/budget/providers.md. No live connection.</p>{% endif %}
 <p class="note">The exporter owns the file. Disconnecting or deleting workspace data leaves it on disk. Remove it separately.</p>
 {% endif %}</details>
 <form method="post" class="actions">{% include "budget_token.html" %}

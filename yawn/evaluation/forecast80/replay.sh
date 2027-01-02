@@ -1,12 +1,12 @@
 #!/bin/sh
-# From the repository root. Requires Git history, Python 3.11+ and shasum.
+# From yawn/. Requires Git history, Python 3.11+ and shasum.
 set -eu
 export LC_ALL=C
 src="$PWD/evaluation/forecast80"
 scratch=$(mktemp -d)
 trap 'rm -rf "$scratch"' EXIT
 mkdir -p "$scratch/baseline" "$scratch/frozen/evaluation"
-git archive 61423ddf1f35b0857012b5ee1950cd3d7e4352a2 > "$scratch/baseline.tar"
+git -C .. archive 61423ddf1f35b0857012b5ee1950cd3d7e4352a2 > "$scratch/baseline.tar"
 tar -xf "$scratch/baseline.tar" -C "$scratch/baseline"
 git show 7d318077101e34a15776db89ed5a9ed2222a78be:evaluation/challenger80.py > "$scratch/frozen/evaluation/challenger80.py"
 cp "$src"/generate.py "$src"/score.py "$src"/replay.py "$src"/PROTOCOL.md "$src"/SHA256SUMS "$scratch"
