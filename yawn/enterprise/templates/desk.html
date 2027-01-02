@@ -24,7 +24,7 @@
 {% with row=months.0 %}
 <div class="micro"><span>{{ row.provider }} · {{ row.month|date:"F Y" }} · USD</span><span>{{ row.state }}</span></div>
 <strong class="key-amount">{% if row.gap and row.gap != "0" %}${{ row.gap|usd_amount }}{% else %}${{ row.summary.total|usd_amount }}{% endif %}</strong>
-<p>{% if row.gap == "0" %}Recorded charges agree with the invoice before tax.{% if row.variance %} Direct AI usage is {{ row.variance }}.{% endif %}{% elif row.gap %}Pretax difference. Check the export and invoice before assigning a cause.{% elif row.summary.comparable %}Recorded charges. No invoice checked for this revision.{% else %}Only the supplied records are included. Invoice comparison is held.{% endif %}</p>
+<p>{% if row.gap == "0" %}All recorded charges before tax. This total agrees with the invoice.{% if row.variance %} Direct AI · ${{ row.summary.ai|usd_amount }} · {{ row.variance }}.{% endif %}{% elif row.gap %}Pretax difference. Check the export and invoice before assigning a cause.{% elif row.summary.comparable %}Recorded charges. No invoice checked for this revision.{% else %}Only the supplied records are included. Invoice comparison is held.{% endif %}</p>
 <a class="primary" href="{{ row.action_url }}">{{ row.step }} →</a>
 {% endwith %}
 {% else %}
@@ -58,9 +58,9 @@
 {% for row in months %}
 <div class="log-row">
 <a href="{{ row.url }}"><strong>{{ row.month|date:"F Y" }} ↗</strong><br>{{ row.provider }} · {{ row.state }}</a>
-<span>Recorded · USD<br><strong>{{ row.summary.total|usd_amount }}</strong></span>
-<span>{% if row.reason %}<span class="tag warn">{{ row.reason }}</span>{% elif row.gap == "0" %}Agrees before tax{% elif row.gap %}Gap · ${{ row.gap|usd_amount }}{% else %}No invoice check{% endif %}<br>{% if row.issue %}{% if can_export %}<a href="{{ row.issue.url }}">Issue {{ row.issue.number }} ↗</a>{% else %}Issue {{ row.issue.number }}{% endif %}{% else %}Draft{% endif %}</span>
-<span><a href="{{ row.action_url }}">{{ row.step }} →</a><br><a href="{{ row.source_url }}">Evidence · v{{ row.revision }} ↗</a></span>
+<span>Recorded costs · USD<br><strong>{{ row.summary.total|usd_amount }}</strong></span>
+<span>{% if row.reason %}<span class="tag warn">{{ row.reason }}</span>{% elif row.gap == "0" %}Agrees before tax{% elif row.gap %}Gap · ${{ row.gap|usd_amount }}{% else %}No invoice check{% endif %}<br>{% if row.issue %}{% if can_export %}<a href="{{ row.issue.url }}" aria-label="Issue {{ row.issue.number }} · {{ row.provider }} · {{ row.month|date:'F Y' }} · Review {{ row.pk }}">Issue {{ row.issue.number }} ↗</a>{% else %}Issue {{ row.issue.number }}{% endif %}{% else %}Draft{% endif %}</span>
+<span><a href="{{ row.action_url }}" aria-label="{{ row.step }} · {{ row.provider }} · {{ row.month|date:'F Y' }} · Review {{ row.pk }}">{{ row.step }} →</a><br><a href="{{ row.source_url }}" aria-label="Evidence · v{{ row.revision }} · {{ row.provider }} · {{ row.month|date:'F Y' }} · Review {{ row.pk }}">Evidence · v{{ row.revision }} ↗</a></span>
 </div>
 {% endfor %}
 </section>

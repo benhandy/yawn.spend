@@ -246,3 +246,14 @@ jobs:
           python -m infrastructure.tls_check
           python -m enterprise.stage verify
           bash enterprise/rehearse.sh close
+      - name: Check assurance and reviewer departure with a second isolated issuer
+        run: |
+          export PATH="$(pg_config --bindir):$PATH"
+          npm ci --prefix evaluation/identity --ignore-scripts --no-audit --no-fund
+          python -m enterprise.stage identity
+          python -m enterprise.stage interop
+      - name: Verify release inventory against the complete source ZIP
+        run: |
+          git -C .. archive --prefix=yawn.spend/ --format=zip --output="$RUNNER_TEMP/yawn-source.zip" HEAD
+          python -m enterprise.release_manifest > "$RUNNER_TEMP/yawn-manifest.json"
+          python -m enterprise.release_manifest --check "$RUNNER_TEMP/yawn-manifest.json" --verify-zip "$RUNNER_TEMP/yawn-source.zip"

@@ -127,6 +127,12 @@ def board(seat):
             highlight.change = f"Direct AI {direction} by {month_story.usd(display(abs(delta)))}."
             if before["total"] == after["total"]:
                 highlight.change += f" Recorded charges stayed at {month_story.usd(after['total'])}."
+        elif (before["digest"] == after["digest"] and before["before"] == after["before"]
+              and before["tax"] is not None and after["tax"] is not None and before["tax"] != after["tax"]):
+            delta = money(after["tax"]) - money(before["tax"])
+            direction = "rose" if delta > 0 else "fell"
+            highlight.change = (f"Invoice tax {direction} by {month_story.usd(display(abs(delta)))}. "
+                                "Pretax charges were unchanged.")
         highlight.dependents = [r for r in ordered if r.prior is highlight and r.reason]
     active = [c for c in questions if not c.closed]
     mine = [c for c in active if c.can_respond or owner and (c.needs_owner or c.mine)]

@@ -23,7 +23,6 @@ def local(action):
     from django.core.management import call_command
     from django.core.wsgi import get_wsgi_application
     from django.db import connection
-    from django.db.migrations.executor import MigrationExecutor
     from waitress import serve
 
     port = int(os.getenv("YAWN_WEB_PORT", "8771"))
@@ -44,6 +43,11 @@ def local(action):
     django.setup()
     from . import health, jobs, readiness, retention
 
+    if action == "overview":
+        from . import overview
+        snapshot = overview.collect(port)
+        event("operator_overview", **snapshot, hosting_enabled=False)
+        return {"clear": 0, "stop": 1, "review": 2}[snapshot["verdict"]]
     if action in ("diagnose", "operations"):
         checks = readiness.diagnose()
         if action == "operations":
@@ -56,9 +60,8 @@ def local(action):
         raise RuntimeError("Unexpected database privileges or policy inventory")
 
     call_command("check", fail_level="WARNING", stdout=StringIO(), stderr=StringIO())
-    executor = MigrationExecutor(connection)
-    if executor.migration_plan(executor.loader.graph.leaf_nodes()):
-        raise RuntimeError("Pending migrations")
+    if not readiness.schema_current():
+        raise RuntimeError("Match the application release to the database migrations")
     retention.check()
     connection.close()
     if action == "worker":
@@ -83,7 +86,7 @@ def local(action):
 def main():
     os.umask(0o077)
     cli = argparse.ArgumentParser(description=__doc__)
-    cli.add_argument("action", choices=("web", "worker", "check", "diagnose", "operations", "preflight"))
+    cli.add_argument("action", choices=("web", "worker", "check", "diagnose", "operations", "overview", "preflight"))
     action = cli.parse_args().action
     env = os.getenv("YAWN_ENV", "local")
     try:

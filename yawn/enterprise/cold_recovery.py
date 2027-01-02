@@ -68,7 +68,7 @@ def drill(reference, rotate_to):
     finally:
         os.environ.update(dict(zip(CUSTODY, map(str, sources))))
     require(materials(reference) == original and all(result[k] == before[k] for k in
-            ("matched_periods", "matched_audit_events", "deletion_replay", "promoted")), "Reconcile source and copy")
+            ("matched_periods", "matched_audit_events", "deletion_replay", "promoted", "monthly")), "Reconcile source and copy")
     return dict(result, rotated=True, original_restore_seconds=before["restore_seconds"])
 
 

@@ -66,11 +66,13 @@ def document(body):
     return result
 
 
-def signing_key(header, published, pins):
+def signing_key(header, published, pins, *, node_profile=False):
     """Match the *entire* published RSA key to a local pin. Never follow a JWT URL."""
     kid = header.get("kid")
-    if (not isinstance(kid, str) or kid not in pins
-            or header != {"alg": "RS256", "typ": "JWT", "kid": kid}):
+    expected = {"alg": "RS256", "kid": kid}
+    if not node_profile:
+        expected["typ"] = "JWT"
+    if not isinstance(kid, str) or kid not in pins or header != expected:
         raise ValueError("Unknown signing key or unsupported token header")
     keys = published.get("keys")
     if not isinstance(keys, list) or not 1 <= len(keys) <= len(pins):

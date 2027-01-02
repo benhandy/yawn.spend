@@ -5,6 +5,7 @@ import hashlib
 import json
 import math
 import os
+import selectors
 from pathlib import Path
 import sqlite3
 import subprocess
@@ -22,7 +23,8 @@ from django.test import override_settings
 # The dump includes auth_user fields and any password hashes. Protect it accordingly.
 # Accepted rows and their provenance live in BudgetEvent. Restoring a live
 # directory binding or an unapproved preview would revive an old permission.
-EXCLUDED = ("django_session", "enterprise_importjob", "enterprise_invitation",
+EXCLUDED = ("django_session", "auth_user_groups", "auth_user_user_permissions", "auth_group_permissions",
+            "auth_group", "enterprise_importjob", "enterprise_invitation",
             "enterprise_admission", "enterprise_usagesource", "enterprise_managedidentity", "enterprise_deliverybox",
             "enterprise_inboxobject", "enterprise_directorywatermark")
 LIMIT = 64 * 1024 * 1024
@@ -35,13 +37,41 @@ def require(condition, message):
         raise RuntimeError(message)
 
 
-def pg(socket, *args, body=None):
+def _pg_env(socket):
     """Ignore ambient PG credentials and destinations, including service files."""
     env = {k: v for k, v in os.environ.items() if not k.startswith("PG")}
     env.update(PGHOST=str(socket), PGPORT="5432", PGPASSFILE=os.devnull)
-    run = subprocess.run(args, input=body, env=env, capture_output=True, timeout=90)
+    return env
+
+
+def pg(socket, *args, body=None):
+    run = subprocess.run(args, input=body, env=_pg_env(socket), capture_output=True, timeout=90)
     require(run.returncode == 0, f"{args[0]} failed in local recovery")
     return run.stdout
+
+
+def _bounded_dump(socket, command, timeout=90):
+    """Stop on the first byte past the limit. No plaintext spool or raw stderr."""
+    deadline = monotonic() + timeout
+    with subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                          stderr=subprocess.DEVNULL, env=_pg_env(socket)) as child:
+        try:
+            data = bytearray()
+            with selectors.DefaultSelector() as ready:
+                ready.register(child.stdout, selectors.EVENT_READ)
+                while True:
+                    remaining = deadline - monotonic()
+                    require(remaining > 0 and ready.select(remaining), "Snapshot timed out")
+                    chunk = os.read(child.stdout.fileno(), min(65536, LIMIT - len(data) + 1))
+                    if not chunk:
+                        break
+                    data.extend(chunk)
+                    require(len(data) <= LIMIT, "Outside the small rehearsal archive limit")
+            require(data and child.wait(timeout=max(0, deadline - monotonic())) == 0, "Snapshot failed")
+            return bytes(data)
+        finally:
+            if child.poll() is None:
+                child.kill()
 
 
 def custody():
@@ -176,15 +206,16 @@ def snapshot():
         require(not any(folder.glob("*.backup")) and not (custody()[2] / "current").exists(), "Existing archive key missing")
         with os.fdopen(os.open(key, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "wb") as output:
             output.write(Fernet.generate_key())
+            output.flush()
+            os.fsync(output.fileno())
     cipher = Fernet(key.read_bytes())
     reference = uuid4()
     meta = dict(version=2, reference=str(reference), lineage=retention.lineage(), started=time(),
                 audit=audit_inventory())
     host = connection.settings_dict["HOST"]
     require(Path(host).is_absolute(), "Local Unix socket required")
-    data = pg(host, "pg_dump", "--format=custom", "--no-password",
-              *(f"--exclude-table-data=public.{name}" for name in EXCLUDED), "spend")
-    require(0 < len(data) <= LIMIT, "Outside the small rehearsal archive limit")
+    data = _bounded_dump(host, ["pg_dump", "--format=custom", "--no-password",
+                               *(f"--exclude-table-data=public.{name}" for name in EXCLUDED), "spend"])
     require(meta["audit"] == audit_inventory(), "Activity changed. Quiesce writers and retry.")
     sealed = cipher.encrypt(json.dumps(meta).encode() + b"\n" + data)
     with NamedTemporaryFile(dir=folder, delete=False) as out:
@@ -250,6 +281,24 @@ def materials(reference):
     return tuple(path.read_bytes() for path in paths)
 
 
+def _isolate_access():
+    """Keep only unusable owner coordinates for the scoped financial check."""
+    from django.contrib.auth.models import User
+    from .models import Membership
+    User.objects.update(password="!", is_active=False, is_superuser=False, is_staff=False)
+    Membership.objects.exclude(role="owner").delete()
+    Membership.objects.update(directory_id=None, can_export=False)
+
+
+def _monthly_counts(root):
+    """Summarize the verified, post-erasure records across tenants. No source fields."""
+    groups = {"cost_revisions": "costreview", "issued_copies": "briefissue",
+              "close_events": "closeevent", "cases": "reviewcase", "findings": "caseresponse"}
+    counts = ", ".join(f"(SELECT count(*) FROM enterprise_{table})" for table in groups.values())
+    raw = pg(root, "psql", "-XAt", "-d", "spend", "-c", "SELECT " + counts)
+    return dict(zip(groups, map(int, raw.strip().split(b"|")), strict=True))
+
+
 def verify(reference, inspect=None):
     """Prove recovery in quarantine. No promotion or replacement of the source."""
     from django.contrib.auth.models import User
@@ -271,13 +320,13 @@ def verify(reference, inspect=None):
         pg(root, "pg_restore", "--single-transaction", "--exit-on-error", "--no-password",
            "--dbname=spend", body=data)
         with target(root):
+            require(readiness.schema_current(), "Use the matching release for recovery")
             require(retention.lineage() == meta["lineage"], "Restored identity mismatch")
             require(receipts() == expected["receipts"], "Reconcile the current deletion ledger")
             require(audit_inventory() == meta["audit"], "Snapshot activity differs. Keep recovery offline.")
             # This target has no HTTP listener. No snapshot-era identity may
             # regain access. Owners remain only for tenant-scoped reconciliation.
-            User.objects.update(password="!", is_active=False)
-            Membership.objects.filter(role="reviewer").delete()
+            _isolate_access()
             require(not Session.objects.exists() and not Invitation.objects.exists(),
                     "Transient access records present")
             # Check every excluded table as the disposable operator, outside RLS.
@@ -299,6 +348,7 @@ def verify(reference, inspect=None):
             if inventory() != expected["inventory"]:
                 raise Outdated("Accepted revisions differ from checkpoint. Keep recovery offline.")
             freshness(meta["started"], expected["captured"], time())
+            monthly = _monthly_counts(root)
             if inspect:
                 inspect(blocked)
             User.objects.update(is_active=False)
@@ -314,7 +364,7 @@ def verify(reference, inspect=None):
     require(materials(reference) == original, "Checkpoint changed during verification")
     freshness(meta["started"], expected["captured"], time())
     return dict(checkpoint_age_seconds=round(checkpoint_age, 3), restore_seconds=round(elapsed, 3), snapshot_age_seconds=round(age, 3),
-                deletion_replay=blocked, promoted=False,
+                deletion_replay=blocked, promoted=False, monthly=monthly,
                 matched_periods=expected["inventory"]["records"], matched_audit_events=meta["audit"]["events"])
 
 

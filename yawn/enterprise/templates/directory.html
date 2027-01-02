@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}Directory access · {{ business }}{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="/administration/style.css">{% endblock %}
+{% block content %}
+<article class="admin-review">
+<div class="admin-top"><span class="micro">{{ business }} · Owner</span><a href="/administration/">Access review →</a></div>
+<h1>Directory access</h1>
+{% if missing %}<h2>Sign in the test reviewer first.</h2><p>Only a verified local identity can receive this seat.</p><a href="/directory/">Try again →</a>
+{% else %}
+<div class="review-access">
+<section>
+  <h2>One reviewer, one workspace</h2>
+  <p>For five minutes, the local SCIM client can add, suspend or restore the selected reviewer's access. New seats start with downloads blocked.</p>
+  {% if verified_for == "directory" %}
+    <form method="post">{% csrf_token %}<input type="hidden" name="token" value="{{ token }}">
+      <label>Test identity
+        <select name="subject" required><option value="">Choose a verified identity</option>
+        {% for key,email in subjects %}<option value="{{ key }}">{{ email }}</option>{% endfor %}</select>
+      </label>
+      <label class="check"><input type="checkbox" name="confirm" value="yes" required>Replace any earlier authorization for {{ business }}.</label>
+      <button class="primary" name="action" value="authorize">Download temporary credential ↓</button>
+      <p class="note">Keep the credential private. Destroy your copy after this exercise.</p>
+    </form>
+  {% else %}
+    <a class="primary" href="/oidc/start/directory/">Verify both steps →</a>
+  {% endif %}
+</section>
+<aside class="check-access">
+  <span class="micro">Isolated check · Seat {{ seat }}</span>
+  {% if expires %}<h2>Authorized until {{ expires|date:"H:i:s" }} UTC</h2><p>Stopping the client leaves current seats intact. Remove seats separately in Access review.</p>
+    <form method="post">{% csrf_token %}<input type="hidden" name="token" value="{{ token }}">
+    <button class="primary" name="action" value="stop">Stop directory access</button></form>
+  {% else %}<h2>Directory access off</h2><p>No external service is connected. Only generated credentials and fictional identities work in this exercise.</p>{% endif %}
+</aside>
+</div>
+{% endif %}
+</article>
+{% endblock %}

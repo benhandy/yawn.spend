@@ -95,5 +95,6 @@ class Year(Rehearsal):
         self.act(self.c, url, "close", confirm="yes")
         self.assertEqual(self.c.post(annual, form).status_code, 409)
         self.assertEqual(self.c.get(annual).context["amounts"]["variance"], "6149.999999999999")
+        self.assertContains(self.c.get(annual), "Owner targets up $0.000000000001")
         self.peer.delete()
         self.assertEqual(self.r.get(annual).status_code, 403)

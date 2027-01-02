@@ -50,15 +50,22 @@
   {% if unassigned|length > 3 %}<a href="/cases/">All investigations →</a>{% endif %}
   {% elif not review %}<h2>Check every seat</h2><p>Confirm who still needs this workspace and who may take copies.</p>
   {% elif access_changed %}<h2>Access has changed</h2><p>Review the current team before recording a new decision.</p>
+  {% elif overdue %}<h2>Check access again</h2><p>It’s been at least 90 days. Confirm each reviewer still needs access and downloads.</p>
   {% else %}<h2>Review recorded</h2><p>No further membership or permission changes recorded.</p>{% endif %}
   {% if review %}<p>Last review · {{ review.created|date:"j M Y, H:i" }} · Seat {{ review.actor_seat|default:"unknown" }}</p>{% endif %}
-  {% if not review or access_changed %}
+  {% if review and not access_changed and not overdue %}<p class="note">Check again by {{ access_due|date:"j M Y" }} UTC or when access changes. Seats stay active until removed.</p>{% endif %}
+  {% if not review or access_changed or overdue %}
   <form action="/administration/" method="post">
     {% csrf_token %}<input type="hidden" name="token" value="{{ token }}">
     <label class="check"><input type="checkbox" name="confirm" value="yes" required>I checked current access and invitations.</label>
     <button class="primary" name="action" value="review">Record access review →</button>
   </form>{% endif %}
 </section>
+{% if two_steps %}
+<section class="data-control"><h2>Directory access</h2>
+<p>Both sign-in steps are required. Use a temporary credential to manage one reviewer.</p>
+<a href="/directory/">Manage the local directory →</a></section>
+{% endif %}
 <section class="data-control">
   <h2>Data retention</h2>
   <p>{% if workspace.review_due %}{% if workspace.review_due <= today %}Review due{% else %}Review again{% endif %} {{ workspace.review_due|date:"j M Y" }} UTC.{% else %}No reminder set.{% endif %} Records stay until explicitly removed.</p>

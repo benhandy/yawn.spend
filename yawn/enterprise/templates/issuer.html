@@ -11,8 +11,18 @@
 <header><span class="brand"><img src="/mark.svg" alt="" width="30"> yawn.spend</span><span class="label">Local identity provider</span></header>
 <main class="spread welcome">
   {% if not ticket %}
-    <div><h1>This request has expired.</h1><p>Start again for a fresh verification link.</p></div>
+    <div><h1>{% if factors %}Verification failed or expired.{% else %}This request has expired.{% endif %}</h1><p>Start again for a fresh verification link.</p></div>
     <div class="actions"><a class="primary" href="{{ start }}">Return to sign in →</a></div>
+  {% elif address and factors %}
+    <div><p class="label">Fictional identity · Isolated check</p><h1>Verify both steps</h1>
+      <p class="lead">{{ address }}</p>
+      <p>This rehearsal uses a generated passphrase and the next one-time code. Never use real credentials.</p></div>
+    <form method="post" action="/verify" class="sheet">
+      {% csrf_token %}<input type="hidden" name="ticket" value="{{ ticket }}">
+      <label>Test passphrase <input type="password" name="passphrase" autocomplete="current-password" required></label>
+      <label>One-time code <input name="number" inputmode="numeric" autocomplete="one-time-code" maxlength="8" required></label>
+      <div class="actions"><button class="primary">Verify and continue</button><a href="{{ start }}">Cancel</a></div>
+    </form>
   {% elif address %}
     <div><p class="label">Simulated inbox</p><h1>Verify your address</h1>
       <p class="lead">Continue as {{ address }}.</p><p>This message stays on this computer. No email was sent.</p></div>
@@ -24,7 +34,7 @@
     </form>
   {% else %}
     <div><p class="label">Fictional identities only</p><h1>Who’s signing in?</h1>
-      <p class="lead">Choose a test identity. Anyone on this computer can use these accounts.</p>
+      <p class="lead">Choose a test identity. {% if factors %}Both checks are required for this rehearsal.{% else %}Anyone on this computer can use these accounts.{% endif %}</p>
     </div>
     <form method="post" action="/choose" class="sheet">
       {% csrf_token %}<input type="hidden" name="ticket" value="{{ ticket }}">

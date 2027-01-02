@@ -36,6 +36,13 @@ class Overview(Rehearsal):
         file = SimpleUploadedFile("daily.csv", "\n".join(lines).encode())
         return (client or self.client).post("/budget/", self.form | dict(daily=file) | changes)
 
+    def test_projected_variance_identifies_the_end_of_the_cycle(self):
+        self.assertEqual(self.submit().status_code, 302)
+        for route in ("/", "/budget/"):
+            page = self.client.get(route)
+            self.assertContains(page, (self.today + timedelta(days=15)).strftime("Projected by %-d %b"))
+            self.assertNotContains(page, "Last 7 days</span><strong>")
+
     def test_old_confirmation_cannot_clear_a_new_budget_without_a_saved_bill(self):
         from . import retention
         retention.initialize()

@@ -27,6 +27,13 @@ class MonthEnd(Rehearsal):
         self.assertEqual(save(self.c).status_code, 302)
         self.match(MATCH)
 
+    def test_desk_names_the_month_and_review_in_each_evidence_link(self):
+        page = self.c.get("/desk/")
+        row = page.context["months"][0]
+        self.assertContains(page, f'aria-label="Evidence · v{row.revision} · {row.provider} · '
+                                  f'{row.month:%B %Y} · Review {row.pk}"')
+        self.assertContains(page, "All recorded charges before tax")
+
     def match(self, doc, source=URL):
         c = self.c
         page = post(c, c.get(source), "invoice", doc)
@@ -129,6 +136,14 @@ class MonthEnd(Rehearsal):
         self.assertEqual(updated.state, "Prior invoice open")
         self.assertEqual(self.send("close", path=may.url, confirm="yes").status_code, 409)
         self.assertEqual(self.send("close", confirm="yes").status_code, 409)
+
+    def test_tax_correction_is_distinct_from_spending(self):
+        self.verify()
+        original = self.close()
+        self.match(MATCH.replace(b"15120", b"15245").replace(b"204120", b"204245"), original.source_url)
+        expected = "Invoice tax rose by 125 USD. Pretax charges were unchanged."
+        self.assertContains(self.c.get("/desk/"), expected)
+        self.assertContains(self.c.get(self.link.replace("/desk/", "/desk/year/")), expected)
 
     def test_equal_total_different_rows_return_the_close(self):
         self.verify()

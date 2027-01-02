@@ -1,5 +1,5 @@
 """Owner access decisions and bounded, workspace-specific audit history."""
-from datetime import date, datetime, time, timezone
+from datetime import date, datetime, time, timedelta, timezone
 from hashlib import sha256
 import json
 from urllib.parse import urlencode
@@ -23,6 +23,7 @@ from .accounts import _pending
 from .models import Audit, CaseResponse, Membership, ReviewCase
 
 PURPOSE = "workspace-access-review"
+REVIEW_INTERVAL = timedelta(days=90)
 PAGE, EXPORT = 25, 1000
 # Fixed event names only. Never echo an unknown action or a deletion receipt.
 GROUPS = {
@@ -35,6 +36,7 @@ GROUPS = {
         "ownership.transferred": "Ownership transferred", "export.allowed": "Brief downloads allowed",
         "export.blocked": "Brief downloads blocked", "directory.provisioned": "Directory seat added",
         "directory.removed": "Directory seat removed", "directory.disabled": "Directory access disabled",
+        "directory.delegated": "Temporary directory access issued", "directory.revoked": "Directory client stopped",
     },
     "Financial reviews": {
         "cost.recorded": "Monthly charges saved", "cost.matched": "Invoice check saved",
@@ -105,7 +107,9 @@ def _inventory(owner):
         [[m.pk, m.user_id, m.user.is_active, m.role, m.can_export, bool(m.directory_id)] for m in people],
         [[c.pk, c.assignee, c.turn, c.respond, c.answered] for c in questions],
     ]
+    due = review.created + REVIEW_INTERVAL if review else None
     return dict(members=people, unassigned=unassigned, invited=len(invites), review=review,
+                access_due=due, overdue=bool(due and due <= datetime.now(timezone.utc)),
                 enabled=sum(m.role == "reviewer" and m.can_export and m.user.is_active for m in people),
                 access_changed=bool(review and changed and changed > review.pk),
                 fingerprint=sha256(json.dumps(snapshot).encode()).hexdigest())
