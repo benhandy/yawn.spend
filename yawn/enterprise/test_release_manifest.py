@@ -16,7 +16,7 @@ class ReleaseEvidence(TestCase):
     def test_unpinned_record_refused(self):
         for record in (b"foo==1", b"foo>=2", b"foo==1 --hash=sha256:bad"):
             with self.assertRaises(ValueError):
-                list(package_inventory("enterprise/runtime.lock", record))
+                list(package_inventory("yawn/enterprise/runtime.lock", record))
 
     def test_archive_must_match_the_release_exactly(self):
         digest = sha256(b"record").hexdigest()

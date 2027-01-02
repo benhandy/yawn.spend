@@ -9,15 +9,15 @@ import subprocess
 import sys
 from zipfile import ZipFile
 
-ROOT = Path(__file__).resolve().parent.parent
+REPO = Path(__file__).resolve().parents[2]
 LOCKS = {
-    "enterprise/requirements-3.13.lock": "team",
-    "enterprise/runtime.lock": "loopback-server",
-    "enterprise/demo.lock": "demo",
-    "pilot/requirements.txt": "pilot",
-    "research/requirements.txt": "research",
-    "browserdesk/package-lock.json": "offline-build",
-    "evaluation/identity/package-lock.json": "identity-verification",
+    "yawn/enterprise/requirements-3.13.lock": "team",
+    "yawn/enterprise/runtime.lock": "loopback-server",
+    "yawn/enterprise/demo.lock": "demo",
+    "yawn/pilot/requirements.txt": "pilot",
+    "yawn/research/requirements.txt": "research",
+    "yawn/browserdesk/package-lock.json": "offline-build",
+    "yawn/evaluation/identity/package-lock.json": "identity-verification",
 }
 EXCLUDE = {".git", ".venv", "private", ".yawn-demo", ".stage-tools", "node_modules", "reports"}
 
@@ -68,7 +68,7 @@ def package_inventory(path, raw):
 
 
 def git(*args):
-    return subprocess.check_output(["git", *args], cwd=ROOT)
+    return subprocess.check_output(["git", *args], cwd=REPO)
 
 
 def inventory():
@@ -76,7 +76,7 @@ def inventory():
     files, components, runtime = {}, [], {}
     listing = git("ls-tree", "-rz", commit).split(b"\x00")
     # Inspect immutable Git blobs only. Never traverse or hash the working directory.
-    with subprocess.Popen(["git", "cat-file", "--batch"], cwd=ROOT,
+    with subprocess.Popen(["git", "cat-file", "--batch"], cwd=REPO,
                           stdin=subprocess.PIPE, stdout=subprocess.PIPE) as process:
         try:
             for entry in listing:
@@ -94,7 +94,7 @@ def inventory():
                 body = process.stdout.read(int(size))
                 require(len(body) == int(size) and process.stdout.read(1) == b"\n")
                 files[name] = dict(sha256=sha256(body).hexdigest(), bytes=len(body), mode=mode.decode())
-                if name == "enterprise/requirements.txt":
+                if name == "yawn/enterprise/requirements.txt":
                     for row in body.decode().splitlines():
                         if row.strip() and not row.startswith("#"):
                             package, sep, version = row.partition("==")
@@ -105,7 +105,7 @@ def inventory():
         finally:
             process.stdin.close()
         require(process.wait() == 0)
-    require(set(LOCKS).difference({"evaluation/identity/package-lock.json"}) <= files.keys())
+    require(set(LOCKS).difference({"yawn/evaluation/identity/package-lock.json"}) <= files.keys())
     require(runtime and runtime.items() <= {(row["name"], row["version"]) for row in components
                                             if row["scope"] == "team"})
     return dict(version=1, commit=commit, files=files, components=components,

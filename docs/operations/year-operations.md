@@ -116,7 +116,7 @@ From a trusted Git checkout on the exact revision, generate evidence outside the
 ```sh
 release=$(mktemp -d)
 python -m enterprise.release_manifest > "$release/manifest.json"
-git archive --format=zip --prefix=yawn.spend/ --output="$release/source.zip" HEAD
+git -C .. archive --format=zip --prefix=yawn.spend/ --output="$release/source.zip" HEAD
 python -m enterprise.release_manifest --check "$release/manifest.json" --verify-zip "$release/source.zip"
 ```
 

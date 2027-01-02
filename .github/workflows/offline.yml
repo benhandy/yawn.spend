@@ -254,6 +254,6 @@ jobs:
           python -m enterprise.stage interop
       - name: Verify release inventory against the complete source ZIP
         run: |
-          git archive --prefix=yawn.spend/ --format=zip --output="$RUNNER_TEMP/yawn-source.zip" HEAD
+          git -C .. archive --prefix=yawn.spend/ --format=zip --output="$RUNNER_TEMP/yawn-source.zip" HEAD
           python -m enterprise.release_manifest > "$RUNNER_TEMP/yawn-manifest.json"
           python -m enterprise.release_manifest --check "$RUNNER_TEMP/yawn-manifest.json" --verify-zip "$RUNNER_TEMP/yawn-source.zip"
