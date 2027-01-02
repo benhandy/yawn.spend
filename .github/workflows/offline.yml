@@ -216,6 +216,8 @@ jobs:
     timeout-minutes: 2
     steps:
       - name: Require all release lanes
+        # This status check runs without a source checkout.
+        working-directory: .
         run: test "${{ needs.release-lane.result }}" = success
 
   stage:
