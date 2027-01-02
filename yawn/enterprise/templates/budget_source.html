@@ -1,0 +1,113 @@
+<section id="source" tabindex="-1">
+{% if source.connected %}
+<h3>{% if source.kind == "inbox" %}Private inbox{% elif source.kind == "csv" %}Daily CSV{% elif source.kind == "days" %}Daily folder{% else %}API costs replay{% endif %} · {{ source.status|capfirst }}</h3>
+<p role="status">{{ source.detail }}</p>
+{% if owner %}
+{% if source.pending and not policy.paused %}
+<h3 id="source-review">Review before saving</h3>
+<p><strong>{{ revised }} revised day{{ revised|pluralize }} · {{ added }} new day{{ added|pluralize }}</strong><br>
+Only changed or added days appear below. The current budget still uses the accepted figures.</p>
+<table><caption>Daily {{ policy.kind }} · {{ policy.scope }}</caption>
+<thead><tr><th>UTC day</th><th>Accepted</th><th>Proposed</th></tr></thead>
+<tbody>{% for day, old, new in changes %}<tr><th scope="row">{{ day }}</th><td>{{ old }}</td><td>{{ new }}</td></tr>{% endfor %}</tbody></table>
+<form method="post">{% include "budget_token.html" %}
+{% if source.corrected %}<label class="check"><input type="checkbox" name="corrected" value="yes" required>I checked each correction against the original export.</label>{% endif %}
+<button class="primary" name="action" value="source-accept">Accept changes</button>
+<button name="action" value="source-reject" formnovalidate>Reject</button></form>
+{% endif %}
+{% endif %}
+{% if feed.next_day and coverage.lag and not source.pending %}
+<p><strong>Next day awaiting acceptance · {{ feed.next_day }} UTC</strong><br>
+{% if owner %}{% if feed.folder and source.status == "held" %}Fix the file issue above. Keep all other complete days in place.{% elif feed.folder %}Publish {{ feed.next_day }}.csv and any later complete days. Keep earlier files in place.{% else %}Publish an updated export from {{ policy.start }} through the latest complete day.{% endif %}
+{% if not source.paused and not policy.paused %}Wait for the next check or choose Read file now.{% endif %}
+{% else %}Ask the owner to check the export.{% endif %}</p>
+{% endif %}
+<p class="note">{% if source.automatic %}New days accepted automatically · corrections require review{% else %}Owner approval for every update{% endif %}<br>
+Last read {{ source.checked|date:"Y-m-d H:i"|default:"pending" }} · Last match or acceptance {{ source.success|date:"Y-m-d H:i"|default:"none" }} UTC<br>
+{% if policy.paused %}Budget paused · reads suspended{% elif source.due %}Next read {{ source.due|date:"Y-m-d H:i" }} UTC{% else %}Reads suspended{% endif %}</p>
+{% if policy.export_time %}<p class="note">Regular read at {{ policy.regular_read }} UTC. Also check at {{ policy.export_time }} UTC for missing days through seven days after close. File errors can delay reads.</p>{% endif %}
+{% if policy.catch_up %}<p class="note">Catch-up enabled · The worker looks for missing days every 15 minutes or sooner through seven days after close. Read failures use a separate retry schedule.</p>{% endif %}
+{% if owner %}
+<details {% if not source.success %}open{% endif %}><summary>Where to publish</summary>
+{% if source.kind == "inbox" %}
+<p>Connect your fictional exporter once. It sends one complete snapshot per delivery. A receipt confirms delivery only. Check the accepted dates above before acting.</p>
+{% if source.sequence %}<p>Latest delivery #{{ source.sequence }} · {{ source.received|date:"Y-m-d H:i" }} UTC{% if source.expires %}<br>Held or unread file expires {{ source.expires|date:"Y-m-d H:i" }} UTC{% endif %}</p>{% endif %}
+{% if source.stage and not source.paused and not policy.paused and not source.operator_paused %}
+<form method="post">{% include "budget_token.html" %}
+{% if source.keyed %}
+<label class="check"><input type="checkbox" name="rotate" value="yes" required>Replace the publisher key and discard any unaccepted file. Keep accepted days and the delivery sequence.</label>
+{% endif %}
+<button name="action" value="source-key">{% if source.keyed %}Replace publisher key{% else %}Download publisher key{% endif %}</button></form>
+{% endif %}
+<p>Store the key privately, outside the checkout. After downloading, reload this page. The key allows delivery only to this inbox. Disconnect to revoke it.</p>
+<details><summary>Pick up new exports automatically</summary>
+<p>Use one private directory per inbox. Publish each complete snapshot by atomic rename, starting with <code>{{ source.sequence|add:"1" }}.csv</code>. Leave this command running. It checks every minute and waits for any missing file or pending review.</p>
+<pre>bash scripts/stage.sh follow /path/to/exports &lt; publisher.key</pre></details>
+<p>Or deliver one file</p>
+<pre>bash scripts/stage.sh publish daily.csv {{ source.sequence|add:"1" }} &lt; publisher.key</pre>
+<p>Run in the local staging environment. Increase the number for each new export. Retry an interrupted delivery with the same bytes and number. Wait for processing or review before sending another.</p>
+<p>Start at {{ policy.start }} and include every complete UTC day in order. UTF-8 CSV, final newline, 64 KiB maximum.</p>
+<pre>date,scope,unit,amount
+{{ policy.start }},{{ policy.scope }},{{ policy.kind }},100</pre>
+<p class="note">The worker removes accepted or matching files immediately. It clears other files after 48 hours, including during a pause. Your exporter retains its own copies.</p>
+{% else %}
+<p>{% if feed.folder %}Keep one YYYY-MM-DD.csv per completed day from {{ policy.start }} in the folder. Each file needs a header, one total and a final newline. Limit 2 KiB per day. Keep other cycles separate.{% else %}Publish one complete file of up to 64 KiB.{% endif %} Use an atomic rename. Never edit the watched file in place.</p>
+<details><summary>Destination for an existing exporter</summary>
+<code id="source-path">{{ source.path }}</code></details>
+<p>Run this in the local checkout after each completed fictional export. Use one publisher per source.</p>
+<pre>python3 -m enterprise.publish {% if feed.folder %}{{ policy.start }}.csv{% else %}daily.{{ source.kind }}{% endif %} {{ publish_path }}</pre>
+<p>Publication delivers the file. The worker checks it separately.</p>
+{% if source.kind != "json" %}
+{% if feed.folder %}<p>Example for {{ policy.start }}.csv · replace 100 with verified usage.</p>
+{% else %}<p>Include every closed UTC day from {{ policy.start }}. End with a newline.</p>{% endif %}
+<pre>date,scope,unit,amount
+{{ policy.start }},{{ policy.scope }},{{ policy.kind }},100</pre>
+{% else %}<p>Use a recorded organization costs bundle with the same scope and complete ungrouped USD pages. See docs/budget/providers.md. No live connection.</p>{% endif %}
+<p class="note">The exporter owns the file. Disconnecting or deleting workspace data leaves it on disk. Remove it separately.</p>
+{% endif %}</details>
+<form method="post" class="actions">{% include "budget_token.html" %}
+{% if not policy.paused %}
+{% if source.rejected and not source.paused and not source.operator_paused %}
+<button name="action" value="source-reconsider">Review declined file again</button>
+{% endif %}
+{% if source.paused %}<button name="action" value="source-resume">Resume reads</button>
+{% else %}<button name="action" value="source-refresh">Read file now</button><button name="action" value="source-pause">Pause reads</button>{% endif %}
+{% endif %}</form>
+{% if exceptions %}
+<details><summary>File exceptions · {{ exceptions|length }}</summary>
+<p class="note">From the latest 20 source changes. A matching file ends a file issue. Check accepted dates and budget risk separately.</p>
+{% for issue in exceptions %}
+<div class="outcome">
+  <strong>{% if issue.resolved %}Resolved{% else %}Awaiting a valid read{% endif %}</strong> · {{ issue.first_seen|slice:":10" }} {{ issue.first_seen|slice:"11:16" }} UTC
+  <p>Last issue · {{ issue.detail }}</p>
+  {% if issue.resolved %}<p>Matched or accepted {{ issue.resolved|slice:":10" }} {{ issue.resolved|slice:"11:16" }} UTC · Through {{ issue.through }} · Revision {{ issue.revision }}</p>{% endif %}
+</div>
+{% endfor %}</details>
+{% endif %}
+<details><summary>Read history</summary>
+{% for event in source.history %}<p>{{ event.at|slice:":16" }} UTC · {{ event.status }}{% if event.sequence %} · Delivery #{{ event.sequence }}{% endif %}{% if event.revision %} · Revision {{ event.revision }}{% endif %}<br>{{ event.detail }}
+{% if event.digest %}<br><code>{% if feed.folder %}Manifest {% endif %}SHA-256 {{ event.digest }}</code>{% endif %}</p>{% endfor %}</details>
+<details><summary>Disconnect source</summary>
+<p>Remove the connection, {% if source.kind == "inbox" %}publisher key, queued file, {% endif %}pending changes and read history. Keep accepted evidence and budget checks.</p>
+<form method="post">{% include "budget_token.html" %}<button name="action" value="source-disconnect">Disconnect</button></form></details>
+{% endif %}
+{% elif owner and not policy.paused %}
+<details {% if not state.rows %}open{% endif %}><summary>{% if source.stage %}Schedule billing updates{% else %}Schedule a local export{% endif %}</summary>
+<div id="schedule-source" tabindex="-1">
+{% if source.stage %}
+<p>Send complete daily totals to a private inbox. The worker checks each delivery and polls every {{ policy.interval }} minute{{ policy.interval|pluralize }}. Use one fictional account per budget.</p>
+<form method="post">{% include "budget_token.html" %}
+<label>Source format<select name="kind"><option value="inbox">Private inbox · Daily CSV</option></select></label>
+<label class="check"><input type="checkbox" name="complete" value="yes" required>I’ll publish only complete fictional UTC days for {{ policy.scope }}.</label>
+{% else %}
+<p>Read a file every {{ policy.interval }} minute{{ policy.interval|pluralize }}.{% if policy.export_time %} Also check for missing days at {{ policy.export_time }} UTC.{% endif %}{% if policy.catch_up %} Late files get extra checks.{% endif %} You’ll get a private folder for your exporter. Only this workspace can review accepted days.</p>
+<form method="post">{% include "budget_token.html" %}
+<label>Source format<select name="kind"><option value="csv">Daily totals · CSV</option>
+<option value="days">One CSV per day · watched folder</option>
+{% if policy.kind == "USD" %}<option value="json">OpenAI API costs · JSON replay</option>{% endif %}</select></label>
+<label class="check"><input type="checkbox" name="complete" value="yes" required>I’ll publish only complete fictional UTC days for {{ policy.scope }} by atomic rename.</label>
+{% endif %}
+<label class="check"><input type="checkbox" name="automatic" value="yes">Accept new days automatically. Always hold corrections for review.</label>
+<button name="action" value="source-connect">{% if source.stage %}Create private inbox →{% else %}Create private folder →{% endif %}</button></form></div></details>
+{% endif %}
+</section>

@@ -15,9 +15,10 @@ import urllib.request
 import zipfile
 
 ROOT = Path(__file__).resolve().parent
+APP = ROOT / "yawn"
 CACHE = ROOT / ".yawn-demo"
 STATE = ROOT / "private/team-demo"
-LOCK = ROOT / "enterprise/demo.lock"
+LOCK = APP / "enterprise/demo.lock"
 VERSION = "18.7.0"
 BUNDLES = {
     ("Darwin", "arm64"): ("darwin-arm64v8", "42b3812af4fd991ba3b06378590069b082a5912c77ee35b54b25800fcfc52af1"),
@@ -139,7 +140,8 @@ def main():
     args = cli.parse_args()
     if os.getenv("YAWN_ENV", "local") != "local" or "YAWN_RUNTIME" in os.environ or "DJANGO_SETTINGS_MODULE" in os.environ:
         sys.exit("Demo disabled outside an unconfigured local shell.")
-    os.chdir(ROOT)
+    os.chdir(APP)
+    sys.path.insert(0, str(APP))
     os.umask(0o077)
     if args.tour:
         return tour(not args.no_browser, started)
@@ -190,8 +192,8 @@ def main():
         (STATE / "study-mode").touch(exist_ok=False)
     # Keep the checkout lock through exec, never in PostgreSQL or parser children.
     os.set_inheritable(fd, True)
-    boot = "import sys;sys.path.insert(0,sys.argv.pop(1));from enterprise.demo_runtime import run;run()"
-    os.execv(python, [str(python), "-I", "-c", boot, str(ROOT), str(fd), str(db),
+    boot = "import sys;sys.path[:0]=sys.argv[1:3];del sys.argv[1:3];from enterprise.demo_runtime import run;run()"
+    os.execv(python, [str(python), "-I", "-c", boot, str(APP), str(ROOT), str(fd), str(db),
                       str(started), str(int(not args.no_browser))])
 
 
