@@ -2,61 +2,61 @@
 
 [Overview](../README.md) · [Dashboard](#open-the-local-dashboard) · [Forecast a bill](#use-it-with-your-own-workspace) · [Automatic reports](#make-it-a-recurring-early-warning) · [Verification](#reproduce-and-verify)
 
-Run commands from the repository root. Local links assume the dashboard is running on its default port, 8765.
+Run commands from `yawn/`. Local links assume the dashboard is running on its default port, 8765.
 
 ## Explore the examples
 
-[![yawn.spend Home with a trail of three-circle marks passing behind an engraved glass case.](home.png)](vitrine.md)
+[![yawn.spend Home with a trail of three-circle marks passing behind an engraved glass case.](assets/home.png)](site/vitrine.md)
 
-**[Explore the public sample and PostgreSQL workspaces](business.md)** · Local preview with fictional bills, separate business accounts and read-only review.
+**[Explore the public sample and PostgreSQL workspaces](workspace/business.md)** · Local preview with fictional bills, separate business accounts and read-only review.
 
-**[Plan agent workloads](agent-capacity.md)** · Compare a dedicated allowance with task history and estimate the cost of additional work.
+**[Plan agent workloads](budget/agent-capacity.md)** · Compare a dedicated allowance with task history and estimate the cost of additional work.
 
-**[Rehearse the full pilot and follow the next bill](enterprise-release.md)** · Local enterprise setup, source checks, reviewer permissions and recovery.
+**[Rehearse the full pilot and follow the next bill](workspace/enterprise-release.md)** · Local enterprise setup, source checks, reviewer permissions and recovery.
 
 Run locally with Python 3.10+ and the standard library.
 
 ```sh
 git clone https://github.com/benhandy/yawn.spend.git
-cd yawn.spend
+cd yawn.spend/yawn
 python3 dashboard.py --demo
 ```
 
-**Try the private workspace locally.** [Run the optional pilot](pilot.md) to sign in, save two fictional billing exports, reopen source rows, and download a finance brief. Two businesses each have an owner and a read-only reviewer. This separate loopback app uses Python 3.11+ on macOS or Linux and Django. Keep it offline with fictional data. [Test results and online beta blockers](pilot-readiness.md).
+**Try the private workspace locally.** [Run the optional pilot](workspace/pilot.md) to sign in, save two fictional billing exports, reopen source rows, and download a finance brief. Two businesses each have an owner and a read-only reviewer. This separate loopback app uses Python 3.11+ on macOS or Linux and Django. Keep it offline with fictional data. [Test results and online beta blockers](research/pilot-readiness.md).
 
-**Two receipts show $200. Which one counts?** Open [the fictional July workbook](../examples/mapping/july.xlsx) in Workspace. Choose **Review the bill**, identify the supplier title and point to **Work value**. Match the receipt by invoice number. See why $819 in new charges leaves $660 due and why the dispute still matters. [Try the walkthrough and inspect the checks](mapping.md#teach-the-reader-what-the-bill-means).
+**Two receipts show $200. Which one counts?** Open [the fictional July workbook](../yawn/examples/mapping/july.xlsx) in Workspace. Choose **Review the bill**, identify the supplier title and point to **Work value**. Match the receipt by invoice number. See why $819 in new charges leaves $660 due and why the dispute still matters. [Try the walkthrough and inspect the checks](analyzer/mapping.md#teach-the-reader-what-the-bill-means).
 
-**Start with a section you recognize.** Upload a [fictional two-section invoice](../examples/mapping/harbor-progressive.csv). Confirm one section, continue to the other, then reopen your first answer to see what stays confirmed. [Try progressive review](mapping.md#start-with-one-section).
+**Start with a section you recognize.** Upload a [fictional two-section invoice](../yawn/examples/mapping/harbor-progressive.csv). Confirm one section, continue to the other, then reopen your first answer to see what stays confirmed. [Try progressive review](analyzer/mapping.md#start-with-one-section).
 
-**Reconcile a signed payment across worksheets.** Open [the fictional workbook](../examples/mapping/harbor-sheets.xlsx), compare the printed references and attach [the remittance](../examples/mapping/harbor-allocation.csv). [Try the check and withdraw it](mapping.md#check-a-signed-payment-across-worksheets).
+**Reconcile a signed payment across worksheets.** Open [the fictional workbook](../yawn/examples/mapping/harbor-sheets.xlsx), compare the printed references and attach [the remittance](../yawn/examples/mapping/harbor-allocation.csv). [Try the check and withdraw it](analyzer/mapping.md#check-a-signed-payment-across-worksheets).
 
-**Add the missing payment evidence.** Start with [the fictional Harbor invoice](../examples/mapping/harbor-recovery.csv). Review its tax row, then attach [the remittance](../examples/mapping/harbor-allocation.csv) to find the receipt that names this invoice. [Follow the source and try removing the attachment](mapping.md#resolve-an-entry-and-add-remittance).
+**Add the missing payment evidence.** Start with [the fictional Harbor invoice](../yawn/examples/mapping/harbor-recovery.csv). Review its tax row, then attach [the remittance](../yawn/examples/mapping/harbor-allocation.csv) to find the receipt that names this invoice. [Follow the source and try removing the attachment](analyzer/mapping.md#resolve-an-entry-and-add-remittance).
 
-Open [Home](http://127.0.0.1:8765/home) and choose **Start an analysis**. [Workspace](http://127.0.0.1:8765/workspace) opens empty. Enter one total or try the [sample charge CSV](../web/inbox/charges.csv). Choose **Compare with a budget** and enter `250`. You should see **$2.25 under budget**. Select the number to [check the arithmetic](workspace.md#check-the-sample-bill). The local Python server checks your input. Use de-identified data. [Formats, limits, retention and recovery](workspace.md).
+Open [Home](http://127.0.0.1:8765/home) and choose **Start an analysis**. [Workspace](http://127.0.0.1:8765/workspace) opens empty. Enter one total or try the [sample charge CSV](../yawn/web/inbox/charges.csv). Choose **Compare with a budget** and enter `250`. You should see **$2.25 under budget**. Select the number to [check the arithmetic](workspace.md#check-the-sample-bill). The local Python server checks your input. Use de-identified data. [Formats, limits, retention and recovery](workspace.md).
 
-**An unfamiliar bill?** [Trace a disputed statement to the original lines](intelligent-review.md). Try a fictional receipt, decline the link or change an answer before using the result.
+**An unfamiliar bill?** [Trace a disputed statement to the original lines](analyzer/intelligent-review.md). Try a fictional receipt, decline the link or change an answer before using the result.
 
 **Finance** · In Workspace, choose **Use an agent → Run local example**. Two fictional teams share one allowance. See what changed, compare the pace needed to avoid overage and check the arithmetic under **How we read this**. Switch to the linked bill or the conflicting invoice. You can still choose files or enter a total directly.
 
-**Agent developers** · Run `python3 -m connected demo` on macOS or Linux. A separate local client discovers and calls three read-only tools over stdio. [Register a source or send an export](connected-review.md) · [Protocol and client setup](agent-protocol.md). The example requires no credentials, inference or network. Live hosts and provider accounts are unverified.
+**Agent developers** · Run `python3 -m connected demo` on macOS or Linux. A separate local client discovers and calls three read-only tools over stdio. [Register a source or send an export](analyzer/connected-review.md) · [Protocol and client setup](analyzer/agent-protocol.md). The example requires no credentials, inference or network. Live hosts and provider accounts are unverified.
 
-**Where did the balance come from?** Upload [this fictional invoice with two receipts](../examples/imports/schedules.json) in Workspace. Follow USD 800 in charges to USD 600 due and [check the evidence](normalization.md#one-invoice-with-supporting-schedules).
+**Where did the balance come from?** Upload [this fictional invoice with two receipts](../yawn/examples/imports/schedules.json) in Workspace. Follow USD 800 in charges to USD 600 due and [check the evidence](analyzer/normalization.md#one-invoice-with-supporting-schedules).
 
-**A total on every row?** Try the [fictional invoice](../examples/imports/repeated.csv) in Workspace. Check how one payment and a disputed item affect the [amount due](normalization.md).
+**A total on every row?** Try the [fictional invoice](../yawn/examples/imports/repeated.csv) in Workspace. Check how one payment and a disputed item affect the [amount due](analyzer/normalization.md).
 
-**Two invoices in one export.** [Choose a bill](../examples/imports/linked.csv) in Workspace. Check the first invoice’s $1 discount, then select Undo to inspect the second account. [How the reader verifies the numbers](itemized.md).
+**Two invoices in one export.** [Choose a bill](../yawn/examples/imports/linked.csv) in Workspace. Check the first invoice’s $1 discount, then select Undo to inspect the second account. [How the reader verifies the numbers](analyzer/itemized.md).
 
-**One invoice across three sheets.** [Try the two-department workbook](../examples/imports/departments.xlsx). See why $200 in new charges leaves $215 due, then inspect the checks behind both numbers. [Read the engineering report and reproduce three synthetic studies](reconciliation.md).
+**One invoice across three sheets.** [Try the two-department workbook](../yawn/examples/imports/departments.xlsx). See why $200 in new charges leaves $215 due, then inspect the checks behind both numbers. [Read the engineering report and reproduce three synthetic studies](analyzer/reconciliation.md).
 
-**Why is the amount due higher than this month’s spend?** Open the [fictional workbook](../examples/imports/carryover.xlsx) in Workspace. Four charge lines add up to $7,110. An unpaid $340 brings the amount due to $7,450. [Check the two calculations](ordinary.md#read-a-statement) or [inspect the independent synthetic benchmark](billing-benchmark.md).
+**Why is the amount due higher than this month’s spend?** Open the [fictional workbook](../yawn/examples/imports/carryover.xlsx) in Workspace. Four charge lines add up to $7,110. An unpaid $340 brings the amount due to $7,450. [Check the two calculations](workspace/ordinary.md#read-a-statement) or [inspect the independent synthetic benchmark](research/billing-benchmark.md).
 
-**Have a spreadsheet already?** [Bring ordinary exports](ordinary.md). Drop an itemized Excel or CSV bill into Workspace. Check the printed total, try a different cost column, then add deployment and routing records. [Walk through a fictional approval and five ordinary files](operational.md) to compare the next invoice and test a new budget.
+**Have a spreadsheet already?** [Bring ordinary exports](workspace/ordinary.md). Drop an itemized Excel or CSV bill into Workspace. Check the printed total, try a different cost column, then add deployment and routing records. [Walk through a fictional approval and five ordinary files](dashboard/operational.md) to compare the next invoice and test a new budget.
 
-**Did the rollout work?** [Check the next invoice](outcomes.md). The same $897.44 bill can mean hold steady or review a rollback. See how one new critical failure changes the answer, then test the smallest increase that fits next period’s budget.
+**Did the rollout work?** [Check the next invoice](dashboard/outcomes.md). The same $897.44 bill can mean hold steady or review a rollback. See how one new critical failure changes the answer, then test the smallest increase that fits next period’s budget.
 
-**How many calls should move?** [Try a recommendation that changes with your budget](rollout-advice.md). In a fictional support workflow, moving 68% of eligible calls meets a $7,640 budget. If only three quarters of the rollout happens, plan for 91%. See the next smaller choice, inspect quality checks and review an exact local simulation.
+**How many calls should move?** [Try a recommendation that changes with your budget](dashboard/rollout-advice.md). In a fictional support workflow, moving 68% of eligible calls meets a $7,640 budget. If only three quarters of the rollout happens, plan for 91%. See the next smaller choice, inspect quality checks and review an exact local simulation.
 
-**Which work is worth changing?** [Try the two-minute workflow review](workflow-review.md). A fictional switch can reduce a bill by $492 at full adoption while a 10% pilot costs $40.80 extra. Change the scope, inspect paired failures and see why a supported cleanup can survive a blocked downgrade.
+**Which work is worth changing?** [Try the two-minute workflow review](dashboard/workflow-review.md). A fictional switch can reduce a bill by $492 at full adoption while a 10% pilot costs $40.80 extra. Change the scope, inspect paired failures and see why a supported cleanup can survive a blocked downgrade.
 
 **Who drove the increase?** North has the largest bill. South rose $100 while two other providers fell $20 combined. [Try the two-week example](workspace.md#which-provider-changed-the-bill) to check the dates behind the $80 increase, then see why three missing days change the budget decision.
 
@@ -67,12 +67,12 @@ Open [Home](http://127.0.0.1:8765/home) and choose **Start an analysis**. [Works
 
 Open [Overview](http://127.0.0.1:8765/demo) and choose **Play comparison**. Or hover, focus or tap **75% of planned rollout**. Harbor’s estimate moves from $12 under target to $181 over. The recorded bill stays fixed. Choose **As planned** to return or **Start walkthrough** for a guided tour. All decisions stay on this machine. No provider keys or paid calls. Stop with Ctrl+C. On Windows, use `py -3`. To change ports, add `--port 8766` and use the printed address.
 
-![Harbor’s closed bill is $640 over budget. Two proposed changes leave $12 in the budget and miss by $181 with slower rollout.](opportunities.png)
+![Harbor’s closed bill is $640 over budget. Two proposed changes leave $12 in the budget and miss by $181 with slower rollout.](assets/opportunities.png)
 
 <details>
 <summary>Watch the bill change in six seconds</summary>
 
-![Local browser recording. Support contributes $148 less and invoice cleanup $45 less. The estimate rises by $193.](interactive-bill.gif)
+![Local browser recording. Support contributes $148 less and invoice cleanup $45 less. The estimate rises by $193.](assets/interactive-bill.gif)
 
 </details>
 
@@ -86,16 +86,16 @@ Open [Overview](http://127.0.0.1:8765/demo) and choose **Play comparison**. Or h
 <details>
 <summary>See the slower rollout, alternatives and follow-up invoice</summary>
 
-![The slower estimate is $7,481 while the closed bill stays $7,940.](rollout.png)
+![The slower estimate is $7,481 while the closed bill stays $7,940.](assets/rollout.png)
 
-![Four distinct plans with the cost of the next change and its rollout risk](compare.png)
+![Four distinct plans with the cost of the next change and its rollout risk](assets/compare.png)
 
-![The same-demand invoice and its separate whole-workspace reference](invoice.png)
+![The same-demand invoice and its separate whole-workspace reference](assets/invoice.png)
 </details>
 
 **A good reason to leave the largest consumer alone.** Choose **Why leave the $3,200 expense alone?** or open Research synthesis in [Explore](http://127.0.0.1:8765/inbox#usage). Both models fit in its allowance. Switching would leave $3,200 in service charges and cost $140 in setup.
 
-[Design and accessibility](clarity.md) · [Recover a rejected file](import-feedback.md) · [Reproduce all 16 choices](portfolio.md) · [Check atomic approval](approval.md) · [Try two local files](follow.md) · [Compare a past approval](archived.md) · [Trace each screen and CLI](workspace.md)
+[Design and accessibility](research/clarity.md) · [Recover a rejected file](analyzer/import-feedback.md) · [Reproduce all 16 choices](dashboard/portfolio.md) · [Check atomic approval](dashboard/approval.md) · [Try two local files](dashboard/follow.md) · [Compare a past approval](dashboard/archived.md) · [Trace each screen and CLI](workspace.md)
 
 Select **Review both changes** and review the extraction change alone. Compare it with the separately priced alternative. Approving a single change requires its own confirmation. Find the receipt on that workflow to pause or roll it back.
 
@@ -103,20 +103,20 @@ Select **Review both changes** and review the extraction change alone. Compare i
 
 ### Where the forecast broke
 
-In the original simulation, **279 of 847** requests projected to fit the budget later missed it. We froze a [test protocol](risk.md) and compared six strategies on 20 fresh annual seeds. The [experimental challenger](http://127.0.0.1:8765/inbox#study) cut modeled exposure by $195,179.79 across 1,440 months. False early warnings rose from 146 to 333, fees rose by $42,160 and the worst monthly overrun stayed the same. The incumbent is still the default. [See the losses and reproduce the experiment](risk-results.md).
+In the original simulation, **279 of 847** requests projected to fit the budget later missed it. We froze a [test protocol](dashboard/risk.md) and compared six strategies on 20 fresh annual seeds. The [experimental challenger](http://127.0.0.1:8765/inbox#study) cut modeled exposure by $195,179.79 across 1,440 months. False early warnings rose from 146 to 333, fees rose by $42,160 and the worst monthly overrun stayed the same. The incumbent is still the default. [See the losses and reproduce the experiment](dashboard/risk-results.md).
 
 | Start here | What you can verify |
 |---|---|
-| [Operator walkthrough](opportunities.md) · [Input formats](evidence.md) | Import metadata, keep provider products separate, verify costs and see what blocks a recommendation |
-| [Shadow gateway](shadow.md) · [Owner reviews](review.md) | Inspect local decisions, budget reservations, race handling and comparable follow-up periods |
-| [Engineering guide](../CONTRIBUTING.md) · [Offline CI](https://github.com/benhandy/yawn.spend/actions/workflows/offline.yml) | Follow the data flow, run independent pricing checks and reproduce the browser tests |
+| [Operator walkthrough](dashboard/opportunities.md) · [Input formats](dashboard/evidence.md) | Import metadata, keep provider products separate, verify costs and see what blocks a recommendation |
+| [Shadow gateway](dashboard/shadow.md) · [Owner reviews](workspace/review.md) | Inspect local decisions, budget reservations, race handling and comparable follow-up periods |
+| [Engineering guide](../.github/CONTRIBUTING.md) · [Offline CI](https://github.com/benhandy/yawn.spend/actions/workflows/offline.yml) | Follow the data flow, run independent pricing checks and reproduce the browser tests |
 
-Use `python3 -m opportunities` to print the standalone workflow analysis. Use `python3 -m unittest discover -s tests` for the standard-library suite. With the [verification tools installed](../CONTRIBUTING.md#reproduce-the-release-checks), run `bash scripts/verify.sh` to test a clean archive.
+Use `python3 -m opportunities` to print the standalone workflow analysis. Use `python3 -m unittest discover -s tests/unit` for the standard-library suite. With the [verification tools installed](../.github/CONTRIBUTING.md#reproduce-the-release-checks), run `bash scripts/verify.sh` to test a clean archive.
 
 ### What would waiting three days cost?
 
 
-![A simulated Orchard Commerce month. The two-action plan costs $48,074.64. Waiting three days adds $2,003.28.](waiting.png)
+![A simulated Orchard Commerce month. The two-action plan costs $48,074.64. Waiting three days adds $2,003.28.](assets/waiting.png)
 
 In this fictional December, acting immediately reduced the simulated all-in cost by $13,300.42. The final bill plus setup still exceeded budget by **$16,574.64**. [Replay the decision](http://127.0.0.1:8765/lab#case?seed=73120&company=2&month=12) and choose **3d** to reproduce the comparison above.
 
@@ -125,35 +125,35 @@ In this fictional December, acting immediately reduced the simulated all-in cost
 | I want to… | Open in the local demo | Data I can use |
 |---|---|---|
 | Forecast a ChatGPT credit overage and find the latest day to intervene | [April planner](http://127.0.0.1:8765/) | Fictional example or [your own credit totals](#use-your-own-data-privately) in a separate run |
-| Compare lower-cost models, review quality limits, assign an owner and reconcile a bill | [June spending](http://127.0.0.1:8765/june) | Fictional replay or [a constrained June scenario](decisions.md) |
+| Compare lower-cost models, review quality limits, assign an owner and reconcile a bill | [June spending](http://127.0.0.1:8765/june) | Fictional replay or [a constrained June scenario](dashboard/decisions.md) |
 | Test a decision before seeing the outcome | [Stress lab](http://127.0.0.1:8765/lab) | Six simulated companies and 12 months per seed |
 
-Use on a trusted, single-user machine. The server has no sign-in. It cannot enforce provider limits or change a user's model. The optional ChatGPT adapter reads workspace totals and has been tested against fixtures only. The [operating guide](operations.md) explains supported billing files, local storage and evidence requirements.
+Use on a trusted, single-user machine. The server has no sign-in. It cannot enforce provider limits or change a user's model. The optional ChatGPT adapter reads workspace totals and has been tested against fixtures only. The [operating guide](dashboard/operations.md) explains supported billing files, local storage and evidence requirements.
 
 ## Stress lab
 
-Run the following from the repository root to populate [Study](http://127.0.0.1:8765/lab#study), check the recorded bills against a separate pricing implementation, and reproduce a decision where reducing usage **increased** cost.
+Run the following from `yawn/` to populate [Study](http://127.0.0.1:8765/lab#study), check the recorded bills against a separate pricing implementation, and reproduce a decision where reducing usage **increased** cost.
 
 ```sh
-python3 stress.py full
-python3 verify_stress.py
-python3 stress.py case 73106 1 2
+python3 -m lab full
+python3 -m lab.verify
+python3 -m lab case 73106 1 2
 ```
 
 In February, Fieldwork Studio already had enough included credits. Switching models reduced usage by 25,210 units. The invoice stayed at $3,200 and the switch added $140. [Inspect this case](http://127.0.0.1:8765/lab#case?seed=73106&company=1&month=2).
 
-The frozen benchmark spans 1,440 synthetic company-months. The optimizer cost more than doing nothing in 17 of 1,415 comparable decisions. Another 25 lacked eligible evidence. These results describe this simulator only. Read the [methodology and limits](stress.md) or inspect the [year matrix](year.png).
+The frozen benchmark spans 1,440 synthetic company-months. The optimizer cost more than doing nothing in 17 of 1,415 comparable decisions. Another 25 lacked eligible evidence. These results describe this simulator only. Read the [methodology and limits](dashboard/stress.md) or inspect the [year matrix](assets/year.png).
 
 ### How the experiment works
 
-1. [Generate demand and incidents](../lab/world.py) independently of each policy.
-2. [Freeze the evidence](../lab/evidence.py) at the decision date. Later corrections and unannounced changes stay hidden.
-3. [Rank eligible actions](../lab/policy.py) using expected exposure, implementation burden and price.
-4. [Settle realized usage](../lab/settlement.py) against the contract, then [score forecasts and decisions](../lab/scoring.py) separately.
+1. [Generate demand and incidents](../yawn/lab/world.py) independently of each policy.
+2. [Freeze the evidence](../yawn/lab/evidence.py) at the decision date. Later corrections and unannounced changes stay hidden.
+3. [Rank eligible actions](../yawn/lab/policy.py) using expected exposure, implementation burden and price.
+4. [Settle realized usage](../yawn/lab/settlement.py) against the contract, then [score forecasts and decisions](../yawn/lab/scoring.py) separately.
 
 ## Open the local dashboard
 
-Run this from the repository root with Python 3.10 or later on a trusted, single-user computer. Skip this step if the dashboard is already running.
+Run this from `yawn/` with Python 3.10 or later on a trusted, single-user computer. Skip this step if the dashboard is already running.
 
 ```sh
 python3 dashboard.py --demo
@@ -161,7 +161,7 @@ python3 dashboard.py --demo
 
 Open the [April planner](http://127.0.0.1:8765/) to compare forecasts that disagree about the risk of an overage. Press Ctrl+C in the terminal to stop the dashboard.
 
-![April demo showing an April 19 action deadline, an April 27 projected overage and two possible daily targets](dashboard.png)
+![April demo showing an April 19 action deadline, an April 27 projected overage and two possible daily targets](assets/dashboard.png)
 
 ### A 60-second walkthrough
 
@@ -185,13 +185,13 @@ python3 dashboard.py --csv examples/daily-credits.csv --plan examples/plan.json 
 
 - **Snapshot.** Launch reads one workspace. Use the refresh button to re-read the source and reset the simulation. Reloading the browser alone reads the server's existing snapshot. If a refresh fails, resolve the error and retry. Check the through-date each time. Use the day after cycle end as the cutoff to backtest a complete CSV longer than the recent window.
 - **Minimum pace.** This is the lowest daily target your operations can sustain. It starts blank outside demo mode. Enter nonnegative rates with up to two decimal places. When raising the minimum above the current target, raise the target too. The deadline assumes the selected baseline continues until the first day at the minimum. The calendar uses whole UTC days. A partial day never counts as complete. A delay can decrease overage when the proposed target is higher than the baseline.
-- **Team detail.** Use exactly `date,team,credits` as in [the sample](../examples/teams.csv). Supply one non-overlapping row per case-sensitive team name and UTC date. Duplicates and amounts exceeding that day's total fail validation. Missing coverage is labeled **Unallocated**, a reserved name. Totals remain authoritative. Coverage is the share of credits assigned across the two windows. Changing coverage can mimic a change in activity. Team rows cannot establish causation or a team's share of a pooled bill.
+- **Team detail.** Use exactly `date,team,credits` as in [the sample](../yawn/examples/teams.csv). Supply one non-overlapping row per case-sensitive team name and UTC date. Duplicates and amounts exceeding that day's total fail validation. Missing coverage is labeled **Unallocated**, a reserved name. Totals remain authoritative. Coverage is the share of credits assigned across the two windows. Changing coverage can mimic a change in activity. Team rows cannot establish causation or a team's share of a pooled bill.
 - **Follow-up.** The downloaded JSON includes original usage history, dates, assumptions, baseline and dated targets. Reopen it against a refreshed source to compare newly completed days. Terms and historical totals must match. Use only snapshots from the same workspace. The app checks consistency, but cannot authenticate a file or distinguish two workspaces with identical history and terms. The revised finish assumes the original targets for the remaining days. Differences are estimates, never proof of savings.
 - **Data handling.** Use a trusted personal machine. The server binds only to 127.0.0.1 and has no user authentication. Other local processes may access it. Never expose it through a tunnel or public proxy. Files, downloads, copied briefs and screenshots may reveal sensitive billing information. Store them privately. The read-only API is the only mode that contacts a provider. It has been tested with simulated responses only.
 
 ### Scheduled refresh, owners and invoices
 
-Read the [operating and migration guide](operations.md) for local sync, optional foreground scheduling, dated department budgets, anomaly thresholds, weekly Markdown briefs, provider schemas, evidence requirements, failure recovery and rollback. The dashboard writes private SQLite state below `private/forecast/`. Scheduled refresh is opt-in. The outbox only previews messages locally.
+Read the [operating and migration guide](dashboard/operations.md) for local sync, optional foreground scheduling, dated department budgets, anomaly thresholds, weekly Markdown briefs, provider schemas, evidence requirements, failure recovery and rollback. The dashboard writes private SQLite state below `private/forecast/`. Scheduled refresh is opt-in. The outbox only previews messages locally.
 
 ChatGPT workspace API access has been checked against documentation and mocked responses. The four additional provider adapters read local files. They have been tested on synthetic data only.
 
@@ -222,7 +222,7 @@ The fictional team has used **46.7%** of its credits. Overage to date is **$0**.
 | Typical recent pace (mean) | 520 | 13,920 | $115.20 | April 27 |
 | Higher recent pace (P75) | 555 | 14,480 | $148.80 | April 26 |
 
-The team has 6,400 credits for the remaining 16 days. An average of **400 credits/day** fits that balance. That gives an admin a specific choice to discuss while there is still time to adjust. [Full demo output](../examples/forecast.md)
+The team has 6,400 credits for the remaining 16 days. An average of **400 credits/day** fits that balance. That gives an admin a specific choice to discuss while there is still time to adjust. [Full demo output](../yawn/examples/forecast.md)
 
 ## Reuse the report as JSON
 
@@ -305,7 +305,7 @@ python forecast.py --api --plan private/plan.json --check
 | 3 | Route the Markdown report to your budget owner through your existing private notification channel. |
 | 2 | Report unavailable. Surface the error, refresh the source or fix the plan, then retry. |
 
-For Windows Task Scheduler, set **Program** to your Python executable, **Arguments** to the script and options above, and **Start in** to the repository folder. On other systems, use the same command with absolute paths in cron or your job runner. Wire exit codes 2 and 3 to your chosen notifier if you want a push alert. The Markdown report is written to standard output and errors are written to standard error. Keep live inputs, output, secrets and scheduler logs private.
+For Windows Task Scheduler, set **Program** to your Python executable, **Arguments** to the script and options above, and **Start in** to the `yawn/` folder. On other systems, use the same command with absolute paths in cron or your job runner. Wire exit codes 2 and 3 to your chosen notifier if you want a push alert. The Markdown report is written to standard output and errors are written to standard error. Keep live inputs, output, secrets and scheduler logs private.
 
 ## Reproduce and verify
 
@@ -313,7 +313,7 @@ Use the exclusive cutoff to replay a particular morning. The row for April 15 is
 
 ```sh
 python forecast.py --csv examples/daily-credits.csv --plan examples/plan.json --as-of 2025-04-15
-python -m unittest discover -s tests -v
+python -m unittest discover -s tests/unit -v
 ```
 
 The test suite covers the early warning, exact exhaustion, fractional credits, missing and duplicate days, incomplete pagination, and an already-over-budget closed cycle. All fixtures are fictional.
@@ -326,7 +326,7 @@ Replay each pace forecast after at least `recent_days` are complete, then compar
 python backtest.py --csv examples/backtest-daily-credits.csv --plan examples/plan.json
 ```
 
-[Example backtest report](../examples/backtest.md)
+[Example backtest report](../yawn/examples/backtest.md)
 
 This separate fictional April cycle slows after a high-usage week, so the example can show the difference between a forecast and what eventually happened. The backtest evaluates the cycle average and all three recent-usage scenarios. Replay dates from the same cycle are related observations; this example demonstrates the calculation, not forecast accuracy. Assess a real model across multiple completed cycles.
 
